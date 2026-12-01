@@ -83,7 +83,11 @@ const retryStageAnchorProcedure = orpc
       status: 409,
       message: "Stage already advanced without a thread — no honest retroactive mint"
     },
-    THREAD_ALREADY_OPEN: { status: 409, message: "Thread already open for this stage" },
+    THREAD_ALREADY_OPEN: { status: 409, message: "Thread already open and up to date" },
+    STAGE_THREAD_BEHIND: {
+      status: 409,
+      message: "The on-chain thread is behind the registry; retry in a moment"
+    },
     THREAD_ALREADY_ON_CHAIN: {
       status: 409,
       message: "The chain already has a live thread for this stage"

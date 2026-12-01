@@ -15,7 +15,7 @@ import { db, enLote } from "../lib/db.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
-import { insertAuditLog } from "../utils/audit.js";
+import { auditSiGano } from "../platform/audit.js";
 import { EVIDENCE_SAFE_COLUMNS } from "./_shared.js";
 
 const stageDetailSchema = stageSchema.extend({
@@ -86,25 +86,47 @@ const updateStageProcedure = orpc
 
     const tocaIdentidad = body.sequenceOrder !== undefined || body.validationCritical !== undefined;
 
-    if (tocaIdentidad && (await cabezaDelHilo(id)) !== null) {
-      throw errors.STAGE_IDENTITY_IMMUTABLE({
-        message: "Stage identity is immutable once anchored"
-      });
-    }
-
+    // La identidad se congela con el primer evento del hilo que no falló, no con el primer TXID: un
+    // mint en vuelo, o uno que salió sin que se escribiera, ya fijó la identidad en la cadena. La
+    // guarda va en el `WHERE` para que un mint que arranca en el medio también la frene (H8).
     const [[stage]] = await enLote(
       db
         .updateTable("Stage")
         .set({ ...body, updatedAt: new Date() })
         .where("id", "=", id)
+        .where((eb) =>
+          tocaIdentidad
+            ? eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom("OnChainEvent")
+                    .select("OnChainEvent.id")
+                    .where("OnChainEvent.stageId", "=", id)
+                    .where("OnChainEvent.eventType", "in", ["STAGE_CREATED", "STAGE_TRANSITION"])
+                    .where((e) =>
+                      e.or([
+                        e("OnChainEvent.status", "!=", "Failed"),
+                        e("OnChainEvent.outputRef", "is not", null)
+                      ])
+                    )
+                )
+              )
+            : eb.lit(true)
+        )
         .returningAll(),
-      insertAuditLog({
+      auditSiGano(db, {
         actorUserId: context.user.id,
         action: "UPDATE_STAGE",
         entityType: "Stage",
         entityId: id
       })
     );
+
+    if (!stage) {
+      throw errors.STAGE_IDENTITY_IMMUTABLE({
+        message: "Stage identity is immutable once anchored"
+      });
+    }
 
     return stageSchema.parse(stage);
   });
@@ -133,6 +155,10 @@ const transitionStageProcedure = orpc
     STAGE_EVIDENCE_UNATTRIBUTED: {
       status: 409,
       message: "A validation-critical stage cannot be completed without evidence"
+    },
+    STAGE_THREAD_BEHIND: {
+      status: 409,
+      message: "The on-chain thread is behind the registry; retry in a moment"
     }
   })
   .route({ method: "PATCH", path: "/{id}/state" })
@@ -162,6 +188,11 @@ const transitionStageProcedure = orpc
       if (resultado.code === "STAGE_EVIDENCE_REQUIRED") {
         throw errors.STAGE_EVIDENCE_REQUIRED({
           message: "A validation-critical stage cannot be completed without evidence"
+        });
+      }
+      if (resultado.code === "STAGE_THREAD_BEHIND") {
+        throw errors.STAGE_THREAD_BEHIND({
+          message: "The on-chain thread is behind the registry; retry in a moment"
         });
       }
       throw errors.STAGE_EVIDENCE_UNATTRIBUTED({

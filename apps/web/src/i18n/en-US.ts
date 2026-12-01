@@ -174,6 +174,8 @@ export const enUS = {
   'certifier.stage.certifying': 'Certifying…',
   'certifier.stage.observe': 'Observe',
   'certifier.stage.error': 'Could not certify. Check the stage state.',
+  'stage.error.STAGE_THREAD_BEHIND':
+    "The chain is still recording this stage's previous step. Try again in a minute.",
   'certifier.observe.title': 'Observe stage',
   'certifier.observe.helper': 'Provide details for the developer.',
   'certifier.observe.noteLabel': 'Observations',

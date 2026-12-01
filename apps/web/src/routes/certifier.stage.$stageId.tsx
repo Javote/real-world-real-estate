@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
@@ -138,7 +139,14 @@ function CertifyStage() {
       ) : null}
 
       {certificar.isError ? (
-        <p className="text-body-sm text-danger">{t('certifier.stage.error')}</p>
+        <p className="text-body-sm text-danger">
+          {t(
+            claveDeError(certificar.error, {
+              porCodigo: { STAGE_THREAD_BEHIND: 'stage.error.STAGE_THREAD_BEHIND' },
+              generica: 'certifier.stage.error'
+            })
+          )}
+        </p>
       ) : null}
 
       <div data-testid="CER-OBSERVE-001">

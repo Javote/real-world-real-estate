@@ -240,11 +240,149 @@ async function anchorEvent(
   return evento;
 }
 
+/** Lo que tarda un anclaje en vuelo antes de que otro pueda reclamar su evento para reintentarlo. */
+export const RECLAMO_DEL_HILO_MS = 2 * 60_000;
+
+export interface EventoSincronizado {
+  eventId: string;
+  txid: string;
+  outputRef: string;
+}
+
+/** Las transiciones del stage que todavía no tienen su lugar en el hilo, en orden. */
+function transicionesSinHilo(stageId: string) {
+  return db
+    .selectFrom("OnChainEvent")
+    .selectAll()
+    .where("stageId", "=", stageId)
+    .where("eventType", "=", "STAGE_TRANSITION")
+    .where("outputRef", "is", null)
+    .orderBy("eventIndex", "asc")
+    .execute();
+}
+
+/**
+ * Pone al día el hilo de un stage con el registro (AUDITORIA-2026-12-01 H2, H3): recorre en orden de
+ * `eventIndex` las transiciones sin `outputRef` y, contra la cabeza viva en la cadena, **adopta** la
+ * que ya salió (la cabeza está en su `toState`) o **ancla** la que no (la cabeza está en su
+ * `fromState`). Se frena en la primera que no puede resolver. No mintea: abrir un hilo es de
+ * `retryStageMint`. Devuelve si quedó al día y qué eventos ganaron TXID.
+ */
+export async function sincronizarHilo(
+  stageId: string
+): Promise<{ alDia: boolean; sincronizados: EventoSincronizado[] }> {
+  const sincronizados: EventoSincronizado[] = [];
+  const puerto = await anchorPortListo();
+  if (puerto.mode === "disabled") return { alDia: false, sincronizados };
+
+  for (const evento of await transicionesSinHilo(stageId)) {
+    const vivo = await puerto.findLiveThread(refToHex(stageId));
+    if (!vivo) return { alDia: false, sincronizados };
+
+    if (vivo.datum.state === evento.toState) {
+      // Ya salió y no se escribió: se adopta, solo si nadie la escribió en el medio.
+      const txid = vivo.outputRef.replace(/#.*$/, "");
+      const escrito = await db
+        .updateTable("OnChainEvent")
+        .set({
+          txid,
+          outputRef: vivo.outputRef,
+          network: puerto.network,
+          status: "Pending",
+          updatedAt: new Date()
+        })
+        .where("id", "=", evento.id)
+        .where("txid", "is", null)
+        .where("outputRef", "is", null)
+        .executeTakeFirst();
+      if (Number(escrito.numUpdatedRows) === 0) return { alDia: false, sincronizados };
+      sincronizados.push({ eventId: evento.id, txid, outputRef: vivo.outputRef });
+      continue;
+    }
+
+    if (vivo.datum.state !== evento.fromState) return { alDia: false, sincronizados };
+
+    // No salió: se ancla, si se gana el reclamo. Un anclaje en vuelo no se pisa.
+    const reclamado = await db
+      .updateTable("OnChainEvent")
+      .set({ status: "Pending", updatedAt: new Date() })
+      .where("id", "=", evento.id)
+      .where("outputRef", "is", null)
+      .where((eb) =>
+        eb.or([
+          eb("status", "=", "Failed"),
+          eb("updatedAt", "<", new Date(Date.now() - RECLAMO_DEL_HILO_MS))
+        ])
+      )
+      .executeTakeFirst();
+    if (Number(reclamado.numUpdatedRows) === 0) return { alDia: false, sincronizados };
+
+    const stage = await db
+      .selectFrom("Stage")
+      .selectAll()
+      .where("id", "=", stageId)
+      .executeTakeFirstOrThrow();
+    // Completar siempre escribe `certifiedAt` y `certifiedById`, y `crearBundle` devuelve el acta
+    // vigente si ya existe: el root es el mismo que el de la transición original.
+    const completa = evento.toState === "Completed";
+    const root = completa ? ((await crearBundle(stage, stage.certifiedById!)) ?? "") : "";
+
+    let recibo: AnchorReceipt;
+    try {
+      recibo = await puerto.advanceThread({
+        outputRef: vivo.outputRef,
+        previous: vivo.datum,
+        next: buildStageDatum({
+          ...toDatumSource(stage, root),
+          state: evento.toState as StageState,
+          completedAt: completa ? new Date(stage.certifiedAt!).getTime() : 0
+        })
+      });
+    } catch (error) {
+      console.error("[anchor] la sincronización del hilo falló", { eventId: evento.id, error });
+      Sentry.captureException(error, {
+        tags: { area: "anchor" },
+        extra: { eventId: evento.id, stageId }
+      });
+      await db
+        .updateTable("OnChainEvent")
+        .set({ status: "Failed", updatedAt: new Date() })
+        .where("id", "=", evento.id)
+        .execute();
+      return { alDia: false, sincronizados };
+    }
+
+    await db
+      .updateTable("OnChainEvent")
+      .set({
+        txid: recibo.txid,
+        outputRef: recibo.outputRef,
+        network: puerto.network,
+        status: recibo.status,
+        commitment: root || null,
+        updatedAt: new Date()
+      })
+      .where("id", "=", evento.id)
+      .execute();
+    sincronizados.push({ eventId: evento.id, txid: recibo.txid, outputRef: recibo.outputRef });
+  }
+
+  return { alDia: true, sincronizados };
+}
+
+/** Un stage con hilo cuyo registro va adelante: alguna transición sin lugar en el hilo. */
+async function hiloAtrasado(stageId: string): Promise<boolean> {
+  if ((await anchorPortListo()).mode === "disabled") return false;
+  if ((await cabezaDelHilo(stageId)) === null) return false;
+  return (await transicionesSinHilo(stageId)).length > 0;
+}
+
 export type TransitionFailure =
   | { ok: false; status: 404; code: "STAGE_NOT_FOUND" }
   | { ok: false; status: 409; code: "STAGE_TRANSITION_INVALID"; from: StageState; to: StageState }
   | { ok: false; status: 409; code: "STAGE_EVIDENCE_REQUIRED" }
-  | { ok: false; status: 409; code: "STAGE_EVIDENCE_UNATTRIBUTED" };
+  | { ok: false; status: 409; code: "STAGE_EVIDENCE_UNATTRIBUTED" }
+  | { ok: false; status: 409; code: "STAGE_THREAD_BEHIND" };
 
 export type TransitionResult =
   | { ok: true; stage: StageRow; anchor: OnChainEventRow }
@@ -289,6 +427,13 @@ export async function transitionStage(input: {
     if (evidencias.some(evidenciaSinAtribuir)) {
       return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.evidenceUnattributed };
     }
+  }
+
+  // El hilo va como mucho un evento atrás del registro, y ese evento existe: si quedó más atrás (un
+  // anclaje Failed o en vuelo), primero se pone al día, y si no se puede, la transición espera.
+  if (await hiloAtrasado(existing.id)) {
+    const { alDia } = await sincronizarHilo(existing.id);
+    if (!alDia) return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.threadBehind };
   }
 
   const data: {
@@ -374,13 +519,21 @@ export type RetryMintFailure =
   | {
       ok: false;
       status: 409;
-      code: "STAGE_ALREADY_ADVANCED" | "THREAD_ALREADY_OPEN" | "THREAD_ALREADY_ON_CHAIN";
+      code:
+        | "STAGE_ALREADY_ADVANCED"
+        | "THREAD_ALREADY_OPEN"
+        | "THREAD_ALREADY_ON_CHAIN"
+        | "STAGE_THREAD_BEHIND";
     };
 
 export type RetryMintResult =
   | { ok: true; stage: StageRow; anchor: OnChainEventRow }
   | RetryMintFailure;
 
+/**
+ * `retry-anchor`: con el hilo abierto, lo pone al día con `sincronizarHilo` y devuelve el último
+ * anclaje que resolvió; sin hilo, reintenta el mint, que solo es honesto en `Pending`.
+ */
 export async function retryStageMint(stageId: string): Promise<RetryMintResult> {
   const stage = await db
     .selectFrom("Stage")
@@ -389,12 +542,24 @@ export async function retryStageMint(stageId: string): Promise<RetryMintResult> 
     .executeTakeFirst();
   if (!stage) return { ok: false, status: 404, code: "STAGE_NOT_FOUND" };
 
-  if (stage.state !== "Pending") {
-    return { ok: false, status: 409, code: "STAGE_ALREADY_ADVANCED" };
+  if ((await cabezaDelHilo(stage.id)) !== null) {
+    const { alDia, sincronizados } = await sincronizarHilo(stage.id);
+    const ultimo = sincronizados.at(-1);
+    if (ultimo) {
+      const anchor = await db
+        .selectFrom("OnChainEvent")
+        .selectAll()
+        .where("id", "=", ultimo.eventId)
+        .executeTakeFirstOrThrow();
+      return { ok: true, stage, anchor };
+    }
+    return alDia
+      ? { ok: false, status: 409, code: "THREAD_ALREADY_OPEN" }
+      : { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.threadBehind };
   }
 
-  if ((await cabezaDelHilo(stage.id)) !== null) {
-    return { ok: false, status: 409, code: "THREAD_ALREADY_OPEN" };
+  if (stage.state !== "Pending") {
+    return { ok: false, status: 409, code: "STAGE_ALREADY_ADVANCED" };
   }
 
   if ((await anchorPortListo()).mode !== "disabled") {

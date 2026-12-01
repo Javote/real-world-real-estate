@@ -145,6 +145,13 @@ function lanzarFalloDeTransicion(
   resultado: Extract<Awaited<ReturnType<typeof transitionStage>>, { ok: false }>
 ): never {
   if (resultado.status === 404) throw new ORPCError("NOT_FOUND", { message: "Stage not found" });
+  // Con su código: la pantalla le dice al certifier que reintente, no que algo está mal.
+  if (resultado.code === "STAGE_THREAD_BEHIND") {
+    throw new ORPCError("STAGE_THREAD_BEHIND", {
+      status: 409,
+      message: "The on-chain thread is behind the registry; retry in a moment"
+    });
+  }
   throw new ORPCError("CONFLICT", { message: resultado.code, data: resultado });
 }
 

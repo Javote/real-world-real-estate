@@ -174,6 +174,8 @@ export const esAR = {
   'certifier.stage.certifying': 'Certificando…',
   'certifier.stage.observe': 'Observar',
   'certifier.stage.error': 'No se pudo certificar. Revisá el estado de la etapa.',
+  'stage.error.STAGE_THREAD_BEHIND':
+    'La cadena todavía está registrando el paso anterior de esta etapa. Probá de nuevo en un minuto.',
   'certifier.observe.title': 'Observar etapa',
   'certifier.observe.helper': 'Detallá qué falta para que el desarrollador lo corrija.',
   'certifier.observe.noteLabel': 'Observaciones',

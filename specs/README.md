@@ -237,7 +237,7 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 | M1 | Compuerta para tests de carrera, máquinas como datos, `transicionar`, invitación y unidad | H4, H5, H6 | ✅ 2026-12-01 — `maquinas-invitacion-unidad.test.ts`; `investor-routes-coverage.test.ts` asertaba H5 y ahora usa su propia unidad |
 | M2 | El stage y su evento en un solo lote | H1 | ✅ 2026-12-01 — `maquinas-stage-evento.test.ts`. El audit de la transición sigue después del anclaje: la pantalla del audit log lee el TXID de su `metadata`, y el audit es append-only |
 | M3 | La evidencia vuelve a mirar el stage al insertar | H7 | ✅ 2026-12-01 — `maquinas-evidencia-stage-cerrado.test.ts`, rojo contra el código anterior. La ventana estaba entre la segunda lectura del stage y el `INSERT`, con la subida al storage en el medio |
-| M4 | `sincronizarHilo` y `STAGE_THREAD_BEHIND` | H2, H3, H8 | sin empezar |
+| M4 | `sincronizarHilo` y `STAGE_THREAD_BEHIND` | H2, H3, H8 | ✅ 2026-12-01 — `maquinas-hilo.test.ts`. `retry-anchor` con el hilo abierto lo sincroniza en vez de responder `THREAD_ALREADY_OPEN`; el certifier recibe `STAGE_THREAD_BEHIND` con su código y la pantalla le dice que reintente. El "reanudar" del developer sigue sin mostrar errores, como antes |
 | M5 | Firmar y rechazar con el `masterHash` que vio el notary | H9 | sin empezar |
 | M6 | `reanclar` los anclajes por commitment | H10, H11 | sin empezar |
 | M7 | Un solo escritor por máquina, fijado por un test | la deriva | sin empezar |

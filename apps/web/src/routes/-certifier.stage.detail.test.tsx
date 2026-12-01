@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '#/api/port'
+import { ApiError } from '#/api/transporte'
 import { autenticarComo, CERTIFIER_USER, montarRuta } from './-test-mount'
 import { Route } from './certifier.stage.$stageId'
 
@@ -110,6 +111,21 @@ describe('/certifier/stage/$stageId', () => {
     await userEvent.click(screen.getByTestId('CER-CERTIFY-001'))
 
     await screen.findByText('No se pudo certificar. Revisá el estado de la etapa.')
+  })
+
+  it('con el hilo atrasado, le dice que reintente en un minuto', async () => {
+    autenticarComo(CERTIFIER_USER)
+    vi.spyOn(api, 'getCertifierStage').mockResolvedValue(unStage())
+    vi.spyOn(api, 'certifyStage').mockRejectedValue(
+      new ApiError(409, 'behind', { code: 'STAGE_THREAD_BEHIND' })
+    )
+
+    montarStage()
+
+    await screen.findByText('plano.pdf')
+    await userEvent.click(screen.getByTestId('CER-CERTIFY-001'))
+
+    await screen.findByText(/Probá de nuevo en un minuto/)
   })
 
   it('CER-OBSERVE-001: observar abre el modal y manda la nota a api.observeStage', async () => {

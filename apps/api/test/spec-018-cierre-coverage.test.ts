@@ -224,8 +224,8 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
       const reparados = await repararHilosSospechosos();
 
       expect(espia).toHaveBeenCalledWith(
-        "[reconcile] findLiveThread falló para un sospechoso",
-        expect.objectContaining({ eventId: eventoRompe })
+        "[reconcile] la sincronización de un hilo falló",
+        expect.objectContaining({ stageId: idRompe })
       );
       expect(reparados.map((r) => r.eventId)).not.toContain(eventoRompe);
       expect(reparados).toContainEqual({

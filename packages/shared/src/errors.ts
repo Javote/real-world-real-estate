@@ -38,6 +38,7 @@ export const ERROR_CODES = {
   STAGE_IDENTITY_IMMUTABLE: { status: 409, clave: "error.generic" },
   STAGE_NOT_CERTIFIED: { status: 409, clave: "error.generic" },
   STAGE_TRANSITION_FORBIDDEN: { status: 403, clave: "error.forbidden" },
+  STAGE_THREAD_BEHIND: { status: 409, clave: "stage.error.STAGE_THREAD_BEHIND" },
   STAGE_TRANSITION_INVALID: { status: 409, clave: "error.generic" },
   THREAD_ALREADY_ON_CHAIN: { status: 409, clave: "error.generic" },
   THREAD_ALREADY_OPEN: { status: 409, clave: "error.generic" },

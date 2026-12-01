@@ -1,8 +1,8 @@
-import type { LiveThread } from "@plataforma/cardano";
-import { refToHex, type StageState } from "@plataforma/shared";
+import type { StageState } from "@plataforma/shared";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
+import { RECLAMO_DEL_HILO_MS, sincronizarHilo } from "./stage-transition.js";
 
 export interface ResultadoReconciliacion {
   revisados: number;
@@ -135,46 +135,47 @@ export interface HiloReparado {
   outputRef: string;
 }
 
+/**
+ * Pone al día el hilo de cada stage que quedó atrás del registro: los de `hilosSospechosos` y los que
+ * tienen una transición `Failed` o un anclaje en vuelo vencido. Cada stage pasa por `sincronizarHilo`,
+ * que empareja por orden de `eventIndex` y no por estado (AUDITORIA-2026-12-01 H3), y ancla lo que
+ * nunca salió. Un stage que falla no corta la tanda.
+ */
 export async function repararHilosSospechosos(limite = TOPE_SOSPECHOSOS): Promise<HiloReparado[]> {
   if ((await anchorPortListo()).mode === "disabled") return [];
 
-  const sospechosos = await hilosSospechosos(limite);
+  const vencido = new Date(Date.now() - RECLAMO_DEL_HILO_MS);
+  const atrasados = await db
+    .selectFrom("OnChainEvent")
+    .select("stageId")
+    .distinct()
+    .where("eventType", "=", "STAGE_TRANSITION")
+    .where("outputRef", "is", null)
+    .where("stageId", "is not", null)
+    .where((eb) =>
+      eb.or([
+        eb("status", "=", "Failed"),
+        eb("updatedAt", "<", vencido),
+        eb.exists(
+          eb
+            .selectFrom("OnChainEvent as siguiente")
+            .select(sql.lit(1).as("one"))
+            .whereRef("siguiente.stageId", "=", "OnChainEvent.stageId")
+            .whereRef("siguiente.eventIndex", ">", "OnChainEvent.eventIndex")
+        )
+      ])
+    )
+    .limit(limite)
+    .$narrowType<{ stageId: string }>()
+    .execute();
+
   const reparados: HiloReparado[] = [];
-
-  for (const sospechoso of sospechosos) {
-    let vivo: LiveThread | null;
+  for (const { stageId } of atrasados) {
     try {
-      vivo = await anchorPort().findLiveThread(refToHex(sospechoso.stageId));
+      reparados.push(...(await sincronizarHilo(stageId)).sincronizados);
     } catch (error) {
-      console.error("[reconcile] findLiveThread falló para un sospechoso", {
-        eventId: sospechoso.eventId,
-        error
-      });
-      continue;
-    }
-
-    if (!vivo || vivo.datum.state !== sospechoso.toState) continue;
-
-    const txid = vivo.outputRef.replace(/#.*$/, "");
-
-    const escrito = await db
-      .updateTable("OnChainEvent")
-      .set({
-        txid,
-        outputRef: vivo.outputRef,
-        // `disabled` ya salió arriba, y `simulated` y `real` siempre traen `network`.
-        network: anchorPort().network!,
-        status: "Pending",
-        updatedAt: new Date()
-      })
-      .where("id", "=", sospechoso.eventId)
-      .where("txid", "is", null)
-      .executeTakeFirst();
-
-    if (Number(escrito.numUpdatedRows) > 0) {
-      reparados.push({ eventId: sospechoso.eventId, txid, outputRef: vivo.outputRef });
+      console.error("[reconcile] la sincronización de un hilo falló", { stageId, error });
     }
   }
-
   return reparados;
 }

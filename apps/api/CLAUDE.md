@@ -70,7 +70,12 @@ mudaron (A4, `SPEC-616`).
   inserta: un `max + 1` leído antes choca con el de al lado (AUDITORIA-2026-12-01 H1). La
   cabeza del hilo es `cabezaDelHilo`, que filtra `outputRef is not null`; un txid no es un hilo.
 - **Un stage sembrado directo en la base no tiene hilo**: su transición queda `Failed` en silencio.
-  Mirá `hasOnChainThread` antes de usarlo en una demo; `retry-anchor` solo sirve en `Pending`.
+  Mirá `hasOnChainThread` antes de usarlo en una demo; sin hilo, `retry-anchor` solo re-mintea en
+  `Pending`.
+- **El hilo va como mucho un evento atrás del registro** (H2): si una transición quedó `Failed` o en
+  vuelo, la siguiente primero llama a `sincronizarHilo`, que adopta o ancla en orden de `eventIndex`,
+  y si no lo pone al día responde 409 `STAGE_THREAD_BEHIND`. Un anclaje en vuelo no se pisa hasta
+  `RECLAMO_DEL_HILO_MS`. `retry-anchor` y `repararHilosSospechosos` usan la misma función.
 - **Antes de anclar algo nuevo, definí cómo se vuelve del registro a su TXID**: `OnChainEvent.referenceId`.
 - **Un lote de evidencia se ancla una vez**: el evento lleva el bundle en `referenceId` y solo el
   primer archivo en `evidenceId`. El anclaje de una evidencia sale de `anclajeDeLaEvidencia`; un

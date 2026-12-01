@@ -23,7 +23,8 @@ export const STAGE_TRANSITION_ERRORS = {
   invalid: "STAGE_TRANSITION_INVALID",
   evidenceRequired: "STAGE_EVIDENCE_REQUIRED",
   evidenceUnattributed: "STAGE_EVIDENCE_UNATTRIBUTED",
-  forbidden: "STAGE_TRANSITION_FORBIDDEN"
+  forbidden: "STAGE_TRANSITION_FORBIDDEN",
+  threadBehind: "STAGE_THREAD_BEHIND"
 } as const;
 
 export const stageTransitionSchema = z.strictObject({
