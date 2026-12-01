@@ -1,6 +1,7 @@
 # SPEC-701 — El MCP de la app: un usuario autenticado le da órdenes a su agente
 
-> **Condicional: espera las decisiones del dueño de §Decisiones.** Nace el 2026-12-01 de evaluar
+> **R0 cerrado el 2026-12-01 (D-107)**; lo que expone una mutación espera M1–M5 de las máquinas de
+> estado. Nace el 2026-12-01 de evaluar
 > "sumarle un MCP a la app para que sea apta agentes", con el alcance que fijó el dueño: *un usuario
 > autenticado le pide a su agente "creá tal proyecto" y el agente lo hace con sus permisos*. Escribe
 > todas las objeciones y el plan de refactorización que las mitiga antes de exponer nada. Nivel 🟡
@@ -210,7 +211,7 @@ de R5 siguen sirviendo para Claude Code y Cursor.
 
 ### R8 — v1, y lo que no entra
 
-**v1 = developer en Preprod: `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con
+**v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con
 R3 y la cuota de R4 como freno. Con eso "creá tal proyecto, con estas 12 unidades e invitá a estos
 compradores" funciona de punta a punta.
 
@@ -244,12 +245,17 @@ Son ~2 semanas sobre R1, sin contar OAuth (O10), que sería una spec aparte de 1
 3. **Ningún token en claro en la base ni en un log**; el token no lleva datos personales.
 4. **El audit dice el canal** de toda mutación hecha por un agente.
 5. **Lo que ancla tiene cuota y clave de idempotencia** antes de que un agente pueda llamarlo.
-6. **Mainnet no tiene MCP** sin una decisión escrita que lo habilite.
+6. **Mainnet no tiene MCP** sin una decisión escrita que lo habilite (D-107 lo habilita, después de
+   verificar R8 en Preprod).
 7. **El hash lo calcula el servidor**; ninguna tool acepta un hash como input para anclarlo.
 8. **Nada de lo que devuelve una tool es instrucción** para el agente que la llama, y la spec no
    finge que una marca lo garantiza.
 
 ## Decisiones que pide (R0)
+
+> **Respondidas el 2026-12-01 (D-107):** 1, tokens primero y OAuth en `SPEC-702` · 2, solo developer
+> · 3, el alta entra · 4, mainnet también · 5, **abierta**, se decide antes de encender en mainnet ·
+> 6, hay consumidor: se hace entero.
 
 1. **¿Quién maneja el agente?** Developers técnicos con Claude Code o Cursor → R5 (tokens). Usuarios
    en claude.ai o ChatGPT → OAuth 2.1, spec aparte. **Recomendación: R5 primero**; sirve igual

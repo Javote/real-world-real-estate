@@ -1565,3 +1565,29 @@ le dejaba).
   la API no pide sesión. La notificación lleva ahí. Ninguna captura la dibuja, así que se arma solo
   con componentes de M2-D3: `GradientHeader` con `LanguageToggle`, once `CategoryChip` del 0 al 10,
   `TextArea` y `PrimaryButton`.
+
+## D-107 — El MCP de la app: tokens de agente primero, el developer en v1, también en mainnet
+
+**Decisiones del dueño, 2026-12-01** (R0 de [`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)
+§Decisiones). Hay un consumidor concreto: se hace entero, R1–R8.
+
+**Qué obliga:**
+
+- **La credencial del agente es un token propio** (`pnx_…`, R5), para clientes como Claude Code y
+  Cursor. **Los conectores de claude.ai y ChatGPT (OAuth 2.1) van después, en una spec propia**
+  (`SPEC-702`, por escribir), sobre las mismas clases de procedimiento y los mismos guards: OAuth
+  cambia cómo se obtiene la credencial, no qué puede hacer.
+- **v1 es del developer**: las tools de clase `lectura` y `libre` y el alta de proyecto como única
+  `ancla`, con su clave de idempotencia (R3) y la cuota de anclajes (R4). **El admin no tiene token de
+  agente**, y la clase `nunca` no se expone en ningún rol.
+- **Mainnet también.** `MCP_HABILITADO` va en los dos Blueprints. El orden es Preprod primero (la
+  verificación de R8) y mainnet después, con la cuota de anclajes vigente: cada anclaje paga fee con
+  la wallet del servicio.
+- **Queda abierta la de datos personales** (R0.5): que el agente de un developer mande nombres de sus
+  compradores a un proveedor de LLM es una decisión legal, no de código. R6 achica lo que sale; se
+  decide antes de encender el MCP en mainnet.
+
+**Si se aprueba [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md):** la clase por
+procedimiento (R2), la idempotencia (R3) y la cuota (R4) son dato y dominio, y se mudan con cada
+módulo; los tokens (R5) pasan a ser una credencial de Better Auth y `/mcp` (R7) se monta en el
+HttpApi.
