@@ -253,6 +253,12 @@ HttpApi, Better Auth, Postgres, React Aria, Paraglide; sin TanStack Start: la we
 si se aprueba, A4 y A5 (`616`, `617`) se suspenden, porque R3 migra los mismos módulos a HttpApi.
 Las máquinas de estado (M3–M9) van antes que R1.
 
+**R0, la parte de HttpApi: hecha el 2026-12-01** ([`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md)):
+Effect 4.1.7 sirve el dossier y la subida de 200 MB con el mismo arnés (401 → 403 → 400 → 404), el
+guard de hoy como middleware y la subida igual que Multer; cuesta +0,35 s de arranque estimado y
++62 kB gz si la web usa `HttpApiClient`. Falta lo que pide Render (rewrite, arranque allá) y los
+ítems 6–8. Las decisiones de §1 siguen abiertas.
+
 ### Fuera de alcance de M3
 
 | Qué | Por qué |
@@ -401,6 +407,7 @@ hechos el mismo día.
 | [`SPEC-617`](SPEC-617-una-sola-forma.md) | A5 + W5: se borra la forma vieja y Biome impide que vuelva | **Fase 2** · sin empezar · 🟡 |
 | [`SPEC-618`](archive/SPEC-618-las-transacciones-interactivas-y-sqlite-busy.md) | Las seis transacciones interactivas, que con dos pedidos a la vez dan `SQLITE_BUSY`: medir contra Turso, pasarlas a `enLote` o a escrituras condicionales, y un test de concurrencia por ruta | **✅ 2026-10-07** · 🟡 · contra Turso no hay `SQLITE_BUSY` (encola); las seis rutas, sin transacción interactiva · nace en `SPEC-613` |
 | [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) | El MCP de la app: un usuario autenticado le da órdenes a su agente. 28 objeciones y un plan R0–R8 que las mitiga antes de exponer nada (clase por procedimiento fail-closed, idempotencia, cuota de anclajes, tokens de agente, canal en el audit, `/mcp` generado del contrato) | **R0 ✅ 2026-12-01** (D-107: tokens primero, developer, también mainnet; datos personales abierta) · **R2 ✅ 2026-12-01** (`clase-de-agente.test.ts`: toda ruta declara su clase; 5 `ancla`) · R4 no espera; R3, R6–R8 esperan M1–M5 de las máquinas de estado · 🟡 (tokens 🔴). Serie `7xx`: agentes. No es `SPEC-020` |
+| [`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md) | R0 del stack nuevo, la parte de HttpApi: versiones reales, el dossier y la subida de 200 MB en HttpApi (montado en Express y solo), arranque y peso en el navegador. Con el código del spike en un anexo | **hecha 2026-12-01** · falta lo de Render y los ítems 6–8 del R0. Serie `8xx`: el stack nuevo |
 
 **El orden de la serie `6xx` lo reemplaza [`AUDITORIA-2026-10-01-arquitectura-api-y-web.md`](AUDITORIA-2026-10-01-arquitectura-api-y-web.md)
 §9** (dueño, 2026-10-01): una Fase 1 que emprolija la app como está (`601` con armazón en el layout,
