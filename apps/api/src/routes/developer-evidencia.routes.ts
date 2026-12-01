@@ -18,7 +18,7 @@ import { createId } from "../db/id.js";
 import { anchorCommitmentEvent } from "../domain/anchoring.js";
 import { notifyUnitInvestors } from "../domain/notify.js";
 import { crearBundle, transitionStage } from "../domain/stage-transition.js";
-import { db } from "../lib/db.js";
+import { db, enLote } from "../lib/db.js";
 import { call, ORPCError, os, toORPCError } from "../lib/orpc.js";
 import { leerCabecera, sha256DeArchivo, storage } from "../lib/storage.js";
 import { uploadEvidenceFiles } from "../lib/upload.js";
@@ -207,31 +207,56 @@ router.post(
 
       const now = new Date();
       try {
-        // Un solo INSERT: entran todos los archivos del lote o ninguno.
-        await db
-          .insertInto("Evidence")
-          .values(
-            guardados.map((g) => ({
-              id: g.id,
-              projectId,
-              stageId,
-              uploadedById: req.user!.id,
-              evidenceType: parsed.evidenceType,
-              category: parsed.category,
-              authoritative: parsed.authoritative,
-              issuingAuthority: parsed.issuingAuthority,
-              originalFilename: g.c.file.originalname,
-              storedFilename: g.c.file.filename,
-              mimeType: g.c.mime,
-              sizeBytes: g.c.file.size,
-              storagePath: g.storageRef,
-              sha256Hash: g.sha256,
-              uploadedAt: now,
-              createdAt: now,
-              updatedAt: now
-            }))
-          )
-          .execute();
+        // Un solo lote: entran todos los archivos o ninguno, y solo si el stage sigue abierto. El chequeo
+        // de antes de recibir el cuerpo no alcanza: una subida tarda, y el certifier pudo cerrar el
+        // stage en el medio (AUDITORIA-2026-12-01 H7).
+        const filas = guardados.map((g) => ({
+          id: g.id,
+          projectId,
+          stageId,
+          uploadedById: req.user!.id,
+          evidenceType: parsed.evidenceType,
+          category: parsed.category,
+          authoritative: parsed.authoritative,
+          issuingAuthority: parsed.issuingAuthority,
+          originalFilename: g.c.file.originalname,
+          storedFilename: g.c.file.filename,
+          mimeType: g.c.mime,
+          sizeBytes: g.c.file.size,
+          storagePath: g.storageRef,
+          sha256Hash: g.sha256,
+          uploadedAt: now,
+          createdAt: now,
+          updatedAt: now
+        }));
+        const insertados = await enLote(
+          ...filas.map((fila) => {
+            const columnas = Object.keys(fila) as (keyof typeof fila)[];
+            return db
+              .insertInto("Evidence")
+              .columns(columnas)
+              .expression(
+                db
+                  .selectNoFrom((eb) => columnas.map((c) => eb.val(fila[c]).as(c)))
+                  .where((eb) =>
+                    eb.exists(
+                      eb
+                        .selectFrom("Stage")
+                        .select("Stage.id")
+                        .where("Stage.id", "=", stageId)
+                        .where("Stage.state", "!=", "Completed")
+                    )
+                  )
+              )
+              .returning("id");
+          })
+        );
+        if (insertados.every((f) => f.length === 0)) {
+          return res.status(409).json({
+            message: "A completed stage does not accept more evidence",
+            code: "STAGE_ALREADY_COMPLETED"
+          });
+        }
       } catch (err) {
         if (
           codigoDeRestriccion(err) === "SQLITE_CONSTRAINT_UNIQUE" &&

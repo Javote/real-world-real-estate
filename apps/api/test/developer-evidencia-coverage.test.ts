@@ -177,10 +177,20 @@ describe("POST .../evidence — el stage se cerró mientras subían los bytes", 
 });
 
 // El INSERT de las evidencias rechaza al ejecutarse, con cualquier cadena del builder antes.
+// El insert de la evidencia viaja en un `enLote`, que lo compila en vez de ejecutarlo: falla en los dos.
 function insertQueFalla(error: Error) {
   const consulta: object = new Proxy(
     {},
-    { get: (_, clave) => (clave === "execute" ? () => Promise.reject(error) : () => consulta) }
+    {
+      get: (_, clave) => {
+        if (clave === "execute") return () => Promise.reject(error);
+        if (clave === "compile")
+          return () => {
+            throw error;
+          };
+        return () => consulta;
+      }
+    }
   );
   vi.spyOn(db, "insertInto").mockImplementationOnce(
     () => consulta as ReturnType<typeof db.insertInto>

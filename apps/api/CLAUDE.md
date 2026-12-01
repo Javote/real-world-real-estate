@@ -60,7 +60,8 @@ mudaron (A4, `SPEC-616`).
 - **Un schema local que coincide con el compartido se queda atrás en silencio**: importá el de
   `packages/shared`.
 - **Una FSM terminal no protege a los otros pipelines**: subir evidencia a un stage `Completed` da 409
-  `STAGE_ALREADY_COMPLETED`; `Observed` sigue aceptando.
+  `STAGE_ALREADY_COMPLETED`; `Observed` sigue aceptando. El estado se mira tres veces, la última en
+  el `WHERE` del `INSERT`: las dos lecturas de antes quedan viejas mientras el archivo sube.
 - **El hilo es un subconjunto de `eventIndex`**: los `EVIDENCE_ANCHOR` comparten el contador, y
   todo evento nuevo lo toma con `siguienteIndice` (`domain/anchoring.ts`), en la misma sentencia que
   inserta: un `max + 1` leído antes choca con el de al lado (AUDITORIA-2026-12-01 H1). La
