@@ -5,6 +5,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { invalidaciones, invalidar } from '#/api/queries'
 import { FileDropzone } from '#/components/domain/FileDropzone'
@@ -261,7 +262,14 @@ function NuevoProyecto() {
 
         {crear.isError ? (
           <p className="text-body-sm text-danger">
-            {creadoId ? t('developer.newProject.coverError') : t('developer.newProject.error')}
+            {creadoId
+              ? t('developer.newProject.coverError')
+              : t(
+                  claveDeError(crear.error, {
+                    porCodigo: { ANCHOR_QUOTA_EXCEEDED: 'developer.error.ANCHOR_QUOTA_EXCEEDED' },
+                    generica: 'developer.newProject.error'
+                  })
+                )}
           </p>
         ) : null}
 

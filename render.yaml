@@ -138,6 +138,10 @@ services:
       # adivinar una credencial.
       - key: DOSSIER_RATE_LIMIT_MAX
         value: "60"
+      # SPEC-701 R4: anclajes por usuario en 24 h, contados en los proyectos donde es developer.
+      # Un alta de proyecto consume 10; pasado el tope, 429 ANCHOR_QUOTA_EXCEEDED.
+      - key: ANCHOR_DAILY_QUOTA
+        value: "50"
       # Ahora es SOLO staging de Multer: el archivo aterriza acá, `storage.put()`
       # lo sube a R2 y la ruta lo borra en el acto (`storage.driver === "s3"`).
       # Que el filesystem sea efímero dejó de importar — lo que persiste es el

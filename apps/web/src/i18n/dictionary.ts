@@ -448,6 +448,8 @@ export const esAR = {
   'developer.newProject.creating':
     'Creando el proyecto y registrando cada etapa en Cardano. Puede tardar unos 20 segundos.',
   'developer.newProject.error': 'No se pudo crear el proyecto. Revisá los datos y probá de nuevo.',
+  'developer.error.ANCHOR_QUOTA_EXCEEDED':
+    'Llegaste al tope de registros en la cadena de las últimas 24 horas. Probá de nuevo más tarde.',
   'developer.newProject.cover': 'Portada',
   'developer.newProject.coverDropzone': 'Arrastrá una imagen o tocá para elegir',
   'developer.newProject.coverHint':

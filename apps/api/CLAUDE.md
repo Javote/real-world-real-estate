@@ -77,6 +77,10 @@ mudaron (A4, `SPEC-616`).
   y si no lo pone al día responde 409 `STAGE_THREAD_BEHIND`. Un anclaje en vuelo no se pisa hasta
   `RECLAMO_DEL_HILO_MS`. `retry-anchor` y `repararHilosSospechosos` usan la misma función.
 - **Antes de anclar algo nuevo, definí cómo se vuelve del registro a su TXID**: `OnChainEvent.referenceId`.
+- **Lo que ancla y se expone a un agente cuenta en la cuota** (`entraEnLaCuota`, SPEC-701 R4): va en
+  el `WHERE` de la primera sentencia del lote, y los `OnChainEvent` entran en ese mismo lote. Un
+  evento insertado después del reclamo no lo ve el alta de al lado. Hoy solo la usa el alta de
+  proyecto.
 - **Un lote de evidencia se ancla una vez**: el evento lleva el bundle en `referenceId` y solo el
   primer archivo en `evidenceId`. El anclaje de una evidencia sale de `anclajeDeLaEvidencia`; un
   join por `OnChainEvent.evidenceId` deja "Pendiente" al resto del lote (`anclaje-por-lote.test.ts`).

@@ -21,16 +21,19 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { OnChainEventRow, UserRole } from "../db/types.js";
+import type { Database, OnChainEventRow, ProjectRow, StageRow, UserRole } from "../db/types.js";
 import { anclarEvidenciaUnaVez } from "../domain/anchoring.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
-import { anchorEvent, recordOnChainEvent } from "../domain/stage-transition.js";
+import { anchorEvent } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
 import { geocodificador } from "../lib/geocode.js";
+import type { ExpressionBuilder } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, os } from "../lib/orpc.js";
 import { auditScope, authenticate, authorize, projectScope } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { entorno } from "../platform/config.js";
+import { entraEnLaCuota } from "../platform/cuota-de-anclajes.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { proyectosVisibles, relanzarRestriccionComoOrpc } from "./_shared.js";
 
@@ -120,84 +123,141 @@ router.get(
   delegarAOrpc(projectByIdHandler, PREFIJO_ABSOLUTO)
 );
 
+type Fila = Record<string, unknown>;
+
+const columnas = <T extends Fila>(fila: T) => Object.keys(fila) as never[];
+
+const valores = (eb: ExpressionBuilder<Database, never>, fila: Fila) =>
+  Object.entries(fila).map(([columna, valor]) => eb.val(valor).as(columna));
+
+// `INSERT … SELECT … FROM Project WHERE id = ?`: la fila entra solo si el proyecto del lote entró.
+const siEntroElProyecto = (projectId: string, fila: Fila) =>
+  db
+    .selectFrom("Project")
+    .select((eb) => valores(eb as never, fila))
+    .where("Project.id", "=", projectId) as never;
+
 const createProjectProcedure = orpc
   .errors({
     RESOURCE_ALREADY_EXISTS: { status: 409, message: "Resource already exists" },
-    RELATED_RESOURCE_NOT_FOUND: { status: 400, message: "A referenced resource does not exist" }
+    RELATED_RESOURCE_NOT_FOUND: { status: 400, message: "A referenced resource does not exist" },
+    ANCHOR_QUOTA_EXCEEDED: {
+      status: 429,
+      message: "Daily anchoring quota exceeded",
+      data: z.strictObject({ quota: z.number().int().positive() })
+    }
   })
   .route({ method: "POST", path: "/projects", successStatus: 201 })
   .input(createDeveloperProjectSchema)
   .output(developerProjectCreateResultSchema)
   .handler(async ({ input, context, errors }) => {
     const ahora = new Date();
-
     const projectId = createId();
-    const [[creado], , stages] = await enLote(
+
+    const proyecto = {
+      id: projectId,
+      name: input.name,
+      slug: input.slug,
+      address: input.address ?? null,
+      city: input.city ?? null,
+      country: input.country ?? null,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      totalUnits: input.totalUnits ?? 0,
+      estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
+      status: "planning" as const,
+      createdAt: ahora,
+      updatedAt: ahora
+    };
+    const etapas = DEFAULT_STAGE_CATALOG.map((etapa) => ({
+      id: createId(),
+      projectId,
+      name: etapa.name,
+      sequenceOrder: etapa.sequenceOrder,
+      state: INITIAL_STAGE_STATE,
+      validationCritical: 1 as const,
+      createdAt: ahora,
+      updatedAt: ahora
+    }));
+    const eventos = etapas.map((etapa) => ({
+      id: createId(),
+      projectId,
+      stageId: etapa.id,
+      eventIndex: 0,
+      eventType: "STAGE_CREATED" as const,
+      fromState: null,
+      toState: etapa.state,
+      status: "Pending" as const,
+      createdAt: ahora,
+      updatedAt: ahora
+    }));
+
+    // La primera sentencia es el reclamo: el proyecto entra solo si caben sus anclajes en la cuota
+    // (R4), y todo lo demás del lote entra solo si el proyecto entró. Los eventos van en el mismo lote
+    // que sus etapas, así un alta en paralelo los cuenta aunque todavía no se hayan anclado.
+    const [creados, , ...resto] = await enLote(
       db
         .insertInto("Project")
-        .values({
-          id: projectId,
-          name: input.name,
-          slug: input.slug,
-          address: input.address ?? null,
-          city: input.city ?? null,
-          country: input.country ?? null,
-          latitude: input.latitude,
-          longitude: input.longitude,
-          totalUnits: input.totalUnits ?? 0,
-          estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-          status: "planning",
-          createdAt: ahora,
-          updatedAt: ahora
-        })
-        .returningAll(),
-      db.insertInto("ProjectMember").values({
-        id: createId(),
-        userId: context.user.id,
-        projectId,
-        membershipRole: "developer",
-        createdAt: ahora
-      }),
-      db
-        .insertInto("Stage")
-        .values(
-          DEFAULT_STAGE_CATALOG.map((etapa) => ({
-            id: createId(),
-            projectId,
-            name: etapa.name,
-            sequenceOrder: etapa.sequenceOrder,
-            state: INITIAL_STAGE_STATE,
-            validationCritical: true,
-            createdAt: ahora,
-            updatedAt: ahora
-          }))
+        .columns(columnas(proyecto))
+        .expression(
+          db
+            .selectNoFrom((eb) => valores(eb, proyecto))
+            .where((eb) => entraEnLaCuota(eb, context.user.id, eventos.length, ahora))
         )
-        .returningAll()
+        .returningAll(),
+      db
+        .insertInto("ProjectMember")
+        .columns(["id", "userId", "projectId", "membershipRole", "createdAt"])
+        .expression(
+          siEntroElProyecto(projectId, {
+            id: createId(),
+            userId: context.user.id,
+            projectId,
+            membershipRole: "developer",
+            createdAt: ahora
+          })
+        ),
+      ...etapas.map((etapa) =>
+        db
+          .insertInto("Stage")
+          .columns(columnas(etapa))
+          .expression(siEntroElProyecto(projectId, etapa))
+          .returningAll()
+      ),
+      ...eventos.map((evento) =>
+        db
+          .insertInto("OnChainEvent")
+          .columns(columnas(evento))
+          .expression(siEntroElProyecto(projectId, evento))
+          .returningAll()
+      )
     ).catch((err) => relanzarRestriccionComoOrpc(err, errors));
-    // Un INSERT con `returningAll` que no tiró devuelve su fila.
-    const proyecto = creado!;
+
+    const [creado] = creados as ProjectRow[];
+    if (!creado) {
+      throw errors.ANCHOR_QUOTA_EXCEEDED({
+        message: "Daily anchoring quota exceeded",
+        data: { quota: entorno().ANCHOR_DAILY_QUOTA }
+      });
+    }
+    const filas = resto as unknown as [StageRow][] | [OnChainEventRow][];
+    const stages = (filas.slice(0, etapas.length) as [StageRow][]).map(([fila]) => fila);
+    const pendientes = (filas.slice(etapas.length) as [OnChainEventRow][]).map(([fila]) => fila);
 
     await writeAuditLog({
       actorUserId: context.user.id,
       action: "CREATE_PROJECT",
       entityType: "Project",
-      entityId: proyecto.id
+      entityId: creado.id
     });
 
     const anclajes: OnChainEventRow[] = [];
-    for (const stage of stages) {
-      const evento = await recordOnChainEvent({
-        projectId: stage.projectId,
-        stageId: stage.id,
-        eventType: "STAGE_CREATED",
-        fromState: null,
-        toState: stage.state
-      });
-      anclajes.push(await anchorEvent(evento, stage, null));
+    for (const [i, stage] of stages.entries()) {
+      anclajes.push(await anchorEvent(pendientes[i]!, stage, null));
     }
 
     return {
-      ...proyecto,
+      ...creado,
       stages: stages.map((stage, i) => ({ ...stage, anchor: anclajes[i]! }))
     };
   });

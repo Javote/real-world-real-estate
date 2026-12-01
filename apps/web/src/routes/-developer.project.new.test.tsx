@@ -282,6 +282,21 @@ describe('/developer/project/new', () => {
     expect((boton() as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('pasada la cuota de anclajes del día (SPEC-701 R4) dice eso, no el error genérico', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'createProject').mockRejectedValue(
+      new ApiError(429, 'quota', { code: 'ANCHOR_QUOTA_EXCEEDED', data: { quota: 50 } })
+    )
+    montar()
+
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    await userEvent.click(boton())
+
+    await screen.findByText(t('developer.error.ANCHOR_QUOTA_EXCEEDED'))
+    expect(screen.queryByText(t('developer.newProject.error'))).toBeNull()
+  })
+
   it('la portada (D-099) es opcional, una sola imagen, JPG o PNG: el selector no ofrece PDF ni varios', async () => {
     autenticarComo(DEVELOPER_USER)
     const subir = vi.spyOn(api, 'uploadProjectCover')

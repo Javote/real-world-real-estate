@@ -151,6 +151,15 @@ también y deja de crear dos proyectos con un doble clic. Cierra O13 y la mitad 
 
 Cierra O3 y O17. Le sirve a la web igual: hoy nada frena a una sesión robada. 🟡.
 
+> **Hecho el 2026-12-01, la cuota en el alta de proyecto** (`platform/cuota-de-anclajes.ts`,
+> `test/cuota-de-anclajes.test.ts`). Cuenta los `OnChainEvent` de las últimas 24 h en los proyectos
+> donde el usuario es developer, sin migración. Es la condición del `INSERT` del proyecto, primera
+> sentencia de su lote, y los 10 `STAGE_CREATED` entran en ese mismo lote (antes se insertaban
+> después, uno por uno): tres altas en paralelo con lugar para una dejan una. Pasado el tope, 429
+> `ANCHOR_QUOTA_EXCEEDED` con `{ quota }` y nada escrito. `ANCHOR_DAILY_QUOTA` = 50 en los dos
+> Blueprints. **Las otras `ancla` la suman cuando se expongan** (R8: no entran en v1), y **el
+> limitador por usuario va con `/mcp` sobre el HttpApi** (R7), donde vive el transporte.
+
 ### R5 — Tokens de agente y el canal en el audit
 
 Una sola migración (tiene que esperar el backup de las dos bases, como M8):

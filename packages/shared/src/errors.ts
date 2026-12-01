@@ -18,6 +18,7 @@ export const ERROR_CODES = {
 
   // Declarados con `.errors()` en un procedimiento.
   ALREADY_MEMBER: { status: 409, clave: "admin.error.ALREADY_MEMBER" },
+  ANCHOR_QUOTA_EXCEEDED: { status: 429, clave: "developer.error.ANCHOR_QUOTA_EXCEEDED" },
   CERTIFIER_NOT_ELIGIBLE: { status: 400, clave: "admin.error.CERTIFIER_NOT_ELIGIBLE" },
   DISPUTE_ALREADY_RESOLVED: { status: 409, clave: "error.generic" },
   DOSSIER_NOT_REJECTABLE: { status: 409, clave: "error.generic" },

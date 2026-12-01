@@ -448,6 +448,8 @@ export const enUS = {
   'developer.newProject.creating':
     'Creating the project and registering each stage on Cardano. This can take about 20 seconds.',
   'developer.newProject.error': 'The project could not be created. Check the data and try again.',
+  'developer.error.ANCHOR_QUOTA_EXCEEDED':
+    'You reached the limit of on-chain records for the last 24 hours. Try again later.',
   'developer.newProject.cover': 'Cover image',
   'developer.newProject.coverDropzone': 'Drag an image or tap to select',
   'developer.newProject.coverHint':
