@@ -28,6 +28,7 @@
   "pnpm": {
     "overrides": {
       "@types/express": "^5.0.6",
+      "cross-spawn": "^7.1.0",
       "qs": ">=6.16.0"
     }
   },
