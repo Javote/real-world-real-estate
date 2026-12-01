@@ -1583,11 +1583,13 @@ le dejaba).
 - **Mainnet también.** `MCP_HABILITADO` va en los dos Blueprints. El orden es Preprod primero (la
   verificación de R8) y mainnet después, con la cuota de anclajes vigente: cada anclaje paga fee con
   la wallet del servicio.
-- **Queda abierta la de datos personales** (R0.5): que el agente de un developer mande nombres de sus
-  compradores a un proveedor de LLM es una decisión legal, no de código. R6 achica lo que sale; se
-  decide antes de encender el MCP en mainnet.
-
-**Si se aprueba [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md):** la clase por
-procedimiento (R2), la idempotencia (R3) y la cuota (R4) son dato y dominio, y se mudan con cada
-módulo; los tokens (R5) pasan a ser una credencial de Better Auth y `/mcp` (R7) se monta en el
-HttpApi.
+- **Datos personales hacia el proveedor del LLM** (R0.5, dueño, 2026-12-01): **se minimiza y el
+  developer se hace cargo.** Ninguna tool devuelve email ni teléfono; un comprador sale por id opaco y
+  nombre de pila (R6). Al emitir el token, el developer acepta que lo que lee su agente va a su
+  proveedor y que responde por eso; la política de privacidad para compradores lo dice. **El texto de
+  esa aceptación y de la política lo revisa un abogado antes de encender el MCP en mainnet** (la Ley
+  25.326 restringe transferir datos personales a países sin protección adecuada).
+- **R5 y R7 esperan al stack nuevo** (dueño, 2026-12-01: [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md)
+  está en marcha). Los tokens se hacen sobre Better Auth y `/mcp` sobre el HttpApi, no en Express: hacerlos
+  ahora sería hacerlos dos veces. La clase por procedimiento (R2), la idempotencia (R3) y la cuota (R4)
+  son dato y dominio, y se mudan con cada módulo.

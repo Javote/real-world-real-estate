@@ -255,7 +255,10 @@ Son ~2 semanas sobre R1, sin contar OAuth (O10), que sería una spec aparte de 1
 
 > **Respondidas el 2026-12-01 (D-107):** 1, tokens primero y OAuth en `SPEC-702` · 2, solo developer
 > · 3, el alta entra · 4, mainnet también · 5, **abierta**, se decide antes de encender en mainnet ·
-> 6, hay consumidor: se hace entero.
+> 6, hay consumidor: se hace entero. **La 5, cerrada el mismo día:** se minimiza (R6) y el developer
+> acepta al emitir el token que responde por lo que su agente manda a su proveedor; un abogado revisa
+> ese texto y la política de privacidad antes de mainnet. **R5 y R7 esperan al stack nuevo** (Better
+> Auth y HttpApi), que está en marcha (D-107).
 
 1. **¿Quién maneja el agente?** Developers técnicos con Claude Code o Cursor → R5 (tokens). Usuarios
    en claude.ai o ChatGPT → OAuth 2.1, spec aparte. **Recomendación: R5 primero**; sirve igual
