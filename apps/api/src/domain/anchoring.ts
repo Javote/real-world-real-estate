@@ -52,26 +52,27 @@ type AnclajeInput = {
 
 const RECLAMO_VENCIDO_MS = 10 * 60_000;
 
-async function eventoPendiente(input: AnclajeInput) {
-  const ahora = new Date();
+/**
+ * El próximo `eventIndex` del stage, calculado **en la misma sentencia** que inserta el evento:
+ * SQLite tiene un solo escritor, así que dos inserciones a la vez no pueden leer el mismo máximo y
+ * chocar contra `(stageId, eventIndex)` (AUDITORIA-2026-12-01 H1).
+ */
+export function siguienteIndice(stageId: string | null) {
+  if (stageId === null) return sql<number>`0`;
+  return sql<number>`(select coalesce(max(${sql.ref("eventIndex")}), -1) + 1 from ${sql.table("OnChainEvent")} where ${sql.ref("stageId")} = ${stageId})`;
+}
 
-  const previo = input.stageId
-    ? await db
-        .selectFrom("OnChainEvent")
-        .select("eventIndex")
-        .where("stageId", "=", input.stageId)
-        .orderBy("eventIndex", "desc")
-        .limit(1)
-        .executeTakeFirst()
-    : undefined;
+function eventoPendiente(input: AnclajeInput) {
+  const ahora = new Date();
+  const stageId = input.stageId ?? null;
 
   return {
     id: createId(),
     projectId: input.projectId,
-    stageId: input.stageId ?? null,
+    stageId,
     evidenceId: input.evidenceId ?? null,
     referenceId: input.reference,
-    eventIndex: previo ? previo.eventIndex + 1 : 0,
+    eventIndex: siguienteIndice(stageId),
     eventType: input.eventType,
     fromState: null,
     toState: null,
@@ -89,7 +90,7 @@ async function eventoPendiente(input: AnclajeInput) {
 export async function anchorCommitmentEvent(input: AnclajeInput): Promise<OnChainEventRow> {
   const evento = await db
     .insertInto("OnChainEvent")
-    .values(await eventoPendiente(input))
+    .values(eventoPendiente(input))
     .returningAll()
     .executeTakeFirstOrThrow();
 
@@ -100,7 +101,7 @@ export async function anchorCommitmentEvent(input: AnclajeInput): Promise<OnChai
 export async function anclarEvidenciaUnaVez(
   input: AnclajeInput & { evidenceId: string }
 ): Promise<{ evento: OnChainEventRow; nuevo: boolean }> {
-  const valores = await eventoPendiente(input);
+  const valores = eventoPendiente(input);
   const vivo = (eb: ExpressionBuilder<Database, "OnChainEvent">) =>
     eb.and([
       eb.or([
@@ -129,7 +130,11 @@ export async function anclarEvidenciaUnaVez(
     .columns(columnas)
     .expression(
       db
-        .selectNoFrom((eb) => columnas.map((c) => eb.val(valores[c]).as(c)))
+        .selectNoFrom((eb) =>
+          columnas.map((c) =>
+            c === "eventIndex" ? valores.eventIndex.as(c) : eb.val(valores[c]).as(c)
+          )
+        )
         .where((eb) => eb.not(eb.exists(eb.selectFrom("OnChainEvent").select("id").where(vivo))))
     )
     .returningAll()

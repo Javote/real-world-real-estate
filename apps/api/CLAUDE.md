@@ -61,7 +61,9 @@ mudaron (A4, `SPEC-616`).
   `packages/shared`.
 - **Una FSM terminal no protege a los otros pipelines**: subir evidencia a un stage `Completed` da 409
   `STAGE_ALREADY_COMPLETED`; `Observed` sigue aceptando.
-- **El hilo es un subconjunto de `eventIndex`**: los `EVIDENCE_ANCHOR` comparten el contador. La
+- **El hilo es un subconjunto de `eventIndex`**: los `EVIDENCE_ANCHOR` comparten el contador, y
+  todo evento nuevo lo toma con `siguienteIndice` (`domain/anchoring.ts`), en la misma sentencia que
+  inserta: un `max + 1` leído antes choca con el de al lado (AUDITORIA-2026-12-01 H1). La
   cabeza del hilo es `cabezaDelHilo`, que filtra `outputRef is not null`; un txid no es un hilo.
 - **Un stage sembrado directo en la base no tiene hilo**: su transición queda `Failed` en silencio.
   Mirá `hasOnChainThread` antes de usarlo en una demo; `retry-anchor` solo sirve en `Pending`.

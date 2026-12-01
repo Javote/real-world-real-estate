@@ -20,45 +20,41 @@ import type {
 } from "../db/types.js";
 import { Sentry } from "../instrumentation.js";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
-import { db } from "../lib/db.js";
-import type { ExpressionBuilder } from "../lib/kysely.js";
+import { db, enLote } from "../lib/db.js";
+import { type ExpressionBuilder, sql } from "../lib/kysely.js";
 import { writeAuditLog } from "../utils/audit.js";
+import { siguienteIndice } from "./anchoring.js";
 
-async function recordOnChainEvent(input: {
+function filaDeEvento(input: {
   projectId: string;
   stageId: string;
   eventType: OnChainEventType;
   fromState: StageState | null;
   toState: StageState;
 }) {
-  const previo = await db
-    .selectFrom("OnChainEvent")
-    .select("eventIndex")
-    .where("stageId", "=", input.stageId)
-    .orderBy("eventIndex", "desc")
-    .limit(1)
-    .executeTakeFirst();
-
   const now = new Date();
+  return {
+    id: createId(),
+    projectId: input.projectId,
+    stageId: input.stageId,
+    eventIndex: siguienteIndice(input.stageId),
+    eventType: input.eventType,
+    fromState: input.fromState,
+    toState: input.toState,
+    commitment: null,
+    status: "Pending",
+    txid: null,
+    outputRef: null,
+    blockTimestamp: null,
+    createdAt: now,
+    updatedAt: now
+  } as const;
+}
 
+async function recordOnChainEvent(input: Parameters<typeof filaDeEvento>[0]) {
   return db
     .insertInto("OnChainEvent")
-    .values({
-      id: createId(),
-      projectId: input.projectId,
-      stageId: input.stageId,
-      eventIndex: previo ? previo.eventIndex + 1 : 0,
-      eventType: input.eventType,
-      fromState: input.fromState,
-      toState: input.toState,
-      commitment: null,
-      status: "Pending",
-      txid: null,
-      outputRef: null,
-      blockTimestamp: null,
-      createdAt: now,
-      updatedAt: now
-    })
+    .values(filaDeEvento(input))
     .returningAll()
     .executeTakeFirstOrThrow();
 }
@@ -307,14 +303,38 @@ export async function transitionStage(input: {
     data.certifiedById = input.actorUserId;
   }
 
-  const stage = await db
-    .updateTable("Stage")
-    .set(data)
-    .where("id", "=", input.stageId)
-    // Compare-and-set: si otra transición ganó en el medio, esta no escribe.
-    .where("state", "=", existing.state)
-    .returningAll()
-    .executeTakeFirst();
+  // Un solo lote: el CAS sobre el stage y su evento. El evento entra solo si el CAS ganó, y si el
+  // evento no entra el CAS se deshace con él: no hay stage avanzado sin su evento (AUDITORIA H1).
+  const fila = filaDeEvento({
+    projectId: existing.projectId,
+    stageId: existing.id,
+    eventType: "STAGE_TRANSITION",
+    fromState: existing.state,
+    toState: input.to
+  });
+  const columnas = Object.keys(fila) as (keyof typeof fila)[];
+  const [[stage], [evento]] = await enLote(
+    db
+      .updateTable("Stage")
+      .set(data)
+      .where("id", "=", input.stageId)
+      // Compare-and-set: si otra transición ganó en el medio, esta no escribe.
+      .where("state", "=", existing.state)
+      .returningAll(),
+    db
+      .insertInto("OnChainEvent")
+      .columns(columnas)
+      .expression(
+        db
+          .selectNoFrom((eb) =>
+            columnas.map((c) =>
+              c === "eventIndex" ? fila.eventIndex.as(c) : eb.val(fila[c]).as(c)
+            )
+          )
+          .where(sql<number>`changes()`, "=", 1)
+      )
+      .returningAll()
+  );
 
   if (!stage) {
     return {
@@ -330,15 +350,8 @@ export async function transitionStage(input: {
     await crearBundle(stage, input.actorUserId);
   }
 
-  const evento = await recordOnChainEvent({
-    projectId: stage.projectId,
-    stageId: stage.id,
-    eventType: "STAGE_TRANSITION",
-    fromState: existing.state,
-    toState: input.to
-  });
-
-  const anchor = await anchorEvent(evento, stage, existing);
+  // Con el CAS ganado, el evento entró en el mismo lote.
+  const anchor = await anchorEvent(evento!, stage, existing);
 
   await writeAuditLog({
     actorUserId: input.actorUserId,
