@@ -250,15 +250,32 @@ describe("GET /investor/notifications?unitId=", () => {
 });
 
 describe("POST /investor/invitations/:id/decline", () => {
+  // Una unidad propia, reservada y sin contrato: la del fixture está vendida, y rechazar nunca
+  // deshace una venta (AUDITORIA-2026-12-01 H5).
   async function crearInvitacionPendiente() {
     const ahora = new Date();
     const id = createId();
+    const unitId = createId();
+    await db
+      .insertInto("Unit")
+      .values({
+        id: unitId,
+        projectId: proyectoId,
+        unitReference: `DECLINE-${unitId}`,
+        status: "reserved",
+        priceMinorUnits: 5_000_000,
+        currency: "USD",
+        investorId: null,
+        createdAt: ahora,
+        updatedAt: ahora
+      })
+      .execute();
     await db
       .insertInto("Invitation")
       .values({
         id,
         projectId: proyectoId,
-        unitId: unidadId,
+        unitId,
         investorEmail: FIXTURES.investor.email,
         amountMinorUnits: 5_000_000,
         currency: "USD",
@@ -268,12 +285,11 @@ describe("POST /investor/invitations/:id/decline", () => {
         respondedAt: null
       })
       .execute();
-    await db.updateTable("Unit").set({ status: "reserved" }).where("id", "=", unidadId).execute();
-    return id;
+    return { id, unitId };
   }
 
   it("rechaza y devuelve la unidad a available", async () => {
-    const invitacionId = await crearInvitacionPendiente();
+    const { id: invitacionId, unitId } = await crearInvitacionPendiente();
 
     const res = await request(app)
       .post(`/api/v1/investor/invitations/${invitacionId}/decline`)
@@ -291,13 +307,13 @@ describe("POST /investor/invitations/:id/decline", () => {
     const unidad = await db
       .selectFrom("Unit")
       .select("status")
-      .where("id", "=", unidadId)
+      .where("id", "=", unitId)
       .executeTakeFirstOrThrow();
     expect(unidad.status).toBe("available");
   });
 
   it("rechazar una invitación ya respondida da 409", async () => {
-    const invitacionId = await crearInvitacionPendiente();
+    const { id: invitacionId } = await crearInvitacionPendiente();
 
     const primera = await request(app)
       .post(`/api/v1/investor/invitations/${invitacionId}/decline`)

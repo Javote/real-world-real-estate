@@ -6,6 +6,7 @@ import {
   developerUnitDirectoryEntrySchema,
   type InvitationStatus,
   invitationSchema,
+  MAQUINA_UNIDAD,
   paymentAttestationSchema,
   paymentReleaseResultSchema,
   positiveIntParamSchema,
@@ -22,12 +23,14 @@ import type { UserRole } from "../db/types.js";
 import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
 import { notify } from "../domain/notify.js";
 import { porProyecto, porReferencia } from "../lib/arrays.js";
-import { db } from "../lib/db.js";
+import { db, enLote } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize, projectScope } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import * as encuestas from "../modules/encuestas/casos.js";
+import { auditSiGano } from "../platform/audit.js";
+import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { relanzarRestriccionComoOrpc } from "./_shared.js";
 
@@ -214,40 +217,59 @@ const createInvitationProcedure = orpc
 
     if (!unidad) throw new ORPCError("BAD_REQUEST", { message: "Unit does not belong to project" });
 
-    if (unidad.status !== "available") {
-      throw errors.UNIT_NOT_AVAILABLE({ message: `Unit is ${unidad.status}, not available` });
-    }
-
+    // Un solo lote (SPEC-618): reclamar la unidad es la transición `available → reserved`, y la
+    // invitación y su audit entran solo si ese reclamo ganó. Dos invitaciones a la vez dan un ganador.
     const ahora = new Date();
-    const invitacion = await db
-      .insertInto("Invitation")
-      .values({
-        id: createId(),
-        projectId: input.id,
-        unitId: unidad.id,
-        investorEmail: input.investorEmail,
-        amountMinorUnits: input.amountMinorUnits,
-        currency: input.currency,
-        status: "pending",
-        createdById: context.user.id,
-        createdAt: ahora,
-        respondedAt: null
+    const invitacionId = createId();
+    const [, [invitacion]] = await enLote(
+      transicionar(db, "Unit", unidad.id, MAQUINA_UNIDAD.reservar, { updatedAt: ahora }),
+      db
+        .insertInto("Invitation")
+        .columns([
+          "id",
+          "projectId",
+          "unitId",
+          "investorEmail",
+          "amountMinorUnits",
+          "currency",
+          "status",
+          "createdById",
+          "createdAt",
+          "respondedAt"
+        ])
+        .expression(
+          db
+            .selectNoFrom((eb) => [
+              eb.val(invitacionId).as("id"),
+              eb.val(input.id).as("projectId"),
+              eb.val(unidad.id).as("unitId"),
+              eb.val(input.investorEmail).as("investorEmail"),
+              eb.val(input.amountMinorUnits).as("amountMinorUnits"),
+              eb.val(input.currency).as("currency"),
+              eb.val("pending").as("status"),
+              eb.val(context.user.id).as("createdById"),
+              eb.val(ahora).as("createdAt"),
+              eb.val(null).as("respondedAt")
+            ])
+            .where(sql<number>`changes()`, "=", 1)
+        )
+        .returningAll(),
+      auditSiGano(db, {
+        actorUserId: context.user.id,
+        action: "CREATE_INVITATION",
+        entityType: "Invitation",
+        entityId: invitacionId
       })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    );
 
-    await db
-      .updateTable("Unit")
-      .set({ status: "reserved", updatedAt: ahora })
-      .where("id", "=", unidad.id)
-      .execute();
-
-    await writeAuditLog({
-      actorUserId: context.user.id,
-      action: "CREATE_INVITATION",
-      entityType: "Invitation",
-      entityId: invitacion.id
-    });
+    if (!invitacion) {
+      const { status } = await db
+        .selectFrom("Unit")
+        .select("status")
+        .where("id", "=", unidad.id)
+        .executeTakeFirstOrThrow();
+      throw errors.UNIT_NOT_AVAILABLE({ message: `Unit is ${status}, not available` });
+    }
 
     const invitado = await db
       .selectFrom("User")

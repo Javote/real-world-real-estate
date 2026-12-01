@@ -124,6 +124,10 @@ mudaron (A4, `SPEC-616`).
   mismo `enLote` como `INSERT … SELECT … WHERE changes() = 1` (`changes()` es el de la sentencia
   anterior del lote) o `WHERE EXISTS` de una fila con id generado antes (el audit, el contrato). Para
   anclar, `anclarConReclamo` (`platform/anclaje.ts`).
+- **Un `status` se escribe con `transicionar`** (`platform/transicion.ts`) **y la máquina de
+  `packages/shared/src/maquinas.ts`**: `SET status = hacia WHERE status IN desde`, primero en el
+  `enLote`, y lo que depende de que haya ganado va detrás con `changes() = 1`. Un `if` sobre el
+  estado leído antes no es una guarda (AUDITORIA-2026-12-01 H4).
 - **El audit y las notificaciones nuevas salen de `platform/`**: `audit(ejecutor, entrada)` devuelve
   la consulta sin ejecutar (sirve en una transacción y en un `enLote`); `auditSiGano` y `notifySiGano`
   van después del `UPDATE` que reclama y entran solo si ganó; `notify(ejecutor, entradas)` también,
@@ -191,6 +195,10 @@ mudaron (A4, `SPEC-616`).
 
 Vitest + supertest contra una SQLite propia que `test/global-setup.ts` crea con las migraciones
 reales y el mismo runner de producción. Nunca contra `.data/dev.db`.
+
+**Una carrera se prueba con `compuerta`** (`test/helpers/compuerta.ts`), que frena la primera
+consulta a una tabla hasta que el test la suelta. Con `Promise.all` el intercalado casi nunca se da
+en local, y el test queda verde sin haber probado nada.
 
 ## Comandos
 

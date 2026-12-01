@@ -12,6 +12,7 @@ export * from "./evidence-rules";
 export * from "./hashes";
 export * from "./ids";
 export * from "./invitation";
+export * from "./maquinas";
 export * from "./merkle";
 export * from "./notifications";
 export * from "./nps";

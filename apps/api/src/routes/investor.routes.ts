@@ -6,6 +6,8 @@ import {
   investorInvitationDetailSchema,
   investorUnitDetailSchema,
   investorUnitListItemSchema,
+  MAQUINA_INVITACION,
+  MAQUINA_UNIDAD,
   notificationQuerySchema,
   notificationSchema,
   projectListItemSchema,
@@ -23,6 +25,7 @@ import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { avancePorProyecto, conStages } from "./_shared.js";
 
@@ -326,11 +329,7 @@ const acceptInvitationProcedure = orpc
     // ganador.
     const contratoId = createId();
     const [[invitacion], contratos] = await enLote(
-      db
-        .updateTable("Invitation")
-        .set({ status: "accepted", respondedAt: ahora })
-        .where("id", "=", input.id)
-        .where("status", "=", "pending")
+      transicionar(db, "Invitation", input.id, MAQUINA_INVITACION.aceptar, { respondedAt: ahora })
         .where((eb) =>
           eb.not(
             eb.exists(
@@ -382,10 +381,11 @@ const acceptInvitationProcedure = orpc
         .returningAll(),
       db
         .updateTable("Unit")
-        .set({ status: "sold", investorId: context.user.id, updatedAt: ahora })
+        .set({ status: MAQUINA_UNIDAD.vender.hacia, investorId: context.user.id, updatedAt: ahora })
         .where("id", "=", (eb) =>
           eb.selectFrom("Contract").select("Contract.unitId").where("Contract.id", "=", contratoId)
-        ),
+        )
+        .where("status", "in", [...MAQUINA_UNIDAD.vender.desde]),
       db
         .insertInto("ProjectMember")
         .columns(["id", "userId", "projectId", "membershipRole", "createdAt"])
@@ -478,35 +478,74 @@ const declineInvitationProcedure = orpc
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.void())
   .handler(async ({ input, context }) => {
-    const invitacion = await db
+    const { unitId } = await db
       .selectFrom("Invitation")
-      .selectAll()
+      .select("unitId")
       .where("id", "=", input.id)
       .executeTakeFirstOrThrow();
 
-    if (invitacion.status !== "pending") {
-      throw new ORPCError("CONFLICT", { message: `Invitation already ${invitacion.status}` });
-    }
-
+    // Un solo lote (SPEC-618): rechazar es la transición `pending → declined`, y la unidad vuelve a
+    // `available` solo si ese rechazo ganó, la unidad sigue `reserved`, nadie la compró y no le
+    // queda otra invitación pendiente. Rechazar nunca deshace una venta.
     const ahora = new Date();
-    await db
-      .updateTable("Invitation")
-      .set({ status: "declined", respondedAt: ahora })
-      .where("id", "=", invitacion.id)
-      .execute();
+    const [[rechazada]] = await enLote(
+      transicionar(db, "Invitation", input.id, MAQUINA_INVITACION.rechazar, {
+        respondedAt: ahora
+      }).returning("id"),
+      transicionar(db, "Unit", unitId, MAQUINA_UNIDAD.liberar, { updatedAt: ahora })
+        .where(sql<number>`changes()`, "=", 1)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb.selectFrom("Contract").select("Contract.id").where("Contract.unitId", "=", unitId)
+            )
+          )
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("Invitation")
+                .select("Invitation.id")
+                .where("Invitation.unitId", "=", unitId)
+                .where("Invitation.status", "=", "pending")
+            )
+          )
+        ),
+      db
+        .insertInto("AuditLog")
+        .columns(["id", "actorUserId", "action", "entityType", "entityId", "createdAt"])
+        .expression(
+          db
+            .selectNoFrom((eb) => [
+              eb.val(createId()).as("id"),
+              eb.val(context.user.id).as("actorUserId"),
+              eb.val("DECLINE_INVITATION").as("action"),
+              eb.val("Invitation").as("entityType"),
+              eb.val(input.id).as("entityId"),
+              eb.val(ahora).as("createdAt")
+            ])
+            .where((eb) =>
+              eb.exists(
+                eb
+                  .selectFrom("Invitation")
+                  .select("Invitation.id")
+                  .where("Invitation.id", "=", input.id)
+                  .where("Invitation.status", "=", MAQUINA_INVITACION.rechazar.hacia)
+                  .where("Invitation.respondedAt", "=", ahora.getTime())
+              )
+            )
+        )
+    );
 
-    await db
-      .updateTable("Unit")
-      .set({ status: "available", updatedAt: ahora })
-      .where("id", "=", invitacion.unitId)
-      .execute();
-
-    await writeAuditLog({
-      actorUserId: context.user.id,
-      action: "DECLINE_INVITATION",
-      entityType: "Invitation",
-      entityId: invitacion.id
-    });
+    if (!rechazada) {
+      const { status } = await db
+        .selectFrom("Invitation")
+        .select("status")
+        .where("id", "=", input.id)
+        .executeTakeFirstOrThrow();
+      throw new ORPCError("CONFLICT", { message: `Invitation already ${status}` });
+    }
   });
 const declineInvitationHandler = new OpenAPIHandler({ declineInvitationProcedure });
 

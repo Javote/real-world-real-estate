@@ -234,7 +234,7 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 | # | Qué | Cierra | Estado |
 |---|---|---|---|
 | M0 | La auditoría, el plan y esta tabla | — | ✅ 2026-12-01 |
-| M1 | Compuerta para tests de carrera, máquinas como datos, `transicionar`, invitación y unidad | H4, H5, H6 | sin empezar |
+| M1 | Compuerta para tests de carrera, máquinas como datos, `transicionar`, invitación y unidad | H4, H5, H6 | ✅ 2026-12-01 — `maquinas-invitacion-unidad.test.ts`; `investor-routes-coverage.test.ts` asertaba H5 y ahora usa su propia unidad |
 | M2 | El stage y su evento en un solo lote | H1 | sin empezar |
 | M3 | La evidencia vuelve a mirar el stage al insertar | H7 | sin empezar |
 | M4 | `sincronizarHilo` y `STAGE_THREAD_BEHIND` | H2, H3, H8 | sin empezar |

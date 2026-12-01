@@ -15,6 +15,8 @@ export type {
   Selectable,
   SqlBool,
   UnknownRow,
-  Updateable
+  Updateable,
+  UpdateQueryBuilder,
+  UpdateResult
 } from "kysely";
 export { Kysely, SqliteAdapter, sql } from "kysely";
