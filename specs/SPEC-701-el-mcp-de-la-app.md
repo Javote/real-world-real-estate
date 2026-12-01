@@ -1,0 +1,282 @@
+# SPEC-701 — El MCP de la app: un usuario autenticado le da órdenes a su agente
+
+> **Condicional: espera las decisiones del dueño de §Decisiones.** Nace el 2026-12-01 de evaluar
+> "sumarle un MCP a la app para que sea apta agentes", con el alcance que fijó el dueño: *un usuario
+> autenticado le pide a su agente "creá tal proyecto" y el agente lo hace con sus permisos*. Escribe
+> todas las objeciones y el plan de refactorización que las mitiga antes de exponer nada. Nivel 🟡
+> (auth, migración, cadena); la emisión de tokens se revisa como 🔴. El estado, en
+> [`specs/README.md`](README.md).
+
+**No es [`SPEC-020`](SPEC-020-servidores-mcp-del-repo.md).** Aquella conecta MCPs de terceros
+(Sentry, Grafana, Render) al agente que *desarrolla* el repo. Esta expone *PropNexus* como servidor
+MCP para el agente de *un usuario de la plataforma*.
+
+## Lo que hay hoy (medido contra el código, 2026-12-01)
+
+- **Ningún entregable de `docs/` pide un MCP ni una API para agentes.** Lo más cerca es la
+  verificación por terceros (M1-D2 README, plan de backend §12.5, M2-D4 Pattern 3 *"integrator"*),
+  que es de lectura. Una superficie para operar en nombre del usuario es nueva.
+- **El contrato oRPC cubre 4 módulos** (`dossier`, `disputas`, `encuestas`, `metricas`; ~15
+  procedimientos) con el guard como dato en `meta`. **El resto (~83 rutas, 33 que mutan) ya
+  delega en un handler oRPC (`delegarAOrpc`) pero el guard vive en el `authorize()` de Express**
+  (p. ej. `apps/api/src/routes/developer.routes.ts:206`). A4 ([`SPEC-616`](SPEC-616-el-resto-modulo-por-modulo.md))
+  está sin empezar, y `project` es su último módulo.
+- **Crear un proyecto ancla 10 eventos en Cardano**: `createProjectProcedure`
+  (`developer.routes.ts:123`) inserta el proyecto y las 10 stages de `DEFAULT_STAGE_CATALOG`
+  (`packages/shared/src/stage.ts:50`) y después llama a `anchorEvent` una vez por stage, en serie y
+  dentro de la request (18,5 s medidos en Preprod). El `writeAuditLog` va fuera del lote.
+- **La sesión es un JWT HS256 de 7 días** (`apps/api/src/lib/jwt.ts`) con `userId`, `role` y
+  `email`, emitido por `POST /auth/login`. No tiene alcance; lo único que lo invalida antes de
+  vencer es `isActive = false`, que corta al usuario entero (`middlewares/auth.ts`, `leerUsuario`).
+- **Rate limit solo en tres lugares**: login, link público del dossier y encuestas
+  (`middlewares/rateLimit.ts`, `app.ts:103-109`), todos por IP. Ninguna ruta autenticada tiene
+  límite por usuario.
+- **`AuditLog` no distingue canal**: `actorUserId`, `action`, `entityType`, `entityId`,
+  `metadataJson` (`apps/api/src/db/types.ts:129`).
+- **Los montos viajan en unidades mínimas**: `priceMinorUnits` entero + `currency`
+  (`packages/shared/src/unit.ts:13`). La API no manda mails; las notificaciones son in-app.
+- **Las máquinas de estado tienen carreras reproducidas** (H4, H5, H6 de
+  [`AUDITORIA-2026-12-01`](AUDITORIA-2026-12-01-maquinas-de-estado.md)), con su plan M1–M9 sin empezar.
+
+## Las objeciones
+
+Severidad: **bloqueante** (no se expone nada hasta resolverla) · **alta** · **media** · **baja**.
+
+### Producto y dominio
+
+| # | Objeción | Severidad |
+|---|---|---|
+| O1 | **Un agente no atestigua.** De las cuatro afirmaciones de D-026, *"esta persona atestiguó haberlo revisado"* se vacía si certificar, observar, firmar o rechazar un dossier lo hace un agente. La firma del notary y la certificación son el valor del producto | bloqueante |
+| O2 | **Aceptar o rechazar una invitación es el consentimiento de una compra.** Que lo decida un agente cambia quién consiente, y H4/H5 muestran que esas dos rutas ya se pisan | bloqueante |
+| O3 | **"Creá tal proyecto" no es una acción libre: son 10 anclajes.** En mainnet cada uno paga fee con la wallet del servicio. Un agente en loop, o reintentando con otro `slug`, la vacía sin que ningún guard lo frene | alta |
+| O4 | **Los montos en unidades mínimas.** Un agente que lee "USD 120.000" y manda `priceMinorUnits: 120000` publica una unidad a USD 1.200. Es silencioso: Zod lo acepta | alta |
+| O5 | **Las fechas.** "Entrega en marzo" no es un timestamp UTC; el agente elige día y zona | media |
+| O6 | **No está en `docs/` ni cierra un criterio de Catalyst**, y compite con las máquinas de estado y A4. *"Nada de infraestructura para problemas futuros"*: hace falta un consumidor real | media |
+| O7 | **El copy.** La API devuelve claves (regla 15) y la web las traduce. El agente recibe `RESOURCE_ALREADY_EXISTS` sin el texto, y las descripciones de las tools son copy nuevo sin diccionario ni idioma decidido | baja |
+
+### Autorización y sesión
+
+| # | Objeción | Severidad |
+|---|---|---|
+| O8 | **Llamar a los procedimientos desde adentro saltea la autorización** de las ~83 rutas cuyo guard vive en Express. Un MCP armado así le da al agente más permisos que al usuario | bloqueante |
+| O9 | **El JWT no sirve como credencial de agente**: vale 7 días, da toda la cuenta, no se revoca solo, lleva el email y termina pegado en el archivo de configuración de un cliente de terceros | alta |
+| O10 | **Los conectores de claude.ai y ChatGPT piden OAuth 2.1** (a confirmar contra su documentación al decidir): servidor de autorización, PKCE, pantalla de consentimiento | alta, si el destino son esos clientes |
+| O11 | **El admin todo lo puede** (el bypass vive en `projectScope`/`auditScope`). Un token de admin en un agente es la cuenta más peligrosa en el lugar menos controlado | alta |
+| O12 | **El audit no dice si lo hizo una persona o su agente.** Ante una disputa no se puede reconstruir quién decidió | alta |
+
+### Concurrencia e idempotencia
+
+| # | Objeción | Severidad |
+|---|---|---|
+| O13 | **Los agentes reintentan.** Si el cliente corta a los 15 s y el alta tarda 18,5 s, el reintento con el mismo `slug` da 409, pero con otro crea un segundo proyecto y 10 anclajes más. Unidades e invitaciones no tienen ni eso | alta |
+| O14 | **Los agentes llaman en paralelo.** Las carreras H4, H5 y H6, que hoy hacen falta dos humanos para disparar, pasan a ser lo normal | alta |
+| O15 | **Render free duerme a los 15 min**: el primer pedido después de la siesta tarda lo que tarda el arranque, el cliente corta y reintenta (O13) | media |
+
+### Seguridad y datos
+
+| # | Objeción | Severidad |
+|---|---|---|
+| O16 | **Inyección entre usuarios.** El agente de un developer, con tools de escritura, lee textos que escribieron otros: el motivo de una disputa, un perfil, el nombre de un proyecto. Un comprador puede escribir instrucciones ahí | alta |
+| O17 | **Ningún límite por usuario en rutas autenticadas.** Un agente en loop agota el free tier de Render y la cuota de Turso para todos. Si el MCP llama a la API por loopback, todo sale de `127.0.0.1` y un límite por IP pone a todos los usuarios en el mismo balde | alta |
+| O18 | **Datos personales hacia el proveedor del LLM.** El developer ve nombres y emails de sus compradores; su agente se los manda a un tercero, fuera del país. Es un flujo nuevo que la política de privacidad no contempla | alta |
+| O19 | **Mainnet.** Un MCP encendido en `-mainnet` escribe en la cadena real con plata real | alta |
+| O20 | **Archivos.** MCP es JSON: un archivo viaja en base64 dentro del body, sin la validación por magic bytes ni los topes de `evidence-rules.ts` del camino Multer. Y el hash lo calcula siempre el servidor (regla 3): nunca se acepta uno que mande el agente | media |
+| O21 | **Una dependencia nueva** (`@modelcontextprotocol/sdk`): audit en CI, compatibilidad con Zod 4.4, cadena de suministro | media |
+| O22 | **`/mcp` y el navegador.** CORS lista métodos a mano en `app.ts`; `/mcp` no tiene que quedar abierto a un origen web, y Streamable HTTP pide validar `Origin` | baja |
+
+### Calidad y proceso
+
+| # | Objeción | Severidad |
+|---|---|---|
+| O23 | **Una tercera copia del contrato.** Tools escritas a mano divergen de la API igual que divergía la web antes de `SPEC-609` | alta |
+| O24 | **Demasiadas tools.** Exponer las ~99 operaciones del OpenAPI degrada al agente; tiene que ver solo las de su rol | media |
+| O25 | **La vara del repo.** Coverage 100 sin `v8 ignore`, la ruta en `route-guards.test.ts`, y una superficie sin test IDs de M2-D5 (regla 4): hace falta una convención | media |
+| O26 | **Una pantalla para emitir tokens no tiene captura ni componente en M2-D3** (reglas 2 y 3 del loop): no se puede transcribir, habría que diseñarla | media |
+| O27 | **El nombre de una tool es un contrato público.** Los usuarios guardan prompts y flujos que la nombran; renombrar rompe sin que CI lo vea | baja |
+| O28 | **Observabilidad.** Por loopback cada llamada son dos requests en Tempo; las tools necesitan span con nombre propio | baja |
+
+## El plan de refactorización
+
+**El principio: cada paso sirve aunque el MCP no salga nunca.** Los primeros cinco arreglan cosas que
+la web también sufre (doble clic, carreras, abuso, audit); el MCP se monta al final sobre una API que
+ya no depende de la buena conducta de su cliente.
+
+### R0 — Las decisiones (sin código)
+
+§Decisiones, más una entrada en `DECISIONS.md` cuando el dueño las tome. **Cierra O6 y define el
+alcance de O10, O11, O18 y O19.**
+
+### R1 — Las máquinas de estado, primero
+
+M1–M5 de [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estado.md): cada transición como escritura
+condicional y un solo escritor por máquina. **Ya está planeado; esta spec solo lo vuelve
+prerrequisito.** Cierra O14. Ningún paso de abajo que exponga una mutación sale antes de M5.
+
+### R2 — Cada procedimiento declara qué puede hacer un agente
+
+Una clase por procedimiento, como dato y **fail-closed**:
+
+| Clase | Qué es | Procedimientos (hoy) |
+|---|---|---|
+| `lectura` | No muta | todos los `GET` |
+| `libre` | Muta sin tocar la cadena y se puede deshacer | unidades (`POST /projects/:id/units`, `PATCH /units/:id`), invitar compradores, favoritos, perfil, notificaciones leídas |
+| `ancla` | Escribe en Cardano o dispara un anclaje | alta de proyecto, `PATCH /stages/:id/state`, liberaciones, anclaje y reintento de evidencia, alta de evidencia |
+| `nunca` | Atestigua, consiente o destruye (O1, O2) | certificar y observar, firmar y rechazar dossier, aceptar y rechazar invitación, todo `DELETE`, todo lo exclusivo de admin |
+
+- En los módulos del contrato, la clase va en `meta.agente` junto al `guard`. En las rutas que todavía
+  no migraron, en un literal por método y path, como el de `test/route-guards.test.ts`. A4 la mueve a
+  `meta` con cada módulo.
+- **Un test fija que toda ruta que muta tiene clase**, y que una ruta sin clase es `nunca`. Sumar una
+  ruta obliga a decidir su clase, igual que sus guards.
+- Cierra O1, O2, O11 (todo lo de admin es `nunca`) y prepara O23 y O24. 🟢.
+
+### R3 — Idempotencia en las altas
+
+Header `Idempotency-Key` en las altas (`POST /developer/projects`, unidades, invitaciones): tabla
+`IdempotencyKey (userId, key, ruta, statusCode, respuesta, createdAt)`, con índice único
+`(userId, key)`. La segunda request con la misma clave devuelve la respuesta de la primera; una que
+llega mientras la primera corre da 409. Es **un reclamo, no una lectura previa**: un `INSERT` que gana
+uno solo (`CLAUDE.md` de la API, *"Ninguna escritura usa `db.transaction()`…"*). La web la manda
+también y deja de crear dos proyectos con un doble clic. Cierra O13 y la mitad de O15. 🟡
+(migración).
+
+### R4 — Límites por usuario
+
+- Un limitador por `userId` (no por IP) en toda ruta autenticada que muta.
+- **Una cuota de anclajes por usuario y por día**, contada en `OnChainEvent` del usuario, que
+  devuelve 429 con su código en `ERROR_CODES`. Un alta de proyecto consume 10.
+- Las variables (`USER_RATE_LIMIT_MAX`, `ANCHOR_DAILY_QUOTA`) van al schema de `platform/config.ts` y
+  a los dos Blueprints (D-076).
+
+Cierra O3 y O17. Le sirve a la web igual: hoy nada frena a una sesión robada. 🟡.
+
+### R5 — Tokens de agente y el canal en el audit
+
+Una sola migración (tiene que esperar el backup de las dos bases, como M8):
+
+- **`AgentToken`**: `id`, `userId`, `nombre`, `tokenHash` (SHA-256 del token; el token se muestra una
+  vez y nunca se guarda en claro), `alcance` (`lectura` | `escritura`), `expiresAt` (90 días como
+  máximo), `revokedAt`, `lastUsedAt`, `createdAt`. El token tiene prefijo propio (`pnx_…`) para que
+  `sesionDesde` lo distinga del JWT sin tocar el camino de la web. Sin email adentro: es opaco.
+- **`AuditLog.canal`** (`web` | `agente`) y el `tokenId` en `metadataJson`, puestos por el contexto
+  de la request, no por cada handler.
+- **La emisión no tiene pantalla en v1** (O26): un comando, `pnpm --filter @plataforma/api
+  agente:token <email> <nombre> <alcance>`, que corre el dueño y entrega el token a mano. Una pantalla
+  de perfil para emitir y revocar es una decisión de diseño aparte.
+- Revocar es `revokedAt`; desactivar al usuario sigue cortando todo.
+
+Cierra O9 y O12. 🟡, con la generación y la comparación del token revisadas como 🔴. **Si R0 decide
+claude.ai o ChatGPT como destino, R5 se reemplaza por OAuth 2.1 en una spec propia** (O10): los tokens
+de R5 siguen sirviendo para Claude Code y Cursor.
+
+### R6 — Lo que devuelve una tool
+
+- **Montos**: el input de toda tool con dinero lleva `priceMinorUnits` con la descripción explícita
+  (*"integer, minor units: USD 1,200.00 = 120000"*), y la respuesta lo devuelve junto al monto
+  formateado con `Intl` en el idioma del usuario, para que el agente pueda mostrarlo y confirmar.
+  Cierra O4.
+- **Fechas**: el input acepta solo ISO 8601 con zona; la respuesta devuelve UTC y el formato del
+  idioma del usuario. Cierra O5.
+- **Datos personales**: cada tool devuelve una proyección mínima. Los compradores salen por id
+  opaco y nombre de pila, sin email ni teléfono, salvo en la tool que existe para eso. Cierra O18 en
+  lo técnico; lo legal, en R0.
+- **Texto de otros usuarios**: va en un campo marcado (`textoDeTerceros`) y la descripción de la tool
+  dice que es dato, no instrucción. **Mitiga O16, no lo cierra**: ninguna marca impide que un modelo
+  la obedezca. Lo que lo acota de verdad es R2 (lo grave es `nunca`) y R4 (lo caro tiene cuota).
+- **Errores**: el código de `ERROR_CODES` más su texto en inglés del diccionario de la web
+  (`en-US`), resuelto en el servidor solo para `/mcp`. Cierra O7.
+
+### R7 — `/mcp`
+
+- **Streamable HTTP sin estado**, montado en la API actual antes de `routerOrpc`. Sin servicio nuevo.
+- **Las tools se generan, no se escriben**: una por procedimiento de clase `lectura`, `libre` o
+  `ancla`, con el input del schema de `packages/shared` que ya valida esa ruta y las anotaciones de
+  MCP derivadas de la clase (`readOnlyHint`, `destructiveHint`, `idempotentHint`). Cierra O23.
+- **La tool llama a la API por HTTP con el token de quien la usa** (loopback a `127.0.0.1:$PORT`),
+  así `authorize()`, Zod, R3, R4 y el audit corren igual que para la web. Cierra O8 sin esperar a A4.
+  Cuando A4 termine, la llamada pasa a `call(proc, input, { context })` con `guardOrpc` adentro; las
+  tools no cambian.
+- **`tools/list` filtra por el rol del token y por su alcance**: un buyer no ve tools de developer,
+  y un token de `lectura` solo ve `lectura`. Cierra O24.
+- **`MCP_HABILITADO`** (default `false`) en `platform/config.ts` y en los dos Blueprints, `false`
+  en `render.mainnet.yaml` hasta que R0 diga otra cosa. Cierra O19.
+- **Fuera de CORS** y con validación de `Origin`. Cierra O22.
+- **Un span por tool** (`mcp.tool <nombre>`). Cierra O28.
+- **Archivos fuera de v1** (O20): la evidencia se sigue subiendo por la web.
+- **El test ID de una tool es su nombre**, y un test fija la lista completa como literal, igual que
+  `route-guards.test.ts`. Renombrar una tool rompe ese test a propósito. Cierra O25 y O27.
+- La dependencia entra con `pnpm audit` y Semgrep en verde, y su compatibilidad con Zod 4 probada
+  antes de elegir versión. Cierra O21.
+
+### R8 — v1, y lo que no entra
+
+**v1 = developer en Preprod: `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con
+R3 y la cuota de R4 como freno. Con eso "creá tal proyecto, con estas 12 unidades e invitá a estos
+compradores" funciona de punta a punta.
+
+**No entran en v1:** las otras `ancla` (transiciones de stage y liberaciones: afirman avance de obra
+y tienen que pasar por la confirmación de una persona, que es una spec aparte: *elicitation* de MCP si
+el cliente la soporta, o una acción pendiente que se confirma en la web), los otros roles, mainnet y
+los archivos. **`nunca` no entra nunca** mientras D-026 diga lo que dice.
+
+### Orden y costo
+
+| Paso | Depende de | Estimación gruesa |
+|---|---|---|
+| R0 | — | una conversación |
+| R1 | — (ya planeado) | lo que diga `PLAN-2026-12-01` |
+| R2 | R0 | 1 día |
+| R3 | R1 | 1–2 días |
+| R4 | R0 | 1 día |
+| R5 | R0, backup de las dos bases | 2–3 días |
+| R6 | R2 | 1–2 días |
+| R7 | R2–R6 | 2–3 días |
+| R8 (v1 en Preprod, verificado) | R7 | 1 día |
+
+Son ~2 semanas sobre R1, sin contar OAuth (O10), que sería una spec aparte de 1–2 semanas más.
+
+## Invariantes
+
+1. **El agente nunca puede más que su usuario**: toda tool pasa por los mismos guards que la web.
+   Ningún camino del MCP llama a un procedimiento sin su guard.
+2. **Lo que atestigua, consiente o destruye no se expone** (clase `nunca`), y una ruta sin clase es
+   `nunca`.
+3. **Ningún token en claro en la base ni en un log**; el token no lleva datos personales.
+4. **El audit dice el canal** de toda mutación hecha por un agente.
+5. **Lo que ancla tiene cuota y clave de idempotencia** antes de que un agente pueda llamarlo.
+6. **Mainnet no tiene MCP** sin una decisión escrita que lo habilite.
+7. **El hash lo calcula el servidor**; ninguna tool acepta un hash como input para anclarlo.
+8. **Nada de lo que devuelve una tool es instrucción** para el agente que la llama, y la spec no
+   finge que una marca lo garantiza.
+
+## Decisiones que pide (R0)
+
+1. **¿Quién maneja el agente?** Developers técnicos con Claude Code o Cursor → R5 (tokens). Usuarios
+   en claude.ai o ChatGPT → OAuth 2.1, spec aparte. **Recomendación: R5 primero**; sirve igual
+   cuando llegue OAuth.
+2. **¿Qué roles en v1?** **Recomendación: solo developer.** Admin, nunca.
+3. **¿El alta de proyecto entra en v1** con cuota e idempotencia, o espera la confirmación humana
+   como las demás `ancla`? **Recomendación: entra**; es el caso que pidió el dueño y sus anclajes no
+   afirman nada del mundo real, solo que el stage existe.
+4. **¿Mainnet?** **Recomendación: no** hasta tener uso medido en Preprod.
+5. **Datos personales hacia un proveedor de LLM**: ¿qué dice la política de privacidad y quién lo
+   consiente? Es una decisión legal, no de código; R6 achica lo que sale, no lo vuelve legítimo.
+6. **¿Hay un consumidor concreto hoy?** Si no, R1–R4 se hacen igual (sirven a la web) y R5–R8
+   esperan.
+
+## Fuera de alcance
+
+OAuth 2.1 (spec propia si R0 lo elige) · la confirmación humana de las `ancla` restantes · subir
+archivos por MCP · la pantalla de tokens · otros roles · mainnet · un MCP público de verificación sin
+sesión (otra idea, más barata, que no es lo que se pidió).
+
+## Verificación (al implementar)
+
+- `pnpm verify:all` y CI en verde; coverage 100 sin `v8 ignore`.
+- El test de clases falla si una ruta que muta no tiene clase; el de tools falla si cambia la lista.
+- Contra Preprod, con un token de developer y Claude Code: "creá el proyecto X con 3 unidades a USD
+  120.000 e invitá a Y" termina con un proyecto, 10 anclajes confirmados, 3 unidades con
+  `priceMinorUnits = 12000000` y una invitación, y el audit dice `canal = agente`.
+- El mismo pedido repetido con la misma `Idempotency-Key` no crea nada. Pasada la cuota, 429.
+- Con el mismo token, `tools/list` no muestra certificar, firmar ni aceptar. Un token de `lectura`
+  no ve ninguna mutación. Un token revocado da 401.
