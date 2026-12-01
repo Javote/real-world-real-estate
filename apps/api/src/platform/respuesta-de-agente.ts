@@ -148,7 +148,7 @@ function fechaFormateada(fecha: Date, idioma: IdiomaDeAgente) {
   }).format(fecha);
 }
 
-const nombreDePila = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? "";
+const nombreDePila = (nombre: string) => nombre.trim().replace(/\s.*$/s, "");
 
 function monedaDe(objeto: Record<string, unknown>): string | null {
   const moneda = objeto.currency ?? objeto.priceCurrency;
