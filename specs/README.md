@@ -226,6 +226,24 @@ La propuesta de calendario, junto con mainnet, está en
 | A4 + W4 | El resto, módulo con su rol | [`616`](SPEC-616-el-resto-modulo-por-modulo.md) | sin empezar · después del piloto |
 | A5 + W5 | Una sola forma | [`617`](SPEC-617-una-sola-forma.md) | sin empezar |
 
+### Las máquinas de estado (dueño, 2026-12-01)
+
+Los hallazgos están en [`AUDITORIA-2026-12-01`](AUDITORIA-2026-12-01-maquinas-de-estado.md); los
+pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estado.md); el estado, acá.
+
+| # | Qué | Cierra | Estado |
+|---|---|---|---|
+| M0 | La auditoría, el plan y esta tabla | — | ✅ 2026-12-01 |
+| M1 | Compuerta para tests de carrera, máquinas como datos, `transicionar`, invitación y unidad | H4, H5, H6 | sin empezar |
+| M2 | El stage y su evento en un solo lote | H1 | sin empezar |
+| M3 | La evidencia vuelve a mirar el stage al insertar | H7 | sin empezar |
+| M4 | `sincronizarHilo` y `STAGE_THREAD_BEHIND` | H2, H3, H8 | sin empezar |
+| M5 | Firmar y rechazar con el `masterHash` que vio el notary | H9 | sin empezar |
+| M6 | `reanclar` los anclajes por commitment | H10, H11 | sin empezar |
+| M7 | Un solo escritor por máquina, fijado por un test | la deriva | sin empezar |
+| M8 | Migración `0016`: índice parcial de invitaciones y triggers de dominio | H6, H12 | sin empezar · **espera el backup de las dos bases** |
+| M9 | Los estados sin evento de entrada, declarados | P9 | sin empezar |
+
 ### Fuera de alcance de M3
 
 | Qué | Por qué |
