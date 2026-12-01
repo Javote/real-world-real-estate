@@ -35,12 +35,12 @@ M0–M2 en `main`, M3–M9 pendientes. `SPEC-222` (PWA) en su rama sin mergear.
 |---|---|---|---|
 | **1** | **¿Se frena A4/A5 ya?** | **Sí, apenas se apruebe el plan.** `SPEC-616` y `SPEC-617` quedan suspendidas y las reemplaza R3 | A4 mueve cada módulo de Express a oRPC + Zod, y R3 lo vuelve a mover a HttpApi + Effect Schema. Hacer las dos es migrar 7 módulos dos veces. Lo que A4 deja (`rules.ts`, `queries.ts`, `casos.ts` con `Result`) sobrevive casi 1:1 en Effect; lo que muere es el contrato oRPC/Zod. Mientras el dueño decide, A4 puede seguir con `notification` y `audit`, que son chicos |
 | **2** | ¿Las máquinas de estado van antes? | **Sí: M3–M9 antes de R1.** | Son bugs con el piloto de mainnet en vivo, viven en SQL y sobreviven a cualquier stack. R1 toca los imports de ~270 archivos de test: hacerlo en medio de M3–M9 es pelear contra los conflictos |
-| **3** | ¿Un solo deployable (Start sirve la web y la API) o web estática + API aparte? | **Uno solo: TanStack Start, con la API montada en una server route `/api/v1/$`.** Se despliega **sobre el servicio de la API actual** (mismo `srv-…`, misma URL); el static site de la web pasa a redirigir a esa URL | Mismo origen: se van CORS y su trampa, y las cookies de Better Auth son de primera parte (con dos subdominios de `onrender.com`, que está en la Public Suffix List, serían de terceros). Conserva la URL de la API que citan la evidencia de M3, `reconcile.yml` y los ejemplos con `curl`. Cuesta lo que D-065 había ganado: la web se duerme con la API (abajo, §Riesgos) |
-| **4** | ¿Cómo habla la web con la API? | **Con `HttpApiClient` sobre los paths REST de M2-D5, detrás de `port.ts`.** Server functions, solo si algún día hace falta algo que no es endpoint de M2-D5 | La guía misma lo dice: con consumidores externos desde el día uno, un solo estilo de API. Acá los hay por tesis (verificar con `curl`, D-066), por `reconcile.yml` y por el MCP de `SPEC-701`. Dos adaptadores (server functions + HttpApi) sobre ~80 endpoints es duplicar. Condición: el peso de Effect en el bundle (R0) |
+| **3** | ¿TanStack Start (un deployable) o web estática + API aparte? | **Web estática + API aparte, como hoy** (dueño, 2026-12-01: la web no se duerme). La web sigue siendo TanStack Router SPA en un static site (D-065 queda en pie). La API deja Express y pasa a ser un **HttpApi de Effect sobre su propio servidor Node** (`@effect/platform-node`), en el mismo servicio y la misma URL de hoy. **Start no entra** | En Render free, un servicio con la web adentro se duerme a los 15 min y la primera visita espera el arranque en frío antes de ver algo; el static site no se duerme nunca. La guía prevé este caso ("Router + backend aparte" con consumidores externos o PWA) y acá están los dos: la verificación con `curl`, `reconcile.yml`, el MCP de `SPEC-701` y el shell offline de `SPEC-222`. Sin web adentro, Start no le aporta nada a la API, y sin Nitro desaparece el riesgo de meter Lucid (WASM, `node:*`) en su bundle |
+| **4** | ¿Cómo habla la web con la API? | **Con `HttpApiClient` sobre los paths REST de M2-D5, detrás de `port.ts`**, en lo posible por el mismo origen: una regla de *rewrite* del static site manda `/api/*` al servicio de la API (R0 lo mide) | La guía misma lo dice: con consumidores externos desde el día uno, un solo estilo de API. Acá los hay por tesis (verificar con `curl`, D-066), por `reconcile.yml` y por el MCP de `SPEC-701`. Dos adaptadores (server functions + HttpApi) sobre ~80 endpoints es duplicar. Condición: el peso de Effect en el bundle (R0) |
 | **5** | ¿Postgres? | **Sí, pero último (R7) y con su propia aprobación.** Hasta entonces, Kysely sobre Turso y `kysely-codegen` contra SQLite | Es la fase más cara y riesgosa: dos bases vivas, una con el piloto de mainnet. Lo que gana es real y de hoy: transacciones de verdad y `UPDATE … RETURNING` en una CTE en vez de `changes()` en un lote, sin el `LibsqlDialect` propio ni el `SqliteTypeCoercionPlugin`. Pero el free tier condiciona el hosting (R0) |
-| **6** | ¿La sesión pasa a cookies (Better Auth)? | **Sí, y eso cierra `SPEC-606`.** Los hashes siguen en **bcrypt cost 10** (regla 4, D-046) con el `hash`/`verify` propio de Better Auth | Mantener bcrypt evita resetear las passwords de Preprod y de mainnet |
-| **7** | ¿Uploads por el servidor (como hoy) o URLs firmadas directo a R2? | **Por el servidor en R4**, con el multipart de Effect a disco. Las URLs firmadas quedan como estaban: después de mainnet | Cambiar transporte y flujo de subida a la vez junta dos riesgos. Si R0 muestra que el multipart de Effect no aguanta 200 MB en streaming (D-106), se adelanta la subida directa |
-| **8** | ¿Node 26 LTS? | **Sí, en R1** | Lo piden Nitro 3 RC (≥ 22.22) y la guía; en Render es `NODE_VERSION` y `.nvmrc` |
+| **6** | ¿La sesión pasa a cookies (Better Auth)? | **Depende del rewrite.** Si R0 muestra que pasa `POST`, `Cookie` y `Set-Cookie`: cookie de primera parte, y eso cierra `SPEC-606`. Si no: Better Auth con la sesión por header (plugin `bearer`), como el JWT de hoy, y `SPEC-606` sigue abierta. En los dos casos, los hashes siguen en **bcrypt cost 10** (regla 4, D-046) con el `hash`/`verify` propio de Better Auth | Sin rewrite, web y API son dos subdominios de `onrender.com`, que está en la Public Suffix List: una cookie de la API sería de terceros y Safari la bloquea. Mantener bcrypt evita resetear las passwords de Preprod y de mainnet |
+| **7** | ¿Uploads por el servidor (como hoy) o URLs firmadas directo a R2? | **Por el servidor en R4**, con el multipart de Effect a disco. Las URLs firmadas quedan como estaban: después de mainnet | Cambiar transporte y flujo de subida a la vez junta dos riesgos. Se adelanta la subida directa (la API firma la URL, el navegador sube a R2 y la API hashea desde R2, D-027) si R0 muestra que no pasan 200 MB (D-106) por el multipart de Effect o por el rewrite |
+| **8** | ¿Node 26 LTS? | **Sí, en R1** | Lo pide la guía (Kysely 0.29, pnpm 11 y Better Auth piden ≥ 22); en Render es `NODE_VERSION` y `.nvmrc` |
 | **9** | ¿La accesibilidad bloquea CI (la guía) o no (`SPEC-112`)? | **Sigue sin bloquear** hasta que el dueño cambie `SPEC-112`; Oxlint `jsx-a11y` entra en R1 como aviso | No mezclar una decisión de producto con una migración |
 
 ## 2 · Lo que la guía pide y este repo no adopta
@@ -50,14 +50,15 @@ choca con ellos se adapta y queda escrito.
 
 | La guía dice | Acá | Motivo |
 |---|---|---|
-| La app autenticada bajo un prefijo `/app` | **Los paths de M2-D5 no se mueven** (`/investor/*`, `/developer/*`, …) | Path y test ID son criterio de aceptación de M2-D5. La garantía que da `/app` (qué se renderiza dónde) la da igual la tabla de render. `start_url` de la PWA: el panel por rol |
+| TanStack Start por defecto, con la API en una server route | **TanStack Router SPA en un static site + la API aparte** | Decisión 3 de §1: la web no se duerme |
+| La app autenticada bajo un prefijo `/app` | **Los paths de M2-D5 no se mueven** (`/investor/*`, `/developer/*`, …) | Path y test ID son criterio de aceptación de M2-D5. `/app` sirve para separar lo prerenderizado de lo que corre en el cliente, y en una SPA estática todo corre en el cliente. `start_url` de la PWA: el panel por rol |
 | Tests por rol y nombre, nunca por test ID | **Las dos cosas**: los test IDs de M2-D5 siguen (regla 4 del loop) y lo nuevo consulta por rol | Los test IDs son evidencia que pide el SOM |
 | IDs UUIDv7 generados en el cliente | **`cuid2` se queda** | El id del stage **es** el `stage_ref` on-chain (D-058): cambiarlo rompe el hilo de cada etapa anclada |
 | Mercado Pago, servicio `Payments` | **No aplica** | La plataforma no administra fondos (D-021, D-070) |
 | React Email + Resend, servicio `Mailer` | **No hasta que haga falta** | Hoy no se manda ningún mail (0 usos). Las notificaciones son in-app. Si Better Auth pide verificación de email, se decide ahí |
 | Password con el hash por defecto de Better Auth | **bcrypt cost 10** | Regla 4 |
 | Server functions como transporte normal | **HttpApi con paths literales** | Decisión 4 de §1, D-066 |
-| `ssr: true` en las públicas por SEO | **Casi todo `client`**; `/public/dossier/$shareToken` `ssr` solo si el dueño quiere la vista previa OG que D-065 dejó pendiente | No hay SEO que ganar en una app de cuatro roles |
+| Tabla de render, prerender y SSR por ruta | **No aplica**: todo se renderiza en el cliente y el static site sirve el shell. Si algún día se quiere la vista previa OG del dossier público, una página prerenderizada aparte (lo que D-065 ya preveía) | No hay SEO que ganar en una app de cuatro roles |
 | TanStack Table en los listados | **Solo donde una pantalla lo necesite** | Hoy no hay ninguna `<table>`: los listados son cards (M2-D3). No se introduce un componente que M2-D3 no define |
 | Kysely solo ESM / `0.30` en beta | `^0.29.5` como hoy | — |
 
@@ -65,15 +66,16 @@ choca con ellos se adapta y queda escrito.
 
 ```
 Navegador
-  React 19 · TanStack Router (dentro de Start) · Query · Form
+  React 19 · TanStack Router (SPA) · Query · Form
   components/ui = shadcn base React Aria + los tokens de M2-D3 · Paraglide (es-AR, en-US)
-        │  port.ts → HttpApiClient  (mismos paths REST de M2-D5, mismo origen)
+        │  servido por el static site de Render: no se duerme nunca (D-065)
+        │  port.ts → HttpApiClient  (mismos paths REST de M2-D5)
+        │  /api/* → rewrite del static site al servicio de la API (si R0 lo confirma)
         ▼
-TanStack Start sobre Nitro (preset Node, Render free)
-  /api/v1/$    → HttpApi de Effect (contrato en packages/shared, OpenAPI 3.1)
-  /api/auth/$  → Better Auth (cookies, bcrypt 10, plugin admin con los 5 roles)
-  /health      → server route
-  el resto     → tabla de render: casi todo client; prerender lo público estático
+apps/api: servidor HTTP de Effect sobre Node (Render free, el mismo servicio y la misma URL)
+  /api/v1/*    → HttpApi (contrato en packages/shared, OpenAPI 3.1)
+  auth         → Better Auth (cookie o bearer, bcrypt 10, plugin admin con los 5 roles)
+  /health
         │
         ▼
 Servicios de Effect (la lógica, una sola vez)
@@ -89,9 +91,8 @@ Turso/libSQL → (R7) Postgres · R2 · Blockfrost (Lucid, solo Node) · OTel �
 (D-014), la reconciliación al leer (D-077), el anclaje con reclamo, el audit append-only, las
 claves de traducción desde el backend (regla 15) y la wallet y su clave (🔴, nadie las toca).
 
-**`packages/` y `apps/` quedan así (D-055):** `apps/web` pasa a ser el único deployable (Start);
-la lógica de la API se muda a `packages/servicios` (los servicios y casos de uso de Effect) y el
-adaptador HTTP a `apps/web/src/routes/api/`. `apps/api` desaparece en R4.
+**`packages/` y `apps/` quedan como hoy (D-055):** dos deployables, `apps/web` (static site) y
+`apps/api` (servicio Node), y el contrato en `packages/shared`. Ninguna fase cambia una URL pública.
 
 ## 4 · El arnés que no cambia
 
@@ -123,7 +124,7 @@ estable y completo.
 | **R1** | Toolchain: pnpm 11, Node 26, TS 7, Vite+ (Oxlint, Oxfmt, Vitest 5) | 🟡 (CI/deploy) | M3–M9, R0 |
 | **R2** | Los cimientos de Effect en la API y el piloto `dossier` | 🟡 | R1 |
 | **R3** | El contrato en Effect Schema + HttpApi, módulo por módulo, todavía dentro de Express | 🟡 | R2 aprobado |
-| **R4** | TanStack Start: un solo deployable, Express afuera | 🟡 | R3 |
+| **R4** | La API sin Express: HttpApi sobre el servidor de Effect, y el rewrite del static site | 🟡 | R3 |
 | **R5** | Better Auth | 🟡 (auth) | R4 |
 | **R6** | La web por dentro: React Aria, TanStack Form, Paraglide | 🟢 | R1; en paralelo con R2–R5 |
 | **R7** | Postgres | 🟡 | R5, y su propia aprobación |
@@ -133,13 +134,19 @@ estable y completo.
 En una rama que **no se mergea**. Responde con números, no con impresiones:
 
 1. **Versiones reales** de todo lo de la guía, y que cada una cumpla su piso de seguridad
-   (`start-server-core` ≥ 1.169.39, `better-auth` ≥ 1.7.16, Kysely 0.29.x).
-2. **Start + Nitro 3 RC en Render free**, con una ruta `client`, una prerenderizada y `/health`: cuánto
-   tarda en arrancar en frío y cuánto pesa el build.
-3. **Lucid adentro de Nitro.** Lucid trae WASM y `node:*`: o el bundle de Nitro lo resuelve, o
-   `@plataforma/cardano` va como externo. Probado con `ANCHOR_MODE=simulated` y con el `Emulator`.
+   (`better-auth` ≥ 1.7.16, Kysely 0.29.x).
+2. **El rewrite del static site hacia la API**, con dos servicios de prueba en Render free. La página
+   de Render (`render.com/docs/redirects-rewrites`, leída el 2026-12-01) documenta que el destino
+   puede ser una URL externa completa, con comodín, sin redirigir al navegador, y que un archivo
+   existente gana sobre la regla. **No documenta** métodos, headers ni límites. Hay que medir: `POST`
+   y `PATCH` con body JSON, `Cookie` y `Set-Cookie`, `Authorization`, un 4xx con su JSON, un multipart
+   de 200 MB, el tiempo máximo antes de cortar (la API dormida tarda ~1 min en contestar) y si
+   `X-Forwarded-For` llega para el rate limit (D-045). Esto decide la sesión (decisión 6) y la subida
+   (decisión 7).
+3. **HttpApi sobre `@effect/platform-node` en Render free**: el arranque en frío contra el de hoy, con
+   `packages/cardano` compilado con `tsc` como ahora (sin bundle, Lucid no cambia).
 4. **HttpApi sirviendo dos endpoints de M2-D5** (uno del dossier y `POST` de evidencia multipart de
-   200 MB en streaming a disco), con su OpenAPI, montado dentro de Express y dentro de Start.
+   200 MB en streaming a disco), con su OpenAPI, montado dentro de Express y como servidor propio.
 5. **El peso de Effect en el navegador**: `HttpApiClient` + Schema contra el JS inicial de hoy
    (125,8 kB gz, README Fase 1 ítem 5). Si sube más de lo que el dueño acepte, la web usa un cliente
    `fetch` fino que importa **solo los tipos** del contrato.
@@ -212,27 +219,27 @@ estado no tocan):
 `docs:openapi` y `docs:api` regenerados desde HttpApi; la regla 6 de `CLAUDE.md` reescrita
 ("todo body se valida con Effect Schema").
 
-### R4 — TanStack Start, un solo deployable
+### R4 — La API sin Express
 
-- `apps/web` pasa de Router SPA a Start. **La tabla de render** (`src/rendering.ts`, `satisfies
-  Record<RouteId, Mode>`) con sus dos tests de consistencia; toda ruta con `ssr: ssrFor(...)`.
-  `/login` prerenderizada; el resto `client` (`/` también: redirige según la sesión).
-- `/api/v1/$` monta el HttpApi; `/health` como server route. **Express, helmet, Multer,
-  `express-rate-limit` y supertest se van**: el helper de los tests de HTTP pasa a mandar `Request`
-  al handler web, y los cuerpos de los tests no cambian.
+- El servidor HTTP de Effect (`@effect/platform-node`) sirve el HttpApi y `/health`. **Express,
+  helmet, Multer, `express-rate-limit` y supertest se van**: los headers de helmet pasan a un
+  middleware de Effect, y el helper de los tests de HTTP manda `Request` al handler web del HttpApi,
+  sin cambiar los cuerpos de los tests.
 - **Observabilidad:** `@effect/opentelemetry` hacia Grafana reemplaza `sdk-node`,
-  `auto-instrumentations` e `import-in-the-middle`; Sentry con su SDK de Start. Sin perder la traza
-  que continúa la de la web por `traceparent`, ni los spans de las llamadas a Blockfrost.
-- **La PWA de `SPEC-222`** (service worker escrito a mano, sin `vite-plugin-pwa`) entra acá, en
-  `public/`: el shell cacheado compensa el arranque en frío en las visitas que siguen.
-- **Deploy:** el servicio de la API de cada red pasa a correr Start (`buildCommand`,
-  `startCommand` con las migraciones antes, `healthCheckPath`); el static site de cada red queda como
-  redirect. Producción con backup verificado antes (`stack.md` §8b). `apps/api/CLAUDE.md` se
-  reescribe: la mitad de sus trampas (Express, oRPC, OTel por loader, CORS) desaparecen con el
-  código.
+  `auto-instrumentations` e `import-in-the-middle`; Sentry sigue con su SDK de Node. Sin perder la
+  traza que continúa la de la web por `traceparent`, ni los spans de las llamadas a Blockfrost.
+- **El rewrite**, si R0 lo confirmó: `render.yaml` y `render.mainnet.yaml` suman a cada static site
+  la regla `/api/*` → el servicio de la API de su red; la web llama a su propio origen y CORS (con su
+  trampa) se va. Si R0 no lo confirmó, todo sigue cruzando orígenes con CORS, como hoy.
+- **La web no cambia de forma**: sigue siendo un static site, que no se duerme. La PWA de `SPEC-222`
+  no depende de esta fase y se mergea cuando el dueño lo decida.
+- **Deploy:** mismos servicios, mismas URLs, mismo `healthCheckPath`; cambian `buildCommand` y
+  `startCommand` (las migraciones siguen antes del servidor). Producción con backup verificado antes
+  (`stack.md` §8b). `apps/api/CLAUDE.md` se reescribe: la mitad de sus trampas (Express, oRPC, OTel
+  por loader) desaparecen con el código.
 
-**Gate:** e2e completo contra el build de Start, los dos ambientes `live`, una evidencia anclada de
-punta a punta en Preprod y la URL de la API respondiendo los mismos `curl` de antes.
+**Gate:** e2e completo, los dos ambientes `live`, una evidencia anclada de punta a punta en Preprod y
+la URL de la API respondiendo los mismos `curl` de antes.
 
 ### R5 — Better Auth
 
@@ -245,15 +252,17 @@ punta a punta en Preprod y la URL de la API respondiendo los mismos `curl` de an
   sigue en un solo lugar (D-095).
 - Rate limit del login (D-045) con el de Better Auth y `trustedProxyHeaders` acorde a
   `TRUST_PROXY_HOPS=1`. El `isActive` revalidado por request pasa a ser revocación de sesión.
-- La web deja `sessionStorage` y el header `Authorization`: la sesión es una cookie de primera parte.
+- **La sesión de la web**, según R0: con el rewrite, deja `sessionStorage` y el header
+  `Authorization` y pasa a una cookie de primera parte; sin el rewrite, sigue por header con el plugin
+  `bearer`.
 - **`POST /auth/login` y los demás paths de auth de M2-D5 se quedan** como endpoints del HttpApi que
   delegan en Better Auth (que se monta con su `basePath` aparte). Los clientes que no son navegador
-  siguen con la sesión por header (plugin `bearer`): `reconcile.yml` entra así contra mainnet todos
+  usan siempre la sesión por header (plugin `bearer`): `reconcile.yml` entra así contra mainnet todos
   los días, y lo mismo haría el MCP de `SPEC-701`.
 - `JWT_SECRET` se reemplaza por el secreto de Better Auth en los dos Blueprints.
 
 **Gate:** las cinco cuentas de cada red entran con sus passwords de siempre, la `MATRIZ` intacta, y
-`SPEC-606` y D-042 reescritas.
+D-042 reescrita (y `SPEC-606`, si la sesión pasó a cookie).
 
 ### R6 — La web por dentro (en paralelo con R2–R5)
 
@@ -292,10 +301,10 @@ Es trabajo 🟢 y no depende de la API: lo puede llevar la segunda persona en la
 
 | Riesgo | Mitigación |
 |---|---|
-| **La web se duerme con la API** (D-065 la había vuelto estática): con Render free, la primera visita después de 15 min espera el arranque en frío antes de ver algo | Hoy la espera ya existe al apretar *login*; con un solo servicio se adelanta. El service worker de `SPEC-222` sirve el shell en las visitas siguientes. Si el dueño no lo acepta, la alternativa es exportar el build de Start como estático y dejar la API aparte, con la sesión por header (sin cookies) |
-| Effect 4 y Start 1.0 son más nuevos que lo que saben los agentes | `AGENTS.md`/`CLAUDE.md` con la tabla de "lo que escriben mal" de la guía, `@effect/tsgo` en el build y `llms.txt` de Effect |
+| **El rewrite de Render no pasa lo que hace falta** (métodos, cookies, 200 MB o el minuto de arranque en frío de la API) | Se mide en R0, antes de comprometer nada. Sin él, la sesión va por header (plugin `bearer`), CORS se queda y la subida va directa a R2 con URL firmada |
+| **La API se sigue durmiendo** (Render free, D-040) | Igual que hoy: la web aparece al instante y la espera cae en el primer pedido a la API. Keep-warm sigue prohibido |
+| Effect 4 y HttpApi son más nuevos que lo que saben los agentes | `AGENTS.md`/`CLAUDE.md` con la tabla de "lo que escriben mal" de la guía, `@effect/tsgo` en el build y `llms.txt` de Effect |
 | `effect/unstable/httpapi` puede cambiar entre menores | Versión exacta en el catalog para `effect` y todos los `@effect/*` |
-| Lucid no entra en el bundle de Nitro | Externo en Nitro (R0 punto 3) |
 | Doble trabajo con A4 si no se frena | Decisión 1 de §1 |
 | Un corte en mainnet con el piloto en curso | Cada fase sale primero a Preprod; mainnet recién con el gate de Preprod cumplido y backup verificado |
 
@@ -303,13 +312,14 @@ Es trabajo 🟢 y no depende de la API: lo puede llevar la segunda persona en la
 
 Cada fase lo lleva en su commit, no en un `docs(...)` posterior:
 
-- **`DECISIONS.md`:** decisiones nuevas que superan D-065 (Start vuelve, ahora con razón: el
-  servidor sirve la API), D-066 y D-102 (HttpApi y Effect Schema en vez de oRPC y Zod), D-035, D-054
+- **`DECISIONS.md`:** D-065 **se mantiene** (la web estática, ahora también por decisión del dueño
+  del 2026-12-01). Decisiones nuevas que superan D-066 y D-102 (HttpApi y Effect Schema en vez de oRPC y Zod), D-035, D-054
   (Express se va), D-024 (base React Aria), D-025 (Paraglide), D-038 y D-063 (si R7). D-046 se
   mantiene con otra mecánica.
 - **`CLAUDE.md` raíz:** reglas duras 4, 6 y 10 (la validación por bytes reales sigue, cambia dónde),
-  §Stack, §Comandos (`vp …`), la trampa de `pnpm.overrides` (se va con pnpm 11) y la de CORS.
-- **`apps/api/CLAUDE.md`** se funde en uno nuevo con la forma de Effect en R4.
+  §Stack, §Comandos (`vp …`), la trampa de `pnpm.overrides` (se va con pnpm 11) y la de CORS (si hay
+  rewrite).
+- **`apps/api/CLAUDE.md`** se reescribe con la forma de Effect en R4.
 - **`specs/stack.md`**, que además hoy está atrasado (dice CommonJS en la API, D-102 lo cambió).
 - `SPEC-611`, `SPEC-616` y `SPEC-617` pasan a suspendidas con un puntero a este plan.
 
@@ -322,7 +332,7 @@ Sin calendario: el ritmo depende de quiénes trabajen y de lo que mida R0. Para 
 | R1 | configuración + un codemod sobre ~270 archivos de test |
 | R2 | ~8 servicios + 4 módulos |
 | R3 | 7 módulos, 19 routers Express, Zod en 45 archivos, oRPC en 14 |
-| R4 | 51 rutas a la tabla de render, el helper de 82 archivos de test, observabilidad, dos Blueprints |
+| R4 | la carcasa de Express, el helper de 82 archivos de test, observabilidad, el rewrite en dos Blueprints |
 | R5 | auth, sesión de la web, dos bases con cinco cuentas cada una |
 | R6 | 60 componentes, 7 formularios, 52 archivos con textos |
 | R7 | 873 líneas de SQL, 10 usos de `changes()`, dos bases vivas |

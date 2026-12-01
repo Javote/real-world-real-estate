@@ -246,8 +246,8 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 
 ### El stack nuevo (propuesta, 2026-12-01)
 
-El plan para llevar la app al stack de la guía del dueño del 2026-12-01 (Vite+, TS 7, TanStack
-Start, Effect 4, HttpApi, Better Auth, Postgres, React Aria, Paraglide) está en
+El plan para llevar la app al stack de la guía del dueño del 2026-12-01 (Vite+, TS 7, Effect 4,
+HttpApi, Better Auth, Postgres, React Aria, Paraglide; sin TanStack Start: la web sigue estática) está en
 [`PLAN-2026-12-01-stack-nuevo.md`](PLAN-2026-12-01-stack-nuevo.md): fases R0–R7, cada una con su gate.
 **Es una propuesta: no arranca hasta que el dueño cierre sus decisiones (§1).** La primera no espera:
 si se aprueba, A4 y A5 (`616`, `617`) se suspenden, porque R3 migra los mismos módulos a HttpApi.
