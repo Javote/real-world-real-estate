@@ -3859,7 +3859,8 @@
                   },
                   "estimatedDelivery": {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "description": "ISO 8601 instant in UTC, e.g. 2027-03-31T00:00:00Z."
                   },
                   "status": {
                     "enum": [
@@ -4524,7 +4525,8 @@
                   },
                   "estimatedDelivery": {
                     "type": "string",
-                    "format": "date-time"
+                    "format": "date-time",
+                    "description": "ISO 8601 instant in UTC, e.g. 2027-03-31T00:00:00Z."
                   },
                   "status": {
                     "enum": [
@@ -13848,7 +13850,17 @@
                     "maximum": 9007199254740991
                   },
                   "estimatedDelivery": {
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    ],
+                    "description": "ISO 8601 calendar date (2027-03-31) or instant in UTC (2027-03-31T00:00:00Z). Free text is rejected."
                   }
                 },
                 "required": [
@@ -15691,12 +15703,14 @@
                   "priceMinorUnits": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 9007199254740991,
+                    "description": "Integer amount in minor units (cents): USD 1,200.00 is 120000, USD 120,000.00 is 12000000."
                   },
                   "currency": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 3
+                    "maxLength": 3,
+                    "description": "ISO 4217 currency code, e.g. USD or ARS."
                   }
                 },
                 "required": [
@@ -15977,12 +15991,14 @@
                   "priceMinorUnits": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 9007199254740991,
+                    "description": "Integer amount in minor units (cents): USD 1,200.00 is 120000, USD 120,000.00 is 12000000."
                   },
                   "currency": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 3
+                    "maxLength": 3,
+                    "description": "ISO 4217 currency code, e.g. USD or ARS."
                   }
                 },
                 "additionalProperties": false
@@ -16224,12 +16240,14 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Integer amount in minor units (cents): USD 1,200.00 is 120000, USD 120,000.00 is 12000000."
                   },
                   "currency": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 3
+                    "maxLength": 3,
+                    "description": "ISO 4217 currency code, e.g. USD or ARS."
                   }
                 },
                 "required": [
@@ -16531,7 +16549,8 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "exclusiveMinimum": 0
+                    "exclusiveMinimum": 0,
+                    "description": "Integer amount in minor units (cents): USD 1,200.00 is 120000, USD 120,000.00 is 12000000."
                   }
                 },
                 "required": [

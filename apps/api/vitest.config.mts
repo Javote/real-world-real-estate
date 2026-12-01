@@ -25,7 +25,8 @@ export default defineConfig({
       JWT_SECRET: "test-secret-jamas-en-produccion",
       NODE_ENV: "test",
       UPLOAD_DIR: "./test-uploads",
-      LOGIN_RATE_LIMIT_MAX: "100000"
+      LOGIN_RATE_LIMIT_MAX: "100000",
+      ANCHOR_DAILY_QUOTA: "100000"
     },
     fileParallelism: true,
 

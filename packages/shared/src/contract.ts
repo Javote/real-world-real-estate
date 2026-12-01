@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { MINOR_UNITS } from "./descripciones";
 import { sha256HexSchema, txidSchema } from "./hashes";
 import { onChainEventSchema, onChainEventStatusSchema } from "./stage";
 import { unitStatusSchema } from "./unit";
 
 export const releasePaymentSchema = z.strictObject({
-  amountMinorUnits: z.number().int().positive()
+  amountMinorUnits: z.number().int().positive().describe(MINOR_UNITS)
 });
 export type ReleasePaymentInput = z.infer<typeof releasePaymentSchema>;
 

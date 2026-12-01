@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { userRoleSchema } from "./auth";
+import { FECHA_O_INSTANTE, INSTANTE } from "./descripciones";
 import { onChainEventSchema, stageSchema } from "./stage";
 
 export const PROJECT_STATUSES = ["planning", "in_progress", "delayed", "completed"] as const;
@@ -34,7 +35,7 @@ export const createProjectSchema = z.object({
   latitude: latitudeSchema,
   longitude: longitudeSchema,
   totalUnits: z.number().int().nonnegative().default(0),
-  estimatedDelivery: z.iso.datetime().optional(),
+  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional(),
   status: projectStatusSchema.default("planning")
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
@@ -48,7 +49,7 @@ export const updateProjectSchema = z.object({
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
   totalUnits: z.number().int().nonnegative().optional(),
-  estimatedDelivery: z.iso.datetime().optional(),
+  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional(),
   status: projectStatusSchema.optional()
 });
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
@@ -68,7 +69,7 @@ export const createDeveloperProjectSchema = z.strictObject({
   latitude: latitudeSchema,
   longitude: longitudeSchema,
   totalUnits: z.number().int().nonnegative().optional(),
-  estimatedDelivery: z.string().optional()
+  estimatedDelivery: z.iso.date().or(z.iso.datetime()).describe(FECHA_O_INSTANTE).optional()
 });
 export type CreateDeveloperProjectInput = z.infer<typeof createDeveloperProjectSchema>;
 

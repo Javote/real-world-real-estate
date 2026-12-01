@@ -196,6 +196,28 @@ de R5 siguen sirviendo para Claude Code y Cursor.
 - **Errores**: el código de `ERROR_CODES` más su texto en inglés del diccionario de la web
   (`en-US`), resuelto en el servidor solo para `/mcp`. Cierra O7.
 
+> **Hecho el 2026-12-01** (`platform/respuesta-de-agente.ts`, `test/respuesta-de-agente.test.ts`).
+> `paraAgente(respuesta, idioma)` recorre el JSON que la API ya devuelve y aplica una regla por
+> nombre de campo (`TRATO_DE_CAMPOS`): `quitar` (email), `nombreDePila`, `deTerceros`
+> (`{ textoDeTerceros }`), `fecha` (ISO UTC más `<campo>Formatted`) y `seguro`. Cada `…MinorUnits`
+> suma `<base>Formatted` con la moneda de al lado, `minor / 100` como la web pero con centavos.
+> **Fail-closed por test**: todo campo de texto de una respuesta 2xx de una ruta que no es `nunca`
+> tiene trato, leído del OpenAPI vivo; el primer cruce encontró tres del dossier que el barrido a
+> mano no había visto. La entrada: los `…MinorUnits` y `currency` llevan la descripción de
+> `packages/shared/src/descripciones.ts`, y el test lo exige.
+>
+> **Tres desvíos de lo escrito arriba:**
+> - **Errores**: `errorParaAgente` devuelve el código, el `message` en inglés que ya manda la API y
+>   su `data`, no el texto del diccionario: la mitad de los códigos ahí son `error.generic`, *"algo
+>   salió mal"*, y al agente no le dice nada. No es copy nuevo: el mensaje ya viaja en cada error.
+> - **Ninguna tool devuelve email**, tampoco "la que existe para eso" (D-107).
+> - **El idioma** lo recibe la función: el usuario no tiene idioma guardado (`es-AR` o `en-US`).
+>
+> **Y un arreglo que no esperaba a `/mcp`**: la entrega estimada del alta era `z.string()` libre y el
+> handler hacía `new Date(...)`. V8 lee *"marzo 2028"* como el 1/3 a las 03:00 UTC y *"next spring"*
+> como fecha inválida, y las dos pasaban. Ahora acepta fecha ISO (lo que manda el selector de la
+> web) o instante ISO en UTC, y el resto es 400.
+
 ### R7 — `/mcp`
 
 - **Streamable HTTP sin estado**, montado en la API actual antes de `routerOrpc`. Sin servicio nuevo.

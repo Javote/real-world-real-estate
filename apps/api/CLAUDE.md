@@ -32,7 +32,9 @@ mudaron (A4, `SPEC-616`).
 8. La ruta entra en el literal de `test/route-guards.test.ts`: sumarla es la revisión de sus guards.
    Y declara su clase de agente (SPEC-701 R2): `meta.agente` en el contrato, o
    `CLASE_DE_AGENTE_EN_EXPRESS` (`platform/agente.ts`) si es de Express. Sin clase es `nunca`, y
-   `test/clase-de-agente.test.ts` se pone rojo.
+   `test/clase-de-agente.test.ts` se pone rojo. Si no es `nunca`, cada campo de texto nuevo de su
+   respuesta entra en `TRATO_DE_CAMPOS` (`platform/respuesta-de-agente.ts`): ¿es un dato de contacto,
+   el nombre de una persona, texto de otro usuario, una fecha o seguro?
 9. Si valida con `safeParse` a mano (no oRPC), su schema va a `REQUEST_SCHEMAS` de
    `generate-openapi.ts`.
 

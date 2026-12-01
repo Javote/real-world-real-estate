@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY, MINOR_UNITS } from "./descripciones";
 import { txidSchema } from "./hashes";
 import { stageStateSchema } from "./stage";
 
@@ -10,16 +11,16 @@ export const createUnitSchema = z.strictObject({
   unitReference: z.string().min(1).max(20),
   floor: z.number().int().optional(),
   sizeM2: z.number().int().positive().optional(),
-  priceMinorUnits: z.number().int().nonnegative().optional(),
-  currency: z.string().length(3).optional()
+  priceMinorUnits: z.number().int().nonnegative().describe(MINOR_UNITS).optional(),
+  currency: z.string().length(3).describe(CURRENCY).optional()
 });
 export type CreateUnitInput = z.infer<typeof createUnitSchema>;
 
 export const updateUnitSchema = z.strictObject({
   floor: z.number().int().optional(),
   sizeM2: z.number().int().positive().optional(),
-  priceMinorUnits: z.number().int().nonnegative().optional(),
-  currency: z.string().length(3).optional()
+  priceMinorUnits: z.number().int().nonnegative().describe(MINOR_UNITS).optional(),
+  currency: z.string().length(3).describe(CURRENCY).optional()
 });
 export type UpdateUnitInput = z.infer<typeof updateUnitSchema>;
 

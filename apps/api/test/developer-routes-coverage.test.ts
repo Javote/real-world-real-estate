@@ -45,6 +45,47 @@ describe("POST /developer/projects con estimatedDelivery", () => {
     expect(res.status).toBe(201);
     expect(new Date(res.body.estimatedDelivery).toISOString()).toBe("2028-01-01T00:00:00.000Z");
   });
+
+  it("acepta la fecha sola del selector de la web", async () => {
+    const res = await request(app)
+      .post("/api/v1/developer/projects")
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .send({
+        latitude: -34.6,
+        longitude: -58.4,
+        name: "Proyecto con fecha sola",
+        slug: `con-fecha-sola-${Date.now()}`,
+        estimatedDelivery: "2028-03-31"
+      });
+
+    expect(res.status).toBe(201);
+    expect(new Date(res.body.estimatedDelivery).toISOString()).toBe("2028-03-31T00:00:00.000Z");
+  });
+
+  it.each(["marzo 2028", "next spring", "2028-13-01"])(
+    "rechaza %j antes de crear nada: no la adivina (SPEC-701 O5)",
+    async (entrega) => {
+      const slug = `fecha-libre-${createId()}`;
+      const res = await request(app)
+        .post("/api/v1/developer/projects")
+        .set("Authorization", `Bearer ${tokenDev}`)
+        .send({
+          latitude: -34.6,
+          longitude: -58.4,
+          name: "Fecha libre",
+          slug,
+          estimatedDelivery: entrega
+        });
+
+      expect(res.status).toBe(400);
+      const creado = await db
+        .selectFrom("Project")
+        .select("id")
+        .where("slug", "=", slug)
+        .executeTakeFirst();
+      expect(creado).toBeUndefined();
+    }
+  );
 });
 
 describe("Sin ningún proyecto visible: progress, documents y kpis dan vacío, no un error", () => {
