@@ -218,6 +218,38 @@ de R5 siguen sirviendo para Claude Code y Cursor.
 - La dependencia entra con `pnpm audit` y Semgrep en verde, y su compatibilidad con Zod 4 probada
   antes de elegir versión. Cierra O21.
 
+#### xmcp: probado el 2026-12-01, no cambia el plan todavía
+
+El dueño pidió evaluar [xmcp](https://xmcp.dev) (basement.studio, MIT, v1.13.4 del 2026-11-26) para
+R7. **Se probó**: una tool, el adaptador de Express, `xmcp build` y su cliente HTTP. `tools/list`
+devolvió el input como JSON Schema con las anotaciones, y la tool leyó el `Authorization` del pedido
+con `getRequestContext().http.headers`, así que puede reenviar el token del usuario a la API, como
+pide este paso.
+
+Lo que calza: Streamable HTTP sin estado, un hook `authorize` que filtra `tools/list` por política,
+Zod 4, plugins de OAuth (Better Auth entre ellos) para `SPEC-702`, y que sigue por nosotros la
+revisión 2026-07-28 del protocolo (`@modelcontextprotocol/server` 2.x).
+
+Lo que no calza, medido en la prueba o leído en su documentación:
+
+1. **Las tools son archivos** (`src/tools/*.ts`) que descubre el compilador; la API pública no
+   registra tools por código. Acá las tools **se generan del contrato** (O23): habría que escribir los
+   archivos con un generador propio antes de su build.
+2. **Trae su compilador** (Rspack, `@xmcp-dev/compiler`), pide un `tsconfig.json` propio, emite
+   CommonJS (la API es ESM: se importa por el default) y **manda telemetría por defecto**
+   (`XMCP_TELEMETRY_DISABLED=1`). Es otro bundler en el build de la API, mientras el stack nuevo
+   migra a Vite+.
+3. **No tiene adaptador para el HttpApi de Effect**: Express, Next.js, NestJS, Fastify, TanStack Start
+   y handlers Fetch (Hono y otros). Montar el handler Fetch en el HttpApi no se probó.
+4. **Su plugin de Better Auth pide PostgreSQL y `middleware.ts`**, y `middleware.ts` no corre en modo
+   adaptador. Postgres es la última fase del stack nuevo, con aprobación propia.
+5. Pide `react` ≥ 19 como peer (las UIs de MCP Apps).
+
+**Se decide en R7**, cuando estén el HttpApi y Better Auth: xmcp entra si (a) generar los archivos de
+tools desde el contrato cuesta menos que registrar las tools con el SDK, (b) su handler Fetch se monta
+en el HttpApi y (c) la credencial de Better Auth le llega a la tool sin su plugin, o Postgres ya está.
+Si no, `/mcp` se arma directo sobre `@modelcontextprotocol/server`, que es lo que xmcp envuelve.
+
 ### R8 — v1, y lo que no entra
 
 **v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con
