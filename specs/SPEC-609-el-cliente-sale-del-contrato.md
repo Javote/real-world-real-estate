@@ -74,9 +74,9 @@ convivir métodos migrados y sin migrar.
 
 ## La infraestructura, hecha el 2026-10-07
 
-**El contrato todavía está vacío** (lo llena A3), así que esto es todo lo que no depende de que
-tenga rutas. El dueño eligió adelantarlo antes que esperar a A3. **Ningún método de `port.ts` cambió**
-y el cliente no está en el bundle de la app: ninguna pantalla lo importa todavía.
+**Cuando se hizo, el contrato estaba vacío** (lo empezó a llenar A3), así que esto es todo lo que no
+dependía de que tuviera rutas. El dueño eligió adelantarlo antes que esperar a A3. **Ningún método de
+`port.ts` cambió** y el cliente no entró al bundle de la app: ninguna pantalla lo importaba.
 
 | Pieza | Dónde |
 |---|---|

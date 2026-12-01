@@ -118,8 +118,8 @@ Sentry ve lo mismo; OpenTelemetry suma **un span de middleware por request** (`r
 `express`, `router` y `@sentry/node`), el del router raíz que atiende antes que Express. `MATRIZ` sin un
 carácter de diferencia, la API en 100/100/100/100 (901 tests) y el e2e 100/100.
 
-**Lo que queda para A3:** llenar el contrato de `packages/shared/src/contract/` y la entidad completa
-en el contexto, no solo su proyecto. El contrato existe vacío desde `SPEC-609` (2026-10-07), con
+**Lo que quedaba para A3** —llenar el contrato de `packages/shared/src/contract/` y la entidad
+completa en el contexto, no solo su proyecto— lo hizo `SPEC-615`. El contrato nació vacío con `SPEC-609` (2026-10-07), con
 `@orpc/contract` en `shared`: el package sigue en CommonJS y compila con `module: nodenext`
 (SPEC-609 §La infraestructura).
 

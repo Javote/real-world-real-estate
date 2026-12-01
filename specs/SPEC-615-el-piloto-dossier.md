@@ -223,3 +223,6 @@ más chico**: las pantallas bajan 70 líneas, y la API sube 97 por la cola en lo
 los reclamos con su audit en el mismo lote. Lo que suma en la web son estados que antes no existían
 (carga, error y 404 por pantalla). Los tests del arnés que cambiaron están nombrados en §A3; W3 no
 tocó ninguno de HTTP.
+
+**Leída por el dueño el 2026-12-01: se sigue con A4** (`SPEC-616` §Lo que enseñó el piloto). No queda más
+chico; se sigue por lo que vale al cerrar A5, no por el conteo de líneas.

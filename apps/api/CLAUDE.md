@@ -14,8 +14,9 @@ Desde A3 (SPEC-615), un módulo vive en `modules/<módulo>/` e implementa su con
 `queries.ts` con el ejecutor, `casos.ts` que devuelve `Result`, y `router.ts`, una línea por
 procedimiento y sin importar `db`; un `Result` sale como el error del contrato con `valor`
 (`platform/resultado.ts`). Se monta en `routerRaiz` (`platform/router.ts`) y
-`route-guards.test.ts` lo lee de la `meta`. El primero es `dossier`. Lo de abajo es la forma Express,
-la de los módulos que todavía no se mudaron (A4).
+`route-guards.test.ts` lo lee de la `meta`. El molde son `dossier` (el piloto) y `disputas`, `encuestas`
+y `metricas`, que nacieron así. Lo de abajo es la forma Express, la de los módulos que todavía no se
+mudaron (A4, `SPEC-616`).
 
 1. Schema Zod en `packages/shared` **antes** que el endpoint (regla 6).
 2. **`authorize({ roles, acceso })`**, los dos obligatorios (D-088): `"soloRol"`,

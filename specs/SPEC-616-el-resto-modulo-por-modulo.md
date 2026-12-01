@@ -3,8 +3,35 @@
 > Fase 2, pasos A4 y W4 ([`SPEC-611`](SPEC-611-la-migracion-fase-2.md)); el estado, en
 > [`specs/README.md`](README.md). Nivel 🟡 en `evidence`, `stage` y `project` (tocan la cadena); 🟢
 > en el resto. **Arranca cuando el piloto ([`SPEC-615`](SPEC-615-el-piloto-dossier.md)) está
-> aprobado**, y cada módulo repite su forma y su definición de terminado. Lo que el piloto enseñe
-> se escribe acá antes del primer módulo.
+> aprobado** (lo aprobó el dueño el 2026-12-01), y cada módulo repite su forma y su definición de
+> terminado.
+
+## Lo que enseñó el piloto
+
+- **No achica: ordena.** El piloto sumó 79 líneas (SPEC-615 §La regla de salida). Se sigue por lo que
+  vale al cerrar A5 —una sola forma de autorizar, de fallar y de llamar a la API— y no por el conteo:
+  un módulo no se frena por quedar más largo, sino por romper el arnés o la `MATRIZ`.
+- **Los módulos nuevos nacen con la forma nueva.** `disputas`, `encuestas` y `metricas` (M4,
+  `502`–`504`) no se migran: son el molde, junto con `dossier`.
+- **El guard en `meta` es lo que habilita lo que viene**: la clase por procedimiento de
+  [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) R2 se monta sobre él.
+
+## Las dos tandas (2026-12-01)
+
+[`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estado.md) (las máquinas de estado) reescribe, en la
+forma vieja y antes que A4, los handlers de tres módulos de esta spec: M1 la invitación y la unidad
+(3), M3 la evidencia (4), M2 y M4 el stage y su hilo (5), y M6 los anclajes por commitment de las
+liberaciones (3). Migrar esos módulos antes es pisar ese trabajo o mudar código que cambia en días.
+
+- **Tanda 1, ya:** `notification` (1), `profile`·`user`·`auth` (2) y `audit` (7). Ninguno lo toca
+  el plan de las máquinas.
+- **Tanda 2, cuando M1–M5 estén en `main`:** `unit`·`invitation`·`contract`·`payment` (3),
+  `evidence` (4), `stage` (5) y `project` (6), en ese orden. Son 🟡: la revisión es del dueño, línea
+  por línea. El módulo 3 ya llega con `transicionar` y `MAQUINA_UNIDAD` puestos por M1.
+
+`audit` pasa a la tanda 1 aunque sea el último del orden de abajo: lo que lo acoplaba al resto (el
+TXID que lee de `OnChainEvent`, §Las cascadas) es una lectura. Las escrituras del audit no son del módulo
+`audit`: cada módulo pasa la suya de `writeAuditLog` a `audit()` dentro de su lote al migrarse.
 
 ## El orden
 

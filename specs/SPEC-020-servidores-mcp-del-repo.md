@@ -4,6 +4,9 @@
 > se suman, con qué alcance y con qué permisos, para que el día que se tome sea transcribir y no
 > volver a discutir. Nivel 🟡: da acceso de lectura a producción (Sentry, Grafana, Render) y pide
 > secretos nuevos.
+>
+> **No confundir con [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md)**, que expone PropNexus como servidor MCP
+> para el agente de un usuario de la plataforma. Esta conecta MCPs de terceros al agente que desarrolla.
 
 ## Propósito
 
