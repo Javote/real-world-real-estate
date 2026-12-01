@@ -5,6 +5,7 @@ import { disputasContrato } from "./disputas";
 import { dossierContrato } from "./dossier";
 import { encuestasContrato } from "./encuestas";
 import { metricasContrato } from "./metricas";
+import { notificacionesContrato } from "./notificaciones";
 
 export type * from "./guard";
 
@@ -16,7 +17,8 @@ export const contrato = {
   dossier: dossierContrato,
   disputas: disputasContrato,
   encuestas: encuestasContrato,
-  metricas: metricasContrato
+  metricas: metricasContrato,
+  notificaciones: notificacionesContrato
 } satisfies AnyContractRouter;
 
 /** El cliente como llega por el cable: una fecha del output es `string`, igual que en la web. */

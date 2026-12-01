@@ -4,6 +4,7 @@ import { disputasRouter } from "../modules/disputas/router.js";
 import { dossierRouter } from "../modules/dossier/router.js";
 import { encuestasRouter } from "../modules/encuestas/router.js";
 import { metricasRouter } from "../modules/metricas/router.js";
+import { notificacionesRouter } from "../modules/notificaciones/router.js";
 import { type Contexto, contextoDeRequest } from "./contexto.js";
 
 export const PREFIJO_API = "/api/v1";
@@ -16,7 +17,8 @@ export const routerRaiz = {
   dossier: dossierRouter,
   disputas: disputasRouter,
   encuestas: encuestasRouter,
-  metricas: metricasRouter
+  metricas: metricasRouter,
+  notificaciones: notificacionesRouter
 };
 
 /** Un solo `OpenAPIHandler` para todo `/api/v1`, montado en Express antes que las rutas viejas. */

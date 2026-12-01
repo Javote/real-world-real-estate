@@ -1,4 +1,4 @@
-import type { InvitationStatus, NotificationCategory, UnitStatus } from "@plataforma/shared";
+import type { InvitationStatus, UnitStatus } from "@plataforma/shared";
 import {
   acceptInvitationResultSchema,
   cuidParamSchema,
@@ -8,8 +8,6 @@ import {
   investorUnitListItemSchema,
   MAQUINA_INVITACION,
   MAQUINA_UNIDAD,
-  notificationQuerySchema,
-  notificationSchema,
   projectListItemSchema,
   unitNewsEventSchema
 } from "@plataforma/shared";
@@ -242,42 +240,6 @@ router.get(
   "/units/:id/news",
   authorize({ roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }),
   delegarAOrpc(unitNewsHandler, PREFIJO_ABSOLUTO)
-);
-
-const notificationsProcedure = orpc
-  .route({ method: "GET", path: "/notifications" })
-  .input(notificationQuerySchema)
-  .output(z.array(notificationSchema))
-  .handler(async ({ input, context }) => {
-    let query = db
-      .selectFrom("Notification")
-      .select(["id", "category", "titleKey", "paramsJson", "unitId", "readAt", "createdAt"])
-      .where("userId", "=", context.user.id);
-
-    if (input.unitId) query = query.where("unitId", "=", input.unitId);
-    if (input.category) query = query.where("category", "=", input.category);
-
-    const filas = await query.orderBy("createdAt", "desc").limit(100).execute();
-
-    return filas.map((fila) => ({
-      id: fila.id,
-      category: fila.category as NotificationCategory,
-      titleKey: fila.titleKey,
-      params: fila.paramsJson ? JSON.parse(fila.paramsJson) : {},
-      unitId: fila.unitId,
-      readAt: fila.readAt,
-      createdAt: fila.createdAt
-    }));
-  });
-const notificationsHandler = new OpenAPIHandler({ notificationsProcedure });
-
-router.get(
-  "/notifications",
-  authorize({
-    roles: ["admin", "buyer"],
-    acceso: { scopeEnQuery: "Notification.userId = usuario" }
-  }),
-  delegarAOrpc(notificationsHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
 const invitationDetailProcedure = os
@@ -594,7 +556,6 @@ export const investorOrpcRouter = {
   unitsProcedure,
   unitDetailProcedure,
   unitNewsProcedure,
-  notificationsProcedure,
   invitationDetailProcedure,
   acceptInvitationProcedure,
   declineInvitationProcedure,

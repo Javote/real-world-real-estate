@@ -27,10 +27,6 @@ import { type DeveloperContext, developerOrpcRouter } from "../src/routes/develo
 import { developerComercialOrpcRouter } from "../src/routes/developer-comercial.routes.js";
 import { type EvidenceContext, evidenceOrpcRouter } from "../src/routes/evidence.routes.js";
 import { type InvestorContext, investorOrpcRouter } from "../src/routes/investor.routes.js";
-import {
-  type NotificationsContext,
-  notificationsOrpcRouter
-} from "../src/routes/notifications.routes.js";
 import { type ProfileContext, profileOrpcRouter } from "../src/routes/profile.routes.js";
 import { type ProjectsContext, projectsOrpcRouter } from "../src/routes/projects.routes.js";
 import {
@@ -103,8 +99,6 @@ const ORPC_MIGRADAS = new Set([
   "GET /api/v1/profile",
   "PATCH /api/v1/profile",
   "PATCH /api/v1/profile/notifications",
-  "GET /api/v1/notifications/unread-count",
-  "PATCH /api/v1/notifications/:id/read",
   "GET /api/v1/audit-logs",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
   "GET /api/v1/contracts/:contractId/releases",
@@ -148,7 +142,6 @@ const ORPC_MIGRADAS = new Set([
   "GET /api/v1/investor/units",
   "GET /api/v1/investor/units/:id",
   "GET /api/v1/investor/units/:id/news",
-  "GET /api/v1/investor/notifications",
   "GET /api/v1/investor/invitations/:id",
   "POST /api/v1/investor/invitations/:id/accept",
   "POST /api/v1/investor/invitations/:id/decline",
@@ -263,17 +256,6 @@ export async function buildOpenApiDocument() {
     }
   );
   Object.assign(paths, documentoProfile.paths);
-
-  const documentoNotifications = await generadorOrpc.generate(
-    os
-      .$context<NotificationsContext>()
-      .prefix("/api/v1/notifications")
-      .router(notificationsOrpcRouter),
-    {
-      info: { title: "PropNexus API — notifications (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoNotifications.paths);
 
   const documentoAudit = await generadorOrpc.generate(
     os.prefix("/api/v1/audit-logs").router(auditOrpcRouter),
