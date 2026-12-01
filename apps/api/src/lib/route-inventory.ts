@@ -1,3 +1,4 @@
+import type { ClaseDeAgente } from "@plataforma/shared/contract";
 import { MONTAJE } from "../app.js";
 import {
   type GuardDescriptor,
@@ -5,7 +6,8 @@ import {
   type ReglaDeAcceso,
   type ReglaSimple
 } from "../middlewares/auth.js";
-import type { Guard } from "../middlewares/guard-orpc.js";
+import type { MetaDeProcedimiento } from "../middlewares/guard-orpc.js";
+import { CLASE_DE_AGENTE_EN_EXPRESS } from "../platform/agente.js";
 import { PREFIJO_API, routerRaiz } from "../platform/router.js";
 import { en } from "./arrays.js";
 
@@ -101,7 +103,11 @@ export function leerMontaje(): Montaje[] {
 }
 
 type ProcedimientoOrpc = {
-  "~orpc": { route: { method?: string; path?: string }; meta: { guard?: Guard }; handler: unknown };
+  "~orpc": {
+    route: { method?: string; path?: string };
+    meta: MetaDeProcedimiento;
+    handler: unknown;
+  };
 };
 
 const esProcedimiento = (x: unknown): x is ProcedimientoOrpc =>
@@ -110,12 +116,9 @@ const esProcedimiento = (x: unknown): x is ProcedimientoOrpc =>
   "~orpc" in x &&
   "handler" in (x as ProcedimientoOrpc)["~orpc"];
 
-/** Los procedimientos del router oRPC, con el guard de su `meta` en la forma de Express. */
-export function leerRouterOrpc(
-  router: object,
-  prefijo: string = PREFIJO_API
-): Map<string, GuardDescriptor[]> {
-  const rutas = new Map<string, GuardDescriptor[]>();
+/** La `meta` de cada procedimiento del router oRPC, por método y path en la forma de Express. */
+function metasOrpc(router: object, prefijo: string): Map<string, MetaDeProcedimiento> {
+  const metas = new Map<string, MetaDeProcedimiento>();
 
   const recorrer = (nodo: object) => {
     for (const hijo of Object.values(nodo)) {
@@ -125,21 +128,31 @@ export function leerRouterOrpc(
       }
       const { route, meta } = hijo["~orpc"];
       const path = `${prefijo}${route.path ?? ""}`.replace(/\{(\w+)\}/g, ":$1");
-      const clave = `${route.method ?? "POST"} ${path}`;
-      const guard = meta.guard;
-      if (!guard) throw new Error(`${clave} no declara guard`);
-      rutas.set(
-        clave,
-        "sinSesion" in guard
-          ? []
-          : [
-              { kind: "authenticate" },
-              { kind: "authorize", roles: guard.roles, acceso: guard.acceso }
-            ]
-      );
+      metas.set(`${route.method ?? "POST"} ${path}`, meta);
     }
   };
   recorrer(router);
+  return metas;
+}
+
+/** Los procedimientos del router oRPC, con el guard de su `meta` en la forma de Express. */
+export function leerRouterOrpc(
+  router: object,
+  prefijo: string = PREFIJO_API
+): Map<string, GuardDescriptor[]> {
+  const rutas = new Map<string, GuardDescriptor[]>();
+  for (const [clave, { guard }] of metasOrpc(router, prefijo)) {
+    if (!guard) throw new Error(`${clave} no declara guard`);
+    rutas.set(
+      clave,
+      "sinSesion" in guard
+        ? []
+        : [
+            { kind: "authenticate" },
+            { kind: "authorize", roles: guard.roles, acceso: guard.acceso }
+          ]
+    );
+  }
   return rutas;
 }
 
@@ -162,4 +175,24 @@ export function matrizViva(router: object = routerRaiz): Record<string, string> 
     salida[clave] = guards.map(describir).join(" + ") || "—";
   }
   return salida;
+}
+
+/**
+ * La clase de agente que declara cada ruta montada (SPEC-701 R2): la de su `meta` si es del router
+ * oRPC, la de `CLASE_DE_AGENTE_EN_EXPRESS` si no. `undefined` es que no declara ninguna.
+ */
+export function clasesDeAgenteDeclaradas(
+  router: object = routerRaiz
+): Map<string, ClaseDeAgente | undefined> {
+  const metas = metasOrpc(router, PREFIJO_API);
+  const clases = new Map<string, ClaseDeAgente | undefined>();
+  for (const clave of rutasConGuards(router).keys()) {
+    clases.set(clave, metas.get(clave)?.agente ?? CLASE_DE_AGENTE_EN_EXPRESS[clave]);
+  }
+  return clases;
+}
+
+/** Fail-closed: una ruta sin clase, o que no existe, es `nunca`. */
+export function claseDeAgente(clave: string, router: object = routerRaiz): ClaseDeAgente {
+  return clasesDeAgenteDeclaradas(router).get(clave) ?? "nunca";
 }

@@ -15,13 +15,13 @@ const SOLO_ADMIN = { guard: { roles: ["admin"], acceso: "soloRol" } } satisfies 
 export const metricasContrato = {
   completitud: base
     .route({ method: "GET", path: "/admin/document-completeness" })
-    .meta(SOLO_ADMIN)
+    .meta({ ...SOLO_ADMIN, agente: "nunca" })
     .input(documentCompletenessQuerySchema)
     .output(documentCompletenessSchema),
 
   piloto: base
     .route({ method: "GET", path: "/admin/pilot-metrics" })
-    .meta(SOLO_ADMIN)
+    .meta({ ...SOLO_ADMIN, agente: "nunca" })
     .input(pilotMetricsQuerySchema)
     .output(pilotMetricsReportSchema)
 };

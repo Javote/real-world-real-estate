@@ -9,7 +9,7 @@ export const encuestasContrato = {
   // Sin sesión a propósito: el link de la notificación tiene que poder responderse sin loguearse.
   responder: base
     .route({ method: "POST", path: "/investor/surveys/{token}/respond" })
-    .meta({ guard: { sinSesion: true } })
+    .meta({ guard: { sinSesion: true }, agente: "nunca" })
     .errors({
       NOT_FOUND: { status: 404, message: "Survey not found" },
       SURVEY_ALREADY_ANSWERED: { status: 409, message: "Survey already answered" }
@@ -19,6 +19,6 @@ export const encuestasContrato = {
 
   resumen: base
     .route({ method: "GET", path: "/admin/nps" })
-    .meta({ guard: { roles: ["admin"], acceso: "soloRol" } })
+    .meta({ guard: { roles: ["admin"], acceso: "soloRol" }, agente: "nunca" })
     .output(npsSummarySchema)
 };

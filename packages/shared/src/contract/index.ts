@@ -8,6 +8,7 @@ import { metricasContrato } from "./metricas";
 import { notificacionesContrato } from "./notificaciones";
 
 export type * from "./guard";
+export { CLASES_DE_AGENTE } from "./guard";
 
 /**
  * El contrato de la API (D-102): path, método, input, output, errores y `meta.guard` de cada

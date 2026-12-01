@@ -40,17 +40,17 @@ export const dossierContrato = {
   notary: {
     kpis: base
       .route({ method: "GET", path: "/notary/kpis" })
-      .meta(NOTARY_LO_SUYO)
+      .meta({ ...NOTARY_LO_SUYO, agente: "lectura" })
       .output(notaryKpisSchema),
 
     pendientes: base
       .route({ method: "GET", path: "/notary/dossiers/pending" })
-      .meta(NOTARY_SOLO_ROL)
+      .meta({ ...NOTARY_SOLO_ROL, agente: "lectura" })
       .output(z.array(pendingDossierSchema)),
 
     porId: base
       .route({ method: "GET", path: "/notary/dossiers/{id}" })
-      .meta(NOTARY_SOLO_ROL)
+      .meta({ ...NOTARY_SOLO_ROL, agente: "lectura" })
       .errors(NO_ENCONTRADO)
       .input(porId)
       .output(dossierSchema),
@@ -62,7 +62,7 @@ export const dossierContrato = {
         outputStructure: "detailed",
         successStatus: 201
       })
-      .meta(NOTARY_SOLO_ROL)
+      .meta({ ...NOTARY_SOLO_ROL, agente: "nunca" })
       .errors({
         ...NO_ENCONTRADO,
         DOSSIER_NOT_SIGNABLE: { status: 409, message: "Dossier is not awaiting signature" }
@@ -77,7 +77,7 @@ export const dossierContrato = {
 
     rechazar: base
       .route({ method: "POST", path: "/notary/dossiers/{id}/reject" })
-      .meta(NOTARY_SOLO_ROL)
+      .meta({ ...NOTARY_SOLO_ROL, agente: "nunca" })
       .errors({
         ...NO_ENCONTRADO,
         DOSSIER_SIGNED: { status: 409, message: "Dossier already signed" },
@@ -88,7 +88,7 @@ export const dossierContrato = {
 
     firmas: base
       .route({ method: "GET", path: "/notary/signatures" })
-      .meta(NOTARY_LO_SUYO)
+      .meta({ ...NOTARY_LO_SUYO, agente: "lectura" })
       .input(cursorPaginationSchema)
       .output(paginatedResponseSchema(notarySignatureSchema))
   },
@@ -96,7 +96,7 @@ export const dossierContrato = {
   investor: {
     dossier: base
       .route({ method: "GET", path: "/investor/units/{id}/dossier" })
-      .meta(DUEÑO_DE_LA_UNIDAD)
+      .meta({ ...DUEÑO_DE_LA_UNIDAD, agente: "lectura" })
       .errors(NO_ENCONTRADO)
       .input(porId)
       .output(dossierSchema),
@@ -107,14 +107,14 @@ export const dossierContrato = {
         path: "/investor/units/{id}/dossier/export.pdf",
         outputStructure: "detailed"
       })
-      .meta(DUEÑO_DE_LA_UNIDAD)
+      .meta({ ...DUEÑO_DE_LA_UNIDAD, agente: "lectura" })
       .errors(NO_ENCONTRADO)
       .input(porId)
       .output(z.object({ headers: z.record(z.string(), z.string()).optional(), body: binario })),
 
     compartir: base
       .route({ method: "POST", path: "/investor/units/{id}/dossier/share", successStatus: 201 })
-      .meta(DUEÑO_DE_LA_UNIDAD)
+      .meta({ ...DUEÑO_DE_LA_UNIDAD, agente: "nunca" })
       .errors(NO_ENCONTRADO)
       .input(porId)
       .output(dossierShareSchema)
@@ -123,7 +123,7 @@ export const dossierContrato = {
   publico: {
     dossier: base
       .route({ method: "GET", path: "/public/dossier/{shareToken}" })
-      .meta({ guard: { sinSesion: true } })
+      .meta({ guard: { sinSesion: true }, agente: "nunca" })
       .errors(NO_ENCONTRADO)
       .input(z.strictObject({ shareToken: hex64ParamSchema }))
       .output(publicDossierSchema)

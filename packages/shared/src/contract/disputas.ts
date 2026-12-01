@@ -40,19 +40,19 @@ const CERTIFICADOR_DEL_PROYECTO = {
 export const disputasContrato = {
   abrir: base
     .route({ method: "POST", path: "/disputes", successStatus: 201 })
-    .meta(PARTE_DEL_STAGE)
+    .meta({ ...PARTE_DEL_STAGE, agente: "nunca" })
     .input(openDisputeSchema)
     .output(disputeSchema),
 
   listar: base
     .route({ method: "GET", path: "/disputes" })
-    .meta(DEL_PROYECTO)
+    .meta({ ...DEL_PROYECTO, agente: "lectura" })
     .input(listDisputesQuerySchema)
     .output(z.array(disputeSchema)),
 
   resolver: base
     .route({ method: "POST", path: "/disputes/{id}/resolve" })
-    .meta(CERTIFICADOR_DEL_PROYECTO)
+    .meta({ ...CERTIFICADOR_DEL_PROYECTO, agente: "nunca" })
     .errors({
       NOT_FOUND: { status: 404, message: "Dispute not found" },
       DISPUTE_ALREADY_RESOLVED: { status: 409, message: "Dispute is already resolved" },

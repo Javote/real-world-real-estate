@@ -41,4 +41,12 @@ export type ReglaDeAutorizacion = { roles: UserRole[]; acceso: ReglaDeAcceso };
 /** Las rutas públicas lo dicen explícito con `sinSesion`: ninguna queda abierta por omisión. */
 export type Guard = ReglaDeAutorizacion | { sinSesion: true };
 
-export type MetaDeProcedimiento = { guard?: Guard };
+/**
+ * Qué puede hacer con un procedimiento el agente de un usuario (SPEC-701 R2). `lectura` no muta;
+ * `libre` muta sin tocar la cadena y se deshace; `ancla` escribe en Cardano o dispara un anclaje;
+ * `nunca` atestigua, consiente, destruye o es del admin. Sin clase, es `nunca`.
+ */
+export const CLASES_DE_AGENTE = ["lectura", "libre", "ancla", "nunca"] as const;
+export type ClaseDeAgente = (typeof CLASES_DE_AGENTE)[number];
+
+export type MetaDeProcedimiento = { guard?: Guard; agente?: ClaseDeAgente };
