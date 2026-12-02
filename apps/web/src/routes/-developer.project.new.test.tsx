@@ -106,12 +106,15 @@ describe('/developer/project/new', () => {
     await userEvent.click(boton())
 
     await vi.waitFor(() =>
-      expect(crear).toHaveBeenCalledWith({
-        name: 'Torres del Palermo',
-        slug: 'torres-del-palermo',
-        latitude: -34.547,
-        longitude: -58.460001
-      })
+      expect(crear).toHaveBeenCalledWith(
+        {
+          name: 'Torres del Palermo',
+          slug: 'torres-del-palermo',
+          latitude: -34.547,
+          longitude: -58.460001
+        },
+        expect.any(String)
+      )
     )
     expect(buscar).not.toHaveBeenCalled()
   })
@@ -139,15 +142,18 @@ describe('/developer/project/new', () => {
     await userEvent.click(boton())
 
     await vi.waitFor(() =>
-      expect(crear).toHaveBeenCalledWith({
-        name: 'Torre Ñ',
-        slug: 'torre-n',
-        latitude: -34.547,
-        longitude: -58.46,
-        address: 'Av. del Libertador 7200',
-        totalUnits: 2,
-        estimatedDelivery: '2027-12-01'
-      })
+      expect(crear).toHaveBeenCalledWith(
+        {
+          name: 'Torre Ñ',
+          slug: 'torre-n',
+          latitude: -34.547,
+          longitude: -58.46,
+          address: 'Av. del Libertador 7200',
+          totalUnits: 2,
+          estimatedDelivery: '2027-12-01'
+        },
+        expect.any(String)
+      )
     )
   })
 

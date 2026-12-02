@@ -31,6 +31,7 @@ import { authenticate, authorize, projectScope } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import * as encuestas from "../modules/encuestas/casos.js";
 import { auditSiGano } from "../platform/audit.js";
+import { idempotente } from "../platform/idempotencia.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { relanzarRestriccionComoOrpc } from "./_shared.js";
@@ -117,6 +118,7 @@ router.post(
     roles: ["admin", "developer"],
     acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
   }),
+  idempotente,
   delegarAOrpc(createUnitHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
@@ -296,6 +298,7 @@ router.post(
     roles: ["admin", "developer"],
     acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
   }),
+  idempotente,
   delegarAOrpc(createInvitationHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 

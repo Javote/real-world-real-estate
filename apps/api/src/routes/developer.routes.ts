@@ -35,6 +35,7 @@ import { auditScope, authenticate, authorize, projectScope } from "../middleware
 import { paramValidator } from "../middlewares/validate-params.js";
 import { entorno } from "../platform/config.js";
 import { entraEnLaCuota } from "../platform/cuota-de-anclajes.js";
+import { idempotente } from "../platform/idempotencia.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { proyectosVisibles, relanzarRestriccionComoOrpc } from "./_shared.js";
 
@@ -267,6 +268,7 @@ const createProjectHandler = new OpenAPIHandler({ createProjectProcedure });
 router.post(
   "/projects",
   authorize({ roles: ["admin", "developer"], acceso: "soloRol" }),
+  idempotente,
   delegarAOrpc(createProjectHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 

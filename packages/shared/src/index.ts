@@ -11,6 +11,7 @@ export * from "./errors";
 export * from "./evidence-files";
 export * from "./evidence-rules";
 export * from "./hashes";
+export * from "./idempotencia";
 export * from "./ids";
 export * from "./invitation";
 export * from "./maquinas";

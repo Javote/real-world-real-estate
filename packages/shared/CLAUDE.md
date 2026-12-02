@@ -21,7 +21,7 @@ falla el typecheck de los dos lados.
 | typecheck de api y web | `dist/index.d.ts` (`types`) |
 | runtime de la API (CJS) | `dist/index.js` (`main`) |
 | tests de la API | el fuente, por alias en `vitest.config.mts` |
-| runtime del front | nada (solo tipos), salvo las entradas sin dependencias como `@plataforma/shared/evidence-rules` y `@plataforma/shared/errors`, que apuntan al `.ts`, y `@plataforma/shared/contract.min.json` |
+| runtime del front | nada (solo tipos), salvo las entradas sin dependencias como `@plataforma/shared/evidence-rules`, `@plataforma/shared/errors` y `@plataforma/shared/idempotencia`, que apuntan al `.ts`, y `@plataforma/shared/contract.min.json` |
 | el contrato de oRPC | `@plataforma/shared/contract` (`dist/contract/`), una entrada aparte del índice: `cardano` no lo carga nunca |
 
 `pnpm typecheck` reconstruye este package antes de verificar, y `prepare` lo compila en cada

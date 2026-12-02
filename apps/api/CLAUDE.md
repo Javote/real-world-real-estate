@@ -97,6 +97,11 @@ mudaron (A4, `SPEC-616`).
   join por `OnChainEvent.evidenceId` deja "Pendiente" al resto del lote (`anclaje-por-lote.test.ts`).
 - **Toda lectura que devuelve `anchorStatus` reconcilia su alcance** (`reconciliarParaLectura`, D-077)
   y entra en `test/reconcile-on-read.test.ts`, que se mantiene a mano.
+- **Un alta que un agente puede reintentar lleva `idempotente`** (`platform/idempotencia.ts`, SPEC-701
+  R3) entre `authorize` y el handler, y entra al literal de `test/idempotencia.test.ts`: sumarla es
+  revisar que su respuesta se pueda repetir. Guarda el 2xx antes de mandarlo y suelta la clave ante
+  un error, así que el handler responde con un solo `end` (oRPC y `res.json` lo hacen); un stream no
+  se guarda entero. El OpenAPI declara el header solo.
 - **`crearBundle` es idempotente por contenido**: el acta vigente con el mismo root se devuelve, no se
   duplica.
 - **`storagePath` nunca sale al cliente** (D-011): toda respuesta con `Evidence` usa

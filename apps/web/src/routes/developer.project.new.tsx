@@ -20,6 +20,7 @@ import { formatCoordinate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { useClaveDeIdempotencia } from '#/lib/idempotencia'
 
 export const Route = createFileRoute('/developer/project/new')({ component: NuevoProyecto })
 
@@ -96,21 +97,20 @@ function NuevoProyecto() {
     }
   }, [direccion])
 
+  const idempotencia = useClaveDeIdempotencia()
+
   const crear = useMutation({
     mutationFn: async (lote: { latitude: number; longitude: number }) => {
-      const projectId =
-        creadoId ??
-        (
-          await api.createProject({
-            name: nombre.trim(),
-            slug: slugify(nombre),
-            latitude: redondear(lote.latitude),
-            longitude: redondear(lote.longitude),
-            ...(direccion.trim() ? { address: direccion.trim() } : {}),
-            ...(unidades !== null ? { totalUnits: unidades } : {}),
-            ...(entrega ? { estimatedDelivery: entrega } : {})
-          })
-        ).id
+      const alta = {
+        name: nombre.trim(),
+        slug: slugify(nombre),
+        latitude: redondear(lote.latitude),
+        longitude: redondear(lote.longitude),
+        ...(direccion.trim() ? { address: direccion.trim() } : {}),
+        ...(unidades !== null ? { totalUnits: unidades } : {}),
+        ...(entrega ? { estimatedDelivery: entrega } : {})
+      }
+      const projectId = creadoId ?? (await api.createProject(alta, idempotencia.claveDe(alta))).id
       setCreadoId(projectId)
       const [imagen] = portada
       if (imagen) await api.uploadProjectCover(projectId, imagen)

@@ -49,7 +49,10 @@ export const ERROR_CODES = {
   // Los que devuelve el dominio (`TransitionFailure`) sin pasar por `.errors()`.
   STAGE_NOT_FOUND: { status: 404, clave: "error.notFound" },
 
-  // Los que responde Express: la subida multipart y su límite de Multer.
+  // Los que responde Express: la clave de idempotencia de las altas (SPEC-701 R3), la subida
+  // multipart y su límite de Multer.
+  IDEMPOTENCY_IN_PROGRESS: { status: 409, clave: "error.generic" },
+  IDEMPOTENCY_KEY_REUSED: { status: 409, clave: "error.generic" },
   STAGE_ALREADY_COMPLETED: { status: 409, clave: "error.generic" },
   NO_FILES_ACCEPTED: { status: 400, clave: "error.generic" },
   UNSUPPORTED_FILE_TYPE: {

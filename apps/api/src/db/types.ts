@@ -368,6 +368,17 @@ export interface NpsSurveyTable {
   respondedAt: SqliteTimestampSinCoercion | null;
 }
 
+export interface IdempotencyKeyTable {
+  id: string;
+  userId: string;
+  key: string;
+  ruta: string;
+  huella: string;
+  statusCode: number | null;
+  respuesta: string | null;
+  createdAt: SqliteTimestamp;
+}
+
 export interface Database {
   User: UserTable;
   Session: SessionTable;
@@ -394,6 +405,7 @@ export interface Database {
   Notification: NotificationTable;
   Dispute: DisputeTable;
   NpsSurvey: NpsSurveyTable;
+  IdempotencyKey: IdempotencyKeyTable;
   EvidenceBundle: EvidenceBundleTable;
   EvidenceBundleItem: EvidenceBundleItemTable;
 }

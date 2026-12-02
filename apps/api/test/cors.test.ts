@@ -31,6 +31,18 @@ describe("CORS", () => {
     expect(permitidos).toEqual(expect.arrayContaining(["traceparent", "sentry-trace", "baggage"]));
   });
 
+  it("permite Idempotency-Key: la web lo manda en las altas (SPEC-701 R3)", async () => {
+    const res = await request(app)
+      .options("/api/v1/developer/projects")
+      .set("Origin", "http://localhost:3000")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "authorization,content-type,idempotency-key");
+
+    expect(res.status).toBe(204);
+    const permitidos = (res.headers["access-control-allow-headers"] ?? "").toLowerCase().split(",");
+    expect(permitidos).toContain("idempotency-key");
+  });
+
   it("permite PUT: la portada del proyecto se sube con PUT desde la web", async () => {
     const res = await request(app)
       .options("/api/v1/developer/projects/x/cover")

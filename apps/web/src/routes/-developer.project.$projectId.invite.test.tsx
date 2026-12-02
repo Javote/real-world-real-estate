@@ -249,12 +249,16 @@ describe('/developer/project/$projectId/invite', () => {
     fireEvent.click(c.enviar)
 
     await waitFor(() =>
-      expect(crear).toHaveBeenCalledWith('p1', {
-        unitId: 'u1',
-        investorEmail: 'ana@example.com',
-        amountMinorUnits: 28_500_050,
-        currency: 'EUR'
-      })
+      expect(crear).toHaveBeenCalledWith(
+        'p1',
+        {
+          unitId: 'u1',
+          investorEmail: 'ana@example.com',
+          amountMinorUnits: 28_500_050,
+          currency: 'EUR'
+        },
+        expect.any(String)
+      )
     )
     await waitFor(() => expect(router.state.location.pathname).toBe('/developer/project/p1/units'))
   })
@@ -275,7 +279,8 @@ describe('/developer/project/$projectId/invite', () => {
     await waitFor(() =>
       expect(crear).toHaveBeenCalledWith(
         'p1',
-        expect.objectContaining({ amountMinorUnits: 50_000, currency: 'USD' })
+        expect.objectContaining({ amountMinorUnits: 50_000, currency: 'USD' }),
+        expect.any(String)
       )
     )
   })

@@ -10,6 +10,7 @@ import { TextInput } from '#/components/domain/TextInput'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
+import { useClaveDeIdempotencia } from '#/lib/idempotencia'
 import { majorToMinor, minorToMajor } from '#/lib/money'
 
 export const Route = createFileRoute('/developer/project/$projectId/invite')({
@@ -35,14 +36,18 @@ function InviteInvestor() {
 
   const unidad = unidades?.find((u) => u.id === unitId)
 
+  const idempotencia = useClaveDeIdempotencia()
+
   const invitar = useMutation({
-    mutationFn: (amountMinorUnits: number) =>
-      api.createInvitation(projectId, {
+    mutationFn: (amountMinorUnits: number) => {
+      const invitacion = {
         unitId,
         investorEmail: email.trim(),
         amountMinorUnits,
         currency: unidad?.currency ?? MONEDA_POR_DEFECTO
-      }),
+      }
+      return api.createInvitation(projectId, invitacion, idempotencia.claveDe(invitacion))
+    },
     onSuccess: () => {
       invalidar(queryClient, invalidaciones.inversorInvitado(projectId))
       void navigate({

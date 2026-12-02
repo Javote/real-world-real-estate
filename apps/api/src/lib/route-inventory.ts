@@ -8,6 +8,7 @@ import {
 } from "../middlewares/auth.js";
 import type { MetaDeProcedimiento } from "../middlewares/guard-orpc.js";
 import { CLASE_DE_AGENTE_EN_EXPRESS } from "../platform/agente.js";
+import { idempotente } from "../platform/idempotencia.js";
 import { PREFIJO_API, routerRaiz } from "../platform/router.js";
 import { en } from "./arrays.js";
 
@@ -21,6 +22,8 @@ export type Montaje = {
   guardsDeRouter: GuardDescriptor[];
   rutas: Map<string, GuardDescriptor[]>;
   handlers: Map<string, unknown>;
+  /** Las rutas que aceptan `Idempotency-Key`: llevan `idempotente` en su stack (SPEC-701 R3). */
+  idempotentes: Set<string>;
 };
 
 export function ramas(acceso: ReglaDeAcceso): ReglaSimple[] {
@@ -77,6 +80,7 @@ export function leerMontaje(): Montaje[] {
     const guardsDeRouter: GuardDescriptor[] = [];
     const rutas = new Map<string, GuardDescriptor[]>();
     const handlers = new Map<string, unknown>();
+    const idempotentes = new Set<string>();
 
     for (const capa of (router as unknown as { stack: Capa[] }).stack) {
       if (!capa.route) {
@@ -90,15 +94,17 @@ export function leerMontaje(): Montaje[] {
         .filter((g): g is GuardDescriptor => g !== null);
       const path = `${prefijo}${capa.route.path}`.replace(/\/$/, "") || "/";
       const terminal = capa.route.stack.at(-1)?.handle;
+      const conClave = capa.route.stack.some((s) => s.handle === idempotente);
 
       for (const metodo of Object.keys(capa.route.methods)) {
         const clave = `${metodo.toUpperCase()} ${path}`;
         rutas.set(clave, [...guardsDeRouter, ...propios]);
         handlers.set(clave, terminal);
+        if (conClave) idempotentes.add(clave);
       }
     }
 
-    return { prefijo, guardsDeRouter, rutas, handlers };
+    return { prefijo, guardsDeRouter, rutas, handlers, idempotentes };
   });
 }
 

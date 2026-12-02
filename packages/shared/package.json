@@ -37,6 +37,10 @@
       "types": "./src/errors.ts",
       "default": "./src/errors.ts"
     },
+    "./idempotencia": {
+      "types": "./src/idempotencia.ts",
+      "default": "./src/idempotencia.ts"
+    },
     "./contract": {
       "types": "./dist/contract/index.d.ts",
       "default": "./dist/contract/index.js"

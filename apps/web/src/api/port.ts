@@ -30,6 +30,7 @@ import type {
   UpdateUnitInput
 } from '@plataforma/shared'
 import type { ApiClient } from '@plataforma/shared/contract'
+import { IDEMPOTENCY_HEADER } from '@plataforma/shared/idempotencia'
 import { clearSession, getSession } from '../auth/session'
 import { API_BASE, ApiError, fetchConSesion } from './transporte'
 import type {
@@ -108,6 +109,15 @@ function jsonInit<B>(method: string, body: B): RequestInit {
   }
 }
 
+// Un alta lleva su clave de idempotencia (SPEC-701 R3): el reintento con la misma no crea otra vez.
+function altaInit<B>(body: B, clave: string): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: clave },
+    body: JSON.stringify(body)
+  }
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>(
@@ -170,10 +180,10 @@ export const api = {
   listProjectUnits: (projectId: string) =>
     request<DeveloperProjectUnit[]>(`/api/v1/developer/projects/${projectId}/units`),
 
-  createProjectUnit: (projectId: string, unidad: CreateUnitInput) =>
+  createProjectUnit: (projectId: string, unidad: CreateUnitInput, clave: string) =>
     request<DeveloperProjectUnit>(
       `/api/v1/developer/projects/${projectId}/units`,
-      jsonInit<CreateUnitInput>('POST', unidad)
+      altaInit<CreateUnitInput>(unidad, clave)
     ),
 
   updateUnit: (unitId: string, cambios: UpdateUnitInput) =>
@@ -185,10 +195,10 @@ export const api = {
   listProjectContracts: (projectId: string) =>
     request<DeveloperContract[]>(`/api/v1/developer/projects/${projectId}/contracts`),
 
-  createInvitation: (projectId: string, invitacion: CreateInvitationInput) =>
+  createInvitation: (projectId: string, invitacion: CreateInvitationInput, clave: string) =>
     request<Invitation>(
       `/api/v1/developer/projects/${projectId}/invitations`,
-      jsonInit<CreateInvitationInput>('POST', invitacion)
+      altaInit<CreateInvitationInput>(invitacion, clave)
     ),
 
   getDeveloperProgress: () => request<ProgressRow[]>('/api/v1/developer/progress'),
@@ -204,10 +214,10 @@ export const api = {
   geocodeAddress: (q: string) =>
     request<GeocodeResult>(`/api/v1/developer/geocode?${new URLSearchParams({ q })}`),
 
-  createProject: (proyecto: CreateDeveloperProjectInput) =>
+  createProject: (proyecto: CreateDeveloperProjectInput, clave: string) =>
     request<ProjectCreated>(
       '/api/v1/developer/projects',
-      jsonInit<CreateDeveloperProjectInput>('POST', proyecto)
+      altaInit<CreateDeveloperProjectInput>(proyecto, clave)
     ),
 
   uploadProjectCover: (projectId: string, archivo: File) => {

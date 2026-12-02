@@ -37,7 +37,11 @@ interface Captura {
   url: URL
   cuerpo: unknown
   multipart: boolean
+  headers: string[]
 }
+
+// Los que manda todo pedido: el resto, cada operación los declara como parámetro `in: header`.
+const HEADERS_DE_TODOS = new Set(['content-type', 'authorization'])
 
 let capturas: Captura[] = []
 let api: Api
@@ -54,7 +58,8 @@ beforeAll(async () => {
         metodo: (init.method ?? 'GET').toUpperCase(),
         url: new URL(url, 'http://relativa.invalid'),
         cuerpo: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
-        multipart
+        multipart,
+        headers: [...new Headers(init.headers).keys()].map((h) => h.toLowerCase())
       })
       return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -106,17 +111,21 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   listAuditLog: [() => api.listAuditLog(), () => api.listAuditLog({ category: 'c', cursor: 'k' })],
   listDeveloperUnits: [() => api.listDeveloperUnits()],
   listProjectUnits: [() => api.listProjectUnits('p1')],
-  createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' })],
+  createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' }, 'k1')],
   updateUnit: [() => api.updateUnit('u1', { floor: 2 })],
   listProjectContracts: [() => api.listProjectContracts('p1')],
   createInvitation: [
     () =>
-      api.createInvitation('p1', {
-        unitId: 'u1',
-        investorEmail: 'a@b.co',
-        amountMinorUnits: 100,
-        currency: 'USD'
-      })
+      api.createInvitation(
+        'p1',
+        {
+          unitId: 'u1',
+          investorEmail: 'a@b.co',
+          amountMinorUnits: 100,
+          currency: 'USD'
+        },
+        'k1'
+      )
   ],
   getDeveloperProgress: [() => api.getDeveloperProgress()],
   listInvestors: [() => api.listInvestors()],
@@ -127,7 +136,7 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
     () => api.uploadProjectCover('p1', new File(['x'], 'render.png', { type: 'image/png' }))
   ],
   createProject: [
-    () => api.createProject({ name: 'n', slug: 's', latitude: -34.6, longitude: -58.4 })
+    () => api.createProject({ name: 'n', slug: 's', latitude: -34.6, longitude: -58.4 }, 'k1')
   ],
   geocodeAddress: [() => api.geocodeAddress('Av. del Libertador 7200')],
   listDeveloperDocuments: [
@@ -204,6 +213,16 @@ describe('ApiPort contra el OpenAPI de la API', () => {
         const declarados = (operacion?.parameters ?? [])
           .filter((p) => p.in === 'query')
           .map((p) => p.name)
+        const headersDeclarados = (operacion?.parameters ?? [])
+          .filter((p) => p.in === 'header')
+          .map((p) => p.name.toLowerCase())
+        for (const header of c.headers.filter((h) => !HEADERS_DE_TODOS.has(h))) {
+          expect(
+            headersDeclarados,
+            `el header "${header}" no está declarado en ${ruta?.plantilla}`
+          ).toContain(header)
+        }
+
         for (const clave of c.url.searchParams.keys()) {
           expect(
             declarados,

@@ -5,6 +5,8 @@ import {
   cuidParamSchema,
   EVIDENCE_MAX_FILES,
   hex64ParamSchema,
+  IDEMPOTENCY_HEADER,
+  IDEMPOTENCY_KEY_PATTERN,
   positiveIntParamSchema,
   projectCoverResultSchema,
   stageEvidenceUploadResultSchema,
@@ -55,6 +57,18 @@ const REQUEST_SCHEMAS: Record<string, SchemaEntry> = {
 const RESPONSE_SCHEMAS: Record<string, ZodType> = {
   "POST /api/v1/developer/projects/:id/stages/:stageId/evidence": stageEvidenceUploadResultSchema,
   "PUT /api/v1/developer/projects/:id/cover": projectCoverResultSchema
+};
+
+const PARAMETRO_DE_IDEMPOTENCIA = {
+  name: IDEMPOTENCY_HEADER,
+  in: "header",
+  required: false,
+  description:
+    "Retrying with the same key and the same body returns the first response (with " +
+    "`Idempotent-Replayed: true`) instead of creating again. While the first request runs, 409 " +
+    "`IDEMPOTENCY_IN_PROGRESS`; the same key with another route or body, 409 " +
+    "`IDEMPOTENCY_KEY_REUSED`. An error response releases the key (SPEC-701 R3).",
+  schema: { type: "string", pattern: IDEMPOTENCY_KEY_PATTERN }
 };
 
 const zodErrorSchema = z
@@ -363,6 +377,14 @@ export async function buildOpenApiDocument() {
     }
   );
   Object.assign(paths, documentoCapital.paths);
+
+  for (const clave of leerMontaje().flatMap((m) => [...m.idempotentes])) {
+    const [metodo, ruta] = clave.split(" ") as [string, string];
+    const operacion = paths[aPathOpenApi(ruta)]![metodo.toLowerCase()] as {
+      parameters?: unknown[];
+    };
+    operacion.parameters = [...(operacion.parameters ?? []), PARAMETRO_DE_IDEMPOTENCIA];
+  }
 
   return createDocument({
     openapi: "3.1.0",

@@ -141,6 +141,27 @@ uno solo (`CLAUDE.md` de la API, *"Ninguna escritura usa `db.transaction()`…"*
 también y deja de crear dos proyectos con un doble clic. Cierra O13 y la mitad de O15. 🟡
 (migración).
 
+> **Hecho el 2026-12-02 (P1)**, con la `0018_idempotency_key.sql` y el middleware `idempotente`
+> (`apps/api/src/platform/idempotencia.ts`) entre `authorize` y el handler de las tres altas. Lo que
+> agrega a lo de arriba:
+>
+> - **La clave promete ruta y body**: la fila guarda también `huella`, el SHA-256 del body. La misma
+>   clave con otra ruta u otro body es 409 `IDEMPOTENCY_KEY_REUSED`, no la respuesta de otra alta
+>   (un agente que reusa la clave entre dos unidades creería haber creado las dos).
+> - **Solo se guarda un 2xx**, antes de mandarlo (así el reintento que llega apenas lo recibe ya lo
+>   encuentra). Un error borra la fila y el reintento corrige y corre de nuevo. La repetición sale
+>   con `Idempotent-Replayed: true`.
+> - **Un reclamo sin respuesta de más de 5 min** (`RECLAMO_DE_IDEMPOTENCIA_MS`: el proceso se
+>   reinició a mitad) se retoma, solo con la misma ruta y el mismo body.
+> - **Sin header, el alta corre como siempre**: la clave es opcional. Una clave fuera de
+>   `^[A-Za-z0-9._:-]{1,128}$` es 400.
+> - **El OpenAPI la declara** como parámetro `in: header` de las rutas que llevan `idempotente`
+>   (`leerMontaje().idempotentes`), y `idempotencia.test.ts` fija esas tres como literal.
+> - **La web** manda una clave por intento (`useClaveDeIdempotencia`): el mismo body reusa la clave
+>   y un alta que salió bien la renueva.
+> - Las filas no se borran: son pocas (una por alta con clave). Si pesan, un `DELETE` de las de más de
+>   un día alcanza.
+
 ### R4 — Límites por usuario
 
 - Un limitador por `userId` (no por IP) en toda ruta autenticada que muta.

@@ -13882,6 +13882,18 @@
       },
       "post": {
         "operationId": "createProjectProcedure",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retrying with the same key and the same body returns the first response (with `Idempotent-Replayed: true`) instead of creating again. While the first request runs, 409 `IDEMPOTENCY_IN_PROGRESS`; the same key with another route or body, 409 `IDEMPOTENCY_KEY_REUSED`. An error response releases the key (SPEC-701 R3).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -15747,6 +15759,16 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9]{23}$"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retrying with the same key and the same body returns the first response (with `Idempotent-Replayed: true`) instead of creating again. While the first request runs, 409 `IDEMPOTENCY_IN_PROGRESS`; the same key with another route or body, 409 `IDEMPOTENCY_KEY_REUSED`. An error response releases the key (SPEC-701 R3).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+            }
           }
         ],
         "requestBody": {
@@ -16290,6 +16312,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9]{23}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Retrying with the same key and the same body returns the first response (with `Idempotent-Replayed: true`) instead of creating again. While the first request runs, 409 `IDEMPOTENCY_IN_PROGRESS`; the same key with another route or body, 409 `IDEMPOTENCY_KEY_REUSED`. An error response releases the key (SPEC-701 R3).",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$"
             }
           }
         ],

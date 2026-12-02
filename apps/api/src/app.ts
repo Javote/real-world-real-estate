@@ -48,11 +48,12 @@ const cors: RequestHandler = (req, res, next) => {
     res.setHeader("Vary", "Origin");
     // `curl` no hace preflight: un método que falte acá solo falla en el navegador.
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-    // Los tres de traza los manda Sentry desde la web para que OTel continúe la misma traza: si
-    // falta uno, el preflight falla y la web no puede llamar a la API.
+    // Los tres de traza los manda Sentry desde la web para que OTel continúe la misma traza, y
+    // `Idempotency-Key` va en las altas (SPEC-701 R3): si falta uno, el preflight falla y la web no
+    // puede llamar a la API.
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "Authorization,Content-Type,traceparent,sentry-trace,baggage"
+      "Authorization,Content-Type,Idempotency-Key,traceparent,sentry-trace,baggage"
     );
     res.setHeader("Access-Control-Max-Age", "86400");
   }

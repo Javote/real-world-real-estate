@@ -19,6 +19,7 @@ import { formatCurrency } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { useClaveDeIdempotencia } from '#/lib/idempotencia'
 
 export const Route = createFileRoute('/developer/project/$projectId/units')({
   loader: ({ context: { queryClient }, params: { projectId } }) => {
@@ -64,14 +65,21 @@ function ProjectUnits() {
     invalidar(queryClient, invalidaciones.unidadGuardada(projectId))
   }
 
+  const idempotencia = useClaveDeIdempotencia()
+
   const crear = useMutation({
-    mutationFn: () =>
-      api.createProjectUnit(projectId, {
+    mutationFn: () => {
+      const unidad = {
         unitReference: referencia.trim(),
         ...(piso !== null ? { floor: piso } : {}),
         ...(superficie !== null ? { sizeM2: superficie } : {})
-      }),
-    onSuccess: refrescar
+      }
+      return api.createProjectUnit(projectId, unidad, idempotencia.claveDe(unidad))
+    },
+    onSuccess: () => {
+      idempotencia.renovar()
+      refrescar()
+    }
   })
 
   const actualizar = useMutation({

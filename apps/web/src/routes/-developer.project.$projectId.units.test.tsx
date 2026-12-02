@@ -150,7 +150,9 @@ describe('/developer/project/$projectId/units', () => {
       escribir(referencia(), '  5A ')
       fireEvent.click(guardar(t['developer.projectUnits.add']))
 
-      await waitFor(() => expect(crear).toHaveBeenCalledWith('p1', { unitReference: '5A' }))
+      await waitFor(() =>
+        expect(crear).toHaveBeenCalledWith('p1', { unitReference: '5A' }, expect.any(String))
+      )
       await waitFor(() => expect((referencia() as HTMLInputElement).value).toBe(''))
     })
 
@@ -168,7 +170,11 @@ describe('/developer/project/$projectId/units', () => {
       fireEvent.click(guardar(t['developer.projectUnits.add']))
 
       await waitFor(() =>
-        expect(crear).toHaveBeenCalledWith('p1', { unitReference: '5A', floor: 5, sizeM2: 72 })
+        expect(crear).toHaveBeenCalledWith(
+          'p1',
+          { unitReference: '5A', floor: 5, sizeM2: 72 },
+          expect.any(String)
+        )
       )
     })
 
@@ -196,6 +202,31 @@ describe('/developer/project/$projectId/units', () => {
 
       await screen.findByText(t['developer.projectUnits.error'])
       expect((referencia() as HTMLInputElement).value).toBe('5A')
+    })
+
+    it('reintentar después de un error manda la misma clave; el alta siguiente, otra (SPEC-701 R3)', async () => {
+      preparar([])
+      const crear = vi
+        .spyOn(api, 'createProjectUnit')
+        .mockRejectedValueOnce(new ApiError(503, 'dormida'))
+        .mockResolvedValue({} as Awaited<ReturnType<typeof api.createProjectUnit>>)
+      montar()
+      await screen.findByText(t['developer.units.empty'])
+
+      escribir(referencia(), '5A')
+      fireEvent.click(guardar(t['developer.projectUnits.add']))
+      await screen.findByText(t['developer.projectUnits.error'])
+      fireEvent.click(guardar(t['developer.projectUnits.add']))
+      await waitFor(() => expect(crear).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect((referencia() as HTMLInputElement).value).toBe(''))
+
+      escribir(referencia(), '5A')
+      fireEvent.click(guardar(t['developer.projectUnits.add']))
+      await waitFor(() => expect(crear).toHaveBeenCalledTimes(3))
+
+      const [primera, reintento, siguiente] = crear.mock.calls.map(([, , clave]) => clave)
+      expect(reintento).toBe(primera)
+      expect(siguiente).not.toBe(primera)
     })
   })
 
