@@ -5,6 +5,7 @@ import {
   createDeveloperProjectSchema,
   cuidParamSchema,
   DEFAULT_STAGE_CATALOG,
+  DOMINIO_PROYECTO,
   developerDocumentListQuerySchema,
   developerDocumentSchema,
   developerKpisSchema,
@@ -165,7 +166,7 @@ const createProjectProcedure = orpc
       longitude: input.longitude,
       totalUnits: input.totalUnits ?? 0,
       estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-      status: "planning" as const,
+      status: DOMINIO_PROYECTO.inicial,
       createdAt: ahora,
       updatedAt: ahora
     };

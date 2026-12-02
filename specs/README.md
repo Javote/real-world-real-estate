@@ -242,7 +242,7 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 | M6 | `reanclar` los anclajes por commitment | H10, H11 | ✅ 2026-12-02 — `maquinas-reanclar.test.ts`, rojo contra el código anterior. Firmar y liberar de nuevo reanclan el mismo evento; `POST /evidence/reconcile` barre las firmas, liberaciones y aceptaciones `Failed` o declaradas hace más de 10 min y las devuelve en `reanclados`. La evidencia sigue con su reintento propio. **Contra mainnet, el cron diario de `reconcile.yml` reancla lo que encuentre, con fee** |
 | M7 | Un solo escritor por máquina, fijado por un test | la deriva | ✅ 2026-12-02 — `un-escritor-por-maquina.test.ts`, rojo contra el código anterior. `MAQUINA_DISPUTA` y `MAQUINA_ANCLAJE` en `shared`; la invitación del certifier usa la de compra. `CertifierInvitation`, `Dispute` y los nueve escritores de `OnChainEvent` van por `transicionar`; `Stage.state`, el dossier y la venta de la unidad quedan como escritores con nombre en el literal del test. El recibo de un anclaje ya no toca el estado, y `retry-anchor` reclama el mint `Failed` antes de reintentarlo (antes lo revivía el recibo). **Para M9:** `PATCH /projects/:id` (admin) escribe `Project.status` libre por el body, contra lo que dice la auditoría ("nada lo cambia") |
 | M8 | Migración `0016`: índice parcial de invitaciones y triggers de dominio | H6, H12 | sin empezar · **espera el backup de las dos bases** |
-| M9 | Los estados sin evento de entrada, declarados | P9 | sin empezar |
+| M9 | Los estados sin evento de entrada, declarados | P9 | ✅ 2026-12-02 — `DOMINIO_UNIDAD` y `DOMINIO_PROYECTO` en `shared/src/maquinas.ts`: el estado inicial, que usan las altas de la API, y los que ningún evento produce (`Unit.delivered`; `Project` salvo `planning`). El test exige que todo valor del enum nazca, sea destino de un evento o esté en esa lista. Se quedan en el enum porque M2-D1 y M2-D3 los muestran. **Para el dueño:** el admin escribe `Project.status` libre en `POST` y `PATCH /projects` (`SPEC-221`); queda declarado tal cual, sin máquina, hasta que se decida si el proyecto la tiene |
 
 ### El stack nuevo (propuesta, 2026-12-01)
 
@@ -269,7 +269,7 @@ ellas (M6, M9, B0, B1, P0, P2). Cada carril toca solo sus filas.
 | Tarea | Persona | Estado |
 |---|---|---|
 | D1–D7 · `render login` · `turso auth login` | dueño | abiertas |
-| M9 · M6 · M7 · M8 | P1 | M6 ✅ · M7 ✅ · M8 y M9 sin empezar |
+| M9 · M6 · M7 · M8 | P1 | M6 ✅ · M7 ✅ · M9 ✅ · M8 sin empezar |
 | P0 · P1 · P2 · P3 · P5 · P6 | P1 | sin empezar |
 | P4 | P2 | sin empezar (espera B2 y D5) |
 | B0 · B1 · B2 · B3 | P2 | sin empezar |

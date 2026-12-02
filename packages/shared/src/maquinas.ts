@@ -1,6 +1,7 @@
 import type { DisputeStatus } from "./disputes";
 import type { DossierStatus } from "./dossier";
 import type { InvitationStatus } from "./invitation";
+import type { ProjectStatus } from "./project";
 import type { OnChainEventStatus } from "./stage";
 import type { UnitStatus } from "./unit";
 
@@ -55,3 +56,28 @@ export const MAQUINA_ANCLAJE = {
   confirmar: { desde: ["Pending"], hacia: "Confirmed" },
   reclamar: { desde: ["Failed", "Pending"], hacia: "Pending" }
 } as const satisfies Maquina<OnChainEventStatus>;
+
+/**
+ * Cómo nace una fila y a qué estados de su enum no lleva ningún evento (AUDITORIA-2026-12-01 P9). Se
+ * quedan en el enum: M2-D1 y M2-D3 los muestran, y el diseño gana (dueño, 2026-09-09). Una pantalla que
+ * los filtra o los pinta espera la transición que los produzca; hasta entonces, no hay camino a ellos.
+ */
+export interface Dominio<E extends string> {
+  readonly inicial: E;
+  readonly sinEventoDeEntrada: readonly E[];
+}
+
+/** Nada entrega una unidad: `delivered` no tiene evento. */
+export const DOMINIO_UNIDAD = {
+  inicial: "available",
+  sinEventoDeEntrada: ["delivered"]
+} as const satisfies Dominio<UnitStatus>;
+
+/**
+ * El proyecto no tiene máquina: nace `planning` en el alta del developer, y el resto solo lo pone el
+ * admin a mano, al crearlo o editarlo (`POST` y `PATCH /projects`), sin evento ni guarda.
+ */
+export const DOMINIO_PROYECTO = {
+  inicial: "planning",
+  sinEventoDeEntrada: ["in_progress", "delayed", "completed"]
+} as const satisfies Dominio<ProjectStatus>;
