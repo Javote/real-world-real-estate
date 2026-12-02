@@ -5,6 +5,9 @@
 > en el resto. **Arranca cuando el piloto ([`SPEC-615`](SPEC-615-el-piloto-dossier.md)) está
 > aprobado** (lo aprobó el dueño el 2026-12-01), y cada módulo repite su forma y su definición de
 > terminado.
+>
+> **Suspendida el 2026-12-02 (D-108):** los módulos que faltan pasan directo a HttpApi (R3 de
+> [`PLAN-2026-12-01-stack-nuevo`](PLAN-2026-12-01-stack-nuevo.md)).
 
 ## Lo que enseñó el piloto
 

@@ -240,6 +240,10 @@ de R5 siguen sirviendo para Claude Code y Cursor.
 - La dependencia entra con `pnpm audit` y Semgrep en verde, y su compatibilidad con Zod 4 probada
   antes de elegir versión. Cierra O21.
 
+> **D-108 (2026-12-02):** `/mcp` se monta en Express ya, sin esperar al HttpApi, y los tokens de R5
+> son el plugin `apiKey` de Better Auth solo si su spike lo confirma. El orden de la semana, en
+> [`PLAN-2026-12-02`](PLAN-2026-12-02-la-semana-de-los-tres-frentes.md).
+
 #### xmcp: probado el 2026-12-01, no cambia el plan todavía
 
 El dueño pidió evaluar [xmcp](https://xmcp.dev) (basement.studio, MIT, v1.13.4 del 2026-11-26) para

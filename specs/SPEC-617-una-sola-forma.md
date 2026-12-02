@@ -3,6 +3,9 @@
 > Fase 2, pasos A5 y W5 ([`SPEC-611`](SPEC-611-la-migracion-fase-2.md)); el estado, en
 > [`specs/README.md`](README.md). Nivel 🟡: borra el camino viejo de autorización. **Depende de que
 > A4 y W4 estén cerrados**: se borra lo que ya nadie usa.
+>
+> **Suspendida el 2026-12-02 (D-108):** los módulos que faltan pasan directo a HttpApi (R3 de
+> [`PLAN-2026-12-01-stack-nuevo`](PLAN-2026-12-01-stack-nuevo.md)).
 
 ## Alcance
 

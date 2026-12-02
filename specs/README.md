@@ -223,8 +223,8 @@ La propuesta de calendario, junto con mainnet, está en
 | A2 | El contrato en `shared`, el router raíz y los guards como `meta` | [`607`](SPEC-607-una-sola-capa-de-api.md) | **✅ 2026-10-07** (`a381d14`): router raíz vacío antes de Express, `procedimiento(guard)`, `guardOrpc` antes de validar (Paso 0 probado en rojo), contexto inyectable y la matriz leyendo de las dos fuentes. 653 respuestas idénticas a `main`, un span `routerOrpc` más por request, e2e 100/100. El contrato en `shared/contract/` nació vacío con `609` y lo empezó a llenar A3 (SPEC-607 §A2) |
 | W2 | La fábrica de queries, `staleTime` y `claveDeError` (Paso 1) y los loaders con `prefetchQuery`, por rol (Paso 2) · el cliente desde el contrato | [`614`](archive/SPEC-614-la-fabrica-de-queries.md) · [`609`](SPEC-609-el-cliente-sale-del-contrato.md) | **`614` ✅ 2026-10-06**: Paso 1 y Paso 2 (`verify:all`, e2e completo, medición con Playwright en la spec; la verificación a mano del Paso 1, hecha el 2026-10-07: SPEC-614 §Paso 1, Cómo quedó). Las cards precargan con hover · **`609`: la infraestructura ✅ 2026-10-07**, sobre el contrato vacío: la entrada `@plataforma/shared/contract`, `contract.min.json` con su test de frescura, `fetchConSesion` compartido y `crearCliente` con `OpenAPILink`, y Zod fuera del bundle probado en rojo. Los métodos de `port.ts` se migran con su vertical en A3/A4 (SPEC-609 §La infraestructura) |
 | A3 + W3 | El piloto `dossier` | [`615`](SPEC-615-el-piloto-dossier.md) | **A3 hecho el 2026-10-07** (SPEC-615 §A3): el módulo implementa el contrato de `shared`, el dossier nace con la venta y ninguna lectura lo escribe. La migración 0013 y el módulo salen con backup de Turso antes. **W3 hecho el 2026-10-22** (SPEC-615 §W3): las 6 pantallas con `loader` que espera, `useSuspenseQuery` y sus tres estados (carga, error, 404), la vista de artefactos compartida y los métodos del dossier por el cliente del contrato. **La regla de salida, leída por el dueño el 2026-12-01: sigue.** La medición (SPEC-615 §La regla de salida) dio 1.499 → 1.578 líneas, no más chico; el dueño eligió completar la serie igual ("hacelo"), por lo que se gana al cerrar A5: una sola forma de autorizar, de fallar y de llamar a la API. El endpoint de pantalla del investor queda como está (dueño, 2026-10-22): se revisa con `SPEC-616`. Los IDs con marca en las salidas, hechos el mismo día. Las decisiones: el notary sigue con `soloRol`, la fila nace al aceptar la invitación y la evidencia de M3 se congela (D-103) |
-| A4 + W4 | El resto, módulo con su rol | [`616`](SPEC-616-el-resto-modulo-por-modulo.md) | **arranca el 2026-12-01**, en dos tandas (SPEC-616 §Las dos tandas): primero `notification`, `profile`·`user`·`auth` y `audit`, que las máquinas de estado no tocan; después `unit`·`invitation`·`contract`·`payment`, `evidence`, `stage` y `project`, cuando M1–M5 estén en `main`. Los módulos de M4 (`disputas`, `encuestas`, `metricas`) ya nacieron con la forma nueva (SPEC-611) y no cuentan entre los siete. **1 `notification`, API (2026-12-01)**: `modules/notificaciones/` implementa `contrato.notificaciones` (contador, marcar leída y el listado del investor), `notifications.routes.ts` se borró y la `MATRIZ` no cambió (`981e102`, en producción). **W4 (2026-12-01)**: `investor.notifications` e `investor.unit.$unitId.notifications` con Suspense, sus estados de error y no encontrada, el filtro en la URL, los tres métodos de `port.ts` por el cliente del contrato y los ids de notificación con marca |
-| A5 + W5 | Una sola forma | [`617`](SPEC-617-una-sola-forma.md) | sin empezar |
+| A4 + W4 | El resto, módulo con su rol | [`616`](SPEC-616-el-resto-modulo-por-modulo.md) | **arranca el 2026-12-01**, en dos tandas (SPEC-616 §Las dos tandas): primero `notification`, `profile`·`user`·`auth` y `audit`, que las máquinas de estado no tocan; después `unit`·`invitation`·`contract`·`payment`, `evidence`, `stage` y `project`, cuando M1–M5 estén en `main`. Los módulos de M4 (`disputas`, `encuestas`, `metricas`) ya nacieron con la forma nueva (SPEC-611) y no cuentan entre los siete. **1 `notification`, API (2026-12-01)**: `modules/notificaciones/` implementa `contrato.notificaciones` (contador, marcar leída y el listado del investor), `notifications.routes.ts` se borró y la `MATRIZ` no cambió (`981e102`, en producción). **W4 (2026-12-01)**: `investor.notifications` e `investor.unit.$unitId.notifications` con Suspense, sus estados de error y no encontrada, el filtro en la URL, los tres métodos de `port.ts` por el cliente del contrato y los ids de notificación con marca. **Suspendida el 2026-12-02 (D-108)**: el resto pasa directo a HttpApi |
+| A5 + W5 | Una sola forma | [`617`](SPEC-617-una-sola-forma.md) | **suspendida el 2026-12-02 (D-108)**: R3 del stack nuevo la reemplaza |
 
 ### Las máquinas de estado (dueño, 2026-12-01)
 
@@ -249,31 +249,30 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 El plan para llevar la app al stack de la guía del dueño del 2026-12-01 (Vite+, TS 7, Effect 4,
 HttpApi, Better Auth, Postgres, React Aria, Paraglide; sin TanStack Start: la web sigue estática) está en
 [`PLAN-2026-12-01-stack-nuevo.md`](PLAN-2026-12-01-stack-nuevo.md): fases R0–R7, cada una con su gate.
-**Es una propuesta: no arranca hasta que el dueño cierre sus decisiones (§1).** La primera no espera:
-si se aprueba, A4 y A5 (`616`, `617`) se suspenden, porque R3 migra los mismos módulos a HttpApi.
+**Aprobado en su recorte de la semana el 2026-12-02 (D-108)**: A4 y A5 (`616`, `617`) suspendidas,
+porque R3 migra los mismos módulos a HttpApi, y Better Auth antes que R4.
 Las máquinas de estado (M3–M9) van antes que R1.
 
 **R0, la parte de HttpApi: hecha el 2026-12-01** ([`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md)):
 Effect 4.1.7 sirve el dossier y la subida de 200 MB con el mismo arnés (401 → 403 → 400 → 404), el
 guard de hoy como middleware y la subida igual que Multer; cuesta +0,35 s de arranque estimado y
 +62 kB gz si la web usa `HttpApiClient`. Falta lo que pide Render (rewrite, arranque allá) y los
-ítems 6–8. Las decisiones de §1 siguen abiertas.
+ítems 6–8. Las decisiones de §1 que esta semana necesita, cerradas en D-108.
 
 ### La semana del 2026-12-02: los tres frentes
 
 Qué, quién, en qué orden y qué no se pisa, en
-[`PLAN-2026-12-02-la-semana-de-los-tres-frentes.md`](PLAN-2026-12-02-la-semana-de-los-tres-frentes.md).
-**Las decisiones D1–D7 de su §1 están abiertas**; hasta cerrarlas, solo arranca lo que no depende de
-ellas (M6, M9, B0, B1, P0, P2). Cada carril toca solo sus filas.
+[`PLAN-2026-12-02-la-semana-de-los-tres-frentes.md`](PLAN-2026-12-02-la-semana-de-los-tres-frentes.md),
+repartido por carril (por cadena de dependencias, no por frente). **D1–D7 cerradas por el dueño el
+2026-12-02 (D-108).** Cada carril toca solo sus filas. **Mainnet corre `72fc9f7`**: M7 y M9 esperan
+un deploy que dispare el dueño.
 
-| Tarea | Persona | Estado |
+| Carril | Tareas | Estado |
 |---|---|---|
-| D1–D7 · `render login` · `turso auth login` | dueño | abiertas |
-| M9 · M6 · M7 · M8 | P1 | M6 ✅ · M7 ✅ · M9 ✅ · M8 sin empezar |
-| P0 · P1 · P2 · P3 · P5 · P6 | P1 | sin empezar |
-| P4 | P2 | sin empezar (espera B2 y D5) |
-| B0 · B1 · B2 · B3 | P2 | sin empezar |
-| E1 · E2 · E3 · E4 | P2 | sin empezar · E5 espera M7 |
+| **A** — auth y tokens (el camino crítico) | B1 · B0 · B2 + B3 · P4 · P5 · P1 (con dos personas) | sin empezar |
+| **E** — Effect y HttpApi | E1a · E2 (gate del dueño) · E1b · E3 · E4 | sin empezar |
+| **P** — la superficie del MCP | P0 · P2 · P3 · P6 · P1 (con tres personas) | sin empezar |
+| **M** — máquinas de estado | M6 ✅ · M7 ✅ · M9 ✅ · M8 | M8 en curso en otra sesión (worktree `m8-migracion-dominios`) |
 
 ### Fuera de alcance de M3
 
@@ -419,7 +418,7 @@ hechos el mismo día.
 | [`SPEC-613`](SPEC-613-los-cimientos-de-los-modulos.md) | A1: `ErrorCode`, IDs con marca, `Result`, `audit(trx)`, `notify(trx)`, `anclarConReclamo`, el esquema contra los tipos | **Fase 2** · A1 ✅ 2026-10-07 · 🟡 · `notify` atómico ✅ 2026-10-07. Los IDs con marca se adoptan con cada módulo (`615`/`616`) |
 | [`SPEC-614`](archive/SPEC-614-la-fabrica-de-queries.md) | W2: la fábrica de queries por entidad, invalidar por entidad, `staleTime` y una sola `claveDeError` (Paso 1); un loader con `prefetchQuery` por ruta, por rol (Paso 2) | **Fase 2, W2** · ✅ 2026-10-06 · 🟢 |
 | [`SPEC-615`](SPEC-615-el-piloto-dossier.md) | A3 + W3: el piloto `dossier` de punta a punta, con su regla de salida | **Fase 2** · A3 hecho 2026-10-07, W3 hecho 2026-10-22; falta la regla de salida (el dueño) · 🟡 |
-| [`SPEC-616`](SPEC-616-el-resto-modulo-por-modulo.md) | A4 + W4: los 7 módulos restantes con las pantallas de su rol, el `error` de 22 pantallas y dos bugs de UX | **Fase 2** · sin empezar · 🟡/🟢 · después del piloto |
+| [`SPEC-616`](SPEC-616-el-resto-modulo-por-modulo.md) | A4 + W4: los 7 módulos restantes con las pantallas de su rol, el `error` de 22 pantallas y dos bugs de UX | **Fase 2** · **suspendida el 2026-12-02 (D-108)** después de `notification` · 🟡/🟢 |
 | [`SPEC-617`](SPEC-617-una-sola-forma.md) | A5 + W5: se borra la forma vieja y Biome impide que vuelva | **Fase 2** · sin empezar · 🟡 |
 | [`SPEC-618`](archive/SPEC-618-las-transacciones-interactivas-y-sqlite-busy.md) | Las seis transacciones interactivas, que con dos pedidos a la vez dan `SQLITE_BUSY`: medir contra Turso, pasarlas a `enLote` o a escrituras condicionales, y un test de concurrencia por ruta | **✅ 2026-10-07** · 🟡 · contra Turso no hay `SQLITE_BUSY` (encola); las seis rutas, sin transacción interactiva · nace en `SPEC-613` |
 | [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) | El MCP de la app: un usuario autenticado le da órdenes a su agente. 28 objeciones y un plan R0–R8 que las mitiga antes de exponer nada (clase por procedimiento fail-closed, idempotencia, cuota de anclajes, tokens de agente, canal en el audit, `/mcp` generado del contrato) | **R0 ✅ 2026-12-01** (D-107: tokens primero, developer, también mainnet; datos personales: se minimizan y el developer se hace cargo, con abogado antes de mainnet) · **R2 ✅ 2026-12-01** (`clase-de-agente.test.ts`: toda ruta declara su clase; 5 `ancla`) · **R4 ✅ 2026-12-01 en el alta** (`cuota-de-anclajes.test.ts`; el limitador por usuario va con R7) · **R5 y R7 esperan Better Auth y HttpApi del stack nuevo**; xmcp probado, se decide en R7 (§R7) · **R6 ✅ 2026-12-01** (`respuesta-de-agente.test.ts`: todo campo de texto expuesto tiene trato) · R3, R6–R8 esperan M1–M5 de las máquinas de estado · 🟡 (tokens 🔴). Serie `7xx`: agentes. No es `SPEC-020` |

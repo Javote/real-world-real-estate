@@ -125,7 +125,7 @@ estable y completo.
 | **R2** | Los cimientos de Effect en la API y el piloto `dossier` | 🟡 | R1 |
 | **R3** | El contrato en Effect Schema + HttpApi, módulo por módulo, todavía dentro de Express | 🟡 | R2 aprobado |
 | **R4** | La API sin Express: HttpApi sobre el servidor de Effect, y el rewrite del static site | 🟡 | R3 |
-| **R5** | Better Auth | 🟡 (auth) | R4 |
+| **R5** | Better Auth | 🟡 (auth) | ~~R4~~ R2/R3 en paralelo, con la sesión por header (D-108) |
 | **R6** | La web por dentro: React Aria, TanStack Form, Paraglide | 🟢 | R1; en paralelo con R2–R5 |
 | **R7** | Postgres | 🟡 | R5, y su propia aprobación |
 

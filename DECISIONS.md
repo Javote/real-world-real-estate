@@ -1569,7 +1569,8 @@ le dejaba).
 ## D-107 — El MCP de la app: tokens de agente primero, el developer en v1, también en mainnet
 
 **Decisiones del dueño, 2026-12-01** (R0 de [`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)
-§Decisiones). Hay un consumidor concreto: se hace entero, R1–R8.
+§Decisiones). Hay un consumidor concreto: se hace entero, R1–R8. **D-108 revisa** dónde se monta
+`/mcp` (en Express, ya) y vuelve condicional que los tokens sean de Better Auth.
 
 **Qué obliga:**
 
@@ -1593,3 +1594,31 @@ le dejaba).
   está en marcha). Los tokens se hacen sobre Better Auth y `/mcp` sobre el HttpApi, no en Express: hacerlos
   ahora sería hacerlos dos veces. La clase por procedimiento (R2), la idempotencia (R3) y la cuota (R4)
   son dato y dominio, y se mudan con cada módulo.
+
+## D-108 — La semana de los tres frentes: el recorte del stack, Better Auth antes que R4 y `/mcp` en Express
+
+**Decisiones del dueño, 2026-12-02** (D1–D7 de
+[`PLAN-2026-12-02`](specs/PLAN-2026-12-02-la-semana-de-los-tres-frentes.md) §1, tal como las
+recomendaba). Revisa el orden de [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md)
+y dos puntos de D-107.
+
+**Qué obliga:**
+
+- **A4 y A5 se suspenden** (`SPEC-616`, `SPEC-617`): los módulos pasan directo de Express/oRPC a
+  HttpApi (R3). Esta semana entran R2, R3 de los módulos sin estado y Better Auth; R1, R4, R6 y R7
+  quedan fuera.
+- **La web habla con la API por un cliente fino** que importa solo los tipos del contrato
+  (`SPEC-800` §5: `HttpApiClient` suma 62 kB gz). `HttpApiClient` queda para los consumidores Node.
+- **Better Auth (R5) va antes que R4**, con la sesión por header (plugin `bearer`), detrás de
+  `sesionDesde`. No depende del *rewrite* de Render; la cookie y `SPEC-606` esperan a que se mida.
+  Los hashes siguen en bcrypt cost 10 (D-046).
+- **Los tokens de agente son el plugin `apiKey` de Better Auth** si su spike (B0) confirma que guarda
+  hasheado, con prefijo, vencimiento y permisos por clave. Si no, la tabla `AgentToken` de
+  `SPEC-701` R5. **Revisa D-107**, que los hacía sobre Better Auth sin condición.
+- **`/mcp` se monta en Express ya**, con las tools llamando a la API por loopback con el token de
+  quien llama. **Revisa D-107**, que lo ponía sobre el HttpApi: el loopback lo vuelve independiente
+  del transporte, y en R4 es mover una línea. xmcp o el SDK se decide con los criterios de
+  `SPEC-701` §R7, releídos con esto.
+- **Se verifica en local con `ANCHOR_MODE=real` contra Preprod**, y en mainnet con
+  `MCP_HABILITADO=false`. Preprod (suspendida, D-105) se reanuda un día, solo para verificar el MCP.
+
