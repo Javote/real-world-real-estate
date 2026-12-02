@@ -101,11 +101,18 @@ describe("POST /notary/dossiers/:id/sign — re-firmar sin evento de firma", () 
       .where("unitId", "=", unitId)
       .executeTakeFirstOrThrow();
 
+    const { masterHash } = (
+      await request(app)
+        .get(`/api/v1/notary/dossiers/${dossier.id}`)
+        .set("Authorization", `Bearer ${tokenNotario}`)
+    ).body;
+
     ganchos.anchorFalla = true;
     try {
       const primeraFirma = await request(app)
         .post(`/api/v1/notary/dossiers/${dossier.id}/sign`)
-        .set("Authorization", `Bearer ${tokenNotario}`);
+        .set("Authorization", `Bearer ${tokenNotario}`)
+        .send({ masterHash });
       expect(primeraFirma.status).toBe(500);
     } finally {
       ganchos.anchorFalla = false;
@@ -120,7 +127,8 @@ describe("POST /notary/dossiers/:id/sign — re-firmar sin evento de firma", () 
 
     const segundaFirma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossier.id}/sign`)
-      .set("Authorization", `Bearer ${tokenAdmin}`);
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ masterHash });
 
     expect(segundaFirma.status).toBe(200);
     expect(segundaFirma.body.anchor).toBeUndefined();

@@ -1,3 +1,4 @@
+import type { DossierStatus } from "./dossier";
 import type { InvitationStatus } from "./invitation";
 import type { UnitStatus } from "./unit";
 
@@ -24,3 +25,14 @@ export const MAQUINA_UNIDAD = {
   vender: { desde: ["available", "reserved"], hacia: "sold" },
   liberar: { desde: ["reserved"], hacia: "available" }
 } as const satisfies Maquina<UnitStatus>;
+
+/**
+ * Firmar y rechazar solo parten de `compiled`, y `signed` es terminal (dueño, 2026-10-01).
+ * `recompilar` no lo escribe nadie: un `rejected` se lee `compiled` cuando lo que compromete ya no es lo
+ * que se rechazó (su `masterHash` cambió), y así lo calcula la API al leer.
+ */
+export const MAQUINA_DOSSIER = {
+  firmar: { desde: ["compiled"], hacia: "signed" },
+  rechazar: { desde: ["compiled"], hacia: "rejected" },
+  recompilar: { desde: ["rejected"], hacia: "compiled" }
+} as const satisfies Maquina<DossierStatus>;

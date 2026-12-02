@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { DOSSIER_STATUSES } from "./dossier";
 import { INVITATION_STATUSES } from "./invitation";
-import { MAQUINA_INVITACION, MAQUINA_UNIDAD, type Maquina } from "./maquinas";
+import { MAQUINA_DOSSIER, MAQUINA_INVITACION, MAQUINA_UNIDAD, type Maquina } from "./maquinas";
 import { UNIT_STATUSES } from "./unit";
 
 const estadosDe = (m: Maquina<string>) =>
@@ -9,13 +10,14 @@ const estadosDe = (m: Maquina<string>) =>
 describe("las máquinas de estado", () => {
   it.each([
     ["invitación", MAQUINA_INVITACION, INVITATION_STATUSES],
-    ["unidad", MAQUINA_UNIDAD, UNIT_STATUSES]
+    ["unidad", MAQUINA_UNIDAD, UNIT_STATUSES],
+    ["dossier", MAQUINA_DOSSIER, DOSSIER_STATUSES]
   ] as const)("la de %s solo usa estados de su enum", (_, maquina, enumerado) => {
     for (const estado of estadosDe(maquina)) expect(enumerado).toContain(estado);
   });
 
   it("ningún evento sale de un estado al mismo estado", () => {
-    for (const m of [MAQUINA_INVITACION, MAQUINA_UNIDAD] as Maquina<string>[]) {
+    for (const m of [MAQUINA_INVITACION, MAQUINA_UNIDAD, MAQUINA_DOSSIER] as Maquina<string>[]) {
       for (const evento of Object.values(m)) expect(evento.desde).not.toContain(evento.hacia);
     }
   });
@@ -27,5 +29,12 @@ describe("las máquinas de estado", () => {
 
   it("una unidad vendida no sale de sold", () => {
     for (const evento of Object.values(MAQUINA_UNIDAD)) expect(evento.desde).not.toContain("sold");
+  });
+
+  it("un dossier firmado no sale de signed, y firmar y rechazar solo parten de compiled", () => {
+    for (const evento of Object.values(MAQUINA_DOSSIER))
+      expect(evento.desde).not.toContain("signed");
+    expect(MAQUINA_DOSSIER.firmar.desde).toEqual(["compiled"]);
+    expect(MAQUINA_DOSSIER.rechazar.desde).toEqual(["compiled"]);
   });
 });

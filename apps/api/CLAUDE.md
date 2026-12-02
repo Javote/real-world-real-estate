@@ -51,6 +51,9 @@ mudaron (A4, `SPEC-616`).
   lado, y un dueño `null` es 403.
 - **La cola del notary es compartida**: `/dossiers/:id`, `/sign` y `/reject` no tienen regla de
   pertenencia, y los listados filtran por `signedById` como scope, no como autorización.
+- **El notary firma y rechaza el `masterHash` que vio** (H9, D-026): va en el body, y si no es el
+  vigente es 409 `DOSSIER_CHANGED` antes de reclamar nada. Repetir la firma con el hash firmado
+  devuelve la existente (200); con otro, `DOSSIER_CHANGED`.
 - **El dossier nace con la venta y ninguna lectura lo escribe** (SPEC-615): la fila entra en el lote
   de la aceptación con `masterHash` vacío, que es el hash de la última decisión del notary. El hash y
   el estado vigentes (un `rejected` cuyo hash cambió se lee `compiled`) se calculan al leer;

@@ -21,6 +21,7 @@ export const ERROR_CODES = {
   ANCHOR_QUOTA_EXCEEDED: { status: 429, clave: "developer.error.ANCHOR_QUOTA_EXCEEDED" },
   CERTIFIER_NOT_ELIGIBLE: { status: 400, clave: "admin.error.CERTIFIER_NOT_ELIGIBLE" },
   DISPUTE_ALREADY_RESOLVED: { status: 409, clave: "error.generic" },
+  DOSSIER_CHANGED: { status: 409, clave: "notary.dossier.error.DOSSIER_CHANGED" },
   DOSSIER_NOT_REJECTABLE: { status: 409, clave: "error.generic" },
   DOSSIER_NOT_SIGNABLE: { status: 409, clave: "error.generic" },
   DOSSIER_SIGNED: { status: 409, clave: "error.generic" },

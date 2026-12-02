@@ -16,21 +16,6 @@ export const DOSSIER_STATUSES = ["compiled", "signed", "rejected"] as const;
 export const dossierStatusSchema = z.enum(DOSSIER_STATUSES);
 export type DossierStatus = z.infer<typeof dossierStatusSchema>;
 
-/**
- * Firmar y rechazar solo parten de `compiled`, y `signed` es terminal (dueño, 2026-10-01).
- * `rejected → compiled` no lo dispara nadie: pasa cuando cambia lo que el dossier compromete y su
- * `masterHash` deja de ser el que se rechazó.
- */
-export const DOSSIER_TRANSITIONS: Readonly<Record<DossierStatus, readonly DossierStatus[]>> = {
-  compiled: ["signed", "rejected"],
-  rejected: ["compiled"],
-  signed: []
-};
-
-export function puedeTransicionarDossier(desde: DossierStatus, hacia: DossierStatus): boolean {
-  return DOSSIER_TRANSITIONS[desde].includes(hacia);
-}
-
 export const dossierSchema = z.strictObject({
   id: dossierIdSchema,
   unitId: unitIdSchema,
@@ -66,7 +51,17 @@ export const notarySignatureSchema = z.strictObject({
 });
 export type NotarySignature = z.infer<typeof notarySignatureSchema>;
 
-export const rejectDossierSchema = z.strictObject({ note: z.string().min(1).max(2000) });
+/**
+ * Firmar y rechazar llevan el `masterHash` que el notary revisó: si no es el vigente, lo que vio ya no
+ * es lo que compromete el dossier (AUDITORIA-2026-12-01 H9, D-026).
+ */
+export const signDossierSchema = z.strictObject({ masterHash: sha256HexSchema });
+export type SignDossierInput = z.infer<typeof signDossierSchema>;
+
+export const rejectDossierSchema = z.strictObject({
+  note: z.string().min(1).max(2000),
+  masterHash: sha256HexSchema
+});
 export type RejectDossierInput = z.infer<typeof rejectDossierSchema>;
 
 export const dossierSignResultSchema = z.strictObject({

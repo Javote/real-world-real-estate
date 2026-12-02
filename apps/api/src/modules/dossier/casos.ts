@@ -172,13 +172,18 @@ async function firmaExistente(
 
 export async function firmar(
   deps: Deps,
-  input: { dossierId: string; notaryId: string }
-): Promise<Result<Firma, "NOT_FOUND" | "DOSSIER_NOT_SIGNABLE">> {
+  input: { dossierId: string; notaryId: string; masterHash: string }
+): Promise<Result<Firma, "NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_NOT_SIGNABLE">> {
   const fila = await q.dossierPorId(deps.db, input.dossierId);
   if (!fila) return err("NOT_FOUND");
-  if (fila.status === "signed") return ok(await firmaExistente(deps, fila.id, fila.masterHash));
+  // Repetir la firma de lo que se vio devuelve la que existe; si se firmó otra cosa, no es lo que vio.
+  if (fila.status === "signed") {
+    if (fila.masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
+    return ok(await firmaExistente(deps, fila.id, fila.masterHash));
+  }
 
   const masterHash = masterHashDe(artefactosDe(await insumosDeUna(deps, fila)));
+  if (masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
   if (!esperaAlNotary(fila, masterHash)) return err("DOSSIER_NOT_SIGNABLE");
 
   const ahora = deps.clock();
@@ -230,11 +235,11 @@ export async function firmar(
 
 export async function rechazar(
   deps: Deps,
-  input: { dossierId: string; notaryId: string; nota: string }
+  input: { dossierId: string; notaryId: string; nota: string; masterHash: string }
 ): Promise<
   Result<
     { dossierId: string; status: "rejected" },
-    "NOT_FOUND" | "DOSSIER_SIGNED" | "DOSSIER_NOT_REJECTABLE"
+    "NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_SIGNED" | "DOSSIER_NOT_REJECTABLE"
   >
 > {
   const fila = await q.dossierPorId(deps.db, input.dossierId);
@@ -242,6 +247,7 @@ export async function rechazar(
   if (fila.status === "signed") return err("DOSSIER_SIGNED");
 
   const masterHash = masterHashDe(artefactosDe(await insumosDeUna(deps, fila)));
+  if (masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
   if (!esperaAlNotary(fila, masterHash)) return err("DOSSIER_NOT_REJECTABLE");
 
   // Un lote: el reclamo, su audit y el aviso al investor, los dos solo si el reclamo ganó.

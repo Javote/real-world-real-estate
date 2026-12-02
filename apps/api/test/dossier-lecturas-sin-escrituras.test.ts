@@ -59,10 +59,15 @@ beforeAll(async () => {
   ).body.shareToken;
 
   // Rechazado, y después cambia lo que compromete: se lee `compiled`, pero la fila sigue `rejected`.
+  const { masterHash } = (
+    await request(app)
+      .get(`/api/v1/notary/dossiers/${dossierId}`)
+      .set("Authorization", `Bearer ${tokenNotario}`)
+  ).body;
   await request(app)
     .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
     .set("Authorization", `Bearer ${tokenNotario}`)
-    .send({ note: "falta el permiso" });
+    .send({ note: "falta el permiso", masterHash });
   const ahora = new Date();
   const evidenceId = createId();
   await db

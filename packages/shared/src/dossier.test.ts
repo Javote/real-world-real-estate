@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DOSSIER_STATUSES,
-  DOSSIER_TRANSITIONS,
   dossierArtifactSchema,
   dossierRejectResultSchema,
   dossierSchema,
@@ -9,8 +8,8 @@ import {
   dossierSignResultSchema,
   notarySignatureSchema,
   publicDossierSchema,
-  puedeTransicionarDossier,
-  rejectDossierSchema
+  rejectDossierSchema,
+  signDossierSchema
 } from "./dossier";
 
 const artifact = {
@@ -88,13 +87,30 @@ describe("notarySignatureSchema", () => {
   });
 });
 
+const HASH = "a".repeat(64);
+
 describe("rejectDossierSchema", () => {
   it("exige una nota no vacía y no más de 2000 caracteres", () => {
-    expect(rejectDossierSchema.safeParse({ note: "" }).success).toBe(false);
-    expect(rejectDossierSchema.safeParse({ note: "x".repeat(2001) }).success).toBe(false);
-    expect(rejectDossierSchema.safeParse({ note: "falta la firma del escribano" }).success).toBe(
-      true
-    );
+    expect(rejectDossierSchema.safeParse({ note: "", masterHash: HASH }).success).toBe(false);
+    expect(
+      rejectDossierSchema.safeParse({ note: "x".repeat(2001), masterHash: HASH }).success
+    ).toBe(false);
+    expect(
+      rejectDossierSchema.safeParse({ note: "falta la firma del escribano", masterHash: HASH })
+        .success
+    ).toBe(true);
+  });
+
+  it("exige el hash que el notary vio (H9)", () => {
+    expect(rejectDossierSchema.safeParse({ note: "falta el plano" }).success).toBe(false);
+  });
+});
+
+describe("signDossierSchema", () => {
+  it("exige un SHA-256 en hex minúscula", () => {
+    expect(signDossierSchema.safeParse({ masterHash: HASH }).success).toBe(true);
+    expect(signDossierSchema.safeParse({}).success).toBe(false);
+    expect(signDossierSchema.safeParse({ masterHash: "A".repeat(64) }).success).toBe(false);
   });
 });
 
@@ -132,23 +148,5 @@ describe("publicDossierSchema", () => {
     };
     expect(publicDossierSchema.safeParse(fila).success).toBe(true);
     expect(publicDossierSchema.safeParse({ ...fila, id: "d1" }).success).toBe(false);
-  });
-});
-
-describe("DOSSIER_TRANSITIONS", () => {
-  it("firmar y rechazar solo parten de compiled", () => {
-    expect(puedeTransicionarDossier("compiled", "signed")).toBe(true);
-    expect(puedeTransicionarDossier("compiled", "rejected")).toBe(true);
-    expect(puedeTransicionarDossier("rejected", "signed")).toBe(false);
-    expect(puedeTransicionarDossier("rejected", "rejected")).toBe(false);
-  });
-
-  it("un rechazado puede volver a compiled; uno firmado no sale de signed", () => {
-    expect(puedeTransicionarDossier("rejected", "compiled")).toBe(true);
-    expect(DOSSIER_TRANSITIONS.signed).toEqual([]);
-  });
-
-  it("tiene una entrada por estado", () => {
-    expect(Object.keys(DOSSIER_TRANSITIONS).sort()).toEqual([...DOSSIER_STATUSES].sort());
   });
 });

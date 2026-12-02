@@ -128,16 +128,26 @@ afterAll(async () => {
   await db.destroy();
 });
 
+/** El hash que la pantalla del notary le muestra: el que firma o rechaza (H9). */
+const hashQueVe = async (id: string): Promise<string> =>
+  (
+    await request(app)
+      .get(`/api/v1/notary/dossiers/${id}`)
+      .set("Authorization", `Bearer ${tokenNotario}`)
+  ).body.masterHash;
+
 describe("POST /notary/dossiers/:id/sign — dos firmas simultáneas", () => {
   it("una ancla (201) y la otra recibe esa firma (200): un solo evento, un solo audit", async () => {
     const dossierId = await crearDossier();
 
+    const masterHash = await hashQueVe(dossierId);
     ganchos.demoraCompilacionMs = 300;
     const respuestas = await Promise.all(
       [0, 1].map(() =>
         request(app)
           .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
           .set("Authorization", `Bearer ${tokenNotario}`)
+          .send({ masterHash })
       )
     ).finally(() => {
       ganchos.demoraCompilacionMs = 0;
@@ -161,23 +171,25 @@ describe("POST /notary/dossiers/:id/sign — dos firmas simultáneas", () => {
 describe("el ciclo del dossier rechazado", () => {
   it("un rechazado sin cambios no se firma ni se vuelve a rechazar", async () => {
     const dossierId = await crearDossier();
+    const masterHash = await hashQueVe(dossierId);
 
     const rechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash });
     expect(rechazo.status).toBe(200);
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash });
     expect(firma.status).toBe(409);
     expect(firma.body.code).toBe("DOSSIER_NOT_SIGNABLE");
 
     const otroRechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "otra vez" });
+      .send({ note: "otra vez", masterHash });
     expect(otroRechazo.status).toBe(409);
     expect(otroRechazo.body.code).toBe("DOSSIER_NOT_REJECTABLE");
 
@@ -190,7 +202,7 @@ describe("el ciclo del dossier rechazado", () => {
     await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash: await hashQueVe(dossierId) });
 
     await crearEvidencia();
 
@@ -202,7 +214,8 @@ describe("el ciclo del dossier rechazado", () => {
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash: releido.body.masterHash });
     expect(firma.status).toBe(201);
     expect(firma.body.masterHash).toBe(releido.body.masterHash);
   });

@@ -51,11 +51,11 @@ describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', (
     ],
     [
       'rejectDossier',
-      () => api.rejectDossier('d1', 'falta el plano'),
+      () => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64)),
       {
         metodo: 'POST',
         ruta: '/api/v1/notary/dossiers/d1/reject',
-        cuerpo: '{"note":"falta el plano"}'
+        cuerpo: `{"note":"falta el plano","masterHash":"${'a'.repeat(64)}"}`
       }
     ],
     [
@@ -93,9 +93,13 @@ describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', (
     const firma = { dossierId: 'd1', masterHash: 'a'.repeat(64) }
     responder(firma, 201)
 
-    await expect(api.signDossier('d1')).resolves.toEqual(firma)
+    await expect(api.signDossier('d1', firma.masterHash)).resolves.toEqual(firma)
     expect(pedidos).toEqual([
-      { metodo: 'POST', ruta: '/api/v1/notary/dossiers/d1/sign', cuerpo: '' }
+      {
+        metodo: 'POST',
+        ruta: '/api/v1/notary/dossiers/d1/sign',
+        cuerpo: `{"masterHash":"${firma.masterHash}"}`
+      }
     ])
   })
 })

@@ -88,7 +88,8 @@ describe("el reclamo lo gana otro notary", () => {
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash });
 
     expect(firma.status).toBe(409);
     expect(firma.body.code).toBe("DOSSIER_NOT_SIGNABLE");
@@ -107,7 +108,7 @@ describe("el reclamo lo gana otro notary", () => {
     const rechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "tarde" });
+      .send({ note: "tarde", masterHash });
 
     expect(rechazo.status).toBe(409);
     expect(rechazo.body.code).toBe("DOSSIER_SIGNED");
@@ -126,7 +127,7 @@ describe("el reclamo lo gana otro notary", () => {
     const rechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "el segundo" });
+      .send({ note: "el segundo", masterHash });
 
     expect(rechazo.status).toBe(409);
     expect(rechazo.body.code).toBe("DOSSIER_NOT_REJECTABLE");
@@ -235,11 +236,16 @@ describe("una unidad que quedó sin investor", () => {
 
   it.each(["sign", "reject"])("%s no le avisa a nadie", async (accion) => {
     const { unitId, dossierId } = await sinInvestor();
+    const { masterHash } = (
+      await request(app)
+        .get(`/api/v1/notary/dossiers/${dossierId}`)
+        .set("Authorization", `Bearer ${tokenNotario}`)
+    ).body;
 
     const res = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/${accion}`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send(accion === "reject" ? { note: "Falta el plano" } : {});
+      .send(accion === "reject" ? { note: "Falta el plano", masterHash } : { masterHash });
 
     expect(res.status).toBeLessThan(300);
     expect(await avisosDe(unitId)).toEqual([]);

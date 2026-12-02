@@ -186,6 +186,8 @@ export const enUS = {
   'certifier.issued.context': 'Technical history',
   'certifier.issued.empty': 'You have not issued any certificate yet.',
   'notary.dossier.title': 'Dossier review',
+  'notary.dossier.error.DOSSIER_CHANGED':
+    'The dossier changed since you opened it. Review the updated hash and artifacts before deciding.',
   'notary.dossier.masterHash': 'Dossier hash',
   'notary.dossier.signatureTxid': 'Signature TXID',
   'notary.dossier.artifacts': 'Dossier artifacts',

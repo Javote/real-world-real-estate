@@ -186,6 +186,8 @@ export const esAR = {
   'certifier.issued.context': 'Historial técnico',
   'certifier.issued.empty': 'Todavía no emitiste ningún certificado.',
   'notary.dossier.title': 'Revisión de dossier',
+  'notary.dossier.error.DOSSIER_CHANGED':
+    'El dossier cambió desde que lo abriste. Revisá el hash y los artefactos actualizados antes de decidir.',
   'notary.dossier.masterHash': 'Hash del dossier',
   'notary.dossier.signatureTxid': 'TXID de la firma',
   'notary.dossier.artifacts': 'Artefactos del dossier',

@@ -357,11 +357,11 @@ export const api = {
   getDossier: async (dossierId: string) =>
     (await elCliente()).dossier.notary.porId({ id: dossierId }),
 
-  signDossier: async (dossierId: string) =>
-    (await (await elCliente()).dossier.notary.firmar({ id: dossierId })).body,
+  signDossier: async (dossierId: string, masterHash: string) =>
+    (await (await elCliente()).dossier.notary.firmar({ id: dossierId, masterHash })).body,
 
-  rejectDossier: async (dossierId: string, note: string) =>
-    (await elCliente()).dossier.notary.rechazar({ id: dossierId, note }),
+  rejectDossier: async (dossierId: string, note: string, masterHash: string) =>
+    (await elCliente()).dossier.notary.rechazar({ id: dossierId, note, masterHash }),
 
   listSignatures: async (cursor?: string) => (await elCliente()).dossier.notary.firmas({ cursor }),
 

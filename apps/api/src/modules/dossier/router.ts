@@ -19,7 +19,11 @@ export const dossierRouter = impl.router({
     ),
     firmar: impl.notary.firmar.handler(async ({ context, input, errors }) =>
       valor(
-        await casos.firmar(context, { dossierId: input.id, notaryId: context.usuario!.id }),
+        await casos.firmar(context, {
+          dossierId: input.id,
+          notaryId: context.usuario!.id,
+          masterHash: input.masterHash
+        }),
         errors
       )
     ),
@@ -28,7 +32,8 @@ export const dossierRouter = impl.router({
         await casos.rechazar(context, {
           dossierId: input.id,
           notaryId: context.usuario!.id,
-          nota: input.note
+          nota: input.note,
+          masterHash: input.masterHash
         }),
         errors
       )

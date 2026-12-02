@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle, ShieldCheck } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { dossierQueries, invalidaciones, invalidar } from '#/api/queries'
 import { DossierArtifacts } from '#/components/DossierArtifacts'
@@ -50,17 +51,28 @@ function DossierReview() {
     void navigate({ to: '/notary' })
   }
 
+  // Si la decisión no entró (el dossier cambió o lo resolvió otro), se relee: lo que queda a la vista
+  // es lo vigente, y el próximo intento manda ese hash.
+  const alFallar = () => invalidar(queryClient, invalidaciones.dossierResuelto())
+
+  // El hash que se manda es el que la pantalla muestra: el notary atestigua lo que vio (D-026).
   const firmar = useMutation({
-    mutationFn: () => api.signDossier(dossierId),
-    onSuccess: alTerminar
+    mutationFn: () => api.signDossier(dossierId, dossier.masterHash),
+    onSuccess: alTerminar,
+    onError: alFallar
   })
   const rechazar = useMutation({
-    mutationFn: (note: string) => api.rejectDossier(dossierId, note),
+    mutationFn: (note: string) => api.rejectDossier(dossierId, note, dossier.masterHash),
     onSuccess: () => {
       setRechazando(false)
       alTerminar()
+    },
+    onError: () => {
+      setRechazando(false)
+      alFallar()
     }
   })
+  const errorDeDecision = firmar.error ?? rechazar.error
 
   const firmado = dossier.status === 'signed'
   const enRevision = dossier.status === 'compiled'
@@ -136,6 +148,16 @@ function DossierReview() {
             {firmar.isPending ? t('notary.dossier.signing') : t('notary.dossier.sign')}
           </PrimaryButton>
         </div>
+      ) : null}
+
+      {errorDeDecision ? (
+        <p className="text-body-sm text-danger" role="alert">
+          {t(
+            claveDeError(errorDeDecision, {
+              porCodigo: { DOSSIER_CHANGED: 'notary.dossier.error.DOSSIER_CHANGED' }
+            })
+          )}
+        </p>
       ) : null}
 
       <ObserveStageModal

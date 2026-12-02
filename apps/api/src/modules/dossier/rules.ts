@@ -79,7 +79,7 @@ export type Guardado = { status: DossierStatus; masterHash: string };
 
 /**
  * Un rechazado vuelve a `compiled` cuando lo que compromete ya no es lo que se rechazó
- * (`DOSSIER_TRANSITIONS`). Se calcula al leer: ninguna lectura escribe.
+ * (`MAQUINA_DOSSIER.recompilar`). Se calcula al leer: ninguna lectura escribe.
  */
 export function estadoVigente(guardado: Guardado, hashActual: string): DossierStatus {
   if (guardado.status === "rejected" && guardado.masterHash !== hashActual) return "compiled";

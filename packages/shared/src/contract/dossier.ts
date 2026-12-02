@@ -7,7 +7,8 @@ import {
   dossierSignResultSchema,
   notarySignatureSchema,
   publicDossierSchema,
-  rejectDossierSchema
+  rejectDossierSchema,
+  signDossierSchema
 } from "../dossier";
 import { cursorPaginationSchema, paginatedResponseSchema } from "../pagination";
 import { notaryKpisSchema, pendingDossierSchema } from "../panels";
@@ -28,6 +29,10 @@ const DUEÑO_DE_LA_UNIDAD = {
 } satisfies MetaDeProcedimiento;
 
 const NO_ENCONTRADO = { NOT_FOUND: { status: 404, message: "Dossier not found" } };
+// Lo que el notary revisó ya no es lo que el dossier compromete: tiene que volver a mirarlo (H9).
+const CAMBIO = {
+  DOSSIER_CHANGED: { status: 409, message: "The dossier changed since it was reviewed" }
+};
 const porId = z.strictObject({ id: cuidParamSchema });
 
 /** Un archivo en la respuesta: el handler devuelve un `File` y oRPC lo manda como binario. */
@@ -65,9 +70,10 @@ export const dossierContrato = {
       .meta({ ...NOTARY_SOLO_ROL, agente: "nunca" })
       .errors({
         ...NO_ENCONTRADO,
+        ...CAMBIO,
         DOSSIER_NOT_SIGNABLE: { status: 409, message: "Dossier is not awaiting signature" }
       })
-      .input(porId)
+      .input(porId.extend(signDossierSchema.shape))
       .output(
         z.union([
           z.strictObject({ status: z.literal(200), body: dossierSignResultSchema }),
@@ -80,6 +86,7 @@ export const dossierContrato = {
       .meta({ ...NOTARY_SOLO_ROL, agente: "nunca" })
       .errors({
         ...NO_ENCONTRADO,
+        ...CAMBIO,
         DOSSIER_SIGNED: { status: 409, message: "Dossier already signed" },
         DOSSIER_NOT_REJECTABLE: { status: 409, message: "Dossier is not awaiting review" }
       })

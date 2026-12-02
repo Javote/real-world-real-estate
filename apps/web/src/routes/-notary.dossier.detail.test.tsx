@@ -74,7 +74,7 @@ describe('/notary/dossier/$dossierId', () => {
     await screen.findByText('Torre A · 4B')
     await userEvent.click(screen.getByTestId('NOT-DOSSIER-SIGN-001'))
 
-    expect(firmar).toHaveBeenCalledWith('d1')
+    expect(firmar).toHaveBeenCalledWith('d1', unDossier().masterHash)
     await screen.findByText('/notary')
   })
 
@@ -92,8 +92,46 @@ describe('/notary/dossier/$dossierId', () => {
     await userEvent.type(nota, 'Falta el plano firmado', { delay: null })
     await userEvent.click(screen.getByRole('button', { name: /enviar/i }))
 
-    expect(rechazar).toHaveBeenCalledWith('d1', 'Falta el plano firmado')
+    expect(rechazar).toHaveBeenCalledWith('d1', 'Falta el plano firmado', unDossier().masterHash)
     await screen.findByText('/notary')
+  })
+
+  it('si el dossier cambió desde que lo abrió, lo relee y le avisa, sin navegar', async () => {
+    autenticarComo(NOTARY_USER)
+    const leer = vi
+      .spyOn(api, 'getDossier')
+      .mockResolvedValueOnce(unDossier())
+      .mockResolvedValue({ ...unDossier(), masterHash: 'b'.repeat(64) })
+    vi.spyOn(api, 'signDossier').mockRejectedValue(
+      new ApiError(409, 'changed', { code: 'DOSSIER_CHANGED' })
+    )
+
+    montar()
+
+    await screen.findByText('Torre A · 4B')
+    await userEvent.click(screen.getByTestId('NOT-DOSSIER-SIGN-001'))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      esAR['notary.dossier.error.DOSSIER_CHANGED']
+    )
+    await vi.waitFor(() => expect(leer).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText('/notary')).toBeNull()
+  })
+
+  it('si el rechazo no entra, cierra el modal y muestra el error', async () => {
+    autenticarComo(NOTARY_USER)
+    vi.spyOn(api, 'getDossier').mockResolvedValue(unDossier())
+    vi.spyOn(api, 'rejectDossier').mockRejectedValue(new Error('falló'))
+
+    montar()
+
+    await screen.findByText('Torre A · 4B')
+    await userEvent.click(screen.getByTestId('NOT-DOSSIER-REJECT-001'))
+    await userEvent.type(await screen.findByLabelText(/observaciones/i), 'Falta', { delay: null })
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(esAR['error.generic'])
+    await vi.waitFor(() => expect(screen.queryByLabelText(/observaciones/i)).toBeNull())
   })
 
   it('sin artifacts: muestra el estado vacío en vez de una lista vacía', async () => {
