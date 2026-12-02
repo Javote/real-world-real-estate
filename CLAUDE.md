@@ -428,5 +428,7 @@ que la arregló (las anteriores al 2026-10-01, en
 - **CI corre lo que `verify:all` no** (e2e, audit, el smoke del `startCommand`, Semgrep, el diff de
   `plutus.json`): un verde local no es el verde de CI.
 - **Las capturas del developer no coinciden en el header**: gana D-074, no la captura.
+- **Un worktree no trae `apps/api/.env`** (está ignorado): sin copiarlo del checkout principal, el
+  e2e falla en el login con *"No se pudo conectar con la API"*.
 - **Un workflow manual o programado publica su check en el commit donde corre** (`evidencia-e2e.yml`,
   `reconcile.yml`): si ese commit todavía espera su deploy y el workflow falla, Render no lo despliega.

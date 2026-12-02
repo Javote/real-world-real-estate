@@ -259,6 +259,22 @@ guard de hoy como middleware y la subida igual que Multer; cuesta +0,35 s de arr
 +62 kB gz si la web usa `HttpApiClient`. Falta lo que pide Render (rewrite, arranque allá) y los
 ítems 6–8. Las decisiones de §1 siguen abiertas.
 
+### La semana del 2026-12-02: los tres frentes
+
+Qué, quién, en qué orden y qué no se pisa, en
+[`PLAN-2026-12-02-la-semana-de-los-tres-frentes.md`](PLAN-2026-12-02-la-semana-de-los-tres-frentes.md).
+**Las decisiones D1–D7 de su §1 están abiertas**; hasta cerrarlas, solo arranca lo que no depende de
+ellas (M6, M9, B0, B1, P0, P2). Cada carril toca solo sus filas.
+
+| Tarea | Persona | Estado |
+|---|---|---|
+| D1–D7 · `render login` · `turso auth login` | dueño | abiertas |
+| M9 · M6 · M7 · M8 | P1 | sin empezar |
+| P0 · P1 · P2 · P3 · P5 · P6 | P1 | sin empezar |
+| P4 | P2 | sin empezar (espera B2 y D5) |
+| B0 · B1 · B2 · B3 | P2 | sin empezar |
+| E1 · E2 · E3 · E4 | P2 | sin empezar · E5 espera M7 |
+
 ### Fuera de alcance de M3
 
 | Qué | Por qué |
