@@ -6,11 +6,12 @@ type Dossier = Salida<'getDossier'>
 type DossierPublico = Salida<'getPublicDossier'>
 type Pendiente = Salida<'getNotaryPendingDossiers'>[number]
 type Firma = Salida<'listSignatures'>['items'][number]
+type Notificacion = Salida<'listNotifications'>[number]
 
 // Un fixture escribe sus ids como `string`; la fábrica los devuelve con la marca que trae la API.
 type ConIds<T, K extends keyof T> = Partial<Omit<T, K>> & { [P in K]?: string }
 
-// Los fixtures del módulo dossier, con la forma que llega por el cable (las fechas, `string`; los ids,
+// Los fixtures de los módulos migrados, con la forma que llega por el cable (las fechas, `string`; los ids,
 // con marca): cada test pisa solo lo que le importa.
 export const fabrica = {
   dossier: ({
@@ -64,6 +65,24 @@ export const fabrica = {
     signatureTxid: null,
     signedAt: null,
     status: 'compiled',
+    ...pisar
+  }),
+
+  notificacion: ({
+    id = 'n1',
+    unitId = null,
+    ...pisar
+  }: Partial<Omit<Notificacion, 'id' | 'unitId'>> & {
+    id?: string
+    unitId?: string | null
+  } = {}): Notificacion => ({
+    id: id as Notificacion['id'],
+    category: 'stage',
+    titleKey: 'investor.news.STAGE_CREATED',
+    params: {},
+    unitId: unitId as Notificacion['unitId'],
+    readAt: null,
+    createdAt: '2026-09-01T00:00:00.000Z',
     ...pisar
   })
 }

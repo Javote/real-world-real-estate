@@ -1,4 +1,9 @@
-import type { NotificationCategory, NotificationQuery } from "@plataforma/shared";
+import type {
+  NotificationCategory,
+  NotificationId,
+  NotificationQuery,
+  UnitId
+} from "@plataforma/shared";
 import type { Ejecutor } from "../../platform/audit.js";
 
 export async function noLeidas(e: Ejecutor, userId: string): Promise<number> {
@@ -40,7 +45,7 @@ export function delUsuario(e: Ejecutor, userId: string, filtro: NotificationQuer
   return consulta
     .orderBy("createdAt", "desc")
     .limit(100)
-    .$narrowType<{ category: NotificationCategory }>()
+    .$narrowType<{ id: NotificationId; category: NotificationCategory; unitId: UnitId | null }>()
     .execute();
 }
 

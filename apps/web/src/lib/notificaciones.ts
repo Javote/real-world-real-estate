@@ -1,8 +1,11 @@
-import type { Notification, UnreadCount } from '@plataforma/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { api } from '#/api/port'
 import { optimista } from '#/lib/optimista'
+
+// Como llegan por el cable: las fechas, ISO.
+type Notificacion = Awaited<ReturnType<typeof api.listNotifications>>[number]
+type NoLeidas = Awaited<ReturnType<typeof api.getUnreadCount>>
 
 const CLAVE = ['notificacion'] as const
 
@@ -13,8 +16,8 @@ export function useMarcarLeida() {
   const marcar = useMutation({
     mutationFn: (id: string) => api.markNotificationRead(id),
     ...optimista(queryClient, CLAVE, (id: string) => {
-      const ahora = new Date()
-      queryClient.setQueriesData<Notification[] | UnreadCount>({ queryKey: CLAVE }, (datos) => {
+      const ahora = new Date().toISOString()
+      queryClient.setQueriesData<Notificacion[] | NoLeidas>({ queryKey: CLAVE }, (datos) => {
         if (Array.isArray(datos)) {
           return datos.map((n) => (n.id === id && n.readAt === null ? { ...n, readAt: ahora } : n))
         }
@@ -31,7 +34,7 @@ export function useAbrirNotificacion() {
   const marcarLeida = useMarcarLeida()
   const navigate = useNavigate()
 
-  return (n: Pick<Notification, 'id' | 'readAt' | 'params'>) => {
+  return (n: Pick<Notificacion, 'id' | 'readAt' | 'params'>) => {
     const token = n.params.surveyToken
     if (typeof token === 'string') {
       return () => {

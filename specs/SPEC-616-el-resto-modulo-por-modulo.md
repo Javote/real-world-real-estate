@@ -78,7 +78,10 @@ directo en la forma nueva.
 filtro de notificaciones (hoy `useState`) pasa a la URL con `validateSearch` + `loaderDeps`, y el
 cambio de filtro va en una transición (`useTransition` o `useDeferredValue`) para que Suspense no
 reemplace la lista por el `pendingComponent`. Los tests *"la lista anterior queda a la vista"* de las
-tres pantallas lo fijan.
+tres pantallas lo fijan. **Resuelto con las dos de notificaciones (2026-12-01):** la categoría va en
+`loaderDeps` y el componente lee con `useDeferredValue(filtro)`; el test, con la respuesta nueva que
+no llega nunca, prueba que la lista anterior sigue con `aria-busy` y sin `pendingComponent`. Al
+rechazar una invitación se saca solo `invitation` de la URL, no el filtro.
 
 ### Las cascadas
 

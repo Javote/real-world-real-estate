@@ -4,20 +4,14 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '#/api/port'
 import { notificacionQueries } from '#/api/queries'
+import { fabrica } from '#/test/fabrica'
 import { useMarcarLeida } from './notificaciones'
 
 const LISTA = notificacionQueries.lista(null).queryKey
 const CONTADOR = notificacionQueries.noLeidas().queryKey
 
-const notif = (id: string, readAt: Date | null = null) => ({
-  id,
-  category: 'stage' as const,
-  titleKey: 'x',
-  params: {},
-  unitId: null,
-  readAt,
-  createdAt: new Date('2026-09-01T00:00:00.000Z')
-})
+const notif = (id: string, readAt: string | null = null) =>
+  fabrica.notificacion({ id, titleKey: 'x', readAt })
 
 function preparar() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

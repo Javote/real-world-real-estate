@@ -4,6 +4,8 @@ import {
   type Err,
   err,
   type NotarySignature,
+  type Notification,
+  type NotificationId,
   type PendingDossier,
   type ProjectId,
   type Result,
@@ -53,5 +55,10 @@ describe("cimientos de A1 — lo que verifica tsc", () => {
     expectTypeOf<Dossier["projectId"]>().toEqualTypeOf<ProjectId>();
     expectTypeOf<PendingDossier["dossierId"]>().toEqualTypeOf<DossierId>();
     expectTypeOf<NotarySignature["dossierId"]>().toEqualTypeOf<DossierId>();
+  });
+
+  it("las salidas de notificaciones llevan sus ids con marca (SPEC-616)", () => {
+    expectTypeOf<Notification["id"]>().toEqualTypeOf<NotificationId>();
+    expectTypeOf<Notification["unitId"]>().toEqualTypeOf<UnitId | null>();
   });
 });

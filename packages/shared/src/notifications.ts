@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { notificationIdSchema, unitIdSchema } from "./ids";
 
 export const NOTIFICATION_CATEGORIES = [
   "stage",
@@ -11,11 +12,11 @@ export const notificationCategorySchema = z.enum(NOTIFICATION_CATEGORIES);
 export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
 
 export const notificationSchema = z.strictObject({
-  id: z.string(),
+  id: notificationIdSchema,
   category: notificationCategorySchema,
   titleKey: z.string(),
   params: z.record(z.string(), z.union([z.string(), z.number()])),
-  unitId: z.string().nullable(),
+  unitId: unitIdSchema.nullable(),
   readAt: z.coerce.date().nullable(),
   createdAt: z.coerce.date()
 });

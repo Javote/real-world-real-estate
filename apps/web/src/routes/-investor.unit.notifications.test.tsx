@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
+import { fabrica } from '#/test/fabrica'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './investor.unit.$unitId.notifications'
 
@@ -9,21 +10,12 @@ const t = esAR
 
 type Notificacion = Awaited<ReturnType<typeof api.listNotifications>>[number]
 
-const notif = (over: Partial<Record<keyof Notificacion, unknown>> = {}): Notificacion =>
-  ({
-    id: 'n1',
-    category: 'stage',
-    titleKey: 'investor.news.STAGE_CREATED',
-    params: {},
-    unitId: 'u1',
-    readAt: null,
-    createdAt: '2026-09-01T00:00:00.000Z',
-    ...over
-  }) as unknown as Notificacion
+const notif = (over: Parameters<typeof fabrica.notificacion>[0] = {}): Notificacion =>
+  fabrica.notificacion({ unitId: 'u1', ...over })
 
 const montar = () =>
   montarRuta(
-    Route.options.component as () => React.ReactElement,
+    Route,
     '/investor/unit/$unitId/notifications',
     ['/investor/unit/$unitId'],
     '/investor/unit/u1/notifications'
@@ -169,5 +161,67 @@ describe('/investor/unit/$unitId/notifications', () => {
     fireEvent.click(await screen.findByRole('button', { name: t['investor.unit.back'] }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/investor/unit/u1'))
+  })
+
+  describe('el filtro vive en la URL', () => {
+    const montarCon = (busqueda: string) =>
+      montarRuta(
+        Route,
+        '/investor/unit/$unitId/notifications',
+        ['/investor/unit/$unitId'],
+        `/investor/unit/u1/notifications${busqueda}`
+      )
+
+    it('entrar con ?category= pide esa categoría y la marca elegida', async () => {
+      const listar = preparar([notif({ category: 'document' })])
+      montarCon('?category=document')
+
+      await screen.findByTestId('INV-NOTIF-READ-002')
+      expect(listar).toHaveBeenCalledWith({ unitId: 'u1', category: 'document' })
+      expect(
+        screen
+          .getByRole('button', { name: t['audit.category.documento'] })
+          .getAttribute('aria-pressed')
+      ).toBe('true')
+    })
+
+    it('una categoría que no existe se descarta: pide sin filtro', async () => {
+      const listar = preparar([])
+      montarCon('?category=inventada')
+
+      await screen.findByText(t['investor.notifications.empty'])
+      expect(listar).toHaveBeenCalledWith({ unitId: 'u1' })
+    })
+
+    it('elegir una categoría la escribe en la URL, y "Todos" la saca', async () => {
+      preparar([notif()])
+      const router = montarCon('')
+      await screen.findByTestId('INV-NOTIF-READ-002')
+
+      fireEvent.click(screen.getByRole('button', { name: t['audit.category.liberacion'] }))
+      await waitFor(() => expect(router.state.location.search).toEqual({ category: 'release' }))
+
+      fireEvent.click(screen.getByRole('button', { name: t['developer.audit.all'] }))
+      await waitFor(() => expect(router.state.location.search).toEqual({}))
+    })
+  })
+
+  describe('lo que no es la lista no se dibuja como la lista', () => {
+    it('una unidad que no existe es la pantalla de no encontrada, no el vacío', async () => {
+      preparar([])
+      vi.spyOn(api, 'getInvestorUnit').mockRejectedValue(new ApiError(404, 'no'))
+      montar()
+
+      expect((await screen.findByRole('alert')).textContent).toBe(t['error.notFound'])
+      expect(screen.queryByText(t['investor.notifications.empty'])).toBeNull()
+    })
+
+    it('si la lista falla, el error, no el vacío', async () => {
+      preparar([]).mockRejectedValue(new ApiError(500, 'boom'))
+      montar()
+
+      expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+      expect(screen.queryByText(t['investor.notifications.empty'])).toBeNull()
+    })
   })
 })

@@ -79,7 +79,10 @@ const DEL_CONTRATO = [
   'getDossier',
   'signDossier',
   'rejectDossier',
-  'listSignatures'
+  'listSignatures',
+  'listNotifications',
+  'markNotificationRead',
+  'getUnreadCount'
 ] as const satisfies readonly (keyof Api)[]
 
 const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
@@ -154,12 +157,6 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   getInvitation: [() => api.getInvitation('i1')],
   acceptInvitation: [() => api.acceptInvitation('i1')],
   declineInvitation: [() => api.declineInvitation('i1')],
-  listNotifications: [
-    () => api.listNotifications(),
-    () => api.listNotifications({ unitId: 'u1', category: 'stage' })
-  ],
-  markNotificationRead: [() => api.markNotificationRead('n1')],
-  getUnreadCount: [() => api.getUnreadCount()],
   getCertifierStage: [() => api.getCertifierStage('s1')],
   certifyStage: [() => api.certifyStage('s1')],
   listUsers: [() => api.listUsers()],

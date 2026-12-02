@@ -80,14 +80,6 @@ const CASOS: Caso[] = [
   ['/investor/favorites', InvestorFavorites, {}, undefined, [favoritoQueries.lista()]],
   ['/investor/units', InvestorUnits, {}, undefined, [unidadQueries.delInvestor()]],
   ['/investor/profile', InvestorProfile, {}, undefined, PERFIL],
-  ['/investor/notifications', InvestorNotifications, {}, {}, [notificacionQueries.lista(null)]],
-  [
-    '/investor/notifications?invitation',
-    InvestorNotifications,
-    {},
-    { invitation: 'i1' },
-    [notificacionQueries.lista(null), invitacionQueries.deInvestor('i1')]
-  ],
   [
     '/investor/unit/$unitId',
     UnitDetail,
@@ -101,13 +93,6 @@ const CASOS: Caso[] = [
     { unitId: 'u1' },
     undefined,
     [unidadQueries.detalle('u1'), contratoQueries.deUnidad('u1')]
-  ],
-  [
-    '/investor/unit/$unitId/notifications',
-    UnitNotifications,
-    { unitId: 'u1' },
-    undefined,
-    [unidadQueries.detalle('u1'), notificacionQueries.deUnidad('u1', null)]
   ],
   [
     '/project/$projectId: el proyecto y sus documentos, en paralelo',
@@ -271,6 +256,13 @@ const ESPERAN: CasoQueEspera[] = [
     UnitDossier,
     { unitId: 'u1' },
     [dossierQueries.deUnidad('u1'), unidadQueries.detalle('u1'), proyectoQueries.detalle('p9')]
+  ],
+  ['/investor/notifications', InvestorNotifications, {}, [notificacionQueries.lista(null)]],
+  [
+    '/investor/unit/$unitId/notifications',
+    UnitNotifications,
+    { unitId: 'u1' },
+    [unidadQueries.detalle('u1'), notificacionQueries.deUnidad('u1', null)]
   ]
 ]
 
@@ -280,10 +272,63 @@ describe('los loaders que leen con Suspense esperan lo que lee la pantalla (SPEC
     const ensure = vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue(DOSSIER)
     const prefetch = vi.spyOn(queryClient, 'prefetchQuery')
 
-    await ruta.options.loader({ context: { queryClient }, params })
+    const deps = ruta.options.loaderDeps?.({ search: {} })
+    await ruta.options.loader({ context: { queryClient }, params, deps })
 
     expect(ensure.mock.calls.map(([o]) => forma(o as Opciones))).toEqual(esperadas.map(forma))
     expect(prefetch).not.toHaveBeenCalled()
+  })
+
+  it('las notificaciones esperan la categoría de la URL', async () => {
+    const queryClient = new QueryClient()
+    const ensure = vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue(DOSSIER)
+    const search = { category: 'document' }
+
+    for (const [ruta, params] of [
+      [InvestorNotifications, {}],
+      [UnitNotifications, { unitId: 'u1' }]
+    ] as [AnyRoute, Record<string, string>][]) {
+      const deps = ruta.options.loaderDeps?.({ search })
+      await ruta.options.loader({ context: { queryClient }, params, deps })
+    }
+
+    expect(ensure.mock.calls.map(([o]) => forma(o as Opciones))).toEqual(
+      [
+        notificacionQueries.lista('document'),
+        unidadQueries.detalle('u1'),
+        notificacionQueries.deUnidad('u1', 'document')
+      ].map(forma)
+    )
+  })
+
+  it('la invitación del link se precarga sin esperarla: si no llega, la lista se muestra igual', async () => {
+    const queryClient = new QueryClient()
+    const ensure = vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue([])
+    const prefetch = vi.spyOn(queryClient, 'prefetchQuery').mockReturnValue(new Promise(() => {}))
+    const ruta: AnyRoute = InvestorNotifications
+    const deps = ruta.options.loaderDeps?.({ search: { invitation: 'i1' } })
+
+    await ruta.options.loader({ context: { queryClient }, params: {}, deps })
+
+    expect(prefetch.mock.calls.map(([o]) => forma(o as Opciones))).toEqual(
+      [invitacionQueries.deInvestor('i1')].map(forma)
+    )
+    expect(ensure.mock.calls.map(([o]) => forma(o as Opciones))).toEqual(
+      [notificacionQueries.lista(null)].map(forma)
+    )
+  })
+
+  it('un 404 de la unidad es la ruta de sus notificaciones que no existe', async () => {
+    const queryClient = new QueryClient()
+    vi.spyOn(queryClient, 'ensureQueryData')
+      .mockResolvedValue([])
+      .mockRejectedValueOnce(new ApiError(404, 'no'))
+    const ruta: AnyRoute = UnitNotifications
+    const deps = ruta.options.loaderDeps?.({ search: {} })
+
+    await expect(
+      ruta.options.loader({ context: { queryClient }, params: { unitId: 'u1' }, deps })
+    ).rejects.toSatisfy(isNotFound)
   })
 
   it('un 404 del dossier es la ruta que no existe; otro error sigue siendo error', async () => {

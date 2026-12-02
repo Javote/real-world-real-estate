@@ -1,8 +1,9 @@
+import type { NotificationId } from "@plataforma/shared";
 import { describe, expect, it } from "vitest";
 import { aNotificacion } from "../src/modules/notificaciones/rules.js";
 
 const fila = {
-  id: "n1",
+  id: "n1" as NotificationId,
   category: "stage" as const,
   titleKey: "notifications.stage.completed",
   paramsJson: null,

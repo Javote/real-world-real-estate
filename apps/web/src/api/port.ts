@@ -1,6 +1,5 @@
 import type {
   AnchorDocumentInput,
-  Notification as AppNotification,
   AuditLogQuery,
   CapitalByProject,
   CapitalMonthlyPoint,
@@ -26,7 +25,6 @@ import type {
   ProjectListQuery,
   RespondNpsSurveyInput,
   StageTransitionInput,
-  UnreadCount,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateUnitInput
@@ -296,18 +294,13 @@ export const api = {
   declineInvitation: (id: string) =>
     request<void>(`/api/v1/investor/invitations/${id}/decline`, { method: 'POST' }),
 
-  listNotifications: (params?: NotificationQuery) => {
-    const q = new URLSearchParams()
-    if (params?.unitId) q.set('unitId', params.unitId)
-    if (params?.category) q.set('category', params.category)
-    const qs = q.toString()
-    return request<AppNotification[]>(`/api/v1/investor/notifications${qs ? `?${qs}` : ''}`)
-  },
+  listNotifications: async (params: NotificationQuery = {}) =>
+    (await elCliente()).notificaciones.delInvestor(params),
 
-  markNotificationRead: (id: string) =>
-    request<void>(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
+  markNotificationRead: async (id: string) =>
+    (await elCliente()).notificaciones.marcarLeida({ id }),
 
-  getUnreadCount: () => request<UnreadCount>('/api/v1/notifications/unread-count'),
+  getUnreadCount: async () => (await elCliente()).notificaciones.noLeidas(),
 
   getCertifierStage: (stageId: string) =>
     request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),
