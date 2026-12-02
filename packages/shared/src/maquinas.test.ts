@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { DISPUTE_STATUSES } from "./disputes";
 import { DOSSIER_STATUSES } from "./dossier";
 import { INVITATION_STATUSES } from "./invitation";
-import { MAQUINA_DOSSIER, MAQUINA_INVITACION, MAQUINA_UNIDAD, type Maquina } from "./maquinas";
+import {
+  MAQUINA_ANCLAJE,
+  MAQUINA_DISPUTA,
+  MAQUINA_DOSSIER,
+  MAQUINA_INVITACION,
+  MAQUINA_UNIDAD,
+  type Maquina
+} from "./maquinas";
+import { ONCHAIN_EVENT_STATUSES } from "./stage";
 import { UNIT_STATUSES } from "./unit";
 
 const estadosDe = (m: Maquina<string>) =>
@@ -11,13 +20,22 @@ describe("las máquinas de estado", () => {
   it.each([
     ["invitación", MAQUINA_INVITACION, INVITATION_STATUSES],
     ["unidad", MAQUINA_UNIDAD, UNIT_STATUSES],
-    ["dossier", MAQUINA_DOSSIER, DOSSIER_STATUSES]
+    ["dossier", MAQUINA_DOSSIER, DOSSIER_STATUSES],
+    ["disputa", MAQUINA_DISPUTA, DISPUTE_STATUSES],
+    ["anclaje", MAQUINA_ANCLAJE, ONCHAIN_EVENT_STATUSES]
   ] as const)("la de %s solo usa estados de su enum", (_, maquina, enumerado) => {
     for (const estado of estadosDe(maquina)) expect(enumerado).toContain(estado);
   });
 
-  it("ningún evento sale de un estado al mismo estado", () => {
-    for (const m of [MAQUINA_INVITACION, MAQUINA_UNIDAD, MAQUINA_DOSSIER] as Maquina<string>[]) {
+  it("ningún evento sale de un estado al mismo estado, salvo reclamar un anclaje", () => {
+    const { reclamar: _, ...anclaje } = MAQUINA_ANCLAJE;
+    for (const m of [
+      MAQUINA_INVITACION,
+      MAQUINA_UNIDAD,
+      MAQUINA_DOSSIER,
+      MAQUINA_DISPUTA,
+      anclaje
+    ] as Maquina<string>[]) {
       for (const evento of Object.values(m)) expect(evento.desde).not.toContain(evento.hacia);
     }
   });
@@ -36,5 +54,15 @@ describe("las máquinas de estado", () => {
       expect(evento.desde).not.toContain("signed");
     expect(MAQUINA_DOSSIER.firmar.desde).toEqual(["compiled"]);
     expect(MAQUINA_DOSSIER.rechazar.desde).toEqual(["compiled"]);
+  });
+
+  it("un anclaje confirmado no sale de Confirmed", () => {
+    for (const evento of Object.values(MAQUINA_ANCLAJE))
+      expect(evento.desde).not.toContain("Confirmed");
+  });
+
+  it("una disputa resuelta no sale de Resolved", () => {
+    for (const evento of Object.values(MAQUINA_DISPUTA))
+      expect(evento.desde).not.toContain("Resolved");
   });
 });

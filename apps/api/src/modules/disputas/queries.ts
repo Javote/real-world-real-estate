@@ -1,5 +1,6 @@
-import type { DisputeOutcome, DisputeStatus } from "@plataforma/shared";
+import { type DisputeOutcome, type DisputeStatus, MAQUINA_DISPUTA } from "@plataforma/shared";
 import type { Ejecutor } from "../../platform/audit.js";
+import { transicionar } from "../../platform/transicion.js";
 
 const COLUMNAS = [
   "id",
@@ -82,18 +83,12 @@ export const reclamarResolucion = (
     resolvedAt: Date;
   }
 ) =>
-  e
-    .updateTable("Dispute")
-    .set({
-      status: "Resolved",
-      outcome: resolucion.outcome,
-      resolution: resolucion.resolution,
-      resolvedById: resolucion.resolvedById,
-      resolvedAt: resolucion.resolvedAt
-    })
-    .where("id", "=", resolucion.id)
-    .where("status", "=", "Open")
-    .returning(COLUMNAS);
+  transicionar(e, "Dispute", resolucion.id, MAQUINA_DISPUTA.resolver, {
+    outcome: resolucion.outcome,
+    resolution: resolucion.resolution,
+    resolvedById: resolucion.resolvedById,
+    resolvedAt: resolucion.resolvedAt
+  }).returning(COLUMNAS);
 
 /** Cuántas disputas se abrieron, sea cual sea su desenlace, en los proyectos dados o en todos. */
 export async function cantidadDeDisputas(e: Ejecutor, projectIds: readonly string[] | undefined) {

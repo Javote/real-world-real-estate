@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import type { MetadataAnchorReceipt } from "@plataforma/cardano";
+import { MAQUINA_ANCLAJE } from "@plataforma/shared";
 import { createId } from "../db/id.js";
 import type { Database, OnChainEventRow, OnChainEventType } from "../db/types.js";
 import { Sentry } from "../instrumentation.js";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db } from "../lib/db.js";
 import { type Expression, type ExpressionBuilder, sql } from "../lib/kysely.js";
+import { transicionar } from "../platform/transicion.js";
 
 export function commitmentOf(payload: Record<string, string | number>): string {
   const canonico = JSON.stringify(payload, Object.keys(payload).sort());
@@ -190,10 +192,9 @@ export async function reanclar(eventId: string): Promise<OnChainEventRow | null>
   if ((await anchorPortListo()).mode === "disabled") return null;
 
   const ahora = new Date();
-  const reclamado = await db
-    .updateTable("OnChainEvent")
-    .set({ status: "Pending", updatedAt: ahora })
-    .where("id", "=", eventId)
+  const reclamado = await transicionar(db, "OnChainEvent", eventId, MAQUINA_ANCLAJE.reclamar, {
+    updatedAt: ahora
+  })
     .where((eb) => reanclable(eb, ahora))
     .returningAll()
     // Un reanclable siempre nació por `anchorCommitmentEvent`, con su commitment y su referencia.
@@ -257,22 +258,17 @@ async function enviar(evento: OnChainEventRow, input: AnclajeInput): Promise<OnC
       tags: { area: "anchor" },
       extra: { eventId: evento.id, eventType: input.eventType }
     });
-    return await db
-      .updateTable("OnChainEvent")
-      .set({ status: "Failed", updatedAt: new Date() })
-      .where("id", "=", evento.id)
+    return await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.fallar, {
+      updatedAt: new Date()
+    })
       .returningAll()
       .executeTakeFirstOrThrow();
   }
 
   let anclado = await db
     .updateTable("OnChainEvent")
-    .set({
-      txid: recibo.txid,
-      network: anchorPort().network,
-      status: recibo.status,
-      updatedAt: new Date()
-    })
+    // El recibo pone el TXID sin cambiar el estado: sale `Pending` y lo confirma el bloque.
+    .set({ txid: recibo.txid, network: anchorPort().network, updatedAt: new Date() })
     .where("id", "=", evento.id)
     .returningAll()
     .executeTakeFirstOrThrow();
@@ -280,14 +276,10 @@ async function enviar(evento: OnChainEventRow, input: AnclajeInput): Promise<OnC
   try {
     const blockTimestamp = await anchorPort().confirmedAt(recibo.txid);
     if (blockTimestamp !== null) {
-      anclado = await db
-        .updateTable("OnChainEvent")
-        .set({
-          status: "Confirmed",
-          blockTimestamp: new Date(blockTimestamp),
-          updatedAt: new Date()
-        })
-        .where("id", "=", evento.id)
+      anclado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.confirmar, {
+        blockTimestamp: new Date(blockTimestamp),
+        updatedAt: new Date()
+      })
         .returningAll()
         .executeTakeFirstOrThrow();
     }

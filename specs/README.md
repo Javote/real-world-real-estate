@@ -240,7 +240,7 @@ pasos y las decisiones, en [`PLAN-2026-12-01`](PLAN-2026-12-01-maquinas-de-estad
 | M4 | `sincronizarHilo` y `STAGE_THREAD_BEHIND` | H2, H3, H8 | ✅ 2026-12-01 — `maquinas-hilo.test.ts`. `retry-anchor` con el hilo abierto lo sincroniza en vez de responder `THREAD_ALREADY_OPEN`; el certifier recibe `STAGE_THREAD_BEHIND` con su código y la pantalla le dice que reintente. El "reanudar" del developer sigue sin mostrar errores, como antes |
 | M5 | Firmar y rechazar con el `masterHash` que vio el notary | H9 | ✅ 2026-12-01 — `maquinas-firma-con-hash.test.ts`. `{ masterHash }` obligatorio en el body de los dos (`BREAKING CHANGE`; el path de M2-D5 no cambia); si no es el vigente, 409 `DOSSIER_CHANGED` sin reclamar ni anclar, y la pantalla relee y lo avisa. `DOSSIER_TRANSITIONS` pasó a `MAQUINA_DOSSIER` |
 | M6 | `reanclar` los anclajes por commitment | H10, H11 | ✅ 2026-12-02 — `maquinas-reanclar.test.ts`, rojo contra el código anterior. Firmar y liberar de nuevo reanclan el mismo evento; `POST /evidence/reconcile` barre las firmas, liberaciones y aceptaciones `Failed` o declaradas hace más de 10 min y las devuelve en `reanclados`. La evidencia sigue con su reintento propio. **Contra mainnet, el cron diario de `reconcile.yml` reancla lo que encuentre, con fee** |
-| M7 | Un solo escritor por máquina, fijado por un test | la deriva | sin empezar |
+| M7 | Un solo escritor por máquina, fijado por un test | la deriva | ✅ 2026-12-02 — `un-escritor-por-maquina.test.ts`, rojo contra el código anterior. `MAQUINA_DISPUTA` y `MAQUINA_ANCLAJE` en `shared`; la invitación del certifier usa la de compra. `CertifierInvitation`, `Dispute` y los nueve escritores de `OnChainEvent` van por `transicionar`; `Stage.state`, el dossier y la venta de la unidad quedan como escritores con nombre en el literal del test. El recibo de un anclaje ya no toca el estado, y `retry-anchor` reclama el mint `Failed` antes de reintentarlo (antes lo revivía el recibo). **Para M9:** `PATCH /projects/:id` (admin) escribe `Project.status` libre por el body, contra lo que dice la auditoría ("nada lo cambia") |
 | M8 | Migración `0016`: índice parcial de invitaciones y triggers de dominio | H6, H12 | sin empezar · **espera el backup de las dos bases** |
 | M9 | Los estados sin evento de entrada, declarados | P9 | sin empezar |
 
@@ -269,7 +269,7 @@ ellas (M6, M9, B0, B1, P0, P2). Cada carril toca solo sus filas.
 | Tarea | Persona | Estado |
 |---|---|---|
 | D1–D7 · `render login` · `turso auth login` | dueño | abiertas |
-| M9 · M6 · M7 · M8 | P1 | M6 ✅ · el resto sin empezar |
+| M9 · M6 · M7 · M8 | P1 | M6 ✅ · M7 ✅ · M8 y M9 sin empezar |
 | P0 · P1 · P2 · P3 · P5 · P6 | P1 | sin empezar |
 | P4 | P2 | sin empezar (espera B2 y D5) |
 | B0 · B1 · B2 · B3 | P2 | sin empezar |

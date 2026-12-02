@@ -1,7 +1,8 @@
-import type { StageState } from "@plataforma/shared";
+import { MAQUINA_ANCLAJE, type StageState } from "@plataforma/shared";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
+import { transicionar } from "../platform/transicion.js";
 import { RECLAMO_DEL_HILO_MS, sincronizarHilo } from "./stage-transition.js";
 
 export interface ResultadoReconciliacion {
@@ -65,16 +66,10 @@ async function reconciliar(
 
     if (blockTimestamp === null) continue;
 
-    await db
-      .updateTable("OnChainEvent")
-      .set({
-        status: "Confirmed",
-        blockTimestamp: new Date(blockTimestamp),
-        updatedAt: new Date()
-      })
-      .where("id", "=", evento.id)
-      .where("status", "=", "Pending")
-      .execute();
+    await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.confirmar, {
+      blockTimestamp: new Date(blockTimestamp),
+      updatedAt: new Date()
+    }).execute();
 
     confirmados++;
   }

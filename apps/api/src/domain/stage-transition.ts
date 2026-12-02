@@ -5,6 +5,7 @@ import {
   buildStageDatum,
   canTransition,
   evidenciaSinAtribuir,
+  MAQUINA_ANCLAJE,
   merkleRoot,
   refToHex,
   STAGE_TRANSITION_ERRORS,
@@ -22,6 +23,7 @@ import { Sentry } from "../instrumentation.js";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db, enLote } from "../lib/db.js";
 import { type ExpressionBuilder, sql } from "../lib/kysely.js";
+import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { siguienteIndice } from "./anchoring.js";
 
@@ -194,21 +196,20 @@ async function anchorEvent(
       extra: { eventId: event.id, stageId: stage.id }
     });
 
-    return await db
-      .updateTable("OnChainEvent")
-      .set({ status: "Failed", updatedAt: new Date() })
-      .where("id", "=", event.id)
+    return await transicionar(db, "OnChainEvent", event.id, MAQUINA_ANCLAJE.fallar, {
+      updatedAt: new Date()
+    })
       .returningAll()
       .executeTakeFirstOrThrow();
   }
 
   let evento = await db
     .updateTable("OnChainEvent")
+    // El recibo pone el TXID sin cambiar el estado: sale `Pending` y lo confirma el bloque.
     .set({
       txid: receipt.txid,
       network: anchorPort().network,
       outputRef: receipt.outputRef,
-      status: receipt.status,
       commitment,
       updatedAt: new Date()
     })
@@ -219,14 +220,10 @@ async function anchorEvent(
   try {
     const blockTimestamp = await anchorPort().confirmedAt(receipt.txid);
     if (blockTimestamp !== null) {
-      evento = await db
-        .updateTable("OnChainEvent")
-        .set({
-          status: "Confirmed",
-          blockTimestamp: new Date(blockTimestamp),
-          updatedAt: new Date()
-        })
-        .where("id", "=", event.id)
+      evento = await transicionar(db, "OnChainEvent", event.id, MAQUINA_ANCLAJE.confirmar, {
+        blockTimestamp: new Date(blockTimestamp),
+        updatedAt: new Date()
+      })
         .returningAll()
         .executeTakeFirstOrThrow();
     }
@@ -282,16 +279,12 @@ export async function sincronizarHilo(
     if (vivo.datum.state === evento.toState) {
       // Ya salió y no se escribió: se adopta, solo si nadie la escribió en el medio.
       const txid = vivo.outputRef.replace(/#.*$/, "");
-      const escrito = await db
-        .updateTable("OnChainEvent")
-        .set({
-          txid,
-          outputRef: vivo.outputRef,
-          network: puerto.network,
-          status: "Pending",
-          updatedAt: new Date()
-        })
-        .where("id", "=", evento.id)
+      const escrito = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.reclamar, {
+        txid,
+        outputRef: vivo.outputRef,
+        network: puerto.network,
+        updatedAt: new Date()
+      })
         .where("txid", "is", null)
         .where("outputRef", "is", null)
         .executeTakeFirst();
@@ -303,10 +296,9 @@ export async function sincronizarHilo(
     if (vivo.datum.state !== evento.fromState) return { alDia: false, sincronizados };
 
     // No salió: se ancla, si se gana el reclamo. Un anclaje en vuelo no se pisa.
-    const reclamado = await db
-      .updateTable("OnChainEvent")
-      .set({ status: "Pending", updatedAt: new Date() })
-      .where("id", "=", evento.id)
+    const reclamado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.reclamar, {
+      updatedAt: new Date()
+    })
       .where("outputRef", "is", null)
       .where((eb) =>
         eb.or([
@@ -344,11 +336,9 @@ export async function sincronizarHilo(
         tags: { area: "anchor" },
         extra: { eventId: evento.id, stageId }
       });
-      await db
-        .updateTable("OnChainEvent")
-        .set({ status: "Failed", updatedAt: new Date() })
-        .where("id", "=", evento.id)
-        .execute();
+      await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.fallar, {
+        updatedAt: new Date()
+      }).execute();
       return { alDia: false, sincronizados };
     }
 
@@ -358,7 +348,6 @@ export async function sincronizarHilo(
         txid: recibo.txid,
         outputRef: recibo.outputRef,
         network: puerto.network,
-        status: recibo.status,
         commitment: root || null,
         updatedAt: new Date()
       })
@@ -436,17 +425,9 @@ export async function transitionStage(input: {
     if (!alDia) return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.threadBehind };
   }
 
-  const data: {
-    state: DbStageState;
-    updatedAt: Date;
-    certifiedAt?: Date;
-    certifiedById?: string;
-  } = { state: input.to, updatedAt: new Date() };
-
-  if (input.to === "Completed") {
-    data.certifiedAt = new Date();
-    data.certifiedById = input.actorUserId;
-  }
+  const ahora = new Date();
+  const certificacion =
+    input.to === "Completed" ? { certifiedAt: ahora, certifiedById: input.actorUserId } : {};
 
   // Un solo lote: el CAS sobre el stage y su evento. El evento entra solo si el CAS ganó, y si el
   // evento no entra el CAS se deshace con él: no hay stage avanzado sin su evento (AUDITORIA H1).
@@ -461,7 +442,8 @@ export async function transitionStage(input: {
   const [[stage], [evento]] = await enLote(
     db
       .updateTable("Stage")
-      .set(data)
+      // El único escritor de `Stage.state`: `canTransition` ya validó el par, y el CAS lo fija.
+      .set({ state: input.to, updatedAt: ahora, ...certificacion })
       .where("id", "=", input.stageId)
       // Compare-and-set: si otra transición ganó en el medio, esta no escribe.
       .where("state", "=", existing.state)
@@ -580,7 +562,14 @@ export async function retryStageMint(stageId: string): Promise<RetryMintResult> 
 
   if (!evento) return { ok: false, status: 404, code: "STAGE_CREATED_EVENT_NOT_FOUND" };
 
-  const anchor = await anchorEvent(evento, stage, null);
+  // Reintentar es reclamar: un mint `Failed` vuelve a `Pending` antes de salir de nuevo. Sin hilo, el
+  // evento no tiene TXID y no puede estar `Confirmed`.
+  const reclamado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.reclamar, {
+    updatedAt: new Date()
+  })
+    .returningAll()
+    .executeTakeFirstOrThrow();
+  const anchor = await anchorEvent(reclamado, stage, null);
   return { ok: true, stage, anchor };
 }
 

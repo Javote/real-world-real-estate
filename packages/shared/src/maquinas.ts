@@ -1,5 +1,7 @@
+import type { DisputeStatus } from "./disputes";
 import type { DossierStatus } from "./dossier";
 import type { InvitationStatus } from "./invitation";
+import type { OnChainEventStatus } from "./stage";
 import type { UnitStatus } from "./unit";
 
 /**
@@ -14,6 +16,7 @@ export interface Evento<E extends string> {
 
 export type Maquina<E extends string> = Readonly<Record<string, Evento<E>>>;
 
+/** La de compra (`Invitation`) y la del certifier (`CertifierInvitation`): la misma máquina, dos tablas. */
 export const MAQUINA_INVITACION = {
   aceptar: { desde: ["pending"], hacia: "accepted" },
   rechazar: { desde: ["pending"], hacia: "declined" }
@@ -36,3 +39,19 @@ export const MAQUINA_DOSSIER = {
   rechazar: { desde: ["compiled"], hacia: "rejected" },
   recompilar: { desde: ["rejected"], hacia: "compiled" }
 } as const satisfies Maquina<DossierStatus>;
+
+export const MAQUINA_DISPUTA = {
+  resolver: { desde: ["Open"], hacia: "Resolved" }
+} as const satisfies Maquina<DisputeStatus>;
+
+/**
+ * El anclaje de un `OnChainEvent`. Nace `Pending` y sin TXID; registrar el recibo le pone TXID sin
+ * cambiarle el estado. `reclamar` es tomarlo para anclarlo (de nuevo): desde `Failed`, o desde un
+ * `Pending` que nadie toca hace más que el vencimiento, que la API pone en el `WHERE` (por eso es la
+ * única que vuelve a su propio estado). `Confirmed` es terminal.
+ */
+export const MAQUINA_ANCLAJE = {
+  fallar: { desde: ["Pending"], hacia: "Failed" },
+  confirmar: { desde: ["Pending"], hacia: "Confirmed" },
+  reclamar: { desde: ["Failed", "Pending"], hacia: "Pending" }
+} as const satisfies Maquina<OnChainEventStatus>;

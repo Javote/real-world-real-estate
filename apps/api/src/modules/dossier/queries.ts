@@ -1,4 +1,10 @@
-import type { DossierId, DossierStatus, ProjectId, UnitId } from "@plataforma/shared";
+import {
+  type DossierId,
+  type DossierStatus,
+  MAQUINA_DOSSIER,
+  type ProjectId,
+  type UnitId
+} from "@plataforma/shared";
 import type { Database } from "../../db/types.js";
 import { anclajeDeLaEvidencia } from "../../domain/anchoring.js";
 import { ultimoBundlePorStage } from "../../domain/stage-transition.js";
@@ -152,7 +158,7 @@ export const reclamarFirma = (
   e
     .updateTable("Dossier")
     .set({
-      status: "signed",
+      status: MAQUINA_DOSSIER.firmar.hacia,
       masterHash: firma.masterHash,
       compiledAt: firma.ahora,
       signedById: firma.notaryId,
@@ -171,7 +177,11 @@ export const reclamarRechazo = (
 ) =>
   e
     .updateTable("Dossier")
-    .set({ status: "rejected", masterHash: rechazo.masterHash, rejectionNote: rechazo.nota })
+    .set({
+      status: MAQUINA_DOSSIER.rechazar.hacia,
+      masterHash: rechazo.masterHash,
+      rejectionNote: rechazo.nota
+    })
     .where("id", "=", rechazo.dossierId)
     .where((eb) => esperandoAlNotary(eb, rechazo.masterHash))
     .returning("id");

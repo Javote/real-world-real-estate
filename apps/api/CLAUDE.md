@@ -153,7 +153,11 @@ mudaron (A4, `SPEC-616`).
 - **Un `status` se escribe con `transicionar`** (`platform/transicion.ts`) **y la máquina de
   `packages/shared/src/maquinas.ts`**: `SET status = hacia WHERE status IN desde`, primero en el
   `enLote`, y lo que depende de que haya ganado va detrás con `changes() = 1`. Un `if` sobre el
-  estado leído antes no es una guarda (AUDITORIA-2026-12-01 H4).
+  estado leído antes no es una guarda (AUDITORIA-2026-12-01 H4). Los pocos que no pueden (`Stage.state`
+  con su CAS, firmar y rechazar el dossier, vender la unidad) están en el literal de
+  `test/un-escritor-por-maquina.test.ts`: un `.set` con `status` o `state` fuera de esa lista lo pone
+  rojo. Un `OnChainEvent` va por `MAQUINA_ANCLAJE`: el recibo le pone el TXID **sin cambiarle el
+  estado**, y volver a anclar uno es `reclamar` (de `Failed`, o de un `Pending` vencido).
 - **El audit y las notificaciones nuevas salen de `platform/`**: `audit(ejecutor, entrada)` devuelve
   la consulta sin ejecutar (sirve en una transacción y en un `enLote`); `auditSiGano` y `notifySiGano`
   van después del `UPDATE` que reclama y entran solo si ganó; `notify(ejecutor, entradas)` también,

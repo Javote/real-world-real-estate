@@ -6,6 +6,7 @@ import {
   certifierStageViewSchema,
   cuidParamSchema,
   cursorPaginationSchema,
+  MAQUINA_INVITACION,
   observeStageSchema,
   onChainEventSchema,
   paginatedResponseSchema,
@@ -23,6 +24,7 @@ import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { transicionar } from "../platform/transicion.js";
 import { proyectosVisibles } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/certifier";
@@ -297,12 +299,13 @@ function responderInvitacion(respuesta: "accepted" | "declined") {
       // (SPEC-618): dos respuestas a la vez dan un ganador y un 409, nunca un `SQLITE_BUSY`.
       const auditId = createId();
       const [reclamada] = await enLote(
-        db
-          .updateTable("CertifierInvitation")
-          .set({ status: respuesta, respondedAt: ahora })
-          .where("id", "=", input.id)
-          .where("status", "=", "pending")
-          .returning("id"),
+        transicionar(
+          db,
+          "CertifierInvitation",
+          input.id,
+          respuesta === "accepted" ? MAQUINA_INVITACION.aceptar : MAQUINA_INVITACION.rechazar,
+          { respondedAt: ahora }
+        ).returning("id"),
         db
           .insertInto("AuditLog")
           .columns([
