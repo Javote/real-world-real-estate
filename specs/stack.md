@@ -61,6 +61,7 @@ por qué se conserva y qué se borra.
 | **Kysely** (sobre `@libsql/client`) | `0.29.5` | ● | Migración **terminada**: Prisma → Drizzle (D-048) → Kysely (D-049), las dos el 2026-08-21. Desde D-052 no queda rastro de ninguno de los dos en el árbol ni en el lockfile |
 | Zod | `4.4.3` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta |
 | Better Auth (`better-auth`, `@better-auth/api-key`) | `1.7.29` | ● | D-109. Sesión en `Session`, token firmado por header (`bearer`), 7 días; rol e `isActive` leídos de la base por request. Sin su handler HTTP. `api-key`, instalado para P4 |
+| MCP SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`) | `2.4.0` / `2.1.2` | ○ | P0 de `SPEC-701` §R7: `/mcp` en Express con `toNodeHandler`, sin estado. Se instala en P3. No xmcp; el `McpServer` de `effect/ai` se revisa con R4 |
 | **bcrypt** (módulo nativo) | `6.0.0` | ● | cost 10. Bumpeado el 2026-09-10: la 5.1.1 traía `@mapbox/node-pre-gyp` (origen del warning de `url.parse()`), la 6.0.0 lo reemplazó por `node-gyp-build` — el warning ya no aparece. El costo de "toolchain en la imagen" **murió con D-041**: no hay imagen |
 | Multer | `2.3.0` | ● | D-036. `2.3.0` desde el 2026-09-10, parcha GHSA-qvfw-j98x-7q72 |
 | helmet | `8.3.0` | ● | D-054. Cero dependencias transitivas. Con `x-powered-by` desactivado y 404 en JSON |

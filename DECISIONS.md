@@ -1623,8 +1623,9 @@ y dos puntos de D-107.
   paquete `@better-auth/api-key`, con su rate limit por defecto apagado.
 - **`/mcp` se monta en Express ya**, con las tools llamando a la API por loopback con el token de
   quien llama. **Revisa D-107**, que lo ponía sobre el HttpApi: el loopback lo vuelve independiente
-  del transporte, y en R4 es mover una línea. xmcp o el SDK se decide con los criterios de
-  `SPEC-701` §R7, releídos con esto.
+  del transporte, y en R4 es mover una línea. **P0 eligió el SDK oficial**
+  (`@modelcontextprotocol/server`, 2026-12-02): ni xmcp ni, hasta R4, el `McpServer` de Effect
+  (`SPEC-701` §R7). Las tools son un catálogo de datos y el SDK se importa en un solo archivo.
 - **Se verifica en local con `ANCHOR_MODE=real` contra Preprod**, y en mainnet con
   `MCP_HABILITADO=false`. Preprod (suspendida, D-105) se reanuda un día, solo para verificar el MCP.
 

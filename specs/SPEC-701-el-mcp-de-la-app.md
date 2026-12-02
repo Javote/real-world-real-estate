@@ -82,7 +82,7 @@ Severidad: **bloqueante** (no se expone nada hasta resolverla) · **alta** · **
 | O18 | **Datos personales hacia el proveedor del LLM.** El developer ve nombres y emails de sus compradores; su agente se los manda a un tercero, fuera del país. Es un flujo nuevo que la política de privacidad no contempla | alta |
 | O19 | **Mainnet.** Un MCP encendido en `-mainnet` escribe en la cadena real con plata real | alta |
 | O20 | **Archivos.** MCP es JSON: un archivo viaja en base64 dentro del body, sin la validación por magic bytes ni los topes de `evidence-rules.ts` del camino Multer. Y el hash lo calcula siempre el servidor (regla 3): nunca se acepta uno que mande el agente | media |
-| O21 | **Una dependencia nueva** (`@modelcontextprotocol/sdk`): audit en CI, compatibilidad con Zod 4.4, cadena de suministro | media |
+| O21 | **Una dependencia nueva** (`@modelcontextprotocol/server`, P0): audit en CI, compatibilidad con Zod 4.4, cadena de suministro | media |
 | O22 | **`/mcp` y el navegador.** CORS lista métodos a mano en `app.ts`; `/mcp` no tiene que quedar abierto a un origen web, y Streamable HTTP pide validar `Origin` | baja |
 
 ### Calidad y proceso
@@ -303,6 +303,73 @@ Lo que no calza, medido en la prueba o leído en su documentación:
 tools desde el contrato cuesta menos que registrar las tools con el SDK, (b) su handler Fetch se monta
 en el HttpApi y (c) la credencial de Better Auth le llega a la tool sin su plugin, o Postgres ya está.
 Si no, `/mcp` se arma directo sobre `@modelcontextprotocol/server`, que es lo que xmcp envuelve.
+**Se decidió en P0, abajo.**
+
+#### P0: el SDK oficial, no xmcp ni todavía el `McpServer` de Effect (2026-12-02)
+
+> **`/mcp` se arma sobre `@modelcontextprotocol/server` 2.4.0**, montado en Express con
+> `toNodeHandler` de `@modelcontextprotocol/node` 2.1.2, las dos con versión exacta. xmcp no entra.
+> El `McpServer` que trae Effect 4.1.7 (`effect/ai`) tampoco, por ahora: se revisa con R4.
+
+**El spike** (descartable, fuera del repo): un catálogo de dos tools escrito como dato (`lectura` y
+`libre`, con su JSON Schema crudo, como saldría del OpenAPI), servido sobre Express 5 por cuatro
+adaptadores. El cliente fue el oficial 2.4.0 en sus dos modos —el handshake 2025, **que es su default**,
+y fijado en 2026-07-28—, con un `pnx_` de `escritura` y uno de `lectura`:
+
+| Adaptador | Cliente 2025 (default) | Cliente 2026-07-28 | `tools/list` por alcance | `Authorization` hasta la API |
+|---|---|---|---|---|
+| SDK: `createMcpHandler` + `toNodeHandler` en Express | ✅ sin estado | ✅ | ✅ factory por pedido | ✅ `requestInfo` |
+| **El mismo handler del SDK dentro de un `HttpRouter` de Effect** | ✅ sin estado | ✅ | ✅ | ✅ |
+| `effect/ai`: `layerHttpRequestScoped` (sin estado) | ❌ `-32020` *MCP-Protocol-Version header is required* | ✅ | ✅ `visibility` | ✅ `middleware` |
+| `effect/ai`: `layerHttp` con 2025-11-25 | ✅ **con sesión en memoria** | ✅ | ✅ | ✅ |
+
+En todo caso que conectó, el token de `lectura` no ve `crear_unidad`, y llamarla igual da *tool not
+found*.
+
+**Los tres criterios de arriba, releídos con D6** (`/mcp` en Express, las tools por loopback):
+
+- **(a) No lo cumple.** xmcp 1.13.4 sigue sin API pública para registrar tools por código. P2 las
+  genera del OpenAPI vivo **al arrancar**; con xmcp habría que escribir archivos antes de su build
+  (Rspack). Con el SDK es un loop: `registerTool(nombre, { inputSchema: fromJsonSchema(entrada),
+  annotations }, handler)`.
+- **(b) Con D6 la pregunta pasa a ser si lo que se monte hoy sigue sirviendo cuando Express salga
+  (R4).** El handler del SDK es Fetch (`Request → Response`) y se probó dentro de un `HttpRouter` de
+  Effect con tres líneas (`HttpServerRequest.toWeb` → `fetch` → `HttpServerResponse.fromWeb`).
+- **(c) Lo cumplen los dos**: xmcp con `getRequestContext` (2026-12-01), el SDK con `requestInfo` en
+  el factory.
+
+xmcp es además el SDK con más cosas: pide `@modelcontextprotocol/server` ^2.3 como peer, y le suma un
+compilador, telemetría encendida por defecto y `react` como peer, para UIs y un OAuth sobre Postgres
+que acá no se usan.
+
+**Por qué no el `McpServer` de Effect, si la app va a Effect:**
+
+1. **Sin estado solo atiende la revisión 2026-07-28**, y el propio cliente oficial sigue abriendo con
+   el handshake 2025 por defecto. Para atender a ese cliente, Effect pide `layerHttp`, que guarda la
+   sesión en memoria: contradice "sin estado" (arriba) y se pierde con cada reinicio de Render. El SDK
+   atiende el handshake 2025 sin estado (`legacy: 'stateless'`, su default).
+2. **Está marcado `@stability unstable`**, y el carril E todavía no pasó el gate de E2: si el dueño
+   dice que no, el MCP no tiene que caerse con él.
+3. **No hace falta para migrar**: el handler del SDK se monta en el `HttpRouter`.
+
+**Se revisa cuando Express salga (R4) y Claude Code y Cursor abran con 2026-07-28 por defecto.** En
+ese momento el de Effect suma el middleware tipado (`CurrentUser` como servicio, sin leer el header a
+mano) y la `visibility` como dato. Cambiar de librería cuesta un archivo si P2 y P3 respetan esto:
+
+- **P2 produce dato, no tools del SDK**: un catálogo `{ nombre, descripcion, clase, metodo, path,
+  entrada, anotaciones }`, con `entrada` como JSON Schema sacado del OpenAPI, sin un solo import de
+  `@modelcontextprotocol/*`. El test de la lista literal fija el catálogo, no el servidor. La llamada
+  por loopback (`llamar(tool, input, authorization)`) tampoco importa el SDK.
+- **P3 es el único archivo que importa el SDK**: recorre el catálogo, registra con `fromJsonSchema`
+  y filtra con `alcancePermite` en el factory de `createMcpHandler`, que arma un servidor por pedido:
+  no hay estado que pase de un usuario a otro. La validación de `Origin` es la del SDK
+  (`validateOriginHeader`), no una propia.
+
+**Las dependencias** (O21): `@modelcontextprotocol/server` (Apache-2.0) trae `@modelcontextprotocol/core`
+y `zod` ^4.2, que se deduplica con el 4.4.3 del repo; el validador de JSON Schema viene en su bundle.
+`@modelcontextprotocol/node` suma `hono` y `@hono/node-server`. `npm audit` sobre el árbol del spike da
+una sola alerta, `zod` < 4.6.6 (alta), que no trae el SDK: el repo ya la tiene y el audit de CI corta
+en `critical`. Importar el SDK en frío tarda ~170 ms; `effect/ai` más `effect/http`, ~500 ms.
 
 ### R8 — v1, y lo que no entra
 
