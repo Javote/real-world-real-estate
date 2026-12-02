@@ -1,5 +1,7 @@
 import type { Guard, MetaDeProcedimiento } from "@plataforma/shared/contract";
 import { ORPCError, os } from "../lib/orpc.js";
+import { alcancePermite, FUERA_DEL_ALCANCE } from "../platform/agente.js";
+import { conAgente, type TokenDeAgente } from "../platform/canal.js";
 import type { Contexto } from "../platform/contexto.js";
 import {
   autorizar,
@@ -42,28 +44,34 @@ function rechazar({ status, message }: Exclude<Veredicto, { ok: true }>): never 
 export const guardOrpc = os
   .$context<Contexto>()
   .$meta<MetaDeProcedimiento>({})
-  .middleware(async ({ context, next, procedure }, input) =>
-    next({ context: await aplicarGuard(procedure["~orpc"].meta.guard, context, input) })
-  );
+  .middleware(async ({ context, next, procedure }, input) => {
+    const { autorizado, agente } = await aplicarGuard(procedure["~orpc"].meta, context, input);
+    return conAgente(agente, () => next({ context: autorizado }));
+  });
 
 async function aplicarGuard(
-  guard: Guard | undefined,
+  { guard, agente: clase }: MetaDeProcedimiento,
   context: Contexto,
   input: unknown
-): Promise<ContextoAutorizado> {
+): Promise<{ autorizado: ContextoAutorizado; agente?: TokenDeAgente | undefined }> {
   if (!guard) {
     throw new ORPCError("INTERNAL_SERVER_ERROR", {
       message: "Route misconfiguration: procedure without guard"
     });
   }
 
-  if ("sinSesion" in guard) return { usuario: null, proyectoId: null };
+  if ("sinSesion" in guard) return { autorizado: { usuario: null, proyectoId: null } };
 
   const sesion = await sesionDesde(context.authorization);
   if ("rechazo" in sesion) throw new ORPCError("UNAUTHORIZED", { message: sesion.rechazo });
 
+  const { agente } = sesion;
+  if (agente && !alcancePermite(agente.alcance, clase ?? "nunca")) {
+    throw new ORPCError("FORBIDDEN", { message: FUERA_DEL_ALCANCE });
+  }
+
   const { usuario, veredicto } = await autorizar(sesion, paramsDeInput(input), guard);
   if (!veredicto.ok) rechazar(veredicto);
 
-  return { usuario, proyectoId: veredicto.proyectoId ?? null };
+  return { autorizado: { usuario, proyectoId: veredicto.proyectoId ?? null }, agente };
 }

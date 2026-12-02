@@ -12,6 +12,7 @@
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:produccion": "tsx src/db/seed-produccion.ts",
     "db:seed:admin": "tsx src/db/seed-admin.ts",
+    "agente:token": "tsx src/db/agente-token.ts",
     "docs:api": "tsx scripts/generate-api-docs.ts",
     "docs:openapi": "tsx scripts/generate-openapi.ts",
     "test": "vitest run",

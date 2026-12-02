@@ -16,7 +16,15 @@ import {
   type SqlBool,
   sql
 } from "../lib/kysely.js";
+import {
+  alcancePermite,
+  claseDeRutaExpress,
+  FUERA_DEL_ALCANCE,
+  PREFIJO_DE_TOKEN
+} from "../platform/agente.js";
 import { auth } from "../platform/better-auth.js";
+import { conAgente, type TokenDeAgente } from "../platform/canal.js";
+import { rolPermite, verificarToken } from "../platform/tokens-de-agente.js";
 
 export type Usuario = { id: string; email: string; role: UserRole };
 
@@ -44,15 +52,44 @@ export function leerGuard(fn: unknown): GuardDescriptor | null {
   return (fn as unknown as Record<symbol, GuardDescriptor | undefined>)[GUARD] ?? null;
 }
 
-export type Sesion = { usuario: Usuario };
+/** Con `agente`, la sesión es la de un token de agente: su alcance acota las rutas (SPEC-701 R5). */
+export type Sesion = { usuario: Usuario; agente?: TokenDeAgente };
+
+type Rechazo = { rechazo: "Missing or invalid token" | "Invalid token" | "User not active" };
+
+// Un token de agente no es una sesión de Better Auth: es una clave de `apiKey` con dueño y alcance. El
+// rol se mira de nuevo en cada pedido: si el de hoy ya no admite ese alcance, el token no entra.
+async function sesionDeAgente(clave: string): Promise<Sesion | Rechazo> {
+  try {
+    const token = await verificarToken(clave);
+    if (!token) return { rechazo: "Invalid token" };
+
+    const usuario = await db
+      .selectFrom("User")
+      .select(["id", "email", "role", "isActive"])
+      .where("id", "=", token.userId)
+      .executeTakeFirst();
+    if (!usuario?.isActive) return { rechazo: "User not active" };
+    if (!rolPermite(usuario.role, token.alcance)) return { rechazo: "Invalid token" };
+
+    const { tokenId, nombre, alcance } = token;
+    return {
+      usuario: { id: usuario.id, email: usuario.email, role: usuario.role },
+      agente: { tokenId, nombre, alcance }
+    };
+  } catch {
+    return { rechazo: "Invalid token" };
+  }
+}
 
 // La única costura de auth. La sesión la lee Better Auth de la base con el token firmado del header
 // (`bearer` con `requireSignature`), y con ella el usuario de ahora: su rol y su `isActive`. Nunca
 // rechaza: si la base falla es "Invalid token", como cuando el usuario se leía aparte.
-export async function sesionDesde(
-  authHeader: string | undefined
-): Promise<Sesion | { rechazo: "Missing or invalid token" | "Invalid token" | "User not active" }> {
+export async function sesionDesde(authHeader: string | undefined): Promise<Sesion | Rechazo> {
   if (!authHeader?.startsWith("Bearer ")) return { rechazo: "Missing or invalid token" };
+
+  const credencial = authHeader.slice("Bearer ".length);
+  if (credencial.startsWith(PREFIJO_DE_TOKEN)) return sesionDeAgente(credencial);
 
   let leida: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
@@ -77,7 +114,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   if ("rechazo" in sesion) return res.status(401).json({ message: sesion.rechazo });
 
   req.sesion = sesion;
-  next();
+  conAgente(sesion.agente, next);
 }
 
 Object.defineProperty(authenticate, GUARD, {
@@ -337,6 +374,11 @@ export async function autorizar(
 export function authorize(regla: ReglaDeAutorizacion) {
   return marcar(
     async (req: Request, res: Response, next: NextFunction) => {
+      const agente = req.sesion?.agente;
+      if (agente && !alcancePermite(agente.alcance, claseDeRutaExpress(req))) {
+        return res.status(403).json({ message: FUERA_DEL_ALCANCE });
+      }
+
       const leer = paramsDeRequest(req);
       let veredicto: Veredicto;
 

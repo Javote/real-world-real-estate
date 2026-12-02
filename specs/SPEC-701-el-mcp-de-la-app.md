@@ -185,6 +185,28 @@ Cierra O9 y O12. 🟡, con la generación y la comparación del token revisadas 
 claude.ai o ChatGPT como destino, R5 se reemplaza por OAuth 2.1 en una spec propia** (O10): los tokens
 de R5 siguen sirviendo para Claude Code y Cursor.
 
+> **Escrito el 2026-12-02 (P4), sobre la rama de B2: entra a `main` detrás de ella.** El plugin
+> `apiKey` en `platform/better-auth.ts` (`pnx_`, `requireName`, 90 días como techo, sin su rate limit
+> de 10 por día y sin `deferUpdates`: cada verificación escribe `lastRequest` en el mismo pedido).
+> `sesionDesde` reconoce `Bearer pnx_…` antes del `getSession` y verifica con `verifyApiKey`
+> (`platform/tokens-de-agente.ts`); el rol se mira de nuevo en cada pedido, y si el de hoy ya no admite
+> el alcance (developer: los dos; buyer: `lectura`; el resto, ninguno), 401. El canal y
+> `{ tokenId, nombre }` los pone `filaDeAudit` desde un `AsyncLocalStorage` que abre `authenticate` (o
+> `guardOrpc`): ningún handler los pasa, y los dos `INSERT` de audit a mano pasaron a `auditDonde`. Los
+> tests, en `test/tokens-de-agente.test.ts`, incluida una subida por Multer que deja `agente`.
+>
+> **Tres desvíos de lo escrito arriba:**
+> - **El alcance se aplica en toda la API, no solo en `tools/list`**: el token es una credencial
+>   bearer que sirve también contra la API directa, así que `authorize` y `guardOrpc` cruzan el
+>   alcance con la clase de la ruta (R2) y responden 403 antes de mirar el rol: `lectura` solo llega a
+>   `lectura`; `escritura`, a todo lo que no es `nunca`. Una ruta sin clase es `nunca`. P3 filtra
+>   `tools/list` con la misma función, `alcancePermite` (`platform/agente.ts`).
+> - **El comando tiene tres acciones**: `agente:token emitir <email> <nombre> <lectura|escritura>`,
+>   `revocar <tokenId>` y `listar <email>` (sin el hash). Emitir y revocar escriben
+>   `ISSUE_AGENT_TOKEN` y `REVOKE_AGENT_TOKEN` sobre el `User`; si el audit de la emisión falla, la clave
+>   se revoca antes de salir. El email no se imprime.
+> - **Revocar es `enabled = 0`**, no `revokedAt`: la fila queda y verificarla da `KEY_DISABLED`.
+
 ### R6 — Lo que devuelve una tool
 
 - **Montos**: el input de toda tool con dinero lleva `priceMinorUnits` con la descripción explícita

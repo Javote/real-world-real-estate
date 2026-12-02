@@ -251,6 +251,8 @@ export const esAR = {
   'audit.action.ACCEPT_INVITATION': 'Aceptó la invitación',
   'audit.action.DECLINE_INVITATION': 'Rechazó la invitación',
   'audit.action.INVITE_CERTIFIER': 'Invitó a un certificador',
+  'audit.action.ISSUE_AGENT_TOKEN': 'Emitió un token de agente',
+  'audit.action.REVOKE_AGENT_TOKEN': 'Revocó un token de agente',
   'audit.action.ACCEPT_CERTIFIER_INVITATION': 'Aceptó certificar el proyecto',
   'audit.action.DECLINE_CERTIFIER_INVITATION': 'Rechazó certificar el proyecto',
   'audit.action.RELEASE_PAYMENT': 'Liberó un pago',

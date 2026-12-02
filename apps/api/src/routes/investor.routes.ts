@@ -23,6 +23,7 @@ import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { auditDonde } from "../platform/audit.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { avancePorProyecto, conStages } from "./_shared.js";
@@ -474,30 +475,24 @@ const declineInvitationProcedure = orpc
             )
           )
         ),
-      db
-        .insertInto("AuditLog")
-        .columns(["id", "actorUserId", "action", "entityType", "entityId", "createdAt"])
-        .expression(
-          db
-            .selectNoFrom((eb) => [
-              eb.val(createId()).as("id"),
-              eb.val(context.user.id).as("actorUserId"),
-              eb.val("DECLINE_INVITATION").as("action"),
-              eb.val("Invitation").as("entityType"),
-              eb.val(input.id).as("entityId"),
-              eb.val(ahora).as("createdAt")
-            ])
-            .where((eb) =>
-              eb.exists(
-                eb
-                  .selectFrom("Invitation")
-                  .select("Invitation.id")
-                  .where("Invitation.id", "=", input.id)
-                  .where("Invitation.status", "=", MAQUINA_INVITACION.rechazar.hacia)
-                  .where("Invitation.respondedAt", "=", ahora.getTime())
-              )
-            )
-        )
+      auditDonde(
+        db,
+        {
+          actorUserId: context.user.id,
+          action: "DECLINE_INVITATION",
+          entityType: "Invitation",
+          entityId: input.id
+        },
+        (eb) =>
+          eb.exists(
+            eb
+              .selectFrom("Invitation")
+              .select("Invitation.id")
+              .where("Invitation.id", "=", input.id)
+              .where("Invitation.status", "=", MAQUINA_INVITACION.rechazar.hacia)
+              .where("Invitation.respondedAt", "=", ahora.getTime())
+          )
+      )
     );
 
     if (!rechazada) {

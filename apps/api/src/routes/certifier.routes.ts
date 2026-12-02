@@ -20,10 +20,11 @@ import { listarInvitacionesACertificar } from "../domain/certifier-invitation.js
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { transitionStage, ultimoBundlePorStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
-import { sql } from "../lib/kysely.js";
+import { type SqlBool, sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { auditDonde } from "../platform/audit.js";
 import { transicionar } from "../platform/transicion.js";
 import { proyectosVisibles } from "./_shared.js";
 
@@ -306,40 +307,21 @@ function responderInvitacion(respuesta: "accepted" | "declined") {
           respuesta === "accepted" ? MAQUINA_INVITACION.aceptar : MAQUINA_INVITACION.rechazar,
           { respondedAt: ahora }
         ).returning("id"),
-        db
-          .insertInto("AuditLog")
-          .columns([
-            "id",
-            "actorUserId",
-            "action",
-            "entityType",
-            "entityId",
-            "metadataJson",
-            "createdAt"
-          ])
-          .expression(
-            db
-              .selectNoFrom((eb) => [
-                eb.val(auditId).as("id"),
-                eb.val(context.user.id).as("actorUserId"),
-                eb
-                  .val(
-                    respuesta === "accepted"
-                      ? "ACCEPT_CERTIFIER_INVITATION"
-                      : "DECLINE_CERTIFIER_INVITATION"
-                  )
-                  .as("action"),
-                eb.val("CertifierInvitation").as("entityType"),
-                eb.val(input.id).as("entityId"),
-                eb
-                  .val(
-                    JSON.stringify(respuesta === "accepted" ? { membershipRole: "verifier" } : {})
-                  )
-                  .as("metadataJson"),
-                eb.val(ahora).as("createdAt")
-              ])
-              .where(sql<number>`changes()`, "=", 1)
-          ),
+        auditDonde(
+          db,
+          {
+            actorUserId: context.user.id,
+            action:
+              respuesta === "accepted"
+                ? "ACCEPT_CERTIFIER_INVITATION"
+                : "DECLINE_CERTIFIER_INVITATION",
+            entityType: "CertifierInvitation",
+            entityId: input.id,
+            metadata: respuesta === "accepted" ? { membershipRole: "verifier" } : {}
+          },
+          () => sql<SqlBool>`changes() = 1`,
+          auditId
+        ),
         ...(respuesta === "accepted"
           ? [
               db

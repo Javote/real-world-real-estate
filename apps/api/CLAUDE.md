@@ -120,6 +120,15 @@ mudaron (A4, `SPEC-616`).
 - **Su handler HTTP no se monta**: no hay `/api/auth/*` ni alta pública. Lo que se use de Better Auth
   pasa por una ruta nuestra, que valida con el contrato y escribe el audit.
 - **Sin `BETTER_AUTH_SECRET` no arranca ni la API ni la migración** (D-042).
+- **Un `Bearer pnx_…` es un token de agente, no una sesión** (SPEC-701 R5): `sesionDesde` lo verifica
+  con `verifyApiKey` y la `Sesion` lleva `agente`. Su alcance se cruza con la clase de la ruta
+  (`alcancePermite`) en `authorize` y en `guardOrpc`, antes que el rol: por eso una ruta nueva
+  declara su clase, o para un token es `nunca`. Los tokens se emiten y revocan con
+  `pnpm --filter @plataforma/api agente:token`.
+- **El canal del audit sale del contexto, no del handler**: `authenticate` y `guardOrpc` corren el
+  resto de la request con `conAgente` (`platform/canal.ts`), y `filaDeAudit` pone `canal` y
+  `{ tokenId, nombre }`. Un audit que no pasa por `platform/audit.ts` queda `web` aunque lo haga un
+  agente: un `INSERT` condicional usa `auditDonde`, no un `insertInto("AuditLog")` a mano.
 
 **Express, oRPC y errores**
 

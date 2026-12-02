@@ -251,6 +251,8 @@ export const enUS = {
   'audit.action.ACCEPT_INVITATION': 'Accepted the invitation',
   'audit.action.DECLINE_INVITATION': 'Declined the invitation',
   'audit.action.INVITE_CERTIFIER': 'Invited a certifier',
+  'audit.action.ISSUE_AGENT_TOKEN': 'Issued an agent token',
+  'audit.action.REVOKE_AGENT_TOKEN': 'Revoked an agent token',
   'audit.action.ACCEPT_CERTIFIER_INVITATION': 'Agreed to certify the project',
   'audit.action.DECLINE_CERTIFIER_INVITATION': 'Declined to certify the project',
   'audit.action.RELEASE_PAYMENT': 'Released a payment',
