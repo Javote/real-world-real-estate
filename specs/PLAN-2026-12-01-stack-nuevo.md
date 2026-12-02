@@ -155,6 +155,7 @@ En una rama que **no se mergea**. Responde con números, no con impresiones:
 6. **Vite+ con coverage v8 al 100** y una sola copia de Vitest (`pnpm why vitest`), y TS 7 con
    `@effect/tsgo` sobre el repo entero.
 7. **Better Auth verificando un `passwordHash` de bcrypt existente** sobre una copia de la base.
+   **Hecho el 2026-12-02 (B0):** [`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md).
 8. **Hosting de Postgres compatible con D-040** (free, en `us-west-2` junto a Render, sin vencimiento):
    candidatos a medir, no a suponer. El Postgres free de Render vencía a los 30 días la última vez
    que se miró: verificarlo.
@@ -247,8 +248,8 @@ la URL de la API respondiendo los mismos `curl` de antes.
 
 - Tablas de Better Auth en una migración aditiva; las credenciales existentes (`User.passwordHash`)
   se copian a su tabla de cuentas, **sin rehashear** (bcrypt cost 10 como `hash`/`verify`).
-- **Roles:** plugin `admin` con `createAccessControl` para los cinco (`admin`, `investor`,
-  `developer`, `notary`, `certifier`), con `set-phone` solo para los que corresponda (parche del
+- **Roles:** plugin `admin` con `createAccessControl` para los cinco (`admin`,
+  `developer`, `buyer`, `verifier`, `notary`), con `set-phone` solo para los que corresponda (parche del
   2026-11-03). **La membresía por proyecto sigue en Effect**: lo que hoy es `authorize({ roles,
   acceso })` pasa a ser rol (Better Auth) + política (servicio `CurrentUser`). El bypass del admin
   sigue en un solo lugar (D-095).

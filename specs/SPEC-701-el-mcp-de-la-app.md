@@ -162,6 +162,12 @@ Cierra O3 y O17. Le sirve a la web igual: hoy nada frena a una sesión robada. �
 
 ### R5 — Tokens de agente y el canal en el audit
 
+> **B0 (2026-12-02, [`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md)):** D5 = `apiKey`. La
+> tabla `AgentToken` de abajo no se hace: es `ApiKey` de `@better-auth/api-key`, que la cubre campo
+> por campo (`key` SHA-256, `prefix`, `permissions` por alcance, `expiresAt`, `enabled` para revocar,
+> `lastRequest`), y va en la migración de B2. Lo que cambia: una clave vencida se **borra**, así que el
+> audit lleva también su `name`.
+
 Una sola migración (tiene que esperar el backup de las dos bases, como M8):
 
 - **`AgentToken`**: `id`, `userId`, `nombre`, `tokenHash` (SHA-256 del token; el token se muestra una

@@ -1614,7 +1614,9 @@ y dos puntos de D-107.
   Los hashes siguen en bcrypt cost 10 (D-046).
 - **Los tokens de agente son el plugin `apiKey` de Better Auth** si su spike (B0) confirma que guarda
   hasheado, con prefijo, vencimiento y permisos por clave. Si no, la tabla `AgentToken` de
-  `SPEC-701` R5. **Revisa D-107**, que los hacía sobre Better Auth sin condición.
+  `SPEC-701` R5. **Revisa D-107**, que los hacía sobre Better Auth sin condición. **B0 lo confirmó
+  el 2026-12-02** ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)): son `apiKey`, del
+  paquete `@better-auth/api-key`, con su rate limit por defecto apagado.
 - **`/mcp` se monta en Express ya**, con las tools llamando a la API por loopback con el token de
   quien llama. **Revisa D-107**, que lo ponía sobre el HttpApi: el loopback lo vuelve independiente
   del transporte, y en R4 es mover una línea. xmcp o el SDK se decide con los criterios de
