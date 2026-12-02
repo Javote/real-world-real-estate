@@ -139,7 +139,7 @@ describe("GET /developer/kpis con proyectos reales", () => {
     const primeraEtapa = nuevo.body.stages[0].id as string;
     await db
       .updateTable("Stage")
-      .set({ state: "Completed" })
+      .set({ state: "Completed", certifiedAt: new Date() })
       .where("id", "=", primeraEtapa)
       .execute();
 

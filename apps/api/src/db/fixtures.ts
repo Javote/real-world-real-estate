@@ -166,6 +166,7 @@ export async function sembrarStages(
         name: stage.name,
         sequenceOrder: stage.sequenceOrder,
         state: stage.state,
+        certifiedAt: stage.state === "Completed" ? ahora : null,
         validationCritical: true,
         createdAt: ahora,
         updatedAt: ahora

@@ -199,7 +199,9 @@ describe("rechazar (H4 y H5)", () => {
     const b1 = await comprador();
     const b2 = await comprador();
     const vendida = (await invitar(u, b1.email)).body.id as string;
-    // Dos pendientes sobre una unidad ya no se pueden crear (H6): se plantan como las dejó el código anterior.
+    expect((await responder(vendida, "accept", b1.token)).status).toBe(201);
+    // Dos pendientes a la vez ya no existen (H6, `Invitation_pending_key`): la que queda colgada de una
+    // unidad vendida es la de una base anterior a la 0016.
     const otra = createId();
     await db
       .insertInto("Invitation")
@@ -217,34 +219,34 @@ describe("rechazar (H4 y H5)", () => {
       })
       .execute();
 
-    expect((await responder(vendida, "accept", b1.token)).status).toBe(201);
     expect((await responder(otra, "decline", b2.token)).status).toBe(204);
 
     expect((await estadoDe(u)).unidad).toMatchObject({ status: "sold" });
   });
 
-  it("con otra invitación pendiente, rechazar una deja la unidad reservada", async () => {
+  it("la base no admite una segunda invitación pendiente sobre la unidad (H6, segunda capa)", async () => {
     const u = await unidad();
     const b1 = await comprador();
     const b2 = await comprador();
-    const primera = (await invitar(u, b1.email)).body.id as string;
-    await db
-      .insertInto("Invitation")
-      .values({
-        id: createId(),
-        projectId: proyecto,
-        unitId: u,
-        investorEmail: b2.email,
-        amountMinorUnits: 1000,
-        currency: "USD",
-        status: "pending",
-        createdById: developerId,
-        createdAt: new Date(),
-        respondedAt: null
-      })
-      .execute();
+    await invitar(u, b1.email);
 
-    expect((await responder(primera, "decline", b1.token)).status).toBe(204);
+    await expect(
+      db
+        .insertInto("Invitation")
+        .values({
+          id: createId(),
+          projectId: proyecto,
+          unitId: u,
+          investorEmail: b2.email,
+          amountMinorUnits: 1000,
+          currency: "USD",
+          status: "pending",
+          createdById: developerId,
+          createdAt: new Date(),
+          respondedAt: null
+        })
+        .execute()
+    ).rejects.toMatchObject({ code: "SQLITE_CONSTRAINT_UNIQUE" });
 
     expect(await estadoDe(u)).toMatchObject({ unidad: { status: "reserved" }, pendientes: 1 });
   });

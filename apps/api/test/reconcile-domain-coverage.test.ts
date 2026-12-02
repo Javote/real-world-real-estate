@@ -87,7 +87,7 @@ async function transicionConTxid(stageId: string, eventIndex: number, txid: stri
       txid,
       network: "Simulated",
       outputRef: `${txid}#0`,
-      blockTimestamp: null,
+      blockTimestamp: new Date(),
       createdAt: new Date(),
       updatedAt: new Date()
     })

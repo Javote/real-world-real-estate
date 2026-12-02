@@ -99,6 +99,7 @@ describe("GET /investor/units/:id", () => {
           name: `P9 ${sequenceOrder}`,
           sequenceOrder,
           state,
+          certifiedAt: state === "Completed" ? ahora : null,
           validationCritical: false,
           createdAt: ahora,
           updatedAt: ahora
@@ -125,7 +126,7 @@ describe("GET /investor/units/:id", () => {
           status: "Confirmed",
           network: "Preprod",
           outputRef: null,
-          blockTimestamp: null,
+          blockTimestamp: ahora,
           createdAt: ahora,
           updatedAt: ahora,
           ...fila

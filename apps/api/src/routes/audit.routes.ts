@@ -50,16 +50,17 @@ const reservationToEscrowProcedure = os
 
     const eventos = await db
       .selectFrom("OnChainEvent")
-      .select(["createdAt", "updatedAt", "blockTimestamp"])
+      .select(["createdAt", "blockTimestamp"])
       .where("eventType", "=", "INVITATION_ACCEPTED")
       .where("status", "=", "Confirmed")
+      // Un `Confirmed` siempre tiene bloque: lo exige la base (`0016_dominios_de_estado.sql`).
+      .$narrowType<{ blockTimestamp: Date }>()
       .execute();
 
-    let withBlockTimestampCount = 0;
     const minutos: number[] = [];
 
     for (const evento of eventos) {
-      const fin = evento.blockTimestamp ?? evento.updatedAt;
+      const fin = evento.blockTimestamp;
       const ms = fin.getTime() - evento.createdAt.getTime();
 
       if (ms < 0) {
@@ -70,7 +71,6 @@ const reservationToEscrowProcedure = os
         continue;
       }
 
-      if (evento.blockTimestamp) withBlockTimestampCount++;
       minutos.push(ms / 60_000);
     }
 
@@ -80,7 +80,7 @@ const reservationToEscrowProcedure = os
       sampleSize: minutos.length,
       medianMinutes: mediana(minutos),
       maxMinutes: minutos.length > 0 ? minutos[minutos.length - 1] : null,
-      withBlockTimestampCount
+      withBlockTimestampCount: minutos.length
     });
   });
 const reservationToEscrowHandler = new OpenAPIHandler({ reservationToEscrowProcedure });

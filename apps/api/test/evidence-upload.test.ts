@@ -1053,7 +1053,7 @@ describe("SPEC-218 · subida por lote", () => {
       const sId = await nuevoStage();
       await db
         .updateTable("Stage")
-        .set({ state: "Completed", updatedAt: new Date() })
+        .set({ state: "Completed", certifiedAt: new Date(), updatedAt: new Date() })
         .where("id", "=", sId)
         .execute();
       const antes = archivosEnDisco();

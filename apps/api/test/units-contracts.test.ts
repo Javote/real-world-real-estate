@@ -300,7 +300,7 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
         txid: "ajeno".padEnd(64, "0"),
         network: "Simulated",
         outputRef: null,
-        blockTimestamp: null,
+        blockTimestamp: ahora,
         createdAt: ahora,
         updatedAt: ahora
       })

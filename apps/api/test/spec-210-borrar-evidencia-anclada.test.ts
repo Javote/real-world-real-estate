@@ -80,7 +80,7 @@ async function anclarEvidencia(evidenceId: string, status: "Confirmed" | "Pendin
       txid: status === "Failed" ? null : createId().padEnd(64, "0"),
       network: status === "Failed" ? null : "Preprod",
       outputRef: null,
-      blockTimestamp: null,
+      blockTimestamp: status === "Confirmed" ? ahora : null,
       createdAt: ahora,
       updatedAt: ahora
     })

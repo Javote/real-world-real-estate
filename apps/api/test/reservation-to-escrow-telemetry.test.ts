@@ -43,14 +43,11 @@ async function crearEvento(minutosHastaConfirmar: number | null) {
 }
 
 async function crearEventoConfirmado(opts: {
-  minutosHastaBloque: number | null;
+  minutosHastaBloque: number;
   minutosHastaLectura: number;
 }) {
   const inicio = new Date();
-  const bloque =
-    opts.minutosHastaBloque === null
-      ? null
-      : new Date(inicio.getTime() + opts.minutosHastaBloque * 60_000);
+  const bloque = new Date(inicio.getTime() + opts.minutosHastaBloque * 60_000);
   const lectura = new Date(inicio.getTime() + opts.minutosHastaLectura * 60_000);
 
   await db
@@ -143,20 +140,6 @@ describe("GET /audit-logs/telemetry/reservation-to-escrow", () => {
       expect(res.body.sampleSize).toBe(1);
       expect(res.body.medianMinutes).toBeCloseTo(3, 1);
       expect(res.body.withBlockTimestampCount).toBe(1);
-    });
-
-    it("una fila Confirmed vieja sin blockTimestamp usa updatedAt como respaldo, y no cuenta en withBlockTimestampCount", async () => {
-      await db.deleteFrom("OnChainEvent").where("eventType", "=", "INVITATION_ACCEPTED").execute();
-      await crearEventoConfirmado({ minutosHastaBloque: null, minutosHastaLectura: 7 });
-
-      const res = await request(app)
-        .get("/api/v1/audit-logs/telemetry/reservation-to-escrow")
-        .set("Authorization", `Bearer ${tokenAdmin}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.sampleSize).toBe(1);
-      expect(res.body.medianMinutes).toBeCloseTo(7, 1);
-      expect(res.body.withBlockTimestampCount).toBe(0);
     });
 
     it("un blockTimestamp anterior a createdAt se descarta, no se publica un negativo", async () => {

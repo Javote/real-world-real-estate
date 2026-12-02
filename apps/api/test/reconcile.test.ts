@@ -189,7 +189,7 @@ async function transicion(stageId: string, eventIndex: number, txid: string | nu
       txid,
       network: txid === null ? null : "Simulated",
       outputRef: txid === null ? null : `${txid}#0`,
-      blockTimestamp: null,
+      blockTimestamp: txid === null ? null : ahora,
       createdAt: ahora,
       updatedAt: ahora
     })

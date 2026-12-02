@@ -55,7 +55,8 @@ beforeAll(async () => {
   const sinDueño = unidad("OWN-LIBRE", null);
   unidadAjena = ajena.id;
   unidadSinDueño = sinDueño.id;
-  await db.insertInto("Unit").values([ajena, sinDueño]).execute();
+  const otraLibre = unidad("OWN-LIBRE-2", null);
+  await db.insertInto("Unit").values([ajena, sinDueño, otraLibre]).execute();
 
   await db
     .insertInto("Contract")
@@ -70,10 +71,11 @@ beforeAll(async () => {
     })
     .execute();
 
-  const invitacion = (email: string) => ({
+  // Una pendiente por unidad (`Invitation_pending_key`).
+  const invitacion = (email: string, unitId: string) => ({
     id: createId(),
     projectId: proyecto,
-    unitId: unidadSinDueño,
+    unitId,
     investorEmail: email,
     amountMinorUnits: 9_000_000,
     currency: "USD",
@@ -81,8 +83,8 @@ beforeAll(async () => {
     createdAt: ahora
   });
 
-  const ajenaInv = invitacion("nadie@test.local");
-  const propiaInv = invitacion(FIXTURES.investor.email);
+  const ajenaInv = invitacion("nadie@test.local", otraLibre.id);
+  const propiaInv = invitacion(FIXTURES.investor.email, unidadSinDueño);
   invitacionAjena = ajenaInv.id;
   invitacionPropia = propiaInv.id;
   await db.insertInto("Invitation").values([ajenaInv, propiaInv]).execute();

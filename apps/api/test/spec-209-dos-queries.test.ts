@@ -218,7 +218,7 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
           txid: opts.txid,
           network: opts.txid ? "Preprod" : null,
           outputRef: null,
-          blockTimestamp: null,
+          blockTimestamp: opts.txid ? ahora : null,
           createdAt: ahora,
           updatedAt: ahora
         })

@@ -33,6 +33,7 @@ async function crearStage(opts: { state?: StageState; validationCritical?: boole
       name: "Stage de transiciones",
       sequenceOrder: proximoSequenceOrder(),
       state: opts.state ?? "Pending",
+      certifiedAt: opts.state === "Completed" ? ahora : null,
       validationCritical: opts.validationCritical ?? false,
       createdAt: ahora,
       updatedAt: ahora

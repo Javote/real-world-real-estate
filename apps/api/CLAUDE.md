@@ -162,6 +162,13 @@ mudaron (A4, `SPEC-616`).
   la consulta sin ejecutar (sirve en una transacción y en un `enLote`); `auditSiGano` y `notifySiGano`
   van después del `UPDATE` que reclama y entran solo si ganó; `notify(ejecutor, entradas)` también,
   y va en el lote de la mutación que avisa: si falla, la deshace (SPEC-613 §La decisión). `writeAuditLog` y el `notify` de `domain/` son la forma vieja, escrita sobre las mismas piezas.
+- **La base guarda los dominios de estado** (`0016_dominios_de_estado.sql`, H12): un `status`/`state`
+  fuera de su enum, un `Completed` sin `certifiedAt`, un `Confirmed` sin `txid` o sin `blockTimestamp`,
+  un `Failed` con `txid`, un `Resolved` sin `outcome`, vender sin `Contract` o una segunda invitación
+  `pending` de la unidad no entran. Un test que planta filas las planta como el producto (una venta,
+  con `sembrarUnidadVendida`), y un estado nuevo en un enum de `shared` va también a su trigger, o
+  `migration-0016-dominios-de-estado.test.ts` se pone rojo. Si un trigger dispara es 500: se
+  equivocó el código, no el cliente.
 - **Un código de error nuevo va primero a `ERROR_CODES`** (`packages/shared/src/errors.ts`), o
   `test/error-codes.test.ts` se pone rojo; su clave tiene que existir en el diccionario de la web.
 - **Una columna nueva va a la migración y a `db/types.ts` en el mismo commit**:

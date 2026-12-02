@@ -547,41 +547,52 @@ describe("GET /developer/projects/:id/contracts", () => {
 });
 
 describe("POST /investor/invitations/:id/accept — una unidad que ya tiene contrato", () => {
-  it("aceptar la re-invitación da 409 UNIT_NOT_AVAILABLE y no toca nada", async () => {
+  it("aceptar una invitación sobre ella da 409 UNIT_NOT_AVAILABLE y no toca nada", async () => {
     const tokenInvestor = (await login(FIXTURES.investor)).body.token;
     const unidad = await request(app)
       .post(`/api/v1/developer/projects/${proyecto}/units`)
       .set("Authorization", `Bearer ${tokenDev}`)
       .send({ unitReference: "RV1", priceMinorUnits: 3_000_000, currency: "USD" });
 
-    const invitar = () =>
-      request(app)
-        .post(`/api/v1/developer/projects/${proyecto}/invitations`)
-        .set("Authorization", `Bearer ${tokenDev}`)
-        .send({
-          unitId: unidad.body.id,
-          investorEmail: FIXTURES.investor.email,
-          amountMinorUnits: 3_000_000,
-          currency: "USD"
-        });
-
-    const primera = await invitar();
-    const vendida = await request(app)
-      .post(`/api/v1/investor/invitations/${primera.body.id}/accept`)
-      .set("Authorization", `Bearer ${tokenInvestor}`);
-    expect(vendida.status).toBe(201);
-
+    // Una unidad vendida ya no vuelve a la venta (`Unit_status_update`, 0016): lo que queda es la forma
+    // de una base anterior, una unidad `available` con su contrato y una invitación sin reclamar.
+    const investorId = (
+      await db
+        .selectFrom("User")
+        .select("id")
+        .where("email", "=", FIXTURES.investor.email)
+        .executeTakeFirstOrThrow()
+    ).id;
+    const ahora = new Date();
     await db
-      .updateTable("Unit")
-      .set({ status: "available" })
-      .where("id", "=", unidad.body.id)
+      .insertInto("Contract")
+      .values({
+        id: createId(),
+        unitId: unidad.body.id,
+        investorId,
+        totalMinorUnits: 3_000_000,
+        currency: "USD",
+        signedAt: ahora,
+        createdAt: ahora
+      })
+      .execute();
+    const invitacionId = createId();
+    await db
+      .insertInto("Invitation")
+      .values({
+        id: invitacionId,
+        projectId: proyecto,
+        unitId: unidad.body.id,
+        investorEmail: FIXTURES.investor.email,
+        amountMinorUnits: 3_000_000,
+        currency: "USD",
+        status: "pending",
+        createdAt: ahora
+      })
       .execute();
 
-    const segunda = await invitar();
-    expect(segunda.status).toBe(201);
-
     const res = await request(app)
-      .post(`/api/v1/investor/invitations/${segunda.body.id}/accept`)
+      .post(`/api/v1/investor/invitations/${invitacionId}/accept`)
       .set("Authorization", `Bearer ${tokenInvestor}`);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("UNIT_NOT_AVAILABLE");
@@ -589,7 +600,7 @@ describe("POST /investor/invitations/:id/accept — una unidad que ya tiene cont
     const invitacion = await db
       .selectFrom("Invitation")
       .select("status")
-      .where("id", "=", segunda.body.id)
+      .where("id", "=", invitacionId)
       .executeTakeFirstOrThrow();
     expect(invitacion.status).toBe("pending");
     const fila = await db

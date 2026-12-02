@@ -181,7 +181,7 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
           txid,
           network: "Simulated",
           outputRef: `${txid}#0`,
-          blockTimestamp: null,
+          blockTimestamp: new Date(),
           createdAt: new Date(),
           updatedAt: new Date()
         })

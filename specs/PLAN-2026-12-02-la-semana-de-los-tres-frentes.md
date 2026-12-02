@@ -17,7 +17,7 @@
 
 | Frente | Hecho | Falta |
 |---|---|---|
-| **Máquinas de estado** | M0–M7 y M9 en `main`. En local, todo en verde: `pnpm verify`, `contracts:verify` y los 104 e2e | **M8**, en curso en otra sesión (worktree `m8-migracion-dominios`, migración sin pushear) |
+| **Máquinas de estado** | M0–M9 en `main` (M8, la migración `0016`, el 2026-12-02). En local, todo en verde: `pnpm verify`, `contracts:verify` y los 104 e2e | — (el estado, en `README.md`) |
 | **Stack nuevo** | R0 de HttpApi (`SPEC-800`); A4 `notification` (`fe589c5`) | B0–B3, E1–E4 |
 | **MCP** | R0 (D-107), R2 (clase por ruta), R4 (cuota en el alta), R6 (`paraAgente`); xmcp probado | P0–P6 |
 

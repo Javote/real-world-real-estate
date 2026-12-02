@@ -53,7 +53,7 @@ const nuevoStage = async () =>
 const cerrar = (sId: string) =>
   db
     .updateTable("Stage")
-    .set({ state: "Completed", updatedAt: new Date() })
+    .set({ state: "Completed", certifiedAt: new Date(), updatedAt: new Date() })
     .where("id", "=", sId)
     .execute();
 

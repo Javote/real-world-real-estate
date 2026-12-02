@@ -253,7 +253,11 @@ describe("POST /disputes/:id/resolve", () => {
     const leer = q.disputaPorId;
     const espia = vi.spyOn(q, "disputaPorId").mockImplementationOnce(async (e, i) => {
       const fila = await leer(e, i);
-      await db.updateTable("Dispute").set({ status: "Resolved" }).where("id", "=", id).execute();
+      await db
+        .updateTable("Dispute")
+        .set({ status: "Resolved", outcome: "ReInspectionAgreed" })
+        .where("id", "=", id)
+        .execute();
       return fila;
     });
 

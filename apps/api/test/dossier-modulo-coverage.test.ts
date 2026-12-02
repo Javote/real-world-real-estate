@@ -204,7 +204,12 @@ describe("una unidad sin venta no tiene dossier", () => {
 describe("una unidad que quedó sin investor", () => {
   async function sinInvestor() {
     const { unitId, dossierId } = await venta();
-    await db.updateTable("Unit").set({ investorId: null }).where("id", "=", unitId).execute();
+    // Un `sold` no pierde a su comprador (`Unit_status_update`, 0016); un `delivered`, sí.
+    await db
+      .updateTable("Unit")
+      .set({ status: "delivered", investorId: null })
+      .where("id", "=", unitId)
+      .execute();
     // Primero en la cola, que se ordena por compilación y tiene tope.
     await db
       .updateTable("Dossier")
