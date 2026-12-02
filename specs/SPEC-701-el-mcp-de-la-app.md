@@ -82,7 +82,7 @@ Severidad: **bloqueante** (no se expone nada hasta resolverla) · **alta** · **
 | O18 | **Datos personales hacia el proveedor del LLM.** El developer ve nombres y emails de sus compradores; su agente se los manda a un tercero, fuera del país. Es un flujo nuevo que la política de privacidad no contempla | alta |
 | O19 | **Mainnet.** Un MCP encendido en `-mainnet` escribe en la cadena real con plata real | alta |
 | O20 | **Archivos.** MCP es JSON: un archivo viaja en base64 dentro del body, sin la validación por magic bytes ni los topes de `evidence-rules.ts` del camino Multer. Y el hash lo calcula siempre el servidor (regla 3): nunca se acepta uno que mande el agente | media |
-| O21 | **Una dependencia nueva** (`@modelcontextprotocol/server`, P0): audit en CI, compatibilidad con Zod 4.4, cadena de suministro | media |
+| O21 | **Una dependencia nueva** (`@modelcontextprotocol/server`, P0): audit en CI, compatibilidad con Zod 4, cadena de suministro | media |
 | O22 | **`/mcp` y el navegador.** CORS lista métodos a mano en `app.ts`; `/mcp` no tiene que quedar abierto a un origen web, y Streamable HTTP pide validar `Origin` | baja |
 
 ### Calidad y proceso
@@ -366,10 +366,9 @@ mano) y la `visibility` como dato. Cambiar de librería cuesta un archivo si P2 
   (`validateOriginHeader`), no una propia.
 
 **Las dependencias** (O21): `@modelcontextprotocol/server` (Apache-2.0) trae `@modelcontextprotocol/core`
-y `zod` ^4.2, que se deduplica con el 4.4.3 del repo; el validador de JSON Schema viene en su bundle.
-`@modelcontextprotocol/node` suma `hono` y `@hono/node-server`. `npm audit` sobre el árbol del spike da
-una sola alerta, `zod` < 4.6.6 (alta), que no trae el SDK: el repo ya la tiene y el audit de CI corta
-en `critical`. Importar el SDK en frío tarda ~170 ms; `effect/ai` más `effect/http`, ~500 ms.
+y `zod` ^4.2, que se deduplica con el del repo; el validador de JSON Schema viene en su bundle.
+`@modelcontextprotocol/node` suma `hono` y `@hono/node-server`. `npm audit` sobre el árbol del spike dio
+una sola alerta, `zod` < 4.6.6 (alta), que no traía el SDK sino el repo: se subió a 4.6.7 el mismo día. Importar el SDK en frío tarda ~170 ms; `effect/ai` más `effect/http`, ~500 ms.
 
 ### R8 — v1, y lo que no entra
 

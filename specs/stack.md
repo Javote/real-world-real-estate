@@ -59,7 +59,7 @@ por qué se conserva y qué se borra.
 |---|---|---|---|
 | Express | `5.2.1` | ● | D-054 — v4 no reenviaba los rechazos de handlers `async` al errorHandler: colgaba la request y mataba el proceso |
 | **Kysely** (sobre `@libsql/client`) | `0.29.5` | ● | Migración **terminada**: Prisma → Drizzle (D-048) → Kysely (D-049), las dos el 2026-08-21. Desde D-052 no queda rastro de ninguno de los dos en el árbol ni en el lockfile |
-| Zod | `4.4.3` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta |
+| Zod | `4.6.7` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta. Desde la 4.6.6, un array con `.max()` corta en el largo antes de validar cada elemento (GHSA-mrhx-c7xc-m3w5): un array que llega de afuera lleva tope |
 | Better Auth (`better-auth`, `@better-auth/api-key`) | `1.7.29` | ● | D-109. Sesión en `Session`, token firmado por header (`bearer`), 7 días; rol e `isActive` leídos de la base por request. Sin su handler HTTP. `api-key`, instalado para P4 |
 | MCP SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`) | `2.4.0` / `2.1.2` | ○ | P0 de `SPEC-701` §R7: `/mcp` en Express con `toNodeHandler`, sin estado. Se instala en P3. No xmcp; el `McpServer` de `effect/ai` se revisa con R4 |
 | **bcrypt** (módulo nativo) | `6.0.0` | ● | cost 10. Bumpeado el 2026-09-10: la 5.1.1 traía `@mapbox/node-pre-gyp` (origen del warning de `url.parse()`), la 6.0.0 lo reemplazó por `node-gyp-build` — el warning ya no aparece. El costo de "toolchain en la imagen" **murió con D-041**: no hay imagen |
@@ -76,7 +76,7 @@ Base `/api/v1`. De los ~80 endpoints del backlog de M2-D5, **conforman 2**. Los 
 
 | Pieza | Versión | Estado | Nota |
 |---|---|---|---|
-| Zod como contrato único API↔web | `4.4.3` | ◐ | `archive/SPEC-008`: auth migrado; el resto migra con el contrato oRPC (D-066) |
+| Zod como contrato único API↔web | `4.6.7` | ◐ | `archive/SPEC-008`: auth migrado; el resto migra con el contrato oRPC (D-066) |
 
 Es lo único que vuelve el drift API↔web *imposible* en vez de prohibido. La mecánica de
 resolución (por qué `types` apunta al `.d.ts` y no al fuente) está en `packages/shared/CLAUDE.md`.
@@ -358,7 +358,7 @@ a 1440×900. No corre en CI, por decisión.
 | `jsonwebtoken` | `^9.0.2` | **`9.0.3`** | HS256, 7 días |
 | `kysely` | `^0.29.5` | `0.29.5` | ESM puro |
 | `multer` | `^2.3.0` | `2.3.0` | D-036. Bumpeado el 2026-09-10 (era 2.2.0) — parcha un bypass del límite de tamaño vía race condition en `fileFilter` async (GHSA-qvfw-j98x-7q72) |
-| `zod` | `^4.4.3` | `4.4.3` | |
+| `zod` | `^4.6.7` | `4.6.7` | |
 | *dev* `@types/bcrypt` | `^5.0.2` | `5.0.2` | |
 | *dev* `@types/express` | `^5.0.6` | `5.0.6` | v5, alineado con `express` |
 | *dev* `@types/jsonwebtoken` | `^9.0.9` | **`9.0.10`** | |
@@ -393,7 +393,7 @@ mirá el rango que declara quien las necesita.
 
 | Paquete | Declarado | Resuelto |
 |---|---|---|
-| `zod` | `^4.4.3` | `4.4.3` |
+| `zod` | `^4.6.7` | `4.6.7` |
 | *dev* `typescript` | `^6.0.2` | `6.0.3` |
 | *dev* `vitest` | `^4.1.5` | `4.1.10` |
 
