@@ -269,7 +269,7 @@ un deploy que dispare el dueño.
 
 | Carril | Tareas | Estado |
 |---|---|---|
-| **A** — auth y tokens (el camino crítico) | B1 · B0 · B2 + B3 · P4 · P5 · P1 (con dos personas) | **B0 ✅ 2026-12-02** ([`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md)): las cinco cuentas entran con su bcrypt sobre el `LibsqlDialect` de hoy y `User` mapeada; **D5 = `apiKey`** (`@better-auth/api-key`), con su tabla en la migración de B2. B2 lleva el `DROP` de `User.passwordHash`, hooks para las fechas y para `isActive`, y `bearer` con `requireSignature` · lo demás, sin cerrar |
+| **A** — auth y tokens (el camino crítico) | B1 ✅ · B0 ✅ · B2 + B3 · P4 · P5 · P1 (con dos personas) | **B1 ✅ 2026-12-02**: `sesionDesde` devuelve una promesa; `authenticate` y `guardOrpc` la esperan · **B0 ✅ 2026-12-02** ([`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md)): las cinco cuentas entran con su bcrypt sobre el `LibsqlDialect` de hoy y `User` mapeada; **D5 = `apiKey`** (`@better-auth/api-key`), con su tabla en la migración de B2. B2 lleva el `DROP` de `User.passwordHash`, hooks para las fechas y para `isActive`, y `bearer` con `requireSignature` · lo demás, sin cerrar |
 | **E** — Effect y HttpApi | E1a · E2 (gate del dueño) · E1b · E3 · E4 | sin empezar |
 | **P** — la superficie del MCP | P0 · P2 · P3 · P6 · P1 (con tres personas) | sin empezar |
 | **M** — máquinas de estado | M6 ✅ · M7 ✅ · M9 ✅ · M8 ✅ | ✅ 2026-12-02 |

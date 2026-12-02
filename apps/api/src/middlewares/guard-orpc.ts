@@ -59,7 +59,7 @@ async function aplicarGuard(
 
   if ("sinSesion" in guard) return { usuario: null, proyectoId: null };
 
-  const sesion = sesionDesde(context.authorization);
+  const sesion = await sesionDesde(context.authorization);
   if ("rechazo" in sesion) throw new ORPCError("UNAUTHORIZED", { message: sesion.rechazo });
 
   const resultado = await autorizar(sesion, paramsDeInput(input), guard);

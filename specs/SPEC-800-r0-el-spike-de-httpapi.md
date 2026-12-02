@@ -332,7 +332,7 @@ const AutorizacionLive = Layer.succeed(Autorizacion)({
       if ("sinSesion" in regla.value) return yield* Effect.provideService(handler, Usuario, null);
 
       const request = yield* HttpServerRequest.HttpServerRequest;
-      const sesion = sesionDesde(request.headers.authorization);
+      const sesion = yield* Effect.promise(() => sesionDesde(request.headers.authorization));
       if ("rechazo" in sesion) return yield* noAutenticado(sesion.rechazo);
 
       const ruta = yield* HttpRouter.RouteContext;

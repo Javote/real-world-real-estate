@@ -66,10 +66,11 @@ async function leerUsuario(id: string): Promise<UsuarioLeido> {
 
 export type Sesion = { token: Usuario; usuario: Promise<UsuarioLeido> };
 
-// No espera a la base: la regla corre con lo que dice el token mientras se lee el usuario.
-export function sesionDesde(
+// La única costura de auth: asíncrona para que quien verifica la sesión pueda leer la base. Resuelve
+// sin esperar al usuario: la regla corre con lo que dice el token mientras se lee. Nunca rechaza.
+export async function sesionDesde(
   authHeader: string | undefined
-): Sesion | { rechazo: "Missing or invalid token" | "Invalid token" } {
+): Promise<Sesion | { rechazo: "Missing or invalid token" | "Invalid token" }> {
   if (!authHeader?.startsWith("Bearer ")) return { rechazo: "Missing or invalid token" };
 
   let payload: ReturnType<typeof verifyToken>;
@@ -85,8 +86,8 @@ export function sesionDesde(
   };
 }
 
-export function authenticate(req: Request, res: Response, next: NextFunction) {
-  const sesion = sesionDesde(req.headers.authorization);
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
+  const sesion = await sesionDesde(req.headers.authorization);
   if ("rechazo" in sesion) return res.status(401).json({ message: sesion.rechazo });
 
   req.sesion = sesion;
