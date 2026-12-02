@@ -10,17 +10,15 @@ import type {
 import type { NextFunction, Request, Response } from "express";
 import type { Database, MembershipRole, UserRole } from "../db/types.js";
 import { db } from "../lib/db.js";
-import { verifyToken } from "../lib/jwt.js";
 import {
   type ExpressionBuilder,
   type ExpressionWrapper,
   type SqlBool,
   sql
 } from "../lib/kysely.js";
+import { auth } from "../platform/better-auth.js";
 
 export type Usuario = { id: string; email: string; role: UserRole };
-
-type UsuarioLeido = Usuario | { rechazo: "User not active" | "Invalid token" };
 
 declare global {
   namespace Express {
@@ -46,47 +44,35 @@ export function leerGuard(fn: unknown): GuardDescriptor | null {
   return (fn as unknown as Record<symbol, GuardDescriptor | undefined>)[GUARD] ?? null;
 }
 
-// Nunca rechaza: si la request corta antes de `authorize` (un 400 de `paramValidator`), nadie la
-// espera, y una promesa rechazada sin manejar tira el proceso.
-async function leerUsuario(id: string): Promise<UsuarioLeido> {
-  try {
-    const user = await db
-      .selectFrom("User")
-      .select(["id", "email", "role", "isActive"])
-      .where("id", "=", id)
-      .executeTakeFirst();
+export type Sesion = { usuario: Usuario };
 
-    if (!user?.isActive) return { rechazo: "User not active" };
-
-    return { id: user.id, email: user.email, role: user.role };
-  } catch {
-    return { rechazo: "Invalid token" };
-  }
-}
-
-export type Sesion = { token: Usuario; usuario: Promise<UsuarioLeido> };
-
-// La única costura de auth: asíncrona para que quien verifica la sesión pueda leer la base. Resuelve
-// sin esperar al usuario: la regla corre con lo que dice el token mientras se lee. Nunca rechaza.
+// La única costura de auth. La sesión la lee Better Auth de la base con el token firmado del header
+// (`bearer` con `requireSignature`), y con ella el usuario de ahora: su rol y su `isActive`. Nunca
+// rechaza: si la base falla es "Invalid token", como cuando el usuario se leía aparte.
 export async function sesionDesde(
   authHeader: string | undefined
-): Promise<Sesion | { rechazo: "Missing or invalid token" | "Invalid token" }> {
+): Promise<Sesion | { rechazo: "Missing or invalid token" | "Invalid token" | "User not active" }> {
   if (!authHeader?.startsWith("Bearer ")) return { rechazo: "Missing or invalid token" };
 
-  let payload: ReturnType<typeof verifyToken>;
+  let leida: Awaited<ReturnType<typeof auth.api.getSession>>;
   try {
-    payload = verifyToken(authHeader.slice("Bearer ".length));
+    leida = await auth.api.getSession({ headers: new Headers({ authorization: authHeader }) });
   } catch {
     return { rechazo: "Invalid token" };
   }
 
+  if (!leida) return { rechazo: "Invalid token" };
+  if (!leida.user.isActive) return { rechazo: "User not active" };
+
   return {
-    token: { id: payload.userId, email: payload.email, role: payload.role as UserRole },
-    usuario: leerUsuario(payload.userId)
+    usuario: { id: leida.user.id, email: leida.user.email, role: leida.user.role as UserRole }
   };
 }
 
 export async function authenticate(req: Request, res: Response, next: NextFunction) {
+  // Una ruta anidada pasa por el `authenticate` de cada router: la sesión se lee una vez por request.
+  if (req.sesion) return next();
+
   const sesion = await sesionDesde(req.headers.authorization);
   if ("rechazo" in sesion) return res.status(401).json({ message: sesion.rechazo });
 
@@ -339,30 +325,13 @@ function veredictoPara(
   return evaluarRegla(user, leer, regla.acceso);
 }
 
-/**
- * La regla corre con lo que dice el token mientras la base confirma al usuario; si la base dice otra
- * cosa (otro rol, otro email), corre de nuevo con lo leído. Lo usan `authorize` y `guardOrpc`.
- */
+/** La regla, con el usuario que leyó la sesión. Lo usan `authorize` y `guardOrpc`. */
 export async function autorizar(
   sesion: Sesion,
   leer: LectorDeParam,
   regla: ReglaDeAutorizacion
-): Promise<
-  { rechazo: "User not active" | "Invalid token" } | { usuario: Usuario; veredicto: Veredicto }
-> {
-  const { token, usuario } = sesion;
-
-  const anticipado = veredictoPara(token, leer, regla);
-  anticipado.catch(() => {});
-
-  const leido = await usuario;
-  if ("rechazo" in leido) return { rechazo: leido.rechazo };
-
-  const veredicto =
-    leido.role === token.role && leido.email === token.email
-      ? await anticipado
-      : await veredictoPara(leido, leer, regla);
-  return { usuario: leido, veredicto };
+): Promise<{ usuario: Usuario; veredicto: Veredicto }> {
+  return { usuario: sesion.usuario, veredicto: await veredictoPara(sesion.usuario, leer, regla) };
 }
 
 export function authorize(regla: ReglaDeAutorizacion) {
@@ -375,10 +344,6 @@ export function authorize(regla: ReglaDeAutorizacion) {
         veredicto = await veredictoPara(req.user, leer, regla);
       } else if (req.sesion) {
         const resultado = await autorizar(req.sesion, leer, regla);
-        if ("rechazo" in resultado) {
-          return res.status(401).json({ message: resultado.rechazo });
-        }
-
         req.user = resultado.usuario;
         veredicto = resultado.veredicto;
       } else {

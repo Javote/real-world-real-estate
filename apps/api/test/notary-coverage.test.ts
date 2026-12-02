@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
@@ -35,7 +34,6 @@ async function crearInvestor(email: string) {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash("notary-coverage-pass", 10),
       fullName: "Investor SPEC-018 A5",
       role: "buyer",
       isActive: true,

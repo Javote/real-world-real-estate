@@ -613,8 +613,11 @@ un cliente o un bug); el validador valida al anclar (protege contra nosotros).
 ## D-042 — En la superficie 🔴 el default inseguro no existe
 
 Si falta configuración crítica, el proceso **revienta al arrancar** — no en la primera request con
-un usuario esperando. Aplica a `JWT_SECRET` y a `STORAGE_DRIVER=s3`: sin ellos no hay forma segura
-de seguir sirviendo.
+un usuario esperando. Aplica a `BETTER_AUTH_SECRET` (firma el token de sesión, D-109) y a
+`STORAGE_DRIVER=s3`: sin ellos no hay forma segura de seguir sirviendo. **El secreto lo pide también
+la migración, antes de tocar la base**: el `startCommand` migra y después arranca, y una migración
+aplicada con un código que no arranca deja a la versión anterior corriendo sobre el esquema nuevo
+(`requireBetterAuthSecret`, `platform/config.ts`).
 
 **Ya no aplica al anclaje**, porque ahí sí la hay — ver D-075.
 
@@ -632,8 +635,9 @@ la app queda inusable.
 
 En 0.1 CPU un KDF memory-hard es la forma equivocada. La **política** (mín. 8 caracteres, máx. 72
 bytes rechazando en vez de truncar, sin reglas de composición) vive en `passwordSchema` de
-`packages/shared` y se aplica donde la password se **escribe**, nunca en el login. Jamás loguear ni
-devolver `passwordHash`.
+`packages/shared` y se aplica donde la password se **escribe**, nunca en el login. El hash vive en
+`Account.password` (la credencial de Better Auth, D-109), lo escribe solo `guardarCredencial`
+(`platform/credencial.ts`), y jamás se loguea ni se devuelve.
 
 ## D-047 — Las credenciales publicadas no salen de local
 
@@ -1623,4 +1627,32 @@ y dos puntos de D-107.
   `SPEC-701` §R7, releídos con esto.
 - **Se verifica en local con `ANCHOR_MODE=real` contra Preprod**, y en mainnet con
   `MCP_HABILITADO=false`. Preprod (suspendida, D-105) se reanuda un día, solo para verificar el MCP.
+
+## D-109 — Better Auth detrás de `sesionDesde`, sin su handler
+
+**B2 del [`PLAN-2026-12-02`](specs/PLAN-2026-12-02-la-semana-de-los-tres-frentes.md), sobre lo que
+midió B0 ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)). Propuesta: espera la revisión
+línea por línea del dueño (🟡/🔴).** Implementa D-108 (Better Auth antes que R4, sesión por header).
+
+**Qué obliga:**
+
+- **La sesión es una fila de `Session`**, y el token que viaja en `Authorization` es su id firmado
+  con `BETTER_AUTH_SECRET` (`bearer({ requireSignature: true })`): una copia de la base no alcanza
+  para entrar. Vence a los 7 días, como el JWT, y leerla no la estira (`disableSessionRefresh`).
+- **`sesionDesde` es la única costura** y lee sesión y usuario en **una** consulta
+  (`advanced.database.joins`). Rol e `isActive` salen de la base en cada pedido. **Cuesta un viaje en
+  serie más en las rutas cuya regla consulta la base** (`GET /projects/:id` pasa de 2 a 3): quién
+  pide no se sabe hasta leer la sesión, y con el JWT la regla corría en paralelo con esa lectura.
+  `test/viajes-por-request.test.ts` lo fija.
+- **No se monta el handler HTTP de Better Auth.** `POST /auth/login` delega en `signInEmail` y
+  sigue escribiendo el `AuditLog`; el alta, la edición y la baja de usuarios siguen en `/users`, con
+  la credencial en `Account` (`guardarCredencial`) y la revocación en el mismo `enLote` que desactiva.
+  Exponer una ruta de Better Auth es una decisión nueva.
+- **El rate limit del login sigue siendo el de D-045** (`express-rate-limit` con `TRUST_PROXY_HOPS`):
+  el de Better Auth vive en su handler, que no se monta.
+- **`User` no tiene credencial**: la migración `0017` la mudó a `Account` sin rehashear y borró
+  `passwordHash`. `isActive` sigue siendo nuestra fuente; `banned` (del plugin `admin`) existe y
+  también deja afuera, pero nada lo escribe.
+- **Un despliegue que lleva `0017` necesita `BETTER_AUTH_SECRET` cargado antes** (D-042) y cierra
+  todas las sesiones de la web: los JWT emitidos dejan de valer y cada usuario vuelve a entrar.
 

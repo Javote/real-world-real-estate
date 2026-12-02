@@ -10,6 +10,15 @@ const ENV = { ...process.env, SEED_ADMIN_EMAIL: EMAIL, SEED_ADMIN_PASSWORD: PASS
 const usuario = () =>
   db.selectFrom("User").selectAll().where("email", "=", EMAIL).executeTakeFirst();
 
+const credencialesDe = (email: string) =>
+  db
+    .selectFrom("Account")
+    .innerJoin("User", "User.id", "Account.userId")
+    .select("Account.password")
+    .where("User.email", "=", email)
+    .where("Account.providerId", "=", "credential")
+    .execute();
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -23,7 +32,8 @@ describe("sembrarSoloAdmin — una base que arranca vacía", () => {
     const admin = await usuario();
     expect(admin?.role).toBe("admin");
     expect(admin?.isActive).toBe(true);
-    expect(await bcrypt.compare(PASSWORD, admin?.passwordHash ?? "")).toBe(true);
+    const [credencial] = await credencialesDe(EMAIL);
+    expect(await bcrypt.compare(PASSWORD, credencial?.password ?? "")).toBe(true);
     expect(await db.selectFrom("Project").select("id").execute()).toEqual(proyectosAntes);
   });
 
@@ -31,14 +41,12 @@ describe("sembrarSoloAdmin — una base que arranca vacía", () => {
     await sembrarSoloAdmin(ENV);
     await sembrarSoloAdmin({ ...ENV, SEED_ADMIN_PASSWORD: "otra password valida y larga 4" });
 
-    const admins = await db
-      .selectFrom("User")
-      .select("passwordHash")
-      .where("email", "=", EMAIL)
-      .execute();
+    const admins = await db.selectFrom("User").select("id").where("email", "=", EMAIL).execute();
+    const credenciales = await credencialesDe(EMAIL);
     expect(admins).toHaveLength(1);
+    expect(credenciales).toHaveLength(1);
     expect(
-      await bcrypt.compare("otra password valida y larga 4", admins[0]?.passwordHash ?? "")
+      await bcrypt.compare("otra password valida y larga 4", credenciales[0]?.password ?? "")
     ).toBe(true);
   });
 

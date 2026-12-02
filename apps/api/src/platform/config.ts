@@ -23,7 +23,7 @@ const booleano = (porDefecto: "true" | "false") =>
 
 /**
  * Todas las variables que lee la API, cada una con el parseo que tenía en su archivo. Ninguna tira:
- * un valor inválido cae al mismo default que antes. Lo que sí frena el arranque (`JWT_SECRET`, un
+ * un valor inválido cae al mismo default que antes. Lo que sí frena el arranque (`BETTER_AUTH_SECRET`, un
  * `STORAGE_DRIVER` desconocido) lo sigue decidiendo quien la usa.
  */
 export const esquemaDelEntorno = z.object({
@@ -35,7 +35,7 @@ export const esquemaDelEntorno = z.object({
       .map((o) => o.trim())
       .filter(Boolean)
   ),
-  JWT_SECRET: recortado,
+  BETTER_AUTH_SECRET: recortado,
   TRUST_PROXY_HOPS: entero(0, 0),
   LOGIN_RATE_LIMIT_MAX: entero(1, 20),
   DOSSIER_RATE_LIMIT_MAX: entero(1, 60),
@@ -99,4 +99,21 @@ export function avisosDelEntorno(env: NodeJS.ProcessEnv = process.env): string[]
     const usado = valores[clave as VariableDelEntorno];
     return [`${clave} no tiene la forma esperada (${forma.source}); se usa ${String(usado)}`];
   });
+}
+
+// D-042: sin secreto no hay forma segura de firmar sesiones. Lo piden la API al arrancar y la migración
+// antes de tocar la base: una migración aplicada con un código que después no arranca deja a la
+// versión anterior corriendo sobre el esquema nuevo.
+export function requireBetterAuthSecret(env: NodeJS.ProcessEnv = process.env): string {
+  const secret = entorno(env).BETTER_AUTH_SECRET;
+
+  if (!secret) {
+    throw new Error(
+      "BETTER_AUTH_SECRET falta o está vacío: la API no arranca sin clave de firma propia. " +
+        "Generá una con `openssl rand -hex 32` y cargala en el entorno " +
+        "(apps/api/.env en desarrollo, variables de la plataforma en prod)."
+    );
+  }
+
+  return secret;
 }

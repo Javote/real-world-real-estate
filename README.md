@@ -99,7 +99,7 @@ curl --proto '=https' --tlsv1.2 -LsSf https://install.aiken-lang.org | sh && aik
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env   # set JWT_SECRET: openssl rand -hex 32
+cp apps/api/.env.example apps/api/.env   # set BETTER_AUTH_SECRET: openssl rand -hex 32
 pnpm db:migrate                          # creates the local SQLite database
 pnpm db:seed                             # demo users and a demo project
 pnpm dev                                 # web on :3000, API on :8787

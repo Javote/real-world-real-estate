@@ -64,8 +64,8 @@ static site** (D-065)—. Va a pedir los valores marcados `sync: false`:
 | `propnexus-api` | `WEB_ORIGIN` | **la URL del web, con esquema** — lista blanca de CORS |
 | `propnexus-web` | `VITE_API_ORIGIN` | **la URL de la API, con esquema** |
 
-`JWT_SECRET` **no se pide**: lo genera Render (`generateValue: true`). No lo pongas a mano y no lo
-copies del `.env` local.
+`BETTER_AUTH_SECRET` **no se pide**: lo genera Render (`generateValue: true`). No lo pongas a mano y no
+lo copies del `.env` local.
 
 **Las dos URLs se cruzan, y ese cruce tiene un orden.** El web necesita saber dónde está la API
 **en build time**; la API necesita saber dónde está el web para el CORS, pero eso es runtime y se
@@ -109,7 +109,6 @@ DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
 DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west)" \
 SEED_ADMIN_PASSWORD="$ADMIN_PW" \
 SEED_DEMO_PASSWORD="$DEMO_PW" \
-JWT_SECRET=cualquier-cosa-el-seed-no-firma-nada \
 pnpm --filter @plataforma/api db:seed:produccion
 ```
 
@@ -221,7 +220,7 @@ anclar de verdad en Cardano Preprod.
    ```bash
    export BLOCKFROST_API_KEY='<key>'
    export SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-preprod.key)"
-   DATABASE_URL='file:./apps/api/.data/dev.db' JWT_SECRET=local \
+   DATABASE_URL='file:./apps/api/.data/dev.db' BETTER_AUTH_SECRET=local \
    ANCHOR_MODE=real CARDANO_NETWORK=Preprod PORT=8788 \
    node apps/api/dist/src/server.js
    ```
@@ -485,7 +484,7 @@ un token suyo, sabiendo que pierde lo escrito en Oregon después del corte.
 | Síntoma | Causa más probable | Qué hacer |
 |---|---|---|
 | Primera request tarda ~1 min | Spin-down a los 15 min. **Es esperado** (D-040) | Nada. Antes de una demo, calentar a mano (§5) |
-| La API no arranca, log dice `JWT_SECRET` | La variable quedó vacía | D-042: es el comportamiento buscado. Regenerar en el dashboard y redeploy |
+| La API no arranca, o `migrate` corta antes de conectar, y el log dice `BETTER_AUTH_SECRET` | La variable falta o quedó vacía | D-042: es el comportamiento buscado, y la base no se tocó. Cargarla (o regenerarla) en el dashboard y redeploy. Regenerarla cierra todas las sesiones |
 | Todos los logins dan 429 | `TRUST_PROXY_HOPS` distinto de 1 | Con 0 detrás del proxy, todos los clientes comparten balde (D-045). Ponerlo en 1 y restart |
 | `POST` de login devuelve **502** | Se perdió `credentials: "omit"` en las route rules | D-050. Revisar `apps/web/vite.config.ts` y **rebuild del web** (es build time) |
 | El web carga pero toda llamada falla | `VITE_API_ORIGIN` mal o apuntando a una URL vieja | Es build time: corregir la variable y **Clear build cache & deploy** |

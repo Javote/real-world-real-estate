@@ -118,7 +118,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22.23.4"               # exacta y la del `.nvmrc`, que leen el CI y la web
-      - key: JWT_SECRET
+      - key: BETTER_AUTH_SECRET
         generateValue: true            # D-042: sin fallback; si falta, el proceso no arranca
       # Turso (D-038 · D-040). `sync: false` = se carga a mano en el dashboard,
       # nunca en el repo (regla 12). Sale de `turso db show` / `turso db tokens create`.

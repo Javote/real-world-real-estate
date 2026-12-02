@@ -1,5 +1,5 @@
-import bcrypt from "bcrypt";
 import type { KyselyDb } from "../lib/kysely.js";
+import { guardarCredencial, hashearPassword } from "../platform/credencial.js";
 import { createId } from "./id.js";
 import type { Database, MembershipRole, ProjectStatus, StageState, UserRole } from "./types.js";
 
@@ -19,23 +19,24 @@ export async function sembrarUsuarios(
   const porEmail = new Map<string, string>();
 
   for (const personaje of elenco) {
-    const passwordHash = await bcrypt.hash(personaje.password, 10);
+    const passwordHash = await hashearPassword(personaje.password);
 
     const fila = await db
       .insertInto("User")
       .values({
         id: createId(),
         email: personaje.email,
-        passwordHash,
         role: personaje.role,
         fullName: personaje.fullName,
         isActive: personaje.isActive ?? true,
         createdAt: ahora,
         updatedAt: ahora
       })
-      .onConflict((oc) => oc.column("email").doUpdateSet({ passwordHash }))
+      .onConflict((oc) => oc.column("email").doUpdateSet({ email: personaje.email }))
       .returning("id")
       .executeTakeFirstOrThrow();
+
+    await guardarCredencial(db, fila.id, passwordHash, ahora).execute();
 
     porEmail.set(personaje.email, fila.id);
   }

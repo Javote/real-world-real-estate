@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import app from "../src/app.js";
 import type { UserRole } from "../src/db/types.js";
 import { db } from "../src/lib/db.js";
+import { auth } from "../src/platform/better-auth.js";
 import { FIXTURES } from "./global-setup.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
@@ -53,7 +54,7 @@ const soloAdmin = (t: string) =>
     .get(`/api/v1/projects/${proyecto}/certifier-invitations`)
     .set("Authorization", `Bearer ${t}`);
 
-describe("authorize corre la regla con el token mientras la base confirma al usuario", () => {
+describe("la sesión trae al usuario de la base en cada pedido: su rol y su isActive de ahora", () => {
   it("un token de admin cuyo rol bajó en la base ya no entra: manda la base", async () => {
     const t = await token(FIXTURES.revocable.email, FIXTURES.revocable.password);
     expect((await soloAdmin(t)).status).toBe(200);
@@ -72,13 +73,9 @@ describe("authorize corre la regla con el token mientras la base confirma al usu
     expect((await soloAdmin(t)).status).toBe(200);
   });
 
-  it("si leer el usuario falla, 401 Invalid token, como cuando authenticate lo esperaba", async () => {
+  it("si leer la sesión falla, 401 Invalid token, no 500", async () => {
     const t = await token(FIXTURES.activo.email, FIXTURES.activo.password);
-    const selectFrom = db.selectFrom.bind(db);
-    vi.spyOn(db, "selectFrom").mockImplementation(((tabla: string) => {
-      if (tabla === "User") throw new Error("base caída");
-      return selectFrom(tabla as never);
-    }) as typeof db.selectFrom);
+    vi.spyOn(auth.api, "getSession").mockRejectedValueOnce(new Error("base caída"));
 
     const res = await request(app).get("/api/v1/auth/me").set("Authorization", `Bearer ${t}`);
 
@@ -86,7 +83,7 @@ describe("authorize corre la regla con el token mientras la base confirma al usu
     expect(res.body).toEqual({ message: "Invalid token" });
   });
 
-  it("usuario inactivo y regla que revienta: 401, no 500, y la regla anticipada no queda sin manejar", async () => {
+  it("usuario inactivo y regla que revienta: 401, no 500: la regla no llega a correr", async () => {
     const t = await token(FIXTURES.activo.email, FIXTURES.activo.password);
     await db
       .updateTable("User")

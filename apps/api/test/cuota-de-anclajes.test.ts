@@ -1,10 +1,9 @@
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import app from "../src/app.js";
-import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
-import { signToken } from "../src/lib/jwt.js";
 import { VENTANA_DE_LA_CUOTA_MS } from "../src/platform/cuota-de-anclajes.js";
+import { usuarioConSesion } from "./helpers/sesion.js";
 
 const ANTES = process.env.ANCHOR_DAILY_QUOTA;
 
@@ -18,23 +17,8 @@ afterAll(async () => {
 });
 
 async function developerNuevo(): Promise<{ id: string; token: string }> {
-  const id = createId();
-  const email = `cuota-${id}@example.com`;
-  const ahora = new Date();
-  await db
-    .insertInto("User")
-    .values({
-      id,
-      email,
-      passwordHash: "sin-login",
-      fullName: "Developer de la cuota",
-      role: "developer",
-      isActive: true,
-      createdAt: ahora,
-      updatedAt: ahora
-    })
-    .execute();
-  return { id, token: signToken({ userId: id, role: "developer", email }) };
+  const { id, token } = await usuarioConSesion("developer", "cuota");
+  return { id, token };
 }
 
 const alta = (token: string, slug: string) =>

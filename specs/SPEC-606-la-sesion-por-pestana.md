@@ -9,7 +9,7 @@
 
 | Qué | Cómo |
 |---|---|
-| Token | JWT HS256, `expiresIn: "7d"`, sin refresh (`apps/api/src/lib/jwt.ts`) |
+| Token | El id de una fila de `Session` firmado con HMAC (Better Auth `bearer`, D-109), 7 días, sin refresh (`apps/api/src/platform/better-auth.ts`) |
 | Dónde vive | `sessionStorage['proptrust.session']`, con token y usuario (`apps/web/src/auth/session.ts`) |
 | Cómo viaja | `Authorization: Bearer`. CORS con lista blanca y `credentials` en false (`app.ts`) |
 | Revocación | **Solo por usuario**: `authenticate` relee `User` en cada request y corta si `isActive` es false |

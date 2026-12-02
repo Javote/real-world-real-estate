@@ -19,7 +19,15 @@ const auditLogsProcedure = os
   .handler(async () => {
     const logs = await db
       .selectFrom("AuditLog")
-      .selectAll()
+      .select([
+        "id",
+        "actorUserId",
+        "action",
+        "entityType",
+        "entityId",
+        "metadataJson",
+        "createdAt"
+      ])
       .orderBy("createdAt", "desc")
       .limit(200)
       .execute();

@@ -91,7 +91,6 @@ describe("un recurso que desaparece entre el chequeo y el insert es 404", () => 
       .values({
         id: certifierId,
         email: `certifier-${certifierId}@test.local`,
-        passwordHash: "x",
         fullName: "Certifier que se va",
         role: "verifier",
         isActive: true,

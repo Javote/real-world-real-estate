@@ -32,6 +32,8 @@ export type {
 };
 
 type SqliteBoolean = ColumnType<boolean, boolean | number, boolean | number>;
+// Las columnas booleanas que agregó Better Auth tienen default en la base: un `INSERT` las puede omitir.
+type SqliteBooleanConDefault = ColumnType<boolean, boolean | number | undefined, boolean | number>;
 type SqliteTimestamp = ColumnType<Date, Date | number, Date | number>;
 type SqliteTimestampSinCoercion = ColumnType<number, Date | number, Date | number>;
 type GeneratedId = Generated<string>;
@@ -39,13 +41,83 @@ type GeneratedId = Generated<string>;
 export interface UserTable {
   id: GeneratedId;
   email: string;
-  passwordHash: string;
   role: UserRole;
   fullName: string;
   isActive: SqliteBoolean;
   notificationPrefsJson: string | null;
   createdAt: SqliteTimestamp;
   updatedAt: SqliteTimestamp;
+  emailVerified: SqliteBooleanConDefault;
+  image: string | null;
+  banned: SqliteBooleanConDefault | null;
+  banReason: string | null;
+  banExpires: string | null;
+}
+
+// Las tablas de Better Auth (`platform/better-auth.ts`) guardan las fechas como texto ISO: las escribe
+// y las lee él. La credencial vive en `Account` (`providerId = 'credential'`), nunca en `User`.
+type FechaIso = string;
+
+export interface SessionTable {
+  id: string;
+  expiresAt: FechaIso;
+  token: string;
+  createdAt: FechaIso;
+  updatedAt: FechaIso;
+  ipAddress: string | null;
+  userAgent: string | null;
+  userId: string;
+  impersonatedBy: string | null;
+}
+
+export interface AccountTable {
+  id: string;
+  accountId: string;
+  providerId: string;
+  userId: string;
+  accessToken: string | null;
+  refreshToken: string | null;
+  idToken: string | null;
+  accessTokenExpiresAt: FechaIso | null;
+  refreshTokenExpiresAt: FechaIso | null;
+  scope: string | null;
+  password: string | null;
+  createdAt: FechaIso;
+  updatedAt: FechaIso;
+}
+
+export interface VerificationTable {
+  id: string;
+  identifier: string;
+  value: string;
+  expiresAt: FechaIso;
+  createdAt: FechaIso;
+  updatedAt: FechaIso;
+}
+
+export interface ApiKeyTable {
+  id: string;
+  configId: string;
+  name: string | null;
+  start: string | null;
+  referenceId: string;
+  prefix: string | null;
+  key: string;
+  refillInterval: number | null;
+  refillAmount: number | null;
+  lastRefillAt: FechaIso | null;
+  enabled: number | null;
+  rateLimitEnabled: number | null;
+  rateLimitTimeWindow: number | null;
+  rateLimitMax: number | null;
+  requestCount: number | null;
+  remaining: number | null;
+  lastRequest: FechaIso | null;
+  expiresAt: FechaIso | null;
+  createdAt: FechaIso;
+  updatedAt: FechaIso;
+  permissions: string | null;
+  metadata: string | null;
 }
 
 export interface OrganizationTable {
@@ -134,6 +206,7 @@ export interface AuditLogTable {
   entityId: string;
   metadataJson: string | null;
   createdAt: SqliteTimestamp;
+  canal: Generated<"web" | "agente">;
 }
 
 export interface OnChainEventTable {
@@ -297,6 +370,10 @@ export interface NpsSurveyTable {
 
 export interface Database {
   User: UserTable;
+  Session: SessionTable;
+  Account: AccountTable;
+  Verification: VerificationTable;
+  ApiKey: ApiKeyTable;
   Organization: OrganizationTable;
   Project: ProjectTable;
   ProjectCover: ProjectCoverTable;

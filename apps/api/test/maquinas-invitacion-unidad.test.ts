@@ -1,9 +1,9 @@
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
+import { guardarCredencial, hashearPassword } from "../src/platform/credencial.js";
 import { FIXTURES } from "./global-setup.js";
 import { compuerta } from "./helpers/compuerta.js";
 
@@ -67,12 +67,12 @@ async function unidad() {
 async function comprador() {
   const email = `maq-${createId()}@test.local`;
   const ahora = new Date();
+  const id = createId();
   await db
     .insertInto("User")
     .values({
-      id: createId(),
+      id,
       email,
-      passwordHash: await bcrypt.hash("maquinas-pass", 10),
       fullName: "Comprador",
       role: "buyer",
       isActive: true,
@@ -80,6 +80,7 @@ async function comprador() {
       updatedAt: ahora
     })
     .execute();
+  await guardarCredencial(db, id, await hashearPassword("maquinas-pass")).execute();
   return { email, token: await login(email) };
 }
 

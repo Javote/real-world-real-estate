@@ -22,7 +22,7 @@ export default defineConfig({
     setupFiles: ["./test/setup-db.ts"],
     env: {
       DATABASE_URL: "file:./.data/test.template.db",
-      JWT_SECRET: "test-secret-jamas-en-produccion",
+      BETTER_AUTH_SECRET: "test-secret-de-better-auth-jamas-en-produccion",
       NODE_ENV: "test",
       UPLOAD_DIR: "./test-uploads",
       LOGIN_RATE_LIMIT_MAX: "100000",

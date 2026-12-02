@@ -11,11 +11,13 @@ const CON_PASSWORDS = { SEED_ADMIN_PASSWORD: ADMIN_PROD, SEED_DEMO_PASSWORD: DEM
 const hashDe = async (email: string) =>
   (
     await db
-      .selectFrom("User")
-      .select("passwordHash")
-      .where("email", "=", email)
+      .selectFrom("Account")
+      .innerJoin("User", "User.id", "Account.userId")
+      .select("Account.password")
+      .where("User.email", "=", email)
+      .where("Account.providerId", "=", "credential")
       .executeTakeFirstOrThrow()
-  ).passwordHash;
+  ).password ?? "";
 
 afterEach(() => {
   vi.restoreAllMocks();

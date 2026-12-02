@@ -3,7 +3,7 @@
 > Se carga solo al tocar este subárbol. Las reglas duras (Zod, dos capas de auth, `AuditLog`,
 > bcrypt, uploads, idempotencia, claves de traducción) están en el `CLAUDE.md` de la raíz.
 
-Express 5 + oRPC + Zod + JWT + bcrypt(10) + Multer 2.x + Kysely/SQLite (`@libsql/client`), base
+Express 5 + oRPC + Zod + Better Auth + bcrypt(10) + Multer 2.x + Kysely/SQLite (`@libsql/client`), base
 `/api/v1`. ESM (D-102). Los paths van **scopeados por rol** y salen de M2-D5 §4-6; fuera del
 backlog quedan el CRUD de `/projects` y `/users` (admin, `SPEC-221`).
 
@@ -101,6 +101,25 @@ mudaron (A4, `SPEC-616`).
   duplica.
 - **`storagePath` nunca sale al cliente** (D-011): toda respuesta con `Evidence` usa
   `EVIDENCE_SAFE_COLUMNS`.
+
+**La sesión (Better Auth, D-109)**
+
+- **La sesión se lee en `sesionDesde` y en ningún otro lado**: `auth.api.getSession` con el header,
+  sesión y usuario en una consulta (`advanced.database.joins`; sin eso son dos en serie). Rol e
+  `isActive` son los de la base en ese pedido. `authenticate` la lee una vez por request aunque la
+  ruta pase por dos routers.
+- **La credencial es una fila de `Account`** (`providerId = 'credential'`, id `acc_<userId>`): se
+  escribe con `guardarCredencial` (`platform/credencial.ts`), en el mismo `enLote` que el usuario. Un
+  test o un seed que planta un usuario que tiene que entrar la planta así, o usa
+  `usuarioConSesion` (`test/helpers/sesion.ts`), que además entra por `/auth/login`.
+- **Desactivar a alguien corta sus sesiones** (`revocarSesiones`, en el lote del `UPDATE`); igual,
+  `sesionDesde` rechaza un `isActive` falso en cada pedido. Cambiar el rol no necesita revocar.
+- **Better Auth escribe `User` con sus propios `create`/`update`** (su API de admin): los hooks de
+  `platform/better-auth.ts` dejan las fechas en ms. Sus tablas (`Session`, `Account`, `Verification`,
+  `ApiKey`) guardan fechas como texto ISO; nadie más las lee.
+- **Su handler HTTP no se monta**: no hay `/api/auth/*` ni alta pública. Lo que se use de Better Auth
+  pasa por una ruta nuestra, que valida con el contrato y escribe el audit.
+- **Sin `BETTER_AUTH_SECRET` no arranca ni la API ni la migración** (D-042).
 
 **Express, oRPC y errores**
 
@@ -219,7 +238,7 @@ mudaron (A4, `SPEC-616`).
   local (`sembrarEncuestaPendiente`): en producción sumaría una respuesta al NPS del piloto. `db:seed` es el local, con las passwords del repo,
   ignora `SEED_*` y no corre fuera de un SQLite en disco; `db:seed:produccion` exige
   `SEED_ADMIN_PASSWORD`/`SEED_DEMO_PASSWORD` y nunca las imprime (D-047). Los dos reescriben el
-  `passwordHash`. Mainnet no lleva demo: `db:seed:admin` siembra solo el admin, con
+  `Account.password`. Mainnet no lleva demo: `db:seed:admin` siembra solo el admin, con
   `SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD` (D-106).
 - **El puerto sale de `PORT` en `apps/api/.env`.**
 - **El entorno se lee con `entorno()` (`platform/config.ts`), nunca con `process.env.X`**: una

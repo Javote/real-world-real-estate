@@ -26,9 +26,9 @@ MCP para el agente de *un usuario de la plataforma*.
   (`developer.routes.ts:123`) inserta el proyecto y las 10 stages de `DEFAULT_STAGE_CATALOG`
   (`packages/shared/src/stage.ts:50`) y después llama a `anchorEvent` una vez por stage, en serie y
   dentro de la request (18,5 s medidos en Preprod). El `writeAuditLog` va fuera del lote.
-- **La sesión es un JWT HS256 de 7 días** (`apps/api/src/lib/jwt.ts`) con `userId`, `role` y
-  `email`, emitido por `POST /auth/login`. No tiene alcance; lo único que lo invalida antes de
-  vencer es `isActive = false`, que corta al usuario entero (`middlewares/auth.ts`, `leerUsuario`).
+- **La sesión es una fila de `Session` de Better Auth** (D-109): 7 días, su id firmado viaja en
+  `Authorization`, emitida por `POST /auth/login`. No tiene alcance; la cortan `isActive = false`
+  (por pedido y revocando sus sesiones) o su vencimiento (`middlewares/auth.ts`, `sesionDesde`).
 - **Rate limit solo en tres lugares**: login, link público del dossier y encuestas
   (`middlewares/rateLimit.ts`, `app.ts:103-109`), todos por IP. Ninguna ruta autenticada tiene
   límite por usuario.

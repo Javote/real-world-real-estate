@@ -17,7 +17,13 @@ const TIMESTAMP_COLUMNS = new Set([
   "coverUpdatedAt"
 ]);
 
-const BOOLEAN_COLUMNS = new Set(["isActive", "authoritative", "validationCritical"]);
+const BOOLEAN_COLUMNS = new Set([
+  "isActive",
+  "authoritative",
+  "validationCritical",
+  "emailVerified",
+  "banned"
+]);
 
 export function coerceRow(row: UnknownRow): UnknownRow {
   const out: UnknownRow = {};

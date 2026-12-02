@@ -124,7 +124,8 @@ pasó decidir contra una transcripción errónea (ver Trampas).
    metadata, datums o logs. Solo hashes y refs opacas. Strings de metadata ≤ 64 bytes.
 3. **El hash es el ticket de entrada a la cadena de prueba** (D-027). Si un archivo tiene
    `sha256Hash`, termina anclado — o se muestra "Pendiente", **nunca** "Verificado".
-4. **Passwords solo con bcrypt** (cost 10, D-046). Jamás loguear ni devolver `passwordHash`.
+4. **Passwords solo con bcrypt** (cost 10, D-046). El hash vive en `Account.password` (Better Auth,
+   D-109) y lo escribe solo `guardarCredencial`. Jamás loguearlo ni devolverlo.
 5. **Autorización en dos capas, siempre:** rol global (`requireRole`) + membresía por proyecto
    (`requireProjectAccess`). La matriz completa está en M2-D1 §4.
 6. **Todo body se valida con Zod**, y el schema vive en `packages/shared` **antes** que el endpoint.
@@ -207,7 +208,7 @@ en `specs/entregables.md`.
 | Frente | Con qué | Decisión |
 |---|---|---|
 | **web** | TanStack Router + Vite (SPA, sin SSR) · React 19 · Tailwind v4 · shadcn/ui · Lucide · PWA (decidida, sin hacer: `SPEC-222`) | D-065, D-024 |
-| **api** | Express 5 + oRPC + Zod + JWT + bcrypt(10) + Multer + helmet, base `/api/v1` | D-066, D-054 |
+| **api** | Express 5 + oRPC + Zod + Better Auth (sesión por header) + bcrypt(10) + Multer + helmet, base `/api/v1` | D-066, D-054, D-109 |
 | **shared** | Zod — el contrato único. El schema va acá **antes** que el endpoint | D-012, D-066 |
 | **db** | Kysely · SQLite en dev · Turso en prod · una sola migración | D-038, D-063 |
 | **cardano** | `AnchorPort` con adaptadores `simulated` y real (Lucid Evolution) | D-014, D-060 |

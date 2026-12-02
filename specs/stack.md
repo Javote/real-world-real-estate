@@ -60,7 +60,7 @@ por qué se conserva y qué se borra.
 | Express | `5.2.1` | ● | D-054 — v4 no reenviaba los rechazos de handlers `async` al errorHandler: colgaba la request y mataba el proceso |
 | **Kysely** (sobre `@libsql/client`) | `0.29.5` | ● | Migración **terminada**: Prisma → Drizzle (D-048) → Kysely (D-049), las dos el 2026-08-21. Desde D-052 no queda rastro de ninguno de los dos en el árbol ni en el lockfile |
 | Zod | `4.4.3` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta |
-| JWT (`jsonwebtoken`) | `9.0.3` | ● | 7 días, con revalidación de `isActive` por request |
+| Better Auth (`better-auth`, `@better-auth/api-key`) | `1.7.29` | ● | D-109. Sesión en `Session`, token firmado por header (`bearer`), 7 días; rol e `isActive` leídos de la base por request. Sin su handler HTTP. `api-key`, instalado para P4 |
 | **bcrypt** (módulo nativo) | `6.0.0` | ● | cost 10. Bumpeado el 2026-09-10: la 5.1.1 traía `@mapbox/node-pre-gyp` (origen del warning de `url.parse()`), la 6.0.0 lo reemplazó por `node-gyp-build` — el warning ya no aparece. El costo de "toolchain en la imagen" **murió con D-041**: no hay imagen |
 | Multer | `2.3.0` | ● | D-036. `2.3.0` desde el 2026-09-10, parcha GHSA-qvfw-j98x-7q72 |
 | helmet | `8.3.0` | ● | D-054. Cero dependencias transitivas. Con `x-powered-by` desactivado y 404 en JSON |
@@ -149,7 +149,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | `healthCheckPath`: `/health` en la API, `/` en el web | ● — declarado | D-010 |
 | Web como **static site**; la URL de la API sale de `VITE_API_ORIGIN` y la API la acepta por `WEB_ORIGIN` (CORS) | ● | D-065 |
 | `VITE_API_ORIGIN` es **build time** — cambiarla exige rebuild del web | ● — documentado en el YAML y el runbook | D-065 |
-| `JWT_SECRET` con `generateValue: true` | ● — declarado | D-042 |
+| `BETTER_AUTH_SECRET` con `generateValue: true` | ● — declarado | D-042 |
 | `TRUST_PROXY_HOPS=1` (con 0 detrás del proxy la app queda inusable) | ● — declarado | D-045 |
 | Plataforma: **Render**, build por servicio, GHA no despliega | ● — los dos servicios en Oregon, §8b | D-039 · D-010 |
 | Base **Turso** (`DATABASE_URL` + `DATABASE_AUTH_TOKEN`, `sync: false`) | ● — §8b | D-038 |
@@ -194,8 +194,8 @@ Coordenadas de producción. Los valores secretos viven en el dashboard de Render
 | `SEED_ADMIN_PASSWORD` | login de `admin@example.com` en la demo desplegada | el gestor de passwords; se le pasa en la shell a `db:seed:produccion`, que no la imprime (D-047). Los scripts del video también la leen de `apps/api/.env`. El seed local no la usa |
 | `SEED_DEMO_PASSWORD` | login de las otras cuatro cuentas demo (`developer@`, `buyer@`, `verifier@`, `notary@`) | ídem |
 | `SEED_MAINNET_ADMIN_PASSWORD` · `SEED_MAINNET_DEMO_PASSWORD` | los mismos cinco emails, en la base de mainnet: el admin y las otras cuatro | `apps/api/.env`. Nuevas, nunca las de Preprod (D-106) |
-| `JWT_SECRET` | **no es un login**: la clave con la que la API firma los tokens | local en `apps/api/.env`; en producción, `generateValue: true`, distinta a propósito (D-042) |
-| El token JWT | la sesión: sale de cada login, dura 7 días, vive en `sessionStorage` | nada que guardar |
+| `BETTER_AUTH_SECRET` | **no es un login**: la clave con la que la API firma los tokens de sesión | local en `apps/api/.env`; en producción, `generateValue: true`, distinta a propósito (D-042) |
+| El token de sesión | la sesión: sale de cada login, dura 7 días, vive en `sessionStorage`; es una fila de `Session`, revocable | nada que guardar |
 | `SERVICE_WALLET_PRIVATE_KEY` | firma las transacciones (🔴) | arriba |
 
 **Operar sin shell:**

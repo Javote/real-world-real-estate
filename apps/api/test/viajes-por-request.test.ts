@@ -89,6 +89,10 @@ type Caso = {
   pedir: () => request.Test;
 };
 
+// Desde B2 la sesión es una fila (Better Auth, `joins`: sesión y usuario en una consulta) y se lee
+// antes de la regla: quién pide no se sabe hasta leerla. Con el JWT, el rol venía en el token y la
+// regla corría en paralelo con la lectura del usuario. Por eso una regla que consulta la base suma
+// un viaje (`GET /projects/:id`, de 2 a 3); una que no (`soloRol`, `scopeEnQuery`), ninguno.
 const CASOS: Caso[] = [
   {
     ruta: "GET /auth/me",
@@ -102,13 +106,13 @@ const CASOS: Caso[] = [
   },
   {
     ruta: "GET /projects/:id",
-    enSerie: 2,
+    enSerie: 3,
     pedir: () =>
       request(app).get(`/api/v1/projects/${proyecto}`).set("Authorization", `Bearer ${developer}`)
   },
   {
     ruta: "GET /projects/:id/stages",
-    enSerie: 2,
+    enSerie: 3,
     pedir: () =>
       request(app)
         .get(`/api/v1/projects/${proyecto}/stages`)
@@ -116,13 +120,13 @@ const CASOS: Caso[] = [
   },
   {
     ruta: "GET /stages/:id",
-    enSerie: 2,
+    enSerie: 3,
     pedir: () =>
       request(app).get(`/api/v1/stages/${stage}`).set("Authorization", `Bearer ${developer}`)
   },
   {
     ruta: "PATCH /stages/:id",
-    enSerie: 2,
+    enSerie: 3,
     pedir: () =>
       request(app)
         .patch(`/api/v1/stages/${stage}`)
@@ -137,7 +141,7 @@ const CASOS: Caso[] = [
   },
   {
     ruta: "GET /contracts/:id/releases (regla `alguna`)",
-    enSerie: 4,
+    enSerie: 5,
     pedir: () =>
       request(app)
         .get(`/api/v1/contracts/${contrato}/releases`)

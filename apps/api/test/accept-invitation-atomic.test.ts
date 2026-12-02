@@ -1,9 +1,9 @@
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
+import { guardarCredencial, hashearPassword } from "../src/platform/credencial.js";
 import { FIXTURES } from "./global-setup.js";
 
 const login = async (email: string, password: string) =>
@@ -17,7 +17,6 @@ const crearUsuarioBuyer = async (email: string, password: string) => {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash(password, 10),
       fullName: "Comprador de prueba",
       role: "buyer",
       isActive: true,
@@ -25,6 +24,7 @@ const crearUsuarioBuyer = async (email: string, password: string) => {
       updatedAt: ahora
     })
     .execute();
+  await guardarCredencial(db, id, await hashearPassword(password)).execute();
   return id;
 };
 

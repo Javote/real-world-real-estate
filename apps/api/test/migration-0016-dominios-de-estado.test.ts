@@ -95,7 +95,8 @@ describe("migración 0016 — los dominios de estado, en la base", () => {
       libreConContrato = await insertar("Unit", { status: "available", investorId: null });
       await insertar("Contract", { unitId: libreConContrato });
 
-      expect(await applyPendingMigrations(client)).toEqual([MIGRACION]);
+      copyFileSync(path.join(MIGRATIONS_DIR, MIGRACION), path.join(anteriores, MIGRACION));
+      expect(await applyPendingMigrations(client, anteriores)).toEqual([MIGRACION]);
     });
 
     it("no toca ninguna fila, y lo que no guarda se sigue editando", async () => {

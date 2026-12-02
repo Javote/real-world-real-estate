@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import { afterAll, describe, expect, it } from "vitest";
 import { sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
@@ -43,7 +42,6 @@ describe("el dossier se calcula al leerlo, cuando lo que compromete cambió", ()
       .values({
         id: investorId,
         email: `dossier-recompile-${investorId}@test.local`,
-        passwordHash: await bcrypt.hash("dossier-recompile-pass", 10),
         fullName: "Investor SPEC-018 A5",
         role: "buyer",
         isActive: true,

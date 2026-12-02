@@ -1,13 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { loginRequestSchema, loginResponseSchema, meResponseSchema } from "@plataforma/shared";
-import bcrypt from "bcrypt";
 import { Router } from "express";
 import type { UserRole } from "../db/types.js";
 import { db } from "../lib/db.js";
-import { signToken } from "../lib/jwt.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { loginRateLimiter } from "../middlewares/rateLimit.js";
+import { auth } from "../platform/better-auth.js";
 import { writeAuditLog } from "../utils/audit.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/auth";
@@ -17,31 +15,29 @@ const orpc = os.$context<AuthContext>();
 
 const router = Router();
 
-const HASH_DUMMY = bcrypt.hashSync(randomUUID(), 10);
-
 const loginProcedure = orpc
   .route({ method: "POST", path: "/login" })
   .input(loginRequestSchema)
   .output(loginResponseSchema)
   .handler(async ({ input }) => {
-    const user = await db
-      .selectFrom("User")
-      .selectAll()
-      .where("email", "=", input.email)
-      .executeTakeFirst();
+    // Better Auth paga el bcrypt también si el email no existe: el tiempo no lo delata. Un usuario
+    // inactivo no llega a tener sesión (el hook de `session.create`) y sale igual que una password mal.
+    const respuesta = await auth.api.signInEmail({
+      body: { email: input.email, password: input.password, rememberMe: true },
+      asResponse: true
+    });
 
-    // Siempre se compara, aunque el usuario no exista: si no, el tiempo de respuesta lo delata.
-    const valid = await bcrypt.compare(input.password, user?.passwordHash ?? HASH_DUMMY);
-
-    if (!user?.isActive || !valid) {
+    if (respuesta.status === 401 || respuesta.status === 403) {
       throw new ORPCError("UNAUTHORIZED", { message: "Invalid credentials" });
     }
+    const token = respuesta.headers.get("set-auth-token");
+    if (!respuesta.ok || !token) {
+      throw new Error(`signInEmail respondió ${respuesta.status}`);
+    }
 
-    const token = signToken({
-      userId: user.id,
-      role: user.role,
-      email: user.email
-    });
+    const { user } = (await respuesta.json()) as {
+      user: { id: string; email: string; role: UserRole; name: string };
+    };
 
     await writeAuditLog({
       actorUserId: user.id,
@@ -56,7 +52,7 @@ const loginProcedure = orpc
         id: user.id,
         email: user.email,
         role: user.role,
-        fullName: user.fullName
+        fullName: user.name
       }
     });
   });

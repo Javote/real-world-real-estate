@@ -14,6 +14,7 @@ type Columna = { nulable: boolean; entera: boolean };
 const ENTEROS = new Set([
   "number",
   "SqliteBoolean",
+  "SqliteBooleanConDefault",
   "SqliteTimestamp",
   "SqliteTimestampSinCoercion"
 ]);

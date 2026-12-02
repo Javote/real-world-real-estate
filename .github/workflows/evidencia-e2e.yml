@@ -30,13 +30,13 @@ jobs:
         run: pnpm db:migrate && pnpm db:seed
         env:
           DATABASE_URL: file:./.data/dev.db
-          JWT_SECRET: ci-secret-jamas-en-produccion
+          BETTER_AUTH_SECRET: ci-secret-de-better-auth-jamas-en-produccion
 
       - name: E2E con video
         run: pnpm --filter @plataforma/web e2e:evidencia
         env:
           DATABASE_URL: file:./.data/dev.db
-          JWT_SECRET: ci-secret-jamas-en-produccion
+          BETTER_AUTH_SECRET: ci-secret-de-better-auth-jamas-en-produccion
           LOGIN_RATE_LIMIT_MAX: "100000"
           E2E_BUILD: "1"
 

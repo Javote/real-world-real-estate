@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
@@ -40,7 +39,6 @@ async function crearInvestor(email: string) {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash("spec209pass", 10),
       fullName: "Investor SPEC-209",
       role: "buyer",
       isActive: true,

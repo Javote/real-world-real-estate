@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
@@ -41,7 +40,6 @@ async function crearDossier() {
     .values({
       id: investorId,
       email: `reclamo-${investorId}@test.local`,
-      passwordHash: await bcrypt.hash("reclamo-pass", 4),
       fullName: "Investor reclamo",
       role: "buyer",
       isActive: true,

@@ -5,15 +5,16 @@ import {
   userMutationResultSchema,
   userSummarySchema
 } from "@plataforma/shared";
-import bcrypt from "bcrypt";
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
 import type { UserRole } from "../db/types.js";
-import { db } from "../lib/db.js";
+import { db, enLote } from "../lib/db.js";
+import type { Compilable } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { guardarCredencial, hashearPassword, revocarSesiones } from "../platform/credencial.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { relanzarRestriccionComoOrpc } from "./_shared.js";
 
@@ -59,30 +60,31 @@ const createUserProcedure = orpc
   .input(createUserSchema)
   .output(userMutationResultSchema)
   .handler(async ({ input, context, errors }) => {
-    const passwordHash = await bcrypt.hash(input.password, 10);
+    const passwordHash = await hashearPassword(input.password);
     const now = new Date();
+    const id = createId();
 
-    const user = await db
-      .insertInto("User")
-      .values({
-        id: createId(),
-        email: input.email,
-        passwordHash,
-        role: input.role,
-        fullName: input.fullName,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now
-      })
-      .returning(["id", "email", "role", "fullName", "isActive"])
-      .executeTakeFirstOrThrow()
-      .catch((err) => relanzarRestriccionComoOrpc(err, errors));
+    const [[user]] = await enLote(
+      db
+        .insertInto("User")
+        .values({
+          id,
+          email: input.email,
+          role: input.role,
+          fullName: input.fullName,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now
+        })
+        .returning(["id", "email", "role", "fullName", "isActive"]),
+      guardarCredencial(db, id, passwordHash, now)
+    ).catch((err) => relanzarRestriccionComoOrpc(err, errors));
 
     await writeAuditLog({
       actorUserId: context.user.id,
       action: "CREATE_USER",
       entityType: "User",
-      entityId: user.id
+      entityId: id
     });
 
     return userMutationResultSchema.parse(user);
@@ -128,33 +130,39 @@ const updateUserProcedure = orpc
     const existe = await db.selectFrom("User").select("id").where("id", "=", id).executeTakeFirst();
     if (!existe) throw new ORPCError("NOT_FOUND", { message: "User not found" });
 
+    const ahora = new Date();
     const data: {
       fullName?: string;
       role?: (typeof body)["role"];
       isActive?: boolean;
-      passwordHash?: string;
       updatedAt: Date;
-    } = { updatedAt: new Date() };
+    } = { updatedAt: ahora };
 
     if (body.fullName !== undefined) data.fullName = body.fullName;
     if (body.role !== undefined) data.role = body.role;
     if (body.isActive !== undefined) data.isActive = body.isActive;
-    if (body.password !== undefined) {
-      data.passwordHash = await bcrypt.hash(body.password, 10);
-    }
 
-    const user = await db
-      .updateTable("User")
-      .set(data)
-      .where("id", "=", id)
-      .returning(["id", "email", "role", "fullName", "isActive"])
-      .executeTakeFirstOrThrow();
+    // La password y la revocación van en el mismo lote que el `UPDATE`: entran juntas o ninguna.
+    const ademas: Compilable<unknown>[] = [];
+    if (body.password !== undefined) {
+      ademas.push(guardarCredencial(db, id, await hashearPassword(body.password), ahora));
+    }
+    if (body.isActive === false) ademas.push(revocarSesiones(db, id));
+
+    const [[user]] = await enLote(
+      db
+        .updateTable("User")
+        .set(data)
+        .where("id", "=", id)
+        .returning(["id", "email", "role", "fullName", "isActive"]),
+      ...ademas
+    );
 
     await writeAuditLog({
       actorUserId: context.user.id,
       action: "UPDATE_USER",
       entityType: "User",
-      entityId: user.id
+      entityId: id
     });
 
     return userMutationResultSchema.parse(user);
@@ -172,7 +180,11 @@ const deleteUserProcedure = orpc
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.void())
   .handler(async ({ input, context }) => {
-    await db.deleteFrom("User").where("id", "=", input.id).execute();
+    await enLote(
+      revocarSesiones(db, input.id),
+      db.deleteFrom("Account").where("userId", "=", input.id),
+      db.deleteFrom("User").where("id", "=", input.id)
+    );
 
     await writeAuditLog({
       actorUserId: context.user.id,

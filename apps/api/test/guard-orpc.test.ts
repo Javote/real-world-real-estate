@@ -5,7 +5,6 @@ import { z } from "zod";
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
-import { signToken } from "../src/lib/jwt.js";
 import { call, os } from "../src/lib/orpc.js";
 import { leerRouterOrpc, matrizViva, rutasConGuards } from "../src/lib/route-inventory.js";
 import { ANY_MEMBERSHIP, CUALQUIER_ROL } from "../src/middlewares/auth.js";
@@ -14,6 +13,7 @@ import type { Contexto } from "../src/platform/contexto.js";
 import { procedimiento } from "../src/platform/procedimiento.js";
 import { montarRouter } from "../src/platform/router.js";
 import { FIXTURES } from "./global-setup.js";
+import { usuarioConSesion } from "./helpers/sesion.js";
 
 // El Paso 0 de SPEC-607: un router de prueba, que no se publica, para fijar cómo se comporta el guard
 // de los procedimientos oRPC antes de mudar ninguna ruta.
@@ -153,18 +153,12 @@ describe("Paso 0 — el guard corre antes que la validación del input (SPEC-607
     expect(r.body.message).toBe("Invalid token");
   });
 
-  it("con un usuario inactivo, 401 User not active", async () => {
-    const inactivo = await db
-      .selectFrom("User")
-      .select(["id", "email", "role"])
-      .where("email", "=", FIXTURES.inactivo.email)
-      .executeTakeFirstOrThrow();
+  it("con un usuario desactivado después de entrar, 401 User not active", async () => {
+    const { id, token } = await usuarioConSesion("developer", "guard-inactivo");
+    await db.updateTable("User").set({ isActive: false }).where("id", "=", id).execute();
     const r = await request(servidor)
       .post(`/api/v1/prueba/proyectos/${proyecto}`)
-      .set(
-        "Authorization",
-        `Bearer ${signToken({ userId: inactivo.id, role: inactivo.role, email: inactivo.email })}`
-      )
+      .set("Authorization", `Bearer ${token}`)
       .send(invalido);
     expect(r.status).toBe(401);
     expect(r.body.message).toBe("User not active");

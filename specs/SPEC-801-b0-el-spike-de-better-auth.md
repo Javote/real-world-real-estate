@@ -158,6 +158,34 @@ si B0 lo confirmaba. La tabla `AgentToken` de `SPEC-701` R5 no se hace; su tabla
 forma de la respuesta de `POST /auth/login` de M2-D5 delegando en `signInEmail` (hoy da `{ token,
 user }`, y el `LOGIN` del audit lo sigue escribiendo nuestra ruta: Better Auth no lo hace).
 
+## B2: lo que cambió al implementarlo, y cómo sale
+
+B2 tomó la tabla de arriba entera. Lo que el spike no midió o salió distinto (las obligaciones, en
+D-109):
+
+| Qué | Lo que quedó | Por qué |
+|---|---|---|
+| `getSession` | **una** consulta, con `advanced.database.joins: true` | sin eso son dos en serie (`Session`, después `User`), medido con `medirViajes` |
+| El costo por pedido | **+1 viaje en serie** en las rutas cuya regla consulta la base (`GET /projects/:id`: 2 → 3) | la regla necesita saber quién pide, y eso ahora está en la base; con el JWT venía en el token. `viajes-por-request.test.ts` lo fija |
+| `autorizar` | sin la regla "anticipada" ni la segunda pasada | `sesionDesde` ya trae el usuario de la base: token y usuario son lo mismo |
+| El rate limit del login | el de D-045, sin cambios | el de Better Auth vive en su handler, que no se monta |
+| El handler HTTP | **no se monta** | todo pasa por `/auth/login` y `/users`, que validan con el contrato y escriben el audit |
+| La credencial | `guardarCredencial` (`platform/credencial.ts`), id `acc_<userId>`, índice único por usuario | un solo escritor; sembrar de nuevo pisa la password en vez de duplicarla |
+| Desactivar | revoca las sesiones en el mismo `enLote` que el `UPDATE`, y `sesionDesde` igual rechaza `isActive` falso | §3 punto 3 |
+| La migración sin secreto | `migrar()` llama a `requireBetterAuthSecret` antes de conectar | el `startCommand` migra y después arranca: sin el secreto, la versión anterior quedaba sobre una base sin `passwordHash` |
+| `Session.ipAddress`/`userAgent` | quedan vacíos | no se le pasan los headers de la request: nada que guardar |
+
+**Cómo sale (una vez, y con el dueño):**
+
+1. Backup de las dos bases del día (`stack.md` §8b).
+2. `BETTER_AUTH_SECRET` cargada en `propnexus-api` y `propnexus-api-mainnet` **antes del push** (el
+   sync del Blueprint la genera, pero puede llegar después que el autodeploy). Sin ella, `migrate`
+   corta antes de tocar la base y Render deja viva la versión anterior.
+3. Push; CI; el deploy de cada API hasta `live` con el commit.
+4. Las cinco cuentas de cada red entran con su password de siempre. Toda sesión abierta de la web se
+   cerró: los JWT ya no valen.
+5. `JWT_SECRET` se borra de los dos servicios después, no en la misma sesión (`CLAUDE.md`).
+
 ## Anexo — el script
 
 `apps/api/scripts/spike-b0-better-auth.ts`, con `better-auth@1.7.29` y `@better-auth/api-key@1.7.29`

@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import { afterAll, describe, expect, it } from "vitest";
 import { sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
@@ -16,7 +15,6 @@ async function crearInvestor(email: string) {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash("spec215pass", 10),
       fullName: "Investor SPEC-215",
       role: "buyer",
       isActive: true,

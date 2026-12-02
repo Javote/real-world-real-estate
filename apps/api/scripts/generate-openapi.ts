@@ -380,7 +380,7 @@ export async function buildOpenApiDocument() {
     servers: [{ url: "http://localhost:8787", description: "Local (pnpm dev)" }],
     components: {
       securitySchemes: {
-        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" }
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "opaque session token" }
       }
     },
     paths

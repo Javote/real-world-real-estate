@@ -61,7 +61,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22.23.4"
-      - key: JWT_SECRET
+      - key: BETTER_AUTH_SECRET
         generateValue: true
       # libsql://<base>-<org>.turso.io — la base de mainnet, no la de Preprod.
       - key: DATABASE_URL
