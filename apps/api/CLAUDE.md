@@ -81,6 +81,12 @@ mudaron (A4, `SPEC-616`).
   vuelo, la siguiente primero llama a `sincronizarHilo`, que adopta o ancla en orden de `eventIndex`,
   y si no lo pone al día responde 409 `STAGE_THREAD_BEHIND`. Un anclaje en vuelo no se pisa hasta
   `RECLAMO_DEL_HILO_MS`. `retry-anchor` y `repararHilosSospechosos` usan la misma función.
+- **Un anclaje por commitment `Failed` o declarado vencido se reancla** (H10, H11): `reanclar(eventId)`
+  (`domain/anchoring.ts`) reclama con un `UPDATE` que lo deja `Pending` con `updatedAt` de ahora, y
+  vuelve a mandar el `commitment` guardado. Firmar y liberar de nuevo lo llaman con `reanclarDe`, y
+  `POST /evidence/reconcile` barre con `reanclarVencidos` (`reanclados` en la respuesta). La evidencia
+  y los documentos no entran: su camino es `anclarEvidenciaUnaVez`. Un tipo nuevo por commitment suma
+  su tipo a `REANCLABLES`, o queda sin vuelta.
 - **Antes de anclar algo nuevo, definí cómo se vuelve del registro a su TXID**: `OnChainEvent.referenceId`.
 - **Lo que ancla y se expone a un agente cuenta en la cuota** (`entraEnLaCuota`, SPEC-701 R4): va en
   el `WHERE` de la primera sentencia del lote, y los `OnChainEvent` entran en ese mismo lote. Un

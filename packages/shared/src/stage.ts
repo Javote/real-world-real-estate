@@ -131,11 +131,15 @@ export const hiloReparadoSchema = z.strictObject({
 });
 export type HiloReparadoResponse = z.infer<typeof hiloReparadoSchema>;
 
+/** Un anclaje por commitment `Failed` o vencido que el barrido volvió a anclar (AUDITORIA-2026-12-01 H10). */
+export const reancladoSchema = z.strictObject({ eventId: z.string(), txid: txidSchema });
+
 export const reconciliationResultSchema = z.strictObject({
   revisados: z.number().int().nonnegative(),
   confirmados: z.number().int().nonnegative(),
   sospechosos: z.array(hiloSospechosoSchema),
-  reparados: z.array(hiloReparadoSchema)
+  reparados: z.array(hiloReparadoSchema),
+  reanclados: z.array(reancladoSchema)
 });
 export type ReconciliationResult = z.infer<typeof reconciliationResultSchema>;
 

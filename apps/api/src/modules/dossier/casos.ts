@@ -11,7 +11,7 @@ import {
   type PublicDossier,
   type Result
 } from "@plataforma/shared";
-import { anchorCommitmentEvent } from "../../domain/anchoring.js";
+import { anchorCommitmentEvent, reanclarDe } from "../../domain/anchoring.js";
 import { reconciliarParaLectura } from "../../domain/reconcile.js";
 import { enLote } from "../../lib/db.js";
 import { anclarConReclamo } from "../../platform/anclaje.js";
@@ -165,6 +165,8 @@ async function firmaExistente(
   dossierId: DossierId,
   masterHash: string
 ): Promise<Firma> {
+  // Una firma cuyo anclaje quedó sin salir se reancla al repetirla (H10).
+  await reanclarDe("DOSSIER_SIGNATURE", dossierId);
   await reconciliarParaLectura({ referenceId: dossierId });
   const anchor = await q.eventoDeFirma(deps.db, dossierId);
   return { status: 200, body: { dossierId, masterHash, ...(anchor && { anchor }) } };

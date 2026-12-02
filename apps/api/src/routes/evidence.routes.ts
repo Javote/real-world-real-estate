@@ -18,7 +18,11 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import type { UserRole } from "../db/types.js";
-import { anclajeDeLaEvidencia, anclarEvidenciaUnaVez } from "../domain/anchoring.js";
+import {
+  anclajeDeLaEvidencia,
+  anclarEvidenciaUnaVez,
+  reanclarVencidos
+} from "../domain/anchoring.js";
 import {
   hilosSospechosos,
   reconciliarAnclajes,
@@ -205,9 +209,10 @@ const reconcileEvidenceProcedure = os
   .output(reconciliationResultSchema)
   .handler(async () => {
     const reparados = await repararHilosSospechosos();
+    const reanclados = await reanclarVencidos();
     const resultado = await reconciliarAnclajes();
     const sospechosos = await hilosSospechosos();
-    return reconciliationResultSchema.parse({ ...resultado, sospechosos, reparados });
+    return reconciliationResultSchema.parse({ ...resultado, sospechosos, reparados, reanclados });
   });
 const reconcileEvidenceHandler = new OpenAPIHandler({ reconcileEvidenceProcedure });
 

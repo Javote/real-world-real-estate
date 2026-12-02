@@ -7017,13 +7017,34 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "reanclados": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string"
+                          },
+                          "txid": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{64}$"
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "txid"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "revisados",
                     "confirmados",
                     "sospechosos",
-                    "reparados"
+                    "reparados",
+                    "reanclados"
                   ],
                   "additionalProperties": false
                 }

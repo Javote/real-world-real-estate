@@ -20,7 +20,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
 import type { UserRole } from "../db/types.js";
-import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
+import { anchorCommitmentEvent, commitmentOf, reanclarDe } from "../domain/anchoring.js";
 import { notify } from "../domain/notify.js";
 import { porProyecto, porReferencia } from "../lib/arrays.js";
 import { db, enLote } from "../lib/db.js";
@@ -471,7 +471,11 @@ const releasePaymentProcedure = orpc
     const release = await liberar();
     if (!release) {
       const previa = await previaDe();
-      if (previa) return { status: 200 as const, body: previa };
+      if (previa) {
+        // Liberar de nuevo reancla la liberación cuyo anclaje quedó sin salir (H10).
+        await reanclarDe("PAYMENT_RELEASE", previa.id);
+        return { status: 200 as const, body: previa };
+      }
       throw errors[RELEASE_EXCEEDS_CONTRACT]({
         message: "Release would exceed the contract total"
       });

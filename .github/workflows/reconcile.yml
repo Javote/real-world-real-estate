@@ -13,15 +13,15 @@ name: Reconciliación de anclajes
 # ya usa `POST /evidence/reconcile` para el barrido a mano, solo que ahora
 # nadie tiene que acordarse de correrlo.
 #
-# **Qué hace, y qué NO hace.** Llama a `POST /evidence/reconcile` — que
-# promueve a `Confirmed` los anclajes que ya están en la cadena Y devuelve
-# `sospechosos` (`domain/reconcile.ts` → `hilosSospechosos`, Capa 1). Si hay
-# algún sospechoso, el job **falla a propósito** (exit 1): un run de Actions
-# en rojo dispara la notificación que GitHub ya manda por default a quien
-# mira el repo, sin agregar un canal de alertas nuevo (Slack, email
-# separado) para un problema que hoy es raro. No repara nada por sí mismo —
-# eso es la Capa 1, si el `AnchorPort` la resuelve on-chain; si no, sigue
-# quedando para revisión manual, como esta sesión.
+# **Qué hace.** Llama a `POST /evidence/reconcile`, que pone al día los
+# hilos atrasados (`reparados`, `sincronizarHilo`), **reancla** las firmas,
+# liberaciones y aceptaciones cuyo anclaje quedó `Failed` o colgado
+# (`reanclados`, `reanclarVencidos`: contra mainnet cada uno paga su fee),
+# promueve a `Confirmed` lo que ya está en la cadena y devuelve `sospechosos`
+# (`hilosSospechosos`). Si queda algún sospechoso, el job **falla a
+# propósito** (exit 1): un run de Actions en rojo dispara la notificación que
+# GitHub ya manda por default a quien mira el repo, sin agregar un canal de
+# alertas nuevo para un problema que hoy es raro.
 #
 # **Contra mainnet** desde el 2026-10-31: la API de Preprod está suspendida
 # (D-105) y una corrida contra ella dejaba un check rojo en `main`. Volver a

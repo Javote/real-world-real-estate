@@ -154,6 +154,96 @@ export async function anclarEvidenciaUnaVez(
   return { evento: await enviar(reclamado, input), nuevo: true };
 }
 
+/**
+ * Los anclajes por commitment que no tienen otro camino de vuelta (AUDITORIA-2026-12-01 H10, H11):
+ * la evidencia y los documentos se reintentan con `anclarEvidenciaUnaVez`, y las transiciones con
+ * `sincronizarHilo`.
+ */
+export const REANCLABLES = [
+  "INVITATION_ACCEPTED",
+  "PAYMENT_RELEASE",
+  "DOSSIER_SIGNATURE"
+] as const satisfies readonly OnChainEventType[];
+export type Reanclable = (typeof REANCLABLES)[number];
+
+// `Failed`, o declarado sin TXID y sin que nadie lo toque hace más que el vencimiento.
+function reanclable(eb: ExpressionBuilder<Database, "OnChainEvent">, ahora: Date) {
+  return eb.and([
+    eb("OnChainEvent.eventType", "in", REANCLABLES),
+    eb("OnChainEvent.txid", "is", null),
+    eb.or([
+      eb("OnChainEvent.status", "=", "Failed"),
+      eb.and([
+        eb("OnChainEvent.status", "=", "Pending"),
+        eb("OnChainEvent.updatedAt", "<", new Date(ahora.getTime() - RECLAMO_VENCIDO_MS))
+      ])
+    ])
+  ]);
+}
+
+/**
+ * Vuelve a anclar un evento reanclable con el commitment que ya guardó. El reclamo es el `UPDATE`: lo
+ * gana uno solo y deja el evento declarado con `updatedAt` de ahora, así nadie más lo toma hasta que
+ * venza. `null` si no había nada que reanclar, lo tomó otro o el puerto está apagado.
+ */
+export async function reanclar(eventId: string): Promise<OnChainEventRow | null> {
+  if ((await anchorPortListo()).mode === "disabled") return null;
+
+  const ahora = new Date();
+  const reclamado = await db
+    .updateTable("OnChainEvent")
+    .set({ status: "Pending", updatedAt: ahora })
+    .where("id", "=", eventId)
+    .where((eb) => reanclable(eb, ahora))
+    .returningAll()
+    // Un reanclable siempre nació por `anchorCommitmentEvent`, con su commitment y su referencia.
+    .$narrowType<{ commitment: string; referenceId: string }>()
+    .executeTakeFirst();
+  if (!reclamado) return null;
+
+  return enviar(reclamado, {
+    projectId: reclamado.projectId,
+    eventType: reclamado.eventType,
+    commitment: reclamado.commitment,
+    reference: reclamado.referenceId
+  });
+}
+
+/** Reancla el evento de `eventType` de esa referencia, si quedó sin anclar (firmar o liberar de nuevo). */
+export async function reanclarDe(eventType: Reanclable, referenceId: string): Promise<void> {
+  const evento = await db
+    .selectFrom("OnChainEvent")
+    .select("id")
+    .where("eventType", "=", eventType)
+    .where("referenceId", "=", referenceId)
+    .where((eb) => reanclable(eb, new Date()))
+    .executeTakeFirst();
+  if (evento) await reanclar(evento.id);
+}
+
+export interface Reanclado {
+  eventId: string;
+  txid: string;
+}
+
+/** El barrido de `POST /evidence/reconcile`: en serie, y uno que falla no corta la tanda. */
+export async function reanclarVencidos(limite = 20): Promise<Reanclado[]> {
+  const candidatos = await db
+    .selectFrom("OnChainEvent")
+    .select("id")
+    .where((eb) => reanclable(eb, new Date()))
+    .orderBy("createdAt", "asc")
+    .limit(limite)
+    .execute();
+
+  const reanclados: Reanclado[] = [];
+  for (const { id } of candidatos) {
+    const evento = await reanclar(id);
+    if (evento?.txid) reanclados.push({ eventId: evento.id, txid: evento.txid });
+  }
+  return reanclados;
+}
+
 async function enviar(evento: OnChainEventRow, input: AnclajeInput): Promise<OnChainEventRow> {
   let recibo: MetadataAnchorReceipt;
   try {
