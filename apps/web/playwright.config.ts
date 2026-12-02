@@ -7,7 +7,9 @@ const BASE_URL = `http://localhost:${WEB_PORT}`
 // La suite no compila nada mientras corre: lo que se publica, ya compilado (`pnpm build` antes).
 // Las variables de la base y del JWT las pone quien corre la suite, igual que con `pnpm dev`.
 const SOBRE_EL_BUILD = process.env.E2E_BUILD === '1'
-const ENTORNO = { LOGIN_RATE_LIMIT_MAX: '100000' }
+// Los topes que la suite pasaría de largo: corre contra la misma base local todo el día, y cada alta de
+// proyecto suma 10 anclajes a la cuota de 24 h (SPEC-701 R4).
+const ENTORNO = { LOGIN_RATE_LIMIT_MAX: '100000', ANCHOR_DAILY_QUOTA: '100000' }
 
 export default defineConfig({
   testDir: './e2e',
