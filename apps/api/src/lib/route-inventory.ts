@@ -8,6 +8,7 @@ import {
 } from "../middlewares/auth.js";
 import type { MetaDeProcedimiento } from "../middlewares/guard-orpc.js";
 import { CLASE_DE_AGENTE_EN_EXPRESS } from "../platform/agente.js";
+import type { RutaParaAgente } from "../platform/catalogo-de-tools.js";
 import { idempotente } from "../platform/idempotencia.js";
 import { PREFIJO_API, routerRaiz } from "../platform/router.js";
 import { en } from "./arrays.js";
@@ -196,6 +197,23 @@ export function clasesDeAgenteDeclaradas(
     clases.set(clave, metas.get(clave)?.agente ?? CLASE_DE_AGENTE_EN_EXPRESS[clave]);
   }
   return clases;
+}
+
+/**
+ * La clase y los roles de cada ruta montada, lo que el catálogo de tools necesita (SPEC-701 P2). Los
+ * roles son los de su `authorize`; sin `authorize`, ninguno.
+ */
+export function rutasParaAgente(router: object = routerRaiz): Map<string, RutaParaAgente> {
+  const clases = clasesDeAgenteDeclaradas(router);
+  const rutas = new Map<string, RutaParaAgente>();
+  for (const [clave, guards] of rutasConGuards(router)) {
+    const autoriza = guards.find((g) => g.kind === "authorize");
+    rutas.set(clave, {
+      clase: clases.get(clave) ?? "nunca",
+      roles: autoriza ? autoriza.roles : []
+    });
+  }
+  return rutas;
 }
 
 /** Fail-closed: una ruta sin clase, o que no existe, es `nunca`. */

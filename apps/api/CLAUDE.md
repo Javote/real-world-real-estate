@@ -34,7 +34,8 @@ mudaron (A4, `SPEC-616`).
    `CLASE_DE_AGENTE_EN_EXPRESS` (`platform/agente.ts`) si es de Express. Sin clase es `nunca`, y
    `test/clase-de-agente.test.ts` se pone rojo. Si no es `nunca`, cada campo de texto nuevo de su
    respuesta entra en `TRATO_DE_CAMPOS` (`platform/respuesta-de-agente.ts`): ¿es un dato de contacto,
-   el nombre de una persona, texto de otro usuario, una fecha o seguro?
+   el nombre de una persona, texto de otro usuario, una fecha o seguro? Y si no es `nunca` es una tool del MCP: entra en
+   el literal de `test/catalogo-de-tools.test.ts`.
 9. Si valida con `safeParse` a mano (no oRPC), su schema va a `REQUEST_SCHEMAS` de
    `generate-openapi.ts`.
 

@@ -391,6 +391,27 @@ y `zod` ^4.2, que se deduplica con el del repo; el validador de JSON Schema vien
 `@modelcontextprotocol/node` suma `hono` y `@hono/node-server`. `npm audit` sobre el árbol del spike dio
 una sola alerta, `zod` < 4.6.6 (alta), que no traía el SDK sino el repo: se subió a 4.6.7 el mismo día. Importar el SDK en frío tarda ~170 ms; `effect/ai` más `effect/http`, ~500 ms.
 
+#### P2: el catálogo, hecho el 2026-12-03
+
+`catalogoDeTools(documento, rutas)` (`apps/api/src/platform/catalogo-de-tools.ts`) recorre el OpenAPI
+de `buildOpenApiDocument` y deja una tool por operación `lectura` o `libre`, más el alta de proyecto
+(`ANCLAS_DE_V1`). La clase y los roles salen de `rutasParaAgente()` (`lib/route-inventory.ts`): los
+roles de su `authorize`, ninguno si no tiene (hoy, solo las públicas). Una operación sin ruta
+declarada no entra.
+
+- **El nombre es mecánico**: método y path sin `/api/v1`, cada `{param}` como `by_<param>`, en snake
+  (`get_developer_projects_by_id_units`). Los `operationId` no sirven: se repiten entre routers.
+- **`entrada`** es un objeto cerrado: los parámetros de path y query por su nombre, el header de
+  idempotencia como `idempotencyKey` y el body bajo `body`. `parametros` dice dónde va cada uno,
+  para que P3 arme la llamada sin releer el OpenAPI.
+- **Los archivos no entran** (O20): ni lo que sube multipart ni lo que responde un 2xx sin JSON
+  (descarga de evidencia, el PDF del dossier).
+- **`resultadoDeTool(status, cuerpo, idioma)`** pasa un 2xx por `paraAgente` y un rechazo por
+  `errorParaAgente`. La llamada por loopback queda para P3.
+- **Para P3:** el catálogo trae todos los roles con su ruta (`admin` incluido, por el bypass de
+  `authorize`); v1 es solo developer (R8) y ese filtro es de `tools/list`. `buildOpenApiDocument`
+  vive en `scripts/`, que el build no emite: para generar el catálogo al arrancar, P3 lo muda a `src/`.
+
 ### R8 — v1, y lo que no entra
 
 **v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con
