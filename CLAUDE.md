@@ -200,7 +200,7 @@ en `specs/entregables.md`.
 | Reglas y trampas de un frente | `<frente>/CLAUDE.md` |
 | Invariantes de una rebanada | `specs/SPEC-NNN` |
 | Stack, versiones e infraestructura | `specs/stack.md` |
-| Deploy, rollback e incidentes | `specs/RUNBOOK-deploy.md` |
+| Deploy, rollback e incidentes | `specs/RUNBOOK-deploy.md`; los de mainnet, `specs/RUNBOOK-incidentes-mainnet.md` |
 | La evidencia de la entrega de M3, en inglés y por ítem de Catalyst | `specs/evidencia-m3/` |
 
 # Stack

@@ -161,7 +161,9 @@ explorador público (Cardanoscan/Koios) — mismo patrón que la lista de TXIDs 
   mainnet (no reusar los de Preprod: mezclaría trazas de dos redes). Capturar screenshots formales
   el mismo día que se abran los pilotos, mismo patrón que
   `EVIDENCIA-2026-09-11-monitoring-screenshots.md`.
-- **Governance/ops playbooks** — documento nuevo, corto, con: quién puede aprobar un cambio de
+- **Governance/ops playbooks** — escrito en
+  [`RUNBOOK-incidentes-mainnet.md`](RUNBOOK-incidentes-mainnet.md) (2026-12-03), con la detección
+  semanal del plan §4. Lo que pedía: quién puede aprobar un cambio de
   `CARDANO_NETWORK` de vuelta a `Preprod` (rollback de red, no solo de código), quién tiene acceso a
   la clave del admin y cómo se audita ese acceso, y el procedimiento de incident response para un
   anclaje fallido en mainnet (mismo triage que Preprod, pero con la escalada a "avisar a los

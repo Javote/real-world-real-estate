@@ -320,8 +320,9 @@ del 2026-09-11 de nuevo.
    admiten uno (D-105).
    ✅ El tope por archivo es 200 MB, para los PDF de planos del piloto (D-106).
 3. El ensayo: los servicios `-mainnet` contra Preprod con una wallet de ensayo, un proyecto entero.
-4. El runbook de incidentes de mainnet (rollback que no deshace nada on-chain, clave comprometida,
-   wallet sin saldo, quién aprueba volver a Preprod) y el comando de detección semanal (plan §4).
+4. ✅ El runbook de incidentes de mainnet (rollback que no deshace nada on-chain, clave comprometida,
+   wallet sin saldo, quién aprueba volver a Preprod) y el comando de detección semanal (plan §4)
+   (2026-12-03, [`RUNBOOK-incidentes-mainnet.md`](RUNBOOK-incidentes-mainnet.md)).
 5. ✅ Fondear el tramo de la salida, publicar el reference script y reiniciar la API (2026-10-31,
    `stack.md` §8b).
 6. El proyecto propio de punta a punta, con cada TXID contra Koios y Cardanoscan.
