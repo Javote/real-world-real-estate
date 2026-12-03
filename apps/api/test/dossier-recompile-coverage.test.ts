@@ -28,7 +28,6 @@ describe("el dossier se calcula al leerlo, cuando lo que compromete cambió", ()
         slug: `spec-018-a5-recompile-${proyecto}`,
         name: "SPEC-018 A5 — recompilar dossier",
         city: "Buenos Aires",
-        status: "in_progress",
         totalUnits: 1,
         estimatedDelivery: ahora,
         createdAt: ahora,

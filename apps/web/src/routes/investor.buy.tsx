@@ -23,7 +23,7 @@ export type BuyView = 'map' | 'search' | 'filter'
 export type BuySearch = {
   view?: BuyView
   q?: string
-  status?: 'planning' | 'in_progress' | 'delayed' | 'completed'
+  status?: 'planning' | 'in_progress' | 'completed'
   sort?: 'recent' | 'name' | 'delivery'
   city?: string
 }
@@ -36,10 +36,7 @@ function parseBuySearch(raw: Record<string, unknown>): BuySearch {
     view: view === 'map' || view === 'search' || view === 'filter' ? view : undefined,
     q: typeof raw.q === 'string' && raw.q.length > 0 ? raw.q : undefined,
     status:
-      status === 'planning' ||
-      status === 'in_progress' ||
-      status === 'delayed' ||
-      status === 'completed'
+      status === 'planning' || status === 'in_progress' || status === 'completed'
         ? status
         : undefined,
     sort: sort === 'recent' || sort === 'name' || sort === 'delivery' ? sort : undefined,

@@ -48,7 +48,6 @@ describe("avancePorProyecto", () => {
         slug: `spec-018-a5-sin-stages-${proyectoVacio}`,
         name: "SPEC-018 A5 — proyecto sin stages",
         city: "Buenos Aires",
-        status: "in_progress",
         totalUnits: 0,
         estimatedDelivery: ahora,
         createdAt: ahora,

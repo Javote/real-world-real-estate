@@ -141,7 +141,6 @@ export interface ProjectTable {
   longitude: number | null;
   totalUnits: number;
   estimatedDelivery: SqliteTimestamp | null;
-  status: ProjectStatus;
   organizationId: string | null;
   coverUpdatedAt: SqliteTimestamp | null;
   createdAt: SqliteTimestamp;

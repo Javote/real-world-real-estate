@@ -103,7 +103,6 @@ beforeAll(async () => {
       name: "Sin ventas",
       slug: `sin-ventas-${proyectoVacio}`,
       totalUnits: 0,
-      status: "planning",
       createdAt: ahora,
       updatedAt: ahora
     })

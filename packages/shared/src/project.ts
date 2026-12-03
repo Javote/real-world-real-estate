@@ -3,13 +3,13 @@ import { userRoleSchema } from "./auth";
 import { FECHA_O_INSTANTE, INSTANTE } from "./descripciones";
 import { onChainEventSchema, type StageState, stageSchema } from "./stage";
 
-export const PROJECT_STATUSES = ["planning", "in_progress", "delayed", "completed"] as const;
+export const PROJECT_STATUSES = ["planning", "in_progress", "completed"] as const;
 export const projectStatusSchema = z.enum(PROJECT_STATUSES);
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
 /**
  * El estado del proyecto sale de sus etapas al leer, y nadie lo escribe (M2-D1, "My Projects": la
- * pastilla lee el *Stage state*). La API lo calcula en SQL con la misma regla
+ * pastilla lee el *Stage state*), y la base no lo guarda. La API lo calcula en SQL con la misma regla
  * (`apps/api/src/platform/estado-del-proyecto.ts`); un test compara las dos.
  */
 export function estadoDelProyecto(etapas: readonly StageState[]): ProjectStatus {
@@ -17,14 +17,6 @@ export function estadoDelProyecto(etapas: readonly StageState[]): ProjectStatus 
   if (etapas.every((e) => e === "Completed")) return "completed";
   return "in_progress";
 }
-
-/**
- * Ninguna combinación de etapas lleva a `delayed`. Queda en el enum porque el filtro del investor y el
- * diccionario lo traen; sacarlo es un cambio de contrato que decide el dueño.
- */
-export const ESTADOS_DE_PROYECTO_SIN_ORIGEN = [
-  "delayed"
-] as const satisfies readonly ProjectStatus[];
 
 export const MEMBERSHIP_ROLES = ["developer", "buyer", "verifier"] as const;
 export const membershipRoleSchema = z.enum(MEMBERSHIP_ROLES);

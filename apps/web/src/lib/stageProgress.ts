@@ -5,7 +5,6 @@ import type { StatusTone } from '#/components/domain/StatusPill'
 export const TONO_PROYECTO: Record<ProjectStatus, StatusTone> = {
   planning: 'info',
   in_progress: 'pending',
-  delayed: 'pending',
   completed: 'verified'
 }
 

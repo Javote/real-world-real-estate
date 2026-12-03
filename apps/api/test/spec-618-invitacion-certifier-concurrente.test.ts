@@ -35,7 +35,6 @@ async function invitacionPendiente() {
       latitude: -34.6,
       longitude: -58.4,
       totalUnits: 0,
-      status: "planning",
       createdAt: ahora,
       updatedAt: ahora
     })

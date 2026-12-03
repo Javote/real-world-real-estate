@@ -1670,10 +1670,11 @@ Under construction / Delivered* con *Stage state* como prueba; hasta acá el alt
   ninguna etapa arrancada (o ninguna etapa) es `planning`, todas `Completed` es `completed`, y lo
   demás `in_progress`. La API lo hace en SQL con `columnasDeProyecto()` y `estadoDelProyectoSql()`
   (`platform/estado-del-proyecto.ts`), también en el filtro `?status=`.
-- **Nadie lo escribe**: `POST` y `PATCH /projects` (admin) ya no aceptan `status`; uno en el body se
-  descarta. La columna queda en la base con `planning` y no la lee nadie: sacarla es una migración,
-  para la próxima que haga falta.
-- **`delayed` no sale de ninguna combinación** (`ESTADOS_DE_PROYECTO_SIN_ORIGEN`). Calcularlo con
-  `estimatedDelivery` sería la plataforma afirmando algo sobre la obra (D-026); sacarlo del enum
-  rompe el contrato. Queda declarado hasta que el dueño decida.
+- **Nadie lo escribe y la base no lo guarda**: `POST` y `PATCH /projects` (admin) no aceptan
+  `status` (uno en el body se descarta), y la migración `0019` borró la columna `Project.status` con
+  sus dos triggers de la `0016`.
+- **Son tres estados, los de M2-D1: `planning`, `in_progress` y `completed`.** `delayed` salió del
+  enum (dueño, 2026-12-03): ninguna combinación de etapas lo producía, y calcularlo con
+  `estimatedDelivery` sería la plataforma afirmando que una obra está atrasada (D-026). Un
+  `?status=delayed` es 400 en la API y la web lo descarta de la URL.
 

@@ -168,7 +168,6 @@ const createProjectProcedure = orpc
       longitude: input.longitude,
       totalUnits: input.totalUnits ?? 0,
       estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-      status: estadoDelProyecto([]),
       createdAt: ahora,
       updatedAt: ahora
     };
@@ -261,6 +260,7 @@ const createProjectProcedure = orpc
 
     return {
       ...creado,
+      status: estadoDelProyecto(stages.map((stage) => stage.state)),
       stages: stages.map((stage, i) => ({ ...stage, anchor: anclajes[i]! }))
     };
   });

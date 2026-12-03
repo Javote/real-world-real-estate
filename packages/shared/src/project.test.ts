@@ -7,7 +7,6 @@ import {
   developerProjectCreateResultSchema,
   developerProjectDetailSchema,
   developerProjectListItemSchema,
-  ESTADOS_DE_PROYECTO_SIN_ORIGEN,
   estadoDelProyecto,
   geocodeQuerySchema,
   geocodeResultSchema,
@@ -138,16 +137,14 @@ describe("estadoDelProyecto", () => {
     expect(estadoDelProyecto(["Completed", "Completed"])).toBe("completed");
   });
 
-  it("todo estado del enum sale de alguna combinación de etapas o está declarado sin origen", () => {
+  it("el enum es exactamente lo que producen las etapas", () => {
     const producidos = new Set(
       [[], ...STAGE_STATES.flatMap((a) => STAGE_STATES.map((b) => [a, b]))].map((e) =>
         estadoDelProyecto(e)
       )
     );
-    const sinOrigen: readonly string[] = ESTADOS_DE_PROYECTO_SIN_ORIGEN;
 
-    expect([...producidos].filter((e) => sinOrigen.includes(e))).toEqual([]);
-    expect(new Set([...producidos, ...sinOrigen])).toEqual(new Set(PROJECT_STATUSES));
+    expect(producidos).toEqual(new Set(PROJECT_STATUSES));
   });
 });
 

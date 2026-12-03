@@ -5,7 +5,6 @@ import {
   createProjectSchema,
   cuidParamSchema,
   developerProfileSchema,
-  estadoDelProyecto,
   inviteCertifierSchema,
   projectDetailSchema,
   projectDocumentSchema,
@@ -139,7 +138,6 @@ const createProjectProcedure = orpc
         longitude: input.longitude,
         totalUnits: input.totalUnits,
         estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-        status: estadoDelProyecto([]),
         createdAt: now,
         updatedAt: now
       })

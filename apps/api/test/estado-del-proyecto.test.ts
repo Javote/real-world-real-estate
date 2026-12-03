@@ -4,14 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
 import { sembrarStages } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
-import type { ProjectStatus } from "../src/db/types.js";
 import { db } from "../src/lib/db.js";
 import { estadoDelProyectoSql } from "../src/platform/estado-del-proyecto.js";
 import { FIXTURES } from "./global-setup.js";
 
 const creados: string[] = [];
 
-async function proyectoCon(etapas: readonly StageState[], guardado: ProjectStatus = "planning") {
+async function proyectoCon(etapas: readonly StageState[]) {
   const id = createId();
   const ahora = new Date();
   await db
@@ -27,7 +26,6 @@ async function proyectoCon(etapas: readonly StageState[], guardado: ProjectStatu
       longitude: null,
       totalUnits: 0,
       estimatedDelivery: null,
-      status: guardado,
       organizationId: null,
       createdAt: ahora,
       updatedAt: ahora
@@ -79,8 +77,8 @@ describe("el estado del proyecto sale de sus etapas", () => {
     });
   });
 
-  it("las lecturas no miran la columna guardada", async () => {
-    const id = await proyectoCon(["Completed", "InProgress"], "completed");
+  it("las lecturas y el filtro lo calculan", async () => {
+    const id = await proyectoCon(["Completed", "InProgress"]);
     const stage = await db
       .selectFrom("Stage")
       .select("id")
@@ -116,11 +114,5 @@ describe("el estado del proyecto sale de sus etapas", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("planning");
-    const guardado = await db
-      .selectFrom("Project")
-      .select("status")
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-    expect(guardado.status).toBe("planning");
   });
 });

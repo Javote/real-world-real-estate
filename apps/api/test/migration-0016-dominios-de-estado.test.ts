@@ -7,7 +7,6 @@ import {
   DOSSIER_STATUSES,
   INVITATION_STATUSES,
   ONCHAIN_EVENT_STATUSES,
-  PROJECT_STATUSES,
   STAGE_STATES,
   UNIT_STATUSES
 } from "@plataforma/shared";
@@ -56,7 +55,6 @@ const leer = async (tabla: string, id: string) =>
   (await client.execute({ sql: `SELECT * FROM ${tabla} WHERE id = ?`, args: [id] })).rows[0];
 
 const VALIDA: Record<string, Fila> = {
-  Project: { status: "planning" },
   Stage: { state: "Pending", certifiedAt: null },
   OnChainEvent: { status: "Pending", txid: null, blockTimestamp: null },
   Unit: { status: "available", investorId: null },
@@ -141,7 +139,6 @@ describe("migración 0016 — los dominios de estado, en la base", () => {
     };
 
     it.each([
-      ["Project", PROJECT_STATUSES],
       ["Stage", STAGE_STATES],
       ["OnChainEvent", ONCHAIN_EVENT_STATUSES],
       ["Unit", UNIT_STATUSES],

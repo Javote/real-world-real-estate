@@ -105,9 +105,9 @@ mudaron (A4, `SPEC-616`).
   se guarda entero. El OpenAPI declara el header solo.
 - **`crearBundle` es idempotente por contenido**: el acta vigente con el mismo root se devuelve, no se
   duplica.
-- **El estado de un proyecto no se lee de la columna** (D-110): una respuesta con `Project` lo
-  selecciona con `columnasDeProyecto()`, nunca con `selectAll`, y un filtro por estado usa
-  `estadoDelProyectoSql()`. `Project.status` guarda `planning` y nadie lo mira.
+- **`Project` no guarda su estado** (D-110, migración `0019`): sale de las etapas. Una respuesta
+  con `Project` lo selecciona con `columnasDeProyecto()`, nunca con `selectAll` (le faltaría
+  `status` y el schema de salida falla), y un filtro por estado usa `estadoDelProyectoSql()`.
 - **`storagePath` nunca sale al cliente** (D-011): toda respuesta con `Evidence` usa
   `EVIDENCE_SAFE_COLUMNS`.
 

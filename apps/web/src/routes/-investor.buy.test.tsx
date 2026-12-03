@@ -270,7 +270,7 @@ describe('/investor/buy', () => {
 
     it('un estado inválido en la URL no llega al pedido de proyectos', async () => {
       const listar = preparar()
-      montar(`${RUTA}?status=otro&sort=otro`)
+      montar(`${RUTA}?status=delayed&sort=otro`)
 
       await screen.findByText('Torre A')
       expect(listar).toHaveBeenCalledWith({})
@@ -278,17 +278,17 @@ describe('/investor/buy', () => {
 
     it('los valores válidos llegan a la pantalla y al pedido de proyectos', async () => {
       const listar = preparar()
-      const router = montar(`${RUTA}?q=torre&status=delayed&sort=name&city=Rosario`)
+      const router = montar(`${RUTA}?q=torre&status=in_progress&sort=name&city=Rosario`)
 
       await screen.findByText('Torre A')
       expect(busqueda(router)).toEqual({
         q: 'torre',
-        status: 'delayed',
+        status: 'in_progress',
         sort: 'name',
         city: 'Rosario'
       })
       expect(listar).toHaveBeenCalledWith({
-        status: 'delayed',
+        status: 'in_progress',
         q: 'torre',
         sort: 'name',
         city: 'Rosario'
@@ -424,17 +424,17 @@ describe('/investor/buy', () => {
       montar()
 
       await screen.findByText('Torre A')
-      expect(screen.queryByRole('button', { name: t('project.status.delayed') })).toBeNull()
+      expect(screen.queryByRole('button', { name: t('project.status.in_progress') })).toBeNull()
     })
 
     it('el chip de la búsqueda la quita; el del estado quita el estado', async () => {
       preparar()
-      const router = montar(`${RUTA}?q=torre&status=delayed`)
+      const router = montar(`${RUTA}?q=torre&status=in_progress`)
 
       await userEvent.click(await screen.findByRole('button', { name: 'torre' }))
-      await waitFor(() => expect(busqueda(router)).toEqual({ status: 'delayed' }))
+      await waitFor(() => expect(busqueda(router)).toEqual({ status: 'in_progress' }))
 
-      await userEvent.click(screen.getByRole('button', { name: t('project.status.delayed') }))
+      await userEvent.click(screen.getByRole('button', { name: t('project.status.in_progress') }))
       await waitFor(() => expect(busqueda(router)).toEqual({}))
     })
 

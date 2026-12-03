@@ -469,7 +469,6 @@ describe("POST /projects/:id/stages/:stageId/retry-anchor", () => {
         longitude: null,
         totalUnits: 1,
         estimatedDelivery: null,
-        status: "planning",
         organizationId: null,
         createdAt: ahora,
         updatedAt: ahora

@@ -58,7 +58,6 @@ beforeAll(async () => {
         longitude: null,
         totalUnits: 2,
         estimatedDelivery: null,
-        status: "planning",
         organizationId: organizacion,
         createdAt: ahora,
         updatedAt: ahora
@@ -155,7 +154,6 @@ beforeAll(async () => {
       longitude: null,
       totalUnits: 1,
       estimatedDelivery: null,
-      status: "planning",
       organizationId: organizacionSinFundacion,
       createdAt: ahora,
       updatedAt: ahora

@@ -1,4 +1,3 @@
-import { estadoDelProyecto } from "@plataforma/shared";
 import type { KyselyDb } from "../lib/kysely.js";
 import { guardarCredencial, hashearPassword } from "../platform/credencial.js";
 import { createId } from "./id.js";
@@ -109,7 +108,6 @@ export async function sembrarProyecto(
       country: proyecto.country ?? null,
       totalUnits: proyecto.totalUnits,
       organizationId: proyecto.organizationId ?? null,
-      status: estadoDelProyecto([]),
       createdAt: ahora,
       updatedAt: ahora
     })

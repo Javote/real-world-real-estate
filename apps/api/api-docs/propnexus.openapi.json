@@ -537,7 +537,6 @@
                             "enum": [
                               "planning",
                               "in_progress",
-                              "delayed",
                               "completed"
                             ],
                             "type": "string"
@@ -744,7 +743,6 @@
                             "enum": [
                               "planning",
                               "in_progress",
-                              "delayed",
                               "completed"
                             ],
                             "type": "string"
@@ -2717,7 +2715,6 @@
                           "enum": [
                             "planning",
                             "in_progress",
-                            "delayed",
                             "completed"
                           ],
                           "type": "string"
@@ -3503,7 +3500,6 @@
               "enum": [
                 "planning",
                 "in_progress",
-                "delayed",
                 "completed"
               ],
               "type": "string"
@@ -3647,7 +3643,6 @@
                         "enum": [
                           "planning",
                           "in_progress",
-                          "delayed",
                           "completed"
                         ],
                         "type": "string"
@@ -3937,7 +3932,6 @@
                       "enum": [
                         "planning",
                         "in_progress",
-                        "delayed",
                         "completed"
                       ],
                       "type": "string"
@@ -4222,7 +4216,6 @@
                       "enum": [
                         "planning",
                         "in_progress",
-                        "delayed",
                         "completed"
                       ],
                       "type": "string"
@@ -4587,7 +4580,6 @@
                       "enum": [
                         "planning",
                         "in_progress",
-                        "delayed",
                         "completed"
                       ],
                       "type": "string"
@@ -6378,7 +6370,6 @@
                           "enum": [
                             "planning",
                             "in_progress",
-                            "delayed",
                             "completed"
                           ],
                           "type": "string"
@@ -12497,7 +12488,6 @@
                         "enum": [
                           "planning",
                           "in_progress",
-                          "delayed",
                           "completed"
                         ],
                         "type": "string"
@@ -13762,7 +13752,6 @@
                         "enum": [
                           "planning",
                           "in_progress",
-                          "delayed",
                           "completed"
                         ],
                         "type": "string"
@@ -14027,7 +14016,6 @@
                       "enum": [
                         "planning",
                         "in_progress",
-                        "delayed",
                         "completed"
                       ],
                       "type": "string"
@@ -14652,7 +14640,6 @@
                       "enum": [
                         "planning",
                         "in_progress",
-                        "delayed",
                         "completed"
                       ],
                       "type": "string"

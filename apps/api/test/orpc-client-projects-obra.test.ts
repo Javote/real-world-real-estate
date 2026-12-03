@@ -105,7 +105,6 @@ describe("cliente oRPC tipado de projects-obra, contra el servidor real (SPEC-21
         name: "Otro proyecto",
         slug: `otro-${Date.now()}`,
         totalUnits: 0,
-        status: "planning",
         createdAt: ahora,
         updatedAt: ahora
       })

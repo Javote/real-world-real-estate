@@ -122,7 +122,6 @@ describe("notifyUnitInvestors (B-13): un INSERT en vez de N SELECT+INSERT", () =
         name: "SPEC-209 sin ventas",
         slug: `spec209-sin-ventas-${createId()}`,
         totalUnits: 0,
-        status: "planning",
         createdAt: ahora,
         updatedAt: ahora
       })

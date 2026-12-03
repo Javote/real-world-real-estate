@@ -35,7 +35,6 @@ import { avanceDeStages, bajarBlob, TONO_PROYECTO, timelineDeStages } from '#/li
 const ICONO_DE_ESTADO: Record<ProjectStatus, LucideIcon> = {
   planning: PencilRuler,
   in_progress: HardHat,
-  delayed: HardHat,
   completed: KeyRound
 }
 

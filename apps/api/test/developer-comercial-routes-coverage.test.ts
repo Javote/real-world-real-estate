@@ -410,7 +410,6 @@ describe("GET /developer/projects/:id/contracts", () => {
         name: "Sin contratos",
         slug: `sin-contratos-${id}`,
         totalUnits: 0,
-        status: "planning",
         createdAt: ahora,
         updatedAt: ahora
       })

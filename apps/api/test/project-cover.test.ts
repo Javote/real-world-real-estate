@@ -39,7 +39,6 @@ async function nuevoProyecto() {
       name: "Torre Portada",
       slug: `torre-portada-${id}`,
       totalUnits: 0,
-      status: "planning",
       createdAt: ahora,
       updatedAt: ahora
     })
