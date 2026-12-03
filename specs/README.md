@@ -64,6 +64,39 @@ D-106). Lo que le falta está en §Antes de mainnet.
 
 ## Lo que sigue
 
+### En paralelo, desde el 2026-12-03
+
+**Medido sobre `0b1109c`, con CI en verde.** Los carriles M y A están cerrados salvo P5, y mainnet
+corre el piloto desde el 2026-10-31 (§Antes de mainnet). Lo que queda abierto y ya decidido son
+**nueve caminos que no comparten archivos, migraciones ni decisiones pendientes**: se pueden tomar
+todos a la vez, uno por persona o agente, cada uno en su worktree (`PLAN-2026-12-02` §7). **Ninguno
+pide migración.** Los que tocan `apps/api/src/app.ts`, `platform/config.ts` o los Blueprints solo
+agregan, y hacen rebase antes del push (`PLAN-2026-12-02` §5).
+
+| # | Camino | Fuente | Quién | Toca | Hecho cuando | Destraba |
+|---|---|---|---|---|---|---|
+| 1 | **P3 → P6 → P5: el MCP, verificado.** `/mcp` Streamable HTTP sin estado sobre el SDK de P0; las tools del catálogo de P2, que llaman por loopback reenviando el `Authorization`; `tools/list` por rol y por alcance; `MCP_HABILITADO` (default `false`, en los dos Blueprints); fuera de CORS y con `Origin` validado; un span por tool; el limitador por `userId`. Después, P6 (el buyer de solo lectura, opcional) y P5 (el guion de `SPEC-701` §Verificación con Claude Code, en local con `ANCHOR_MODE=real` contra Preprod, D7) | [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) §R7 y §Verificación · `PLAN-2026-12-02` carril P | agente; P5, una persona con Claude Code y el `.env` real | `apps/api` (el montaje y `config.ts`), los dos Blueprints · 🟡 | P3: `curl` a `/mcp` con un `pnx_` de developer lista sus tools y ninguna `nunca`. P5: el guion entero en verde y el audit con `canal = agente` | el MCP en mainnet, junto con el camino 8 |
+| 2 | **E2: el piloto de Effect y su gate.** `modules/dossier/casos.ts` de `Result` a `Effect.gen` sobre los servicios de E1a, y los tres números de la regla de salida: líneas antes y después, tiempo de la suite y arranque | `PLAN-2026-12-02` carril E · [`PLAN-2026-12-01`](PLAN-2026-12-01-stack-nuevo.md) §R2 | agente; el gate, el dueño | `apps/api/src/modules/dossier/` · 🟡 | arnés intacto y los tres números escritos para el dueño | E1b, E3 y E4: el resto del carril E |
+| 3 | **R0.6: Vite+ y TS 7, medidos.** En una rama que no se mergea: Vite+ (Oxlint, Oxfmt, Vitest 5) con coverage v8 al 100 en las cuatro partes y una sola copia de Vitest (`pnpm why vitest`), y TS 7 con `@effect/tsgo` sobre el repo entero. Las respuestas, en una spec nueva de la serie `8xx` | `PLAN-2026-12-01` §R0, ítem 6 · [`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md) §Lo que queda de R0 | agente | de `main`, solo la spec nueva | la spec dice con números si R1 puede arrancar y qué se rompe | R1, y por él R6 |
+| 4 | **R0.8: dónde vive Postgres.** Candidatos gratuitos en `us-west-2`, sin vencimiento y compatibles con D-040, leídos de su documentación con fecha (incluido si el Postgres gratuito de Render sigue venciendo a los 30 días) | `PLAN-2026-12-01` §R0, ítem 8 | agente; una cuenta de prueba, si hace falta, el dueño | solo la spec | una tabla de candidatos con región, límites y vencimiento | R7, cuando el dueño lo apruebe |
+| 5 | **R0.2 + R0.3: el rewrite y el arranque, en Render.** El dueño crea dos servicios de prueba en Render free (un static site y un servicio Node con el spike de `SPEC-800`); el agente deja listo el script que mide `POST` y `PATCH` con JSON, `Cookie` y `Set-Cookie`, `Authorization`, un 4xx con su JSON, un multipart de 200 MB, el corte con la API dormida y si llega `X-Forwarded-For` (D-045) | `PLAN-2026-12-01` §R0, ítems 2 y 3 · `SPEC-800` §Lo que queda de R0 | el dueño (los servicios); agente (el script y la lectura) | nada de `main`; los servicios se borran al terminar | los números, en `SPEC-800` | las decisiones 6 (cookie o `bearer`, y con eso `SPEC-606`) y 7 (la subida) del plan, y R4 |
+| 6 | **Koios como segunda fuente: la medición.** Que el provider de Koios que trae Lucid evalúe bien Plutus V3: `yaci.test.ts` con ese provider, como dice el ítem 8 de §Antes de mainnet; si yaci no sirve una API de Koios, contra Preprod. No toca producción | §Antes de mainnet, ítem 8 · D-005 | agente | `packages/cardano`, solo tests · 🟡 | se sabe si el anclaje anda con Koios. El paso siguiente (Koios como respaldo de `confirmedAt`) lo decide el dueño | dejar de depender de una sola empresa |
+| 7 | **`SPEC-112`: la pasada manual con VoiceOver**, con el checklist de su §5. Cada hallazgo sale a una spec propia, como salieron `113` y `114` | [`SPEC-112`](SPEC-112-pasada-de-accesibilidad-con-voiceover.md) §5 | una persona con VoiceOver | nada; los hallazgos, a specs nuevas | el checklist recorrido y el registro escrito | cerrar la única spec de pulido abierta |
+| 8 | **El texto legal del MCP (D-107).** Un borrador de lo que el developer acepta al emitir el token (responde por lo que su agente le manda a su proveedor de LLM) y de la parte de la política de privacidad que lo cubre, para que lo revise un abogado | D-107 · `SPEC-701` §Decisiones que pide, 5 | agente (el borrador); el abogado | un `.md` en `specs/` | el abogado devolvió el texto revisado | encender `/mcp` en mainnet (invariante 6 de `SPEC-701`), junto con el camino 1 |
+| 9 | **`SPEC-222`: la PWA.** Su condición (después de entregar M3) se cumplió el 2026-10-30. La rama `spec-222-pwa` está 179 commits atrás de `main`, con 6 propios: rebase, `pnpm verify`, e2e y merge | [`SPEC-222`](SPEC-222-la-pwa-que-d-065-decidio.md) · Fase 1, ítem 9 | agente, **cuando el dueño diga que sí**: revertir el commit no desinstala un service worker | `apps/web` (manifest, íconos, service worker) | la PWA se instala desde producción y nunca cachea la API | — |
+
+**Lo que no está en la lista, y qué espera:**
+
+| Qué | Espera a |
+|---|---|
+| E1b, E3, E4 y E5 | el gate de E2 (camino 2) |
+| R1 (pnpm 11, Node 26, TS 7, Vite+) y R6 (React Aria, TanStack Form, Paraglide) | R0.6 (camino 3); R6, además, a R1 |
+| R4 (la API sin Express) | R3 (que es E3 + E4) y R0.2 (camino 5) |
+| R7 (Postgres) | R0.8 (camino 4) y su propia aprobación; R5 ya está (B2) |
+| `SPEC-702` (OAuth para claude.ai y ChatGPT) | una decisión del dueño: D-107 la dejó afuera |
+| Sacar PostHog | que Catalyst acepte M4: la evidencia de mainnet (`evidencia-m4-fuentes/2-mainnet`) también lo muestra |
+| `SPEC-605`, `SPEC-606`, `SPEC-020` | sus disparadores o una decisión del dueño (`606`, además, el camino 5) |
+
 ### Primero: CI como filtro y deploy cerrado (dueño, 2026-10-06)
 
 **Va antes que A0.2.** Hoy el filtro es el `verify:all` local antes de cada commit (4:12 medidos) y
@@ -163,7 +196,7 @@ siendo el job más lento.
 | Más workers de Playwright en CI | Playwright recomienda 1, y un test inestable frena un deploy. Si algún día se mide estable con 2, se sube |
 | Sacar Aiken de CI | No está en el camino crítico y es el único lugar que verifica `plutus.json` |
 
-**M3: el plan está cerrado entero; falta entregar y que Catalyst acepte.** Una sola cosa depende de
+**M3: el plan está cerrado entero, y Catalyst lo aprobó el 2026-10-30.** Una sola cosa dependía de
 esa aceptación: **el criterio 3 se cierra por documentación** (D-090, D-091 y D-092), sin construir
 signers ni percentages, por la regla de precedencia del dueño (entregables M2/M3 sobre el SOM,
 2026-09-09). "Signers configurables" no existe en ningún entregable, igual que `progressPercentage`.
@@ -199,7 +232,7 @@ El diseño de cada ítem está en
 | 6 | [`SPEC-603`](archive/SPEC-603-la-api-y-la-base-en-la-misma-region.md) | La API (Oregon) y Turso en la misma región: cada viaje a la base costaba ~70–120 ms medidos | **cerrada 2026-10-06** · 🟡 — opción B: la base pasó a `propnexus-west` (`aws-us-west-2`), ~16 ms por viaje |
 | 7 | W1 = [`SPEC-601`](archive/SPEC-601-el-guard-de-rol-vive-en-el-router.md) con armazón en el layout | ✅ 2026-10-02 — aprobada por el dueño. `pnpm verify:all` en verde, `pnpm e2e` 100/100 y la pasada manual de §Verificación hecha en Chrome (2026-10-02): login de buyer → buy → units → favorites con un solo `/auth/me`, y en 3.599 frames el mismo header y ningún `<main>` vacío |
 | 8 | `SPEC-402`, `SPEC-407`, `SPEC-408` | `402` ✅ 2026-10-02 — producción medida: cero filas fuera de forma, sin migración. `407` ✅ 2026-10-02 — el `outputRef` sale de la salida con el token. `408` ✅ 2026-10-02 — el datum pasa por `stageDatumSchema` y `verify` exige el thread token |
-| 9 | `SPEC-222` PWA (rama `spec-222-pwa`) y la pasada manual de `SPEC-112` | `222` implementada en la rama, sin mergear: se mergea recién después de entregar M3 (dueño, 2026-09-30: revertir el commit no desinstala un service worker). `112`, más adelante (dueño, 2026-10-02) |
+| 9 | `SPEC-222` PWA (rama `spec-222-pwa`) y la pasada manual de `SPEC-112` | `222` implementada en la rama, sin mergear: se mergea recién después de entregar M3 (dueño, 2026-09-30: revertir el commit no desinstala un service worker). **La condición se cumplió el 2026-10-30**; espera el sí del dueño (§En paralelo, camino 9). `112`, más adelante (dueño, 2026-10-02): camino 7 |
 | 10 | [`SPEC-610`](archive/SPEC-610-menos-viajes-a-la-base-por-request.md) menos viajes a la base por request, sin cambiar la API: `GET /stages/:id` hace 7 en serie y un `PATCH` 6, porque Kysely serializa todas las consultas del proceso | ✅ 2026-10-02 — aprobada por el dueño. Pasos 0–7: `GET /stages/:id` 7 → 2, `PATCH /stages/:id` 6 → 2, `GET /projects/:id` 5 → 2, `GET /projects/:id/stages` 5 → 2, y dos requests simultáneas ya no se turnan. `pnpm verify:all` y `pnpm e2e` 100/100 · 🟡 |
 
 ### Fase 2 — la migración, módulo por módulo
@@ -286,7 +319,7 @@ el 2026-12-02.
 | **Columna `AuditLog.projectId`** | Sacaría el mapeo fail-closed de `auditScope`. Pide backfill que para filas viejas no tiene respuesta |
 | **`validationCritical` siempre `true`** | Config muerta con rama viva y testeada en el validador. No molesta |
 | **Upload directo del navegador a R2 (sin pasar por Render)** | Hoy el archivo hace escala en `UPLOAD_DIR` (Multer a disco, en streaming) antes de llegar al bucket. **Ojo: el argumento de RAM que figuraba acá no aplica a Multer** — con `diskStorage` el body no pasa por memoria (`SPEC-218` §Los hallazgos); lo que pesa es disco efímero y latencia. Un presigned URL lo evitaría, pero es un cambio de forma real (CORS, flujo de 3 pasos en el front) y el hash sigue teniendo que releerse desde R2 igual (D-027). **Después de mainnet** — el diseño y el costo, en [`specs/archive/CLAUDE-argumentos-de-las-reglas-2026-09-20.md`](archive/CLAUDE-argumentos-de-las-reglas-2026-09-20.md) §Anexo |
-| **Si PostHog sigue** | Desde el 2026-10-06 solo hace web analytics (páginas vistas y sesiones) con el núcleo slim, 47,7 kB gz: anónimo en el login, identificado por ID opaco y rol para inversor y desarrollador, y nada para escribano, certificador y admin. Antes contaba una sola página vista por carga del sitio (casi siempre `/login`); ahora, una por pantalla. Los web vitals los mide Sentry. No se saca antes de que Catalyst acepte M3: la evidencia del criterio 14 muestra su vista de web analytics en vivo (dueño, 2026-10-02). Sacarlo después ahorra esos 47,7 kB y la ejecución que hoy cae en el TBT |
+| **Si PostHog sigue** | Desde el 2026-10-06 solo hace web analytics (páginas vistas y sesiones) con el núcleo slim, 47,7 kB gz: anónimo en el login, identificado por ID opaco y rol para inversor y desarrollador, y nada para escribano, certificador y admin. Antes contaba una sola página vista por carga del sitio (casi siempre `/login`); ahora, una por pantalla. Los web vitals los mide Sentry. No se saca antes de que Catalyst acepte M3: la evidencia del criterio 14 muestra su vista de web analytics en vivo (dueño, 2026-10-02). M3 se aceptó el 2026-10-30, pero la evidencia de mainnet de M4 también lo muestra: ahora espera a M4. Sacarlo después ahorra esos 47,7 kB y la ejecución que hoy cae en el TBT |
 | **La espera al crear un proyecto** | ✅ 2026-10-22: mientras crea, abajo del botón, un `role="status"` dice que se registra cada etapa en Cardano y que tarda unos 20 s (los 18,5 s medidos en Preprod) |
 | **"Evidence by stage" del investor no abre una etapa en curso** | ✅ 2026-10-22, siguiendo M2-D4 P9 (dueño): el chip mira el anclaje del **paquete de evidencia** (`EVIDENCE_ANCHOR` con `referenceId` del paquete), no el de la transición a `Completed`. Dos estados, como fija el patrón: anclado si la evidencia tiene TXID, terminada o no la etapa (eso lo dice el timeline). Con el TXID viejo, `MerkleRootProof` mostraba la raíz del paquete junto a la transacción de otra cosa. Un chip anclado sin paquete ya no se puede tocar |
 | **El "Certify" de la cola del certifier solo abre la etapa** | En "Assigned" y en el panel, el botón de cada etapa dice "Certify" pero navega a `/certifier/stage/:id` (`AssignedStagesQueue.tsx:60`); el que certifica de verdad está abajo de esa pantalla, al lado de "Observe". Confunde justo antes de una acción irrepetible. Visto grabando T18 (2026-10-01). **Queda como el diseño** (dueño, 2026-10-22): la captura 55 y M2-D5 fila 55 piden *Certify* en la cola, y la captura manda (regla 1). El primer toque no hace nada irreversible: abre la evidencia antes del botón que certifica |
@@ -302,7 +335,7 @@ del 2026-09-11 de nuevo.
 
 | # | Qué | Por qué espera | Detalle |
 |---|---|---|---|
-| 1 | Habilitar la red: runbook + `CARDANO_NETWORK=Mainnet` | ◐ **2026-10-23: D-013 revisada y el código listo** — `Mainnet` en el factory, la guarda de `motivoParaNoAnclar()`, `render.mainnet.yaml` y `wallet:new` para las dos redes. Falta lo de la lista de abajo | D-013, `RUNBOOK-mainnet-cutover.md` §1 |
+| 1 | Habilitar la red: runbook + `CARDANO_NETWORK=Mainnet` | ✅ **En vivo desde el 2026-10-31** — D-013 revisada y el código listo el 2026-10-23 (`Mainnet` en el factory, la guarda de `motivoParaNoAnclar()`, `render.mainnet.yaml` y `wallet:new` para las dos redes); la salida, en la lista de abajo | D-013, `RUNBOOK-mainnet-cutover.md` §1 |
 | 2 | Custodia y rotabilidad de la clave del `admin` | ✅ **Decidida 2026-10-23: queda simple** (dueño). El control es la custodia y la detección a mano del plan (§4) | D-093, D-105, [`SPEC-304`](archive/SPEC-304-la-clave-del-admin-no-se-puede-rotar.md) |
 | 3 | Unicidad del hilo on-chain + tope de `evidence_root` | ✅ **Decidida 2026-10-23: no se hace** (dueño). Mainnet sale con el validador de hoy; la unicidad la sostiene `SPEC-301` en el backend | D-105, [`SPEC-305`](archive/SPEC-305-el-proximo-cambio-de-script-hash.md) |
 | 7 | Las 2 ADA bloqueadas por etapa (20 por proyecto de 10 etapas) | ✅ **Aceptadas 2026-10-23** (dueño). Las alternativas para cuando el costo pese, en D-105 | D-105, `specs/REPORTE-2026-09-10-prueba-de-volumen.md` |
@@ -320,13 +353,17 @@ del 2026-09-11 de nuevo.
    observabilidad reusa los proyectos de Sentry, PostHog y Grafana de Preprod: los planes free
    admiten uno (D-105).
    ✅ El tope por archivo es 200 MB, para los PDF de planos del piloto (D-106).
-3. El ensayo: los servicios `-mainnet` contra Preprod con una wallet de ensayo, un proyecto entero.
+3. ~~El ensayo: los servicios `-mainnet` contra Preprod con una wallet de ensayo, un proyecto entero.~~
+   No queda registro en el repo: el piloto salió directo el 2026-10-31 (ítem 6), y ya no hay nada que
+   ensayar.
 4. ✅ El runbook de incidentes de mainnet (rollback que no deshace nada on-chain, clave comprometida,
    wallet sin saldo, quién aprueba volver a Preprod) y el comando de detección semanal (plan §4)
    (2026-12-03, [`RUNBOOK-incidentes-mainnet.md`](RUNBOOK-incidentes-mainnet.md)).
 5. ✅ Fondear el tramo de la salida, publicar el reference script y reiniciar la API (2026-10-31,
    `stack.md` §8b).
-6. El proyecto propio de punta a punta, con cada TXID contra Koios y Cardanoscan.
+6. ✅ El proyecto de punta a punta (2026-10-31): el piloto, con sus 10 etapas, 48 eventos
+   `Confirmed` y cada TXID verificado en un explorador público
+   ([`evidencia-m4-fuentes/2-mainnet/`](evidencia-m4-fuentes/2-mainnet/mainnet-deployment.md) y su CSV).
 
 Los ítems 4–6 de esta lista (`SPEC-402`, `SPEC-407`, `SPEC-408`) se adelantaron a la Fase 1, ítem 8.
 
@@ -419,11 +456,11 @@ hechos el mismo día.
 | [`SPEC-612`](archive/SPEC-612-la-api-en-esm-y-el-entorno-en-un-lugar.md) | A0: la API en ESM y el entorno en `platform/config.ts`, sin cambio de comportamiento | **Fase 2, A0** · ✅ 2026-10-07 · 🟡 |
 | [`SPEC-613`](SPEC-613-los-cimientos-de-los-modulos.md) | A1: `ErrorCode`, IDs con marca, `Result`, `audit(trx)`, `notify(trx)`, `anclarConReclamo`, el esquema contra los tipos | **Fase 2** · A1 ✅ 2026-10-07 · 🟡 · `notify` atómico ✅ 2026-10-07. Los IDs con marca se adoptan con cada módulo (`615`/`616`) |
 | [`SPEC-614`](archive/SPEC-614-la-fabrica-de-queries.md) | W2: la fábrica de queries por entidad, invalidar por entidad, `staleTime` y una sola `claveDeError` (Paso 1); un loader con `prefetchQuery` por ruta, por rol (Paso 2) | **Fase 2, W2** · ✅ 2026-10-06 · 🟢 |
-| [`SPEC-615`](SPEC-615-el-piloto-dossier.md) | A3 + W3: el piloto `dossier` de punta a punta, con su regla de salida | **Fase 2** · A3 hecho 2026-10-07, W3 hecho 2026-10-22; falta la regla de salida (el dueño) · 🟡 |
+| [`SPEC-615`](SPEC-615-el-piloto-dossier.md) | A3 + W3: el piloto `dossier` de punta a punta, con su regla de salida | **Fase 2** · A3 hecho 2026-10-07, W3 hecho 2026-10-22; la regla de salida, leída por el dueño el 2026-12-01: sigue · 🟡 |
 | [`SPEC-616`](SPEC-616-el-resto-modulo-por-modulo.md) | A4 + W4: los 7 módulos restantes con las pantallas de su rol, el `error` de 22 pantallas y dos bugs de UX | **Fase 2** · **suspendida el 2026-12-02 (D-108)** después de `notification` · 🟡/🟢 |
-| [`SPEC-617`](SPEC-617-una-sola-forma.md) | A5 + W5: se borra la forma vieja y Biome impide que vuelva | **Fase 2** · sin empezar · 🟡 |
+| [`SPEC-617`](SPEC-617-una-sola-forma.md) | A5 + W5: se borra la forma vieja y Biome impide que vuelva | **Fase 2** · sin empezar · **suspendida el 2026-12-02 (D-108)**: la reemplaza R3 del stack nuevo · 🟡 |
 | [`SPEC-618`](archive/SPEC-618-las-transacciones-interactivas-y-sqlite-busy.md) | Las seis transacciones interactivas, que con dos pedidos a la vez dan `SQLITE_BUSY`: medir contra Turso, pasarlas a `enLote` o a escrituras condicionales, y un test de concurrencia por ruta | **✅ 2026-10-07** · 🟡 · contra Turso no hay `SQLITE_BUSY` (encola); las seis rutas, sin transacción interactiva · nace en `SPEC-613` |
-| [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) | El MCP de la app: un usuario autenticado le da órdenes a su agente. 28 objeciones y un plan R0–R8 que las mitiga antes de exponer nada (clase por procedimiento fail-closed, idempotencia, cuota de anclajes, tokens de agente, canal en el audit, `/mcp` generado del contrato) | **R0 ✅ 2026-12-01** (D-107: tokens primero, developer, también mainnet; datos personales: se minimizan y el developer se hace cargo, con abogado antes de mainnet) · **R2 ✅ 2026-12-01** (`clase-de-agente.test.ts`: toda ruta declara su clase; 5 `ancla`) · **R4 ✅ 2026-12-01 en el alta** (`cuota-de-anclajes.test.ts`; el limitador por usuario va con R7) · **R5 y R7 esperan Better Auth y HttpApi del stack nuevo**; xmcp probado; **P0 ✅ 2026-12-02: el SDK oficial** (§R7) · **R6 ✅ 2026-12-01** (`respuesta-de-agente.test.ts`: todo campo de texto expuesto tiene trato) · R3, R6–R8 esperan M1–M5 de las máquinas de estado · 🟡 (tokens 🔴). Serie `7xx`: agentes. No es `SPEC-020` |
+| [`SPEC-701`](SPEC-701-el-mcp-de-la-app.md) | El MCP de la app: un usuario autenticado le da órdenes a su agente. 28 objeciones y un plan R0–R8 que las mitiga antes de exponer nada (clase por procedimiento fail-closed, idempotencia, cuota de anclajes, tokens de agente, canal en el audit, `/mcp` generado del contrato) | **R0 ✅ 2026-12-01** (D-107: tokens primero, developer, también mainnet; datos personales: se minimizan y el developer se hace cargo, con abogado antes de mainnet) · **R2 ✅ 2026-12-01** (`clase-de-agente.test.ts`: toda ruta declara su clase; 5 `ancla`) · **R4 ✅ 2026-12-01 en el alta** (`cuota-de-anclajes.test.ts`; el limitador por usuario va con R7) · **R3 ✅ 2026-12-02** (P1, idempotencia en las tres altas) · **R5 ✅ 2026-12-02** (P4, tokens `pnx_` sobre `apiKey`) · **R6 ✅ 2026-12-01** (`respuesta-de-agente.test.ts`: todo campo de texto expuesto tiene trato) · **R7**: P0 ✅ 2026-12-02 (el SDK oficial) y P2 ✅ 2026-12-03 (el catálogo); falta P3, `/mcp` · **R8** es P5, que espera a P3 (§En paralelo, camino 1) · 🟡 (tokens 🔴). Serie `7xx`: agentes. No es `SPEC-020` |
 | [`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md) | R0 del stack nuevo, la parte de HttpApi: versiones reales, el dossier y la subida de 200 MB en HttpApi (montado en Express y solo), arranque y peso en el navegador. Con el código del spike en un anexo | **hecha 2026-12-01** · falta lo de Render y los ítems 6 y 8 del R0 (el 7, en `SPEC-801`). Serie `8xx`: el stack nuevo |
 | [`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md) | B0 (y el ítem 7 del R0): Better Auth 1.7.29 sobre una copia de la base, con `User` mapeada, bcrypt propio, `admin` con los cinco roles, `bearer` y `apiKey` contra D5. Con el script en un anexo | **hecha 2026-12-02** · D5 = `apiKey`; lo que B2 y P4 llevan, en su §Lo que B2 y P4 llevan de acá |
 
