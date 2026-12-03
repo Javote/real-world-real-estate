@@ -210,6 +210,13 @@ mudaron (A4, `SPEC-616`).
   `lib/db.ts`, no las reemplazan**: `Db.enLote` es el `enLote` de siempre y `Db.layerTest(kysely)`
   cambia el Kysely pero no la conexión del lote, como un `Contexto` con otro `db`. `effect` se escribe
   contra el `AGENTS.md` y `ai-docs/` de su paquete (4.x), no contra lo que se sepa de la 3.x.
+  - **La hora es el `Clock` de Effect** (`DateTime.nowAsDate`; en los tests, `TestClock` de
+    `effect/testing`): no hay reloj propio, así un test fija una sola hora.
+  - **El entorno es `Entorno`, no el `Config` de Effect**: lee `entorno()` en cada acceso y el schema
+    sigue siendo el de `platform/config.ts` hasta R4.
+  - **Una falla de la base es un defecto con el error original**, no un error tipado: el puente a
+    Express la vuelve a tirar y `errorHandler` responde como siempre. Una restricción que es un
+    resultado del dominio la atrapa el caso y la pasa a su error de `ERRORES`.
 - **Una columna nueva va a la migración y a `db/types.ts` en el mismo commit**:
   `test/esquema-contra-tipos.test.ts` los compara.
 - **Escrituras que no dependen de una lectura intermedia van con `enLote`, no con `db.transaction()`**:

@@ -1,10 +1,10 @@
 import { Context, Effect, Layer } from "effect";
 import { audit, auditSiGano, type EntradaDeAudit } from "../audit.js";
-import { Db, type ErrorDeDb } from "./db.js";
+import { Db } from "./db.js";
 
 export interface ServicioAudit {
   /** Escribe la fila ya, sola. */
-  registrar(entrada: EntradaDeAudit): Effect.Effect<void, ErrorDeDb>;
+  registrar(entrada: EntradaDeAudit): Effect.Effect<void>;
   /** `audit`: la fila sin ejecutar, para el `enLote` de lo que audita. */
   fila(entrada: EntradaDeAudit): ReturnType<typeof audit>;
   /** `auditSiGano`: entra solo si la sentencia anterior del lote cambió una fila. */

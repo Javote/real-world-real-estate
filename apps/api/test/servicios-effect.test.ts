@@ -7,10 +7,9 @@ import { db } from "../src/lib/db.js";
 import type { Sesion } from "../src/middlewares/auth.js";
 import type { EntradaDeAudit } from "../src/platform/audit.js";
 import { Audit } from "../src/platform/servicios/audit.js";
-import { Clock } from "../src/platform/servicios/clock.js";
-import { Config } from "../src/platform/servicios/config.js";
 import { CurrentUser } from "../src/platform/servicios/current-user.js";
-import { Db, ErrorDeDb } from "../src/platform/servicios/db.js";
+import { Db } from "../src/platform/servicios/db.js";
+import { Entorno } from "../src/platform/servicios/entorno.js";
 import { ERRORES, esErrorDeApi } from "../src/platform/servicios/errores.js";
 import { FIXTURES } from "./global-setup.js";
 import { usuarioConSesion } from "./helpers/sesion.js";
@@ -62,8 +61,8 @@ async function crearUnidad() {
   return id;
 }
 
-const leerConfig = Effect.gen(function* () {
-  return yield* Config;
+const leerEntorno = Effect.gen(function* () {
+  return yield* (yield* Entorno).leer;
 });
 
 const leerUsuario = Effect.gen(function* () {
@@ -105,45 +104,39 @@ describe("ERRORES: un error con tag por cada código de ERROR_CODES", () => {
     expect(esErrorDeApi(null)).toBe(false);
     expect(esErrorDeApi({ _tag: "NO_ES_UN_CODIGO" })).toBe(false);
     expect(esErrorDeApi({ _tag: "NOT_FOUND" })).toBe(false);
-    expect(esErrorDeApi(new ErrorDeDb({ cause: new Error("x") }))).toBe(false);
+    expect(esErrorDeApi(new Error("x"))).toBe(false);
   });
 });
 
-describe("Config", () => {
+describe("Entorno", () => {
   it("la capa de producción lee el entorno del proceso", async () => {
-    const config = await Effect.runPromise(Effect.provide(leerConfig, Config.layer));
-    expect(config.LOGIN_RATE_LIMIT_MAX).toBe(100_000);
-    expect(config.NODE_ENV).toBe("test");
+    const leido = await Effect.runPromise(Effect.provide(leerEntorno, Entorno.layer));
+    expect(leido.LOGIN_RATE_LIMIT_MAX).toBe(100_000);
+    expect(leido.NODE_ENV).toBe("test");
+  });
+
+  it("lee en cada acceso: un cambio del proceso se ve sin rearmar la capa", async () => {
+    const anterior = process.env.ANCHOR_DAILY_QUOTA;
+    const dosVeces = Effect.gen(function* () {
+      const { leer } = yield* Entorno;
+      const antes = (yield* leer).ANCHOR_DAILY_QUOTA;
+      process.env.ANCHOR_DAILY_QUOTA = "3";
+      return [antes, (yield* leer).ANCHOR_DAILY_QUOTA];
+    });
+    try {
+      expect(await Effect.runPromise(Effect.provide(dosVeces, Entorno.layer))).toEqual([
+        100_000, 3
+      ]);
+    } finally {
+      process.env.ANCHOR_DAILY_QUOTA = anterior;
+    }
   });
 
   it("la de test parsea las variables que recibe, y sin ninguna da los defaults", async () => {
-    const leer = (capa: Layer.Layer<Config>) => Effect.runPromise(Effect.provide(leerConfig, capa));
-    expect((await leer(Config.layerTest())).PORT).toBe(8787);
-    expect((await leer(Config.layerTest({ ANCHOR_DAILY_QUOTA: "7" }))).ANCHOR_DAILY_QUOTA).toBe(7);
-  });
-});
-
-describe("Clock", () => {
-  const ahora = Effect.gen(function* () {
-    return yield* (yield* Clock).ahora;
-  });
-
-  it("la capa de producción da la hora de ahora", async () => {
-    const antes = Date.now();
-    const leida = await Effect.runPromise(Effect.provide(ahora, Clock.layer));
-    expect(leida.getTime()).toBeGreaterThanOrEqual(antes);
-    expect(leida.getTime()).toBeLessThanOrEqual(Date.now());
-  });
-
-  it("la de test da lo que devuelve su reloj", async () => {
-    const fija = new Date("2026-12-03T12:00:00.000Z");
-    const leida = await Effect.runPromise(
-      Effect.provide(
-        ahora,
-        Clock.layerTest(() => fija)
-      )
-    );
-    expect(leida).toEqual(fija);
+    const leer = (capa: Layer.Layer<Entorno>) =>
+      Effect.runPromise(Effect.provide(leerEntorno, capa));
+    expect((await leer(Entorno.layerTest())).PORT).toBe(8787);
+    expect((await leer(Entorno.layerTest({ ANCHOR_DAILY_QUOTA: "7" }))).ANCHOR_DAILY_QUOTA).toBe(7);
   });
 });
 
@@ -164,17 +157,15 @@ describe("Db", () => {
     expect(fila).toEqual({ id: usuario });
   });
 
-  it("lo que tira la consulta vuelve como ErrorDeDb con la causa original", async () => {
+  it("lo que tira la consulta es un defecto con el error original", async () => {
     const original = new Error("se cayó la base");
-    const error = await correr(
-      Effect.flip(
+    await expect(
+      correr(
         Effect.gen(function* () {
           return yield* (yield* Db).consulta(() => Promise.reject(original));
         })
       )
-    );
-    expect(error).toBeInstanceOf(ErrorDeDb);
-    expect(error.cause).toBe(original);
+    ).rejects.toBe(original);
   });
 
   it("enLote devuelve las filas de cada sentencia", async () => {
@@ -191,7 +182,7 @@ describe("Db", () => {
     expect(auditadas).toEqual([]);
   });
 
-  it("un lote que falla no deja nada y vuelve como ErrorDeDb", async () => {
+  it("un lote que falla no deja nada y es un defecto con el error de la base", async () => {
     const entidad = createId();
     const fila = {
       id: createId(),
@@ -202,8 +193,8 @@ describe("Db", () => {
       metadataJson: null,
       createdAt: new Date()
     };
-    const error = await correr(
-      Effect.flip(
+    await expect(
+      correr(
         Effect.gen(function* () {
           const { kysely, enLote } = yield* Db;
           return yield* enLote(
@@ -212,8 +203,7 @@ describe("Db", () => {
           );
         })
       )
-    );
-    expect(error).toBeInstanceOf(ErrorDeDb);
+    ).rejects.toThrow(/UNIQUE/);
     expect(await auditsDe(entidad)).toEqual([]);
   });
 
@@ -234,15 +224,11 @@ describe("Db", () => {
 
   describe("anclarConReclamo", () => {
     const evento = { id: "evento-de-prueba", txid: "ab".repeat(32) } as unknown as OnChainEventRow;
-    const fija = new Date("2026-12-03T00:00:00.000Z");
-    const correrConReloj = <A, E>(efecto: Effect.Effect<A, E, Db | Clock>) =>
+    const correrConEntorno = <A, E>(efecto: Effect.Effect<A, E, Db | Entorno>) =>
       Effect.runPromise(
         Effect.provide(
           efecto,
-          Layer.merge(
-            Db.layer,
-            Clock.layerTest(() => fija)
-          )
+          Layer.merge(Db.layer, Entorno.layerTest({ ANCHOR_DAILY_QUOTA: "7" }))
         )
       );
 
@@ -264,18 +250,18 @@ describe("Db", () => {
       expect(anclados).toBe(0);
     });
 
-    it("quien gana ancla con su reclamo, y los pasos ven los servicios de quien llama", async () => {
-      const resultado = await correrConReloj(
+    it("quien gana ancla, y los pasos ven los servicios de quien llama", async () => {
+      const resultado = await correrConEntorno(
         Effect.gen(function* () {
           return yield* (yield* Db).anclarConReclamo({
             reclamar: Effect.gen(function* () {
-              return yield* (yield* Clock).ahora;
+              return (yield* (yield* Entorno).leer).ANCHOR_DAILY_QUOTA;
             }),
-            anclar: (reclamo) => Effect.succeed({ ...evento, createdAt: reclamo })
+            anclar: () => Effect.succeed(evento)
           });
         })
       );
-      expect(resultado).toEqual({ reclamo: fija, evento: { ...evento, createdAt: fija } });
+      expect(resultado).toEqual({ reclamo: 7, evento });
     });
 
     it("el error tipado de un paso vuelve tal cual", async () => {

@@ -236,6 +236,11 @@ estado no tocan):
   trampa) se va. Si R0 no lo confirmó, todo sigue cruzando orígenes con CORS, como hoy.
 - **La web no cambia de forma**: sigue siendo un static site, que no se duerme. La PWA de `SPEC-222`
   no depende de esta fase y se mergea cuando el dueño lo decida.
+- **El entorno pasa al `Config` de Effect** (dueño, 2026-12-03): con Express afuera, todo lo que lo
+  lee corre adentro de Effect, y `esquemaDelEntorno` se muda de una vez, con `render-config.test.ts`
+  leyendo la definición nueva y `entorno()` borrada. Antes no: Express, la migración y los seeds no
+  pueden leer el de Effect, y convivir con dos definiciones es lo que cerró A0.2 (`SPEC-612`). Hasta
+  entonces, el servicio `Entorno` envuelve `entorno()`.
 - **Deploy:** mismos servicios, mismas URLs, mismo `healthCheckPath`; cambian `buildCommand` y
   `startCommand` (las migraciones siguen antes del servidor). Producción con backup verificado antes
   (`stack.md` §8b). `apps/api/CLAUDE.md` se reescribe: la mitad de sus trampas (Express, oRPC, OTel

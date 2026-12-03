@@ -1,5 +1,5 @@
 import type { Evento } from "@plataforma/shared";
-import { Cause, Context, Effect, Exit, Layer, Schema } from "effect";
+import { Cause, Context, Effect, Exit, Layer } from "effect";
 import type { Database, OnChainEventRow } from "../../db/types.js";
 import { db, enLote } from "../../lib/db.js";
 import type {
@@ -11,11 +11,6 @@ import type {
 } from "../../lib/kysely.js";
 import { anclarConReclamo } from "../anclaje.js";
 import { transicionar } from "../transicion.js";
-
-/** Lo que tiró Kysely o libSQL, tal cual: un 409 por restricción sigue saliendo de `errorHandler`. */
-export class ErrorDeDb extends Schema.TaggedError<ErrorDeDb>()("ErrorDeDb", {
-  cause: Schema.Defect()
-}) {}
 
 type TablaConStatus = {
   [T in keyof Database]: Database[T] extends { status: unknown } ? T : never;
@@ -29,13 +24,19 @@ type PasosDelAnclaje<R, E1, R1, E2, R2> = {
   anclar: (reclamo: R) => Effect.Effect<OnChainEventRow, E2, R2>;
 };
 
+/**
+ * Una falla de la base es un defecto con el error original de Kysely o libSQL, no un error tipado:
+ * ningún caso la maneja, y el puente a Express la vuelve a tirar para que `errorHandler` responda
+ * como hoy (una restricción, 409/400). Una restricción que es un resultado del dominio la atrapa el
+ * caso y la pasa a su error de `ERRORES`.
+ */
 export interface ServicioDb {
   readonly kysely: Kysely<Database>;
-  consulta<A>(f: (kysely: Kysely<Database>) => Promise<A>): Effect.Effect<A, ErrorDeDb>;
+  consulta<A>(f: (kysely: Kysely<Database>) => Promise<A>): Effect.Effect<A>;
   /** `enLote` de `lib/db.ts`: un `batch`, un viaje, todo o nada. */
   enLote<const T extends readonly Compilable<unknown>[]>(
     ...consultas: T
-  ): Effect.Effect<FilasDe<T>, ErrorDeDb>;
+  ): Effect.Effect<FilasDe<T>>;
   /** `transicionar` de `platform/transicion.ts` sobre `kysely`: la consulta, sin ejecutar. */
   transicionar<T extends TablaConStatus>(
     tabla: T,
@@ -48,8 +49,6 @@ export interface ServicioDb {
     paso: PasosDelAnclaje<R, E1, R1, E2, R2>
   ): Effect.Effect<{ reclamo: R; evento: OnChainEventRow } | null, E1 | E2, R1 | R2>;
 }
-
-const aErrorDeDb = (cause: unknown) => new ErrorDeDb({ cause });
 
 function anclarConPasos<R, E1, R1, E2, R2>(paso: PasosDelAnclaje<R, E1, R1, E2, R2>) {
   return Effect.gen(function* () {
@@ -75,9 +74,8 @@ function anclarConPasos<R, E1, R1, E2, R2>(paso: PasosDelAnclaje<R, E1, R1, E2, 
 function servicioSobre(kysely: Kysely<Database>): ServicioDb {
   return {
     kysely,
-    consulta: (f) => Effect.tryPromise({ try: () => f(kysely), catch: aErrorDeDb }),
-    enLote: (...consultas) =>
-      Effect.tryPromise({ try: () => enLote(...consultas), catch: aErrorDeDb }),
+    consulta: (f) => Effect.promise(() => f(kysely)),
+    enLote: (...consultas) => Effect.promise(() => enLote(...consultas)),
     transicionar: (tabla, id, evento, extra) => transicionar(kysely, tabla, id, evento, extra),
     anclarConReclamo: anclarConPasos
   };
