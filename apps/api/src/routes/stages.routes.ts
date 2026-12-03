@@ -16,6 +16,7 @@ import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { auditSiGano } from "../platform/audit.js";
+import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { EVIDENCE_SAFE_COLUMNS } from "./_shared.js";
 
 const stageDetailSchema = stageSchema.extend({
@@ -50,7 +51,7 @@ const stageDetailProcedure = os
       db
         .selectFrom("Project")
         .innerJoin("Stage", "Stage.projectId", "Project.id")
-        .selectAll("Project")
+        .select(columnasDeProyecto())
         .where("Stage.id", "=", input.id)
         .executeTakeFirst(),
       cabezaDelHilo(input.id)

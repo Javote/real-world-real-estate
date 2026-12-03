@@ -35,6 +35,7 @@ import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/
 import { storage } from "../lib/storage.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { EVIDENCE_SAFE_COLUMNS } from "./_shared.js";
 
@@ -69,7 +70,11 @@ const evidenceDetailProcedure = os
       .executeTakeFirstOrThrow();
 
     const [project, stage, uploadedBy] = await Promise.all([
-      db.selectFrom("Project").selectAll().where("id", "=", evidence.projectId).executeTakeFirst(),
+      db
+        .selectFrom("Project")
+        .select(columnasDeProyecto())
+        .where("id", "=", evidence.projectId)
+        .executeTakeFirst(),
       evidence.stageId
         ? db.selectFrom("Stage").selectAll().where("id", "=", evidence.stageId).executeTakeFirst()
         : Promise.resolve(null),

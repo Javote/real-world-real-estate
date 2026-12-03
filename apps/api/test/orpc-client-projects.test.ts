@@ -266,12 +266,14 @@ describe("cliente oRPC tipado de projects, contra el servidor real (SPEC-216 §E
       name: "Filtro de ciudad",
       slug: `filtro-ciudad-${Date.now()}`,
       city: "Rosario",
-      status: "planning",
       totalUnits: 1
     });
+    expect(conCiudad.status).toBe("planning");
 
     const porStatus = await client.projectListProcedure({ status: "planning" });
     expect(porStatus.some((p) => p.id === conCiudad.id)).toBe(true);
+    const enObra = await client.projectListProcedure({ status: "in_progress" });
+    expect(enObra.some((p) => p.id === conCiudad.id)).toBe(false);
 
     const porCiudad = await client.projectListProcedure({ city: "Rosario" });
     expect(porCiudad.every((p) => p.city === "Rosario")).toBe(true);

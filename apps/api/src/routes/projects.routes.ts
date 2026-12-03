@@ -5,6 +5,7 @@ import {
   createProjectSchema,
   cuidParamSchema,
   developerProfileSchema,
+  estadoDelProyecto,
   inviteCertifierSchema,
   projectDetailSchema,
   projectDocumentSchema,
@@ -35,6 +36,7 @@ import {
   projectScope
 } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { columnasDeProyecto, estadoDelProyectoSql } from "../platform/estado-del-proyecto.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { conStages, relanzarRestriccionComoOrpc } from "./_shared.js";
 
@@ -56,9 +58,9 @@ const projectListProcedure = orpc
   .handler(async ({ input, context }) => {
     const { status, city, q, sort, bbox } = input;
 
-    let query = db.selectFrom("Project").selectAll("Project");
+    let query = db.selectFrom("Project").select(columnasDeProyecto());
 
-    if (status) query = query.where("status", "=", status);
+    if (status) query = query.where(estadoDelProyectoSql(), "=", status);
     if (city) query = query.where("city", "=", city);
 
     if (q) {
@@ -137,11 +139,11 @@ const createProjectProcedure = orpc
         longitude: input.longitude,
         totalUnits: input.totalUnits,
         estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-        status: input.status,
+        status: estadoDelProyecto([]),
         createdAt: now,
         updatedAt: now
       })
-      .returningAll()
+      .returning(columnasDeProyecto())
       .executeTakeFirstOrThrow()
       .catch((err) => relanzarRestriccionComoOrpc(err, errors));
 
@@ -168,7 +170,11 @@ const projectByIdProcedure = os
   .output(projectDetailSchema)
   .handler(async ({ input }) => {
     const [project, stageRows, memberRows] = await Promise.all([
-      db.selectFrom("Project").selectAll().where("id", "=", input.id).executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Project")
+        .select(columnasDeProyecto())
+        .where("id", "=", input.id)
+        .executeTakeFirstOrThrow(),
       db
         .selectFrom("Stage")
         .selectAll()
@@ -246,7 +252,7 @@ const updateProjectProcedure = orpc
         updatedAt: new Date()
       })
       .where("id", "=", id)
-      .returningAll()
+      .returning(columnasDeProyecto())
       .executeTakeFirstOrThrow()
       .catch((err) => relanzarRestriccionComoOrpc(err, errors));
 
@@ -579,7 +585,7 @@ const projectDeveloperProcedure = os
 
     const proyectos = await db
       .selectFrom("Project")
-      .selectAll()
+      .select(columnasDeProyecto())
       .where("organizationId", "=", proyecto.organizationId)
       .orderBy("createdAt", "desc")
       .execute();

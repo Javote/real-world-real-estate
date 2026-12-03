@@ -1,7 +1,8 @@
+import { estadoDelProyecto } from "@plataforma/shared";
 import type { KyselyDb } from "../lib/kysely.js";
 import { guardarCredencial, hashearPassword } from "../platform/credencial.js";
 import { createId } from "./id.js";
-import type { Database, MembershipRole, ProjectStatus, StageState, UserRole } from "./types.js";
+import type { Database, MembershipRole, StageState, UserRole } from "./types.js";
 
 export interface Personaje {
   email: string;
@@ -51,7 +52,6 @@ export interface ProyectoSemilla {
   city?: string;
   country?: string;
   totalUnits: number;
-  status: ProjectStatus;
   offsetMs?: number;
   organizationId?: string;
 }
@@ -109,7 +109,7 @@ export async function sembrarProyecto(
       country: proyecto.country ?? null,
       totalUnits: proyecto.totalUnits,
       organizationId: proyecto.organizationId ?? null,
-      status: proyecto.status,
+      status: estadoDelProyecto([]),
       createdAt: ahora,
       updatedAt: ahora
     })

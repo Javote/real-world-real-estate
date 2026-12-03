@@ -1,11 +1,30 @@
 import { z } from "zod";
 import { userRoleSchema } from "./auth";
 import { FECHA_O_INSTANTE, INSTANTE } from "./descripciones";
-import { onChainEventSchema, stageSchema } from "./stage";
+import { onChainEventSchema, type StageState, stageSchema } from "./stage";
 
 export const PROJECT_STATUSES = ["planning", "in_progress", "delayed", "completed"] as const;
 export const projectStatusSchema = z.enum(PROJECT_STATUSES);
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
+
+/**
+ * El estado del proyecto sale de sus etapas al leer, y nadie lo escribe (M2-D1, "My Projects": la
+ * pastilla lee el *Stage state*). La API lo calcula en SQL con la misma regla
+ * (`apps/api/src/platform/estado-del-proyecto.ts`); un test compara las dos.
+ */
+export function estadoDelProyecto(etapas: readonly StageState[]): ProjectStatus {
+  if (etapas.every((e) => e === "Pending")) return "planning";
+  if (etapas.every((e) => e === "Completed")) return "completed";
+  return "in_progress";
+}
+
+/**
+ * Ninguna combinación de etapas lleva a `delayed`. Queda en el enum porque el filtro del investor y el
+ * diccionario lo traen; sacarlo es un cambio de contrato que decide el dueño.
+ */
+export const ESTADOS_DE_PROYECTO_SIN_ORIGEN = [
+  "delayed"
+] as const satisfies readonly ProjectStatus[];
 
 export const MEMBERSHIP_ROLES = ["developer", "buyer", "verifier"] as const;
 export const membershipRoleSchema = z.enum(MEMBERSHIP_ROLES);
@@ -35,8 +54,7 @@ export const createProjectSchema = z.object({
   latitude: latitudeSchema,
   longitude: longitudeSchema,
   totalUnits: z.number().int().nonnegative().default(0),
-  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional(),
-  status: projectStatusSchema.default("planning")
+  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional()
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
@@ -49,8 +67,7 @@ export const updateProjectSchema = z.object({
   latitude: latitudeSchema.optional(),
   longitude: longitudeSchema.optional(),
   totalUnits: z.number().int().nonnegative().optional(),
-  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional(),
-  status: projectStatusSchema.optional()
+  estimatedDelivery: z.iso.datetime().describe(INSTANTE).optional()
 });
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 

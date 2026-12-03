@@ -7,7 +7,6 @@ describe("sembrarMembresias con lista vacía", () => {
     const projectId = await sembrarProyecto(db, {
       slug: `spec-018-a6-sin-miembros-${Date.now()}`,
       name: "Sin miembros",
-      status: "planning",
       totalUnits: 1
     });
 

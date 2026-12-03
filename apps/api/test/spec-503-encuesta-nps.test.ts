@@ -65,8 +65,7 @@ beforeAll(async () => {
   projectId = await sembrarProyecto(db, {
     slug,
     name: slug,
-    totalUnits: 1,
-    status: "in_progress"
+    totalUnits: 1
   });
   await sembrarMembresias(db, projectId, [
     { userId: await idDe(FIXTURES.activo.email), membershipRole: "developer" },
@@ -185,8 +184,7 @@ describe("POST /investor/surveys/:token/respond", () => {
     const otro = await sembrarProyecto(db, {
       slug: `spec-503-carrera-${createId()}`,
       name: "carrera",
-      totalUnits: 1,
-      status: "in_progress"
+      totalUnits: 1
     });
     await casos.enviarPorPrimeraLiberacion(
       { db, clock: () => new Date() },
@@ -223,8 +221,7 @@ describe("el NPS agregado", () => {
     const otro = await sembrarProyecto(db, {
       slug: `spec-503-vacio-${createId()}`,
       name: "vacío",
-      totalUnits: 1,
-      status: "in_progress"
+      totalUnits: 1
     });
     await casos.enviarPorPrimeraLiberacion(
       { db, clock: () => new Date() },
@@ -250,8 +247,7 @@ describe("el NPS agregado", () => {
     const otro = await sembrarProyecto(db, {
       slug: `spec-503-sin-${createId()}`,
       name: "sin respuestas",
-      totalUnits: 1,
-      status: "in_progress"
+      totalUnits: 1
     });
     await casos.enviarPorPrimeraLiberacion(
       { db, clock: () => new Date() },

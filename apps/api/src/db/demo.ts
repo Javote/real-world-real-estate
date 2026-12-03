@@ -75,8 +75,7 @@ export async function sembrarMundoDemo(
     address: "Av. Santa Fe 3200",
     city: "Buenos Aires",
     country: "Argentina",
-    totalUnits: 48,
-    status: "in_progress"
+    totalUnits: 48
   });
 
   await sembrarMembresias(db, projectId, [

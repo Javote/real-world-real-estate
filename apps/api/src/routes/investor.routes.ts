@@ -24,6 +24,7 @@ import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { auditDonde } from "../platform/audit.js";
+import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { avancePorProyecto, conStages } from "./_shared.js";
@@ -49,7 +50,7 @@ const favoritesProcedure = orpc
       await db
         .selectFrom("Favorite")
         .innerJoin("Project", "Project.id", "Favorite.projectId")
-        .selectAll("Project")
+        .select(columnasDeProyecto())
         .where("Favorite.userId", "=", context.user.id)
         .orderBy("Favorite.createdAt", "desc")
         .execute()

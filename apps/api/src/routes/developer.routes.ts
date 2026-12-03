@@ -5,7 +5,6 @@ import {
   createDeveloperProjectSchema,
   cuidParamSchema,
   DEFAULT_STAGE_CATALOG,
-  DOMINIO_PROYECTO,
   developerDocumentListQuerySchema,
   developerDocumentSchema,
   developerKpisSchema,
@@ -13,6 +12,7 @@ import {
   developerProjectCreateResultSchema,
   developerProjectDetailSchema,
   developerProjectListItemSchema,
+  estadoDelProyecto,
   geocodeQuerySchema,
   geocodeResultSchema,
   INITIAL_STAGE_STATE,
@@ -35,6 +35,7 @@ import { auditScope, authenticate, authorize, projectScope } from "../middleware
 import { paramValidator } from "../middlewares/validate-params.js";
 import { entorno } from "../platform/config.js";
 import { entraEnLaCuota } from "../platform/cuota-de-anclajes.js";
+import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { idempotente } from "../platform/idempotencia.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { proyectosVisibles, relanzarRestriccionComoOrpc } from "./_shared.js";
@@ -53,7 +54,7 @@ router.use(authenticate);
 function misProyectos(userId: string, role: "admin" | "developer") {
   return db
     .selectFrom("Project")
-    .selectAll("Project")
+    .select(columnasDeProyecto())
     .where((eb) => projectScope(eb, role, userId, ["developer"]));
 }
 
@@ -91,7 +92,7 @@ const projectByIdProcedure = os
   .handler(async ({ input }) => {
     const proyecto = await db
       .selectFrom("Project")
-      .selectAll()
+      .select(columnasDeProyecto())
       .where("id", "=", input.id)
       .executeTakeFirstOrThrow();
 
@@ -167,7 +168,7 @@ const createProjectProcedure = orpc
       longitude: input.longitude,
       totalUnits: input.totalUnits ?? 0,
       estimatedDelivery: input.estimatedDelivery ? new Date(input.estimatedDelivery) : null,
-      status: DOMINIO_PROYECTO.inicial,
+      status: estadoDelProyecto([]),
       createdAt: ahora,
       updatedAt: ahora
     };

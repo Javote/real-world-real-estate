@@ -1,7 +1,6 @@
 import type { DisputeStatus } from "./disputes";
 import type { DossierStatus } from "./dossier";
 import type { InvitationStatus } from "./invitation";
-import type { ProjectStatus } from "./project";
 import type { OnChainEventStatus } from "./stage";
 import type { UnitStatus } from "./unit";
 
@@ -72,12 +71,3 @@ export const DOMINIO_UNIDAD = {
   inicial: "available",
   sinEventoDeEntrada: ["delivered"]
 } as const satisfies Dominio<UnitStatus>;
-
-/**
- * El proyecto no tiene máquina: nace `planning` en el alta del developer, y el resto solo lo pone el
- * admin a mano, al crearlo o editarlo (`POST` y `PATCH /projects`), sin evento ni guarda.
- */
-export const DOMINIO_PROYECTO = {
-  inicial: "planning",
-  sinEventoDeEntrada: ["in_progress", "delayed", "completed"]
-} as const satisfies Dominio<ProjectStatus>;

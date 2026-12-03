@@ -1276,7 +1276,7 @@ cruzando el catálogo de capturas contra las rutas, no el backlog contra las rut
 `pnpm testids` mide y por eso no podía verlo.
 
 **Qué se construye (SPEC-220).** La pantalla, con todo lo que se puede **derivar del registro**:
-obras entregadas (`Project.status = 'completed'`), unidades vendidas (`Unit.status = 'sold'`),
+obras entregadas (todas sus etapas `Completed`, D-110), unidades vendidas (`Unit.status = 'sold'`),
 compradores distintos, los dos listados de obras partidos por estado, y el "desde" y el rango de
 metros de cada card. Se **guarda** solo lo autodeclarado: nombre, bio y año de fundación, en una
 tabla `Organization` nueva (migración 0010).
@@ -1656,4 +1656,24 @@ línea por línea del dueño (🟡/🔴).** Implementa D-108 (Better Auth antes 
   también deja afuera, pero nada lo escribe.
 - **Un despliegue que lleva `0017` necesita `BETTER_AUTH_SECRET` cargado antes** (D-042) y cierra
   todas las sesiones de la web: los JWT emitidos dejan de valer y cada usuario vuelve a entrar.
+
+## D-110 — El estado del proyecto sale de sus etapas, y nadie lo escribe
+
+**Dueño, 2026-12-03**, sobre la pregunta que dejaron M7 y M9 de las máquinas de estado
+(`AUDITORIA-2026-12-01` P9). M2-D1 (*My Projects*, línea 149) pide las pastillas *Pre-construction /
+Under construction / Delivered* con *Stage state* como prueba; hasta acá el alta las dejaba en
+`planning` para siempre y solo el admin las cambiaba, a mano y sin guarda.
+
+**Qué obliga:**
+
+- **`Project.status` se calcula al leer**, con `estadoDelProyecto` (`shared/src/project.ts`):
+  ninguna etapa arrancada (o ninguna etapa) es `planning`, todas `Completed` es `completed`, y lo
+  demás `in_progress`. La API lo hace en SQL con `columnasDeProyecto()` y `estadoDelProyectoSql()`
+  (`platform/estado-del-proyecto.ts`), también en el filtro `?status=`.
+- **Nadie lo escribe**: `POST` y `PATCH /projects` (admin) ya no aceptan `status`; uno en el body se
+  descarta. La columna queda en la base con `planning` y no la lee nadie: sacarla es una migración,
+  para la próxima que haga falta.
+- **`delayed` no sale de ninguna combinación** (`ESTADOS_DE_PROYECTO_SIN_ORIGEN`). Calcularlo con
+  `estimatedDelivery` sería la plataforma afirmando algo sobre la obra (D-026); sacarlo del enum
+  rompe el contrato. Queda declarado hasta que el dueño decida.
 

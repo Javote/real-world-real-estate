@@ -52,8 +52,7 @@ describe("sembrarStages", () => {
     const projectId = await sembrarProyecto(db, {
       slug: "spec-017-proyecto-stages",
       name: "Proyecto de prueba de stages",
-      totalUnits: 1,
-      status: "planning"
+      totalUnits: 1
     });
 
     await sembrarStages(db, projectId, [
@@ -78,8 +77,7 @@ describe("sembrarStages", () => {
     const projectId = await sembrarProyecto(db, {
       slug: "spec-017-proyecto-stages-idempotente",
       name: "Proyecto de prueba idempotente",
-      totalUnits: 1,
-      status: "planning"
+      totalUnits: 1
     });
 
     const etapas = [{ name: "Fundación", sequenceOrder: 1, state: "InProgress" as const }];

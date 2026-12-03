@@ -19,7 +19,7 @@ let vacio: string;
 
 async function proyecto(nombre: string) {
   const slug = `spec-501-${createId()}`;
-  return sembrarProyecto(db, { slug, name: nombre, totalUnits: 2, status: "in_progress" });
+  return sembrarProyecto(db, { slug, name: nombre, totalUnits: 2 });
 }
 
 beforeAll(async () => {

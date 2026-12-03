@@ -3,7 +3,6 @@ import { DISPUTE_STATUSES } from "./disputes";
 import { DOSSIER_STATUSES } from "./dossier";
 import { INVITATION_STATUSES } from "./invitation";
 import {
-  DOMINIO_PROYECTO,
   DOMINIO_UNIDAD,
   MAQUINA_ANCLAJE,
   MAQUINA_DISPUTA,
@@ -12,7 +11,6 @@ import {
   MAQUINA_UNIDAD,
   type Maquina
 } from "./maquinas";
-import { PROJECT_STATUSES } from "./project";
 import { ONCHAIN_EVENT_STATUSES } from "./stage";
 import { UNIT_STATUSES } from "./unit";
 
@@ -71,18 +69,14 @@ describe("las máquinas de estado", () => {
 });
 
 describe("los estados sin evento de entrada (P9)", () => {
-  it.each([
-    ["unidad", DOMINIO_UNIDAD, MAQUINA_UNIDAD, UNIT_STATUSES],
-    ["proyecto", DOMINIO_PROYECTO, {}, PROJECT_STATUSES]
-  ] as const)(
-    "todo estado de la %s nace, es destino de un evento o está declarado sin entrada",
-    (_, dominio, maquina, enumerado) => {
-      const destinos: string[] = Object.values(maquina as Maquina<string>).map((e) => e.hacia);
-      const sinEntrada: readonly string[] = dominio.sinEventoDeEntrada;
+  it("todo estado de la unidad nace, es destino de un evento o está declarado sin entrada", () => {
+    const destinos: string[] = Object.values(MAQUINA_UNIDAD).map((e) => e.hacia);
+    const sinEntrada: readonly string[] = DOMINIO_UNIDAD.sinEventoDeEntrada;
 
-      expect(sinEntrada.filter((e) => destinos.includes(e))).toEqual([]);
-      expect(sinEntrada).not.toContain(dominio.inicial);
-      expect(new Set([dominio.inicial, ...destinos, ...sinEntrada])).toEqual(new Set(enumerado));
-    }
-  );
+    expect(sinEntrada.filter((e) => destinos.includes(e))).toEqual([]);
+    expect(sinEntrada).not.toContain(DOMINIO_UNIDAD.inicial);
+    expect(new Set([DOMINIO_UNIDAD.inicial, ...destinos, ...sinEntrada])).toEqual(
+      new Set(UNIT_STATUSES)
+    );
+  });
 });

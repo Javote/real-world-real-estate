@@ -80,7 +80,6 @@ export default async function setup() {
   const projectId = await sembrarProyecto(db, {
     slug: FIXTURES.proyecto.slug,
     name: "Torre Test",
-    status: "in_progress",
     totalUnits: 10
   });
 
@@ -104,7 +103,6 @@ export default async function setup() {
   await sembrarProyecto(db, {
     slug: FIXTURES.otroProyecto.slug,
     name: "Torre Ajena",
-    status: "planning",
     totalUnits: 4,
     offsetMs: 1
   });

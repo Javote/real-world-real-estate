@@ -35,8 +35,7 @@ async function proyecto(estados: StageState[], criticos = estados.length) {
   const projectId = await sembrarProyecto(db, {
     slug,
     name: slug,
-    totalUnits: 4,
-    status: "in_progress"
+    totalUnits: 4
   });
   await sembrarStages(
     db,

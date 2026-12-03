@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
+import { sembrarStages } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
@@ -42,7 +43,7 @@ beforeAll(async () => {
     .where("email", "=", FIXTURES.activo.email)
     .executeTakeFirstOrThrow();
 
-  const crearProyecto = async (slug: string, status: "completed" | "in_progress") => {
+  const crearProyecto = async (slug: string, ultimaEtapa: "Completed" | "InProgress") => {
     const id = createId();
     await db
       .insertInto("Project")
@@ -57,7 +58,7 @@ beforeAll(async () => {
         longitude: null,
         totalUnits: 2,
         estimatedDelivery: null,
-        status,
+        status: "planning",
         organizationId: organizacion,
         createdAt: ahora,
         updatedAt: ahora
@@ -73,11 +74,15 @@ beforeAll(async () => {
         createdAt: ahora
       })
       .execute();
+    await sembrarStages(db, id, [
+      { name: "Fundaciones", sequenceOrder: 1, state: "Completed" },
+      { name: "Estructura", sequenceOrder: 2, state: ultimaEtapa }
+    ]);
     return id;
   };
 
-  proyectoEntregado = await crearProyecto(`perfil-entregado-${organizacion}`, "completed");
-  proyectoActivo = await crearProyecto(`perfil-activo-${organizacion}`, "in_progress");
+  proyectoEntregado = await crearProyecto(`perfil-entregado-${organizacion}`, "Completed");
+  proyectoActivo = await crearProyecto(`perfil-activo-${organizacion}`, "InProgress");
 
   const inversor = await db
     .selectFrom("User")
@@ -169,6 +174,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await db
+    .deleteFrom("Stage")
+    .where("projectId", "in", [proyectoEntregado, proyectoActivo])
+    .execute();
   await db
     .deleteFrom("Unit")
     .where("projectId", "in", [proyectoEntregado, proyectoActivo])

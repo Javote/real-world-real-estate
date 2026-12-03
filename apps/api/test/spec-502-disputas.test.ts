@@ -43,8 +43,7 @@ beforeAll(async () => {
   projectId = await sembrarProyecto(db, {
     slug,
     name: slug,
-    totalUnits: 2,
-    status: "in_progress"
+    totalUnits: 2
   });
   await sembrarMembresias(db, projectId, [
     { userId: await idDe(FIXTURES.activo.email), membershipRole: "developer" },
@@ -305,8 +304,7 @@ describe("disputeRate: disputas sobre liberaciones", () => {
     const vacio = await sembrarProyecto(db, {
       slug: `spec-502-vacio-${createId()}`,
       name: "vacío",
-      totalUnits: 1,
-      status: "planning"
+      totalUnits: 1
     });
 
     expect(await casos.tasaDeDisputas({ db }, [vacio])).toEqual({

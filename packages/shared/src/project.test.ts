@@ -7,6 +7,8 @@ import {
   developerProjectCreateResultSchema,
   developerProjectDetailSchema,
   developerProjectListItemSchema,
+  ESTADOS_DE_PROYECTO_SIN_ORIGEN,
+  estadoDelProyecto,
   geocodeQuerySchema,
   geocodeResultSchema,
   MEMBERSHIP_ROLES,
@@ -20,6 +22,7 @@ import {
   projectSchema,
   updateProjectSchema
 } from "./project";
+import { STAGE_STATES } from "./stage";
 
 const proyecto = {
   id: "p1",
@@ -95,8 +98,15 @@ describe("createProjectSchema y updateProjectSchema", () => {
       longitude: -58.4
     });
     expect(result.success).toBe(true);
-    expect(result.data?.status).toBe("planning");
     expect(result.data?.totalUnits).toBe(0);
+  });
+
+  it("el status no se escribe: el de un body se descarta", () => {
+    const base = { name: "Torre Norte", slug: "torre-norte", latitude: -34.6, longitude: -58.4 };
+    expect(createProjectSchema.parse({ ...base, status: "completed" })).not.toHaveProperty(
+      "status"
+    );
+    expect(updateProjectSchema.parse({ status: "completed" })).toEqual({});
   });
 
   it("createProjectSchema exige las coordenadas, y en rango (D-097)", () => {
@@ -115,6 +125,29 @@ describe("createProjectSchema y updateProjectSchema", () => {
 
   it("updateProjectSchema tiene todos los campos opcionales", () => {
     expect(updateProjectSchema.safeParse({}).success).toBe(true);
+  });
+});
+
+describe("estadoDelProyecto", () => {
+  it("sale de las etapas: ninguna arrancada, todas certificadas, o en obra", () => {
+    expect(estadoDelProyecto([])).toBe("planning");
+    expect(estadoDelProyecto(["Pending", "Pending"])).toBe("planning");
+    expect(estadoDelProyecto(["InProgress", "Pending"])).toBe("in_progress");
+    expect(estadoDelProyecto(["Observed"])).toBe("in_progress");
+    expect(estadoDelProyecto(["Completed", "Pending"])).toBe("in_progress");
+    expect(estadoDelProyecto(["Completed", "Completed"])).toBe("completed");
+  });
+
+  it("todo estado del enum sale de alguna combinación de etapas o está declarado sin origen", () => {
+    const producidos = new Set(
+      [[], ...STAGE_STATES.flatMap((a) => STAGE_STATES.map((b) => [a, b]))].map((e) =>
+        estadoDelProyecto(e)
+      )
+    );
+    const sinOrigen: readonly string[] = ESTADOS_DE_PROYECTO_SIN_ORIGEN;
+
+    expect([...producidos].filter((e) => sinOrigen.includes(e))).toEqual([]);
+    expect(new Set([...producidos, ...sinOrigen])).toEqual(new Set(PROJECT_STATUSES));
   });
 });
 
