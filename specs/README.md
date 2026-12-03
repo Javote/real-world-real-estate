@@ -8,6 +8,41 @@ estimado**: cada número de acá salió de un `grep` o de una suite, no de una i
 - El **cómo se trabaja**, en [`../CLAUDE.md`](../CLAUDE.md).
 - El **argumento largo** de decisiones pasadas, en [`archive/`](archive/).
 
+## Lo prioritario: Effect + Better Auth, y el MCP (dueño, 2026-12-03)
+
+**Son los dos frentes que más importan.** Esta tabla tiene solo eso: lo hecho en una línea por
+frente y lo que falta paso por paso. **▶ ya** quiere decir que arranca hoy, en paralelo con los
+demás ▶: son siete y no se pisan. El detalle de cada paso está en su fuente, y la lista completa de
+lo que corre en paralelo, también fuera de estos dos frentes, en §En paralelo, desde el 2026-12-03.
+
+| Frente | Paso | Qué | Depende de | Quién | Estado |
+|---|---|---|---|---|---|
+| **Effect + Better Auth** | — | **Hecho:** B0 (spike, [`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md)), B1 (la costura `sesionDesde`), B2 + B3 (Better Auth detrás de la costura, la credencial en `Account`, migración `0017`, D-109), E1a (`Entorno`, `Db`, `Audit`, `CurrentUser` y `ERRORES`, con su capa de test) | — | — | ✅ 2026-12-02/03 |
+| | BA1 | **Revisar D-109 línea por línea.** Está escrita como propuesta y espera esa revisión (🟡, la sesión 🔴) | — | dueño | **▶ ya** |
+| | BA2 | **Borrar `JWT_SECRET`** de `propnexus-api` y `propnexus-api-mainnet`, en otra sesión que la de B2 (`SPEC-801` §Cómo sale, paso 5). En el código y en los Blueprints ya no está; en el dashboard de Render, sin verificar | — | dueño | **▶ ya** |
+| | E2 | **El piloto:** `modules/dossier/casos.ts` de `Result` a `Effect.gen` y los tres números de la regla de salida (líneas, tiempo de la suite, arranque). **Es el gate de todo lo que sigue en Effect**: si el dueño dice que no, Effect queda solo adentro y el frente termina acá | E1a ✅ | agente; el gate, el dueño | **▶ ya** |
+| | R0.2-3 | **El rewrite del static site y el arranque de HttpApi en Render free.** Decide si la sesión de Better Auth pasa a cookie de primera parte o sigue por `bearer`, y si R4 se queda sin CORS | — | el dueño crea dos servicios de prueba; el agente, el script | **▶ ya** |
+| | R0.6 | **Vite+ y TS 7 con `@effect/tsgo`**, medidos en una rama que no se mergea: el chequeo de Effect en el build | — | agente | **▶ ya** |
+| | E1b | `Storage`, `Anchor` y `Notify` como servicios; los `casos.ts` de `disputas`, `encuestas` y `metricas` | E2 aprobado | agente | en paralelo con E3 |
+| | E3 | **El HttpApi delante de Express:** `makeHandler` + `FindMyWay` (anexo de [`SPEC-800`](SPEC-800-r0-el-spike-de-httpapi.md)), el middleware de seguridad sobre `CurrentUser` con la regla como anotación, los errores con la forma de hoy, `maxFileSize`, el cliente fino de la web (D2), `openapi-freshness` comparando semántica y `ERRORES` a `shared` por una subruta propia | E2 aprobado | agente | en paralelo con E1b |
+| | E4 | **Los módulos sin estado, un agente por módulo:** `dossier`, `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit` (grupo en `shared`, handlers de una línea, la ruta vieja borrada, `port.ts` por el cliente fino) | E1b, E3 | seis agentes en paralelo | — |
+| | BA3 | **`profile`·`user`·`auth` en HttpApi:** los paths de M2-D5 se quedan y delegan en Better Auth | E3 | agente | en paralelo con E4 |
+| | E5 | **Los módulos con estado:** `unit`·`invitation`·`contract`·`payment`, `evidence`, `stage` y `project` | E4 | agentes | — |
+| | BA4 | **La sesión de la web en una cookie de primera parte**, fuera de `sessionStorage`; cierra [`SPEC-606`](SPEC-606-la-sesion-por-pestana.md). Solo si R0.2 confirma el rewrite; si no, sigue por header | R0.2, R4 | agente; revisión del dueño (🔴) | — |
+| | R4 | **La API sin Express:** HttpApi sobre el servidor de Effect, helmet como middleware, `@effect/opentelemetry`, el entorno en el `Config` de Effect y el rewrite en los dos Blueprints | E5, R0.2 | agente; deploy con backup, el dueño | — |
+| **MCP** | — | **Hecho** ([`SPEC-701`](SPEC-701-el-mcp-de-la-app.md)): R0 (D-107), R2 (una clase por ruta), R3 = P1 (`Idempotency-Key` en las altas), R4 (cuota de anclajes en el alta), R5 = P4 (tokens `pnx_` sobre `apiKey`, con el canal en el audit), R6 (`paraAgente`), P0 (el SDK oficial) y P2 (el catálogo: 57 tools como dato) | — | — | ✅ 2026-12-01/03 |
+| | P3 | **`/mcp`:** Streamable HTTP sin estado en Express, las tools del catálogo por loopback con el `Authorization` de quien llama, `tools/list` por rol y alcance, `MCP_HABILITADO` (default `false`, los dos Blueprints), fuera de CORS con `Origin` validado, un span por tool y el limitador por `userId` | P0 ✅, P2 ✅ | agente | **▶ ya** |
+| | LEX | **El texto legal (D-107):** lo que acepta el developer al emitir el token (responde por lo que su agente le manda a su proveedor de LLM) y la parte de la política de privacidad que lo cubre, en borrador para el abogado | — | agente (borrador); abogado | **▶ ya** |
+| | P6 | *(Opcional)* el buyer de solo lectura: sus `GET` como tools | P3 | agente | en paralelo con P5 |
+| | P5 | **v1 verificada (R8):** el guion de `SPEC-701` §Verificación con Claude Code, en local con `ANCHOR_MODE=real` contra Preprod (D7): proyecto, 10 anclajes, unidades, invitación, idempotencia, cuota, alcance y token revocado | P3 | una persona con Claude Code y el `.env` real | — |
+| | ON | **El MCP en mainnet:** `MCP_HABILITADO=true` en `render.mainnet.yaml`, con una decisión escrita (invariante 6 de `SPEC-701`) | P5, LEX revisado | dueño | — |
+| | Después | El `McpServer` de `effect/ai` en vez del SDK, y las tools llamando adentro del proceso en vez de por loopback | R4 | — | se revisa con R4 |
+| | Fuera | OAuth para claude.ai y ChatGPT (`SPEC-702`), las otras `ancla` (con confirmación humana), otros roles y archivos por MCP | decisión del dueño | — | fuera de v1 |
+
+**El camino crítico de cada frente:** en Effect, **E2 → tu gate → E3 → E4 → E5 → R4**; en el MCP,
+**P3 → P5 → encenderlo en mainnet**, con el texto legal en paralelo. Los dos se tocan una sola vez,
+en R4, y P3 no espera a ninguno de Effect: las tools llaman por loopback.
+
 ## Mandato
 
 Entregar **Milestone 3 — Core Backend, Smart-Contract Development & Integration**: el backlog
