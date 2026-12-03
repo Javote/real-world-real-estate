@@ -205,6 +205,11 @@ mudaron (A4, `SPEC-616`).
   equivocó el código, no el cliente.
 - **Un código de error nuevo va primero a `ERROR_CODES`** (`packages/shared/src/errors.ts`), o
   `test/error-codes.test.ts` se pone rojo; su clave tiene que existir en el diccionario de la web.
+  Su error con tag de Effect (`ERRORES`, `platform/servicios/errores.ts`) sale solo de ahí.
+- **Los servicios de Effect (`platform/servicios/`, E1a) envuelven las piezas de `platform/` y
+  `lib/db.ts`, no las reemplazan**: `Db.enLote` es el `enLote` de siempre y `Db.layerTest(kysely)`
+  cambia el Kysely pero no la conexión del lote, como un `Contexto` con otro `db`. `effect` se escribe
+  contra el `AGENTS.md` y `ai-docs/` de su paquete (4.x), no contra lo que se sepa de la 3.x.
 - **Una columna nueva va a la migración y a `db/types.ts` en el mismo commit**:
   `test/esquema-contra-tipos.test.ts` los compara.
 - **Escrituras que no dependen de una lectura intermedia van con `enLote`, no con `db.transaction()`**:
