@@ -34,7 +34,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | E4-notificaciones | `notificaciones` a HttpApi | `modules/notificaciones/` · `shared/src/http-api/notificaciones.ts` | — | libre |
 | E4-audit | `audit` a HttpApi | sus rutas · `shared/src/http-api/audit.ts` | — | libre |
 | BA3 | `profile`·`user`·`auth` en HttpApi: los paths de M2-D5 se quedan y delegan en Better Auth 🟡 | `routes/profile.routes.ts`, `platform/better-auth.ts` | — | ▶ auth |
-| BA1 | Revisar D-109 línea por línea (la sesión es 🔴). Dueño, 2026-12-04: si los tests de cada obligación pasan, se aprueba | — | — | ▶ auth |
+| BA1 | Revisar D-109 línea por línea (la sesión es 🔴). Dueño, 2026-12-04: si los tests de cada obligación pasan, se aprueba | — | — | ✅ 2026-12-04 · D-109 aprobada |
 | BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está). Dueño, 2026-12-04: todavía no | — | — | dueño, más adelante |
 | MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | — (el dueño dijo sí, 2026-12-04) | ✅ 2026-12-04 · backup en `~/Backups/propnexus/2026-12-04_mcp-k` |
 | MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | dueño + agente |

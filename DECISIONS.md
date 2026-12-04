@@ -1632,8 +1632,11 @@ y dos puntos de D-107.
 ## D-109 — Better Auth detrás de `sesionDesde`, sin su handler
 
 **B2 del [`PLAN-2026-12-02`](specs/PLAN-2026-12-02-la-semana-de-los-tres-frentes.md), sobre lo que
-midió B0 ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)). Propuesta: espera la revisión
-línea por línea del dueño (🟡/🔴).** Implementa D-108 (Better Auth antes que R4, sesión por header).
+midió B0 ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)). Aprobada por el dueño el
+2026-12-04 con una condición: que cada obligación de abajo tuviera su test en verde** (BA1). Las
+tienen en `sesion-better-auth.test.ts`, `auth.test.ts`, `migration-0017-better-auth.test.ts`,
+`viajes-por-request.test.ts` y `rate-limit.test.ts`. Implementa D-108 (Better Auth antes que R4,
+sesión por header).
 
 **Qué obliga:**
 

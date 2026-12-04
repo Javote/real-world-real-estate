@@ -228,6 +228,35 @@ describe("el admin sobre usuarios (/users)", () => {
     );
     expect((await me(token)).status).toBe(401);
   });
+
+  it("el rol sale de la base en cada pedido: bajarlo vale para el token ya emitido", async () => {
+    const { id, token } = await usuarioConSesion("developer");
+    const proyectos = () =>
+      request(app).get("/api/v1/developer/projects").set("Authorization", `Bearer ${token}`);
+
+    expect((await proyectos()).status).toBe(200);
+    await db.updateTable("User").set({ role: "buyer" }).where("id", "=", id).execute();
+    expect((await proyectos()).status).toBe(403);
+  });
+});
+
+describe("el handler HTTP de Better Auth no se monta (D-109)", () => {
+  it.each([
+    ["post", "/api/auth/sign-in/email"],
+    ["post", "/api/auth/sign-up/email"],
+    ["get", "/api/auth/get-session"],
+    ["post", "/api/v1/auth/sign-up/email"],
+    ["post", "/api/v1/auth/sign-in/email"]
+  ] as const)("%s %s es el 404 de la app", async (metodo, ruta) => {
+    const res = await request(app)[metodo](ruta).send({
+      email: FIXTURES.admin.email,
+      password: FIXTURES.admin.password,
+      name: "x"
+    });
+
+    expect(res.status).toBe(404);
+    expect(res.headers["set-auth-token"]).toBeUndefined();
+  });
 });
 
 describe("lo que Better Auth escribe en User guarda las fechas en ms", () => {
