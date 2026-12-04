@@ -9,6 +9,7 @@ import * as casos from "../src/modules/encuestas/casos.js";
 import * as q from "../src/modules/encuestas/queries.js";
 import { categoria, resumen } from "../src/modules/encuestas/rules.js";
 import { FIXTURES } from "./global-setup.js";
+import { correrCaso, errorDelCaso } from "./helpers/caso.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const login = async (f: { email: string; password: string }) =>
@@ -186,10 +187,7 @@ describe("POST /investor/surveys/:token/respond", () => {
       name: "carrera",
       totalUnits: 1
     });
-    await casos.enviarPorPrimeraLiberacion(
-      { db, clock: () => new Date() },
-      { investorId, projectId: otro, unitId }
-    );
+    await correrCaso(casos.enviarPorPrimeraLiberacion({ investorId, projectId: otro, unitId }));
     const { token: t } = await db
       .selectFrom("NpsSurvey")
       .select("token")
@@ -206,13 +204,10 @@ describe("POST /investor/surveys/:token/respond", () => {
       return fila;
     });
 
-    const resultado = await casos.responder(
-      { db, clock: () => new Date() },
-      { token: t, score: 9, comment: "Tarde" }
-    );
+    const error = await errorDelCaso(casos.responder({ token: t, score: 9, comment: "Tarde" }));
 
     espia.mockRestore();
-    expect(resultado).toEqual({ ok: false, code: "SURVEY_ALREADY_ANSWERED" });
+    expect(error._tag).toBe("SURVEY_ALREADY_ANSWERED");
   });
 });
 
@@ -223,10 +218,7 @@ describe("el NPS agregado", () => {
       name: "vacío",
       totalUnits: 1
     });
-    await casos.enviarPorPrimeraLiberacion(
-      { db, clock: () => new Date() },
-      { investorId, projectId: otro, unitId }
-    );
+    await correrCaso(casos.enviarPorPrimeraLiberacion({ investorId, projectId: otro, unitId }));
     const { token } = await db
       .selectFrom("NpsSurvey")
       .select("token")
@@ -234,7 +226,7 @@ describe("el NPS agregado", () => {
       .executeTakeFirstOrThrow();
 
     expect((await responder(token, { score: 3, comment: "" })).status).toBe(200);
-    expect(await casos.resumen({ db }, [otro])).toMatchObject({
+    expect(await correrCaso(casos.resumen([otro]))).toMatchObject({
       detractors: 1,
       responseCount: 1,
       sentCount: 1,
@@ -249,12 +241,9 @@ describe("el NPS agregado", () => {
       name: "sin respuestas",
       totalUnits: 1
     });
-    await casos.enviarPorPrimeraLiberacion(
-      { db, clock: () => new Date() },
-      { investorId, projectId: otro, unitId }
-    );
+    await correrCaso(casos.enviarPorPrimeraLiberacion({ investorId, projectId: otro, unitId }));
 
-    expect(await casos.resumen({ db }, [otro])).toEqual({
+    expect(await correrCaso(casos.resumen([otro]))).toEqual({
       promoters: 0,
       passives: 0,
       detractors: 0,

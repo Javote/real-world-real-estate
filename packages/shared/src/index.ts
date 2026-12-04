@@ -24,7 +24,6 @@ export * from "./params";
 export * from "./pilot-metrics";
 export * from "./profile";
 export * from "./project";
-export * from "./result";
 export * from "./serialize";
 export * from "./stage";
 export * from "./stage-datum";

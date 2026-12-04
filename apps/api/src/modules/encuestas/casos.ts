@@ -1,34 +1,36 @@
 import { randomBytes } from "node:crypto";
-import { err, type NpsSummary, type NpsSurveyResponse, ok, type Result } from "@plataforma/shared";
+import type { NpsSummary, NpsSurveyResponse } from "@plataforma/shared";
+import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
-import { enLote } from "../../lib/db.js";
-import { auditSiGano } from "../../platform/audit.js";
-import type { Contexto } from "../../platform/contexto.js";
-import { notifySiGano } from "../../platform/notify.js";
+import { Audit } from "../../platform/servicios/audit.js";
+import { Db } from "../../platform/servicios/db.js";
+import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
+import { Notify } from "../../platform/servicios/notify.js";
 import * as q from "./queries.js";
 import { resumen as resumir } from "./rules.js";
-
-type Deps = Pick<Contexto, "db" | "clock">;
 
 /**
  * El disparo de D-104: la primera liberación de un contrato del investor le manda la encuesta, una
  * sola vez por proyecto. La notificación entra solo si la encuesta es nueva.
  */
-export async function enviarPorPrimeraLiberacion(
-  deps: Deps,
-  destino: { investorId: string; projectId: string; unitId: string }
-): Promise<void> {
+export const enviarPorPrimeraLiberacion = Effect.fnUntraced(function* (destino: {
+  investorId: string;
+  projectId: string;
+  unitId: string;
+}): Effect.fn.Return<void, never, Db | Notify> {
+  const db = yield* Db;
+  const avisos = yield* Notify;
   const token = randomBytes(32).toString("hex");
-  await enLote(
-    q.crearSiNoHay(deps.db, {
+  yield* db.enLote(
+    q.crearSiNoHay(db.kysely, {
       id: createId(),
       investorId: destino.investorId,
       projectId: destino.projectId,
       triggerEventType: "FIRST_RELEASE",
       token,
-      sentAt: deps.clock()
+      sentAt: yield* DateTime.nowAsDate
     }),
-    notifySiGano(deps.db, {
+    avisos.siGano({
       userId: destino.investorId,
       category: "release",
       titleKey: "notifications.survey.nps",
@@ -36,25 +38,32 @@ export async function enviarPorPrimeraLiberacion(
       unitId: destino.unitId
     })
   );
-}
+});
 
 // El audit dice que respondió, no qué: el puntaje y el comentario son la respuesta, no el registro.
-export async function responder(
-  deps: Deps,
-  input: { token: string; score: number; comment: string | undefined }
-): Promise<Result<NpsSurveyResponse, "NOT_FOUND" | "SURVEY_ALREADY_ANSWERED">> {
-  const encuesta = await q.encuestaPorToken(deps.db, input.token);
-  if (!encuesta) return err("NOT_FOUND");
-  if (encuesta.respondedAt !== null) return err("SURVEY_ALREADY_ANSWERED");
+export const responder = Effect.fnUntraced(function* (input: {
+  token: string;
+  score: number;
+  comment: string | undefined;
+}): Effect.fn.Return<
+  NpsSurveyResponse,
+  ErrorDeApi<"NOT_FOUND" | "SURVEY_ALREADY_ANSWERED">,
+  Db | Audit
+> {
+  const db = yield* Db;
+  const audit = yield* Audit;
+  const encuesta = yield* db.consulta((k) => q.encuestaPorToken(k, input.token));
+  if (!encuesta) return yield* new ERRORES.NOT_FOUND();
+  if (encuesta.respondedAt !== null) return yield* new ERRORES.SURVEY_ALREADY_ANSWERED();
 
-  const [[reclamada]] = await enLote(
-    q.reclamarRespuesta(deps.db, {
+  const [[reclamada]] = yield* db.enLote(
+    q.reclamarRespuesta(db.kysely, {
       token: input.token,
       score: input.score,
       comment: input.comment || null,
-      respondedAt: deps.clock()
+      respondedAt: yield* DateTime.nowAsDate
     }),
-    auditSiGano(deps.db, {
+    audit.siGano({
       actorUserId: encuesta.investorId,
       action: "RESPOND_NPS_SURVEY",
       entityType: "NpsSurvey",
@@ -62,14 +71,13 @@ export async function responder(
     })
   );
   // Otra respuesta con el mismo token ganó entre la lectura y el reclamo.
-  if (!reclamada) return err("SURVEY_ALREADY_ANSWERED");
-  return ok({ respondedAt: new Date(reclamada.respondedAt!) });
-}
+  if (!reclamada) return yield* new ERRORES.SURVEY_ALREADY_ANSWERED();
+  return { respondedAt: new Date(reclamada.respondedAt!) };
+});
 
-export async function resumen(
-  deps: Pick<Contexto, "db">,
+export const resumen = (
   projectIds: readonly string[] | undefined
-): Promise<NpsSummary> {
-  const { scores, enviadas } = await q.puntajes(deps.db, projectIds);
-  return resumir(scores, enviadas);
-}
+): Effect.Effect<NpsSummary, never, Db> =>
+  Db.use((db) => db.consulta((k) => q.puntajes(k, projectIds))).pipe(
+    Effect.map(({ scores, enviadas }) => resumir(scores, enviadas))
+  );

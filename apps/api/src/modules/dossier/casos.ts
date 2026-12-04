@@ -10,13 +10,12 @@ import type {
 } from "@plataforma/shared";
 import { DateTime, Effect } from "effect";
 import type { Database } from "../../db/types.js";
-import { anchorCommitmentEvent, reanclarDe } from "../../domain/anchoring.js";
-import { reconciliarParaLectura } from "../../domain/reconcile.js";
 import type { Kysely } from "../../lib/kysely.js";
-import { notify, notifySiGano } from "../../platform/notify.js";
+import { Anchor } from "../../platform/servicios/anchor.js";
 import { Audit } from "../../platform/servicios/audit.js";
 import { Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
+import { Notify } from "../../platform/servicios/notify.js";
 import { renderTextPdf } from "../../utils/pdf.js";
 import * as q from "./queries.js";
 import {
@@ -35,14 +34,14 @@ const COLA_MAXIMA = 50;
 const consulta = <A>(f: (kysely: Kysely<Database>) => Promise<A>) => Db.use((db) => db.consulta(f));
 
 const reconciliar = (referenceId: string) =>
-  Effect.promise(() => reconciliarParaLectura({ referenceId }));
+  Anchor.use((anchor) => anchor.reconciliar(referenceId));
 
 // Ninguna lectura escribe el dossier (SPEC-615, decisión 2): el hash y el estado vigentes se calculan
 // acá. La firma es lo único que fija el `masterHash`.
 const compilado = Effect.fnUntraced(function* (
   fila: q.FilaDeDossier,
   insumos: Insumos
-): Effect.fn.Return<Dossier, never, Db> {
+): Effect.fn.Return<Dossier, never, Db | Anchor> {
   const firmado = fila.status === "signed";
   // Firmar siempre escribe `signedAt`.
   const artefactos = artefactosDe(firmado ? insumosAlFirmar(insumos, fila.signedAt!) : insumos);
@@ -73,7 +72,7 @@ const insumosDeUna = (fila: q.FilaDeDossier) =>
 
 const leer = Effect.fnUntraced(function* (
   fila: q.FilaDeDossier | undefined
-): Effect.fn.Return<Dossier, ErrorDeApi<"NOT_FOUND">, Db> {
+): Effect.fn.Return<Dossier, ErrorDeApi<"NOT_FOUND">, Db | Anchor> {
   if (!fila) return yield* new ERRORES.NOT_FOUND();
   return yield* compilado(fila, yield* insumosDeUna(fila));
 });
@@ -175,9 +174,9 @@ type Firma = { status: 200 | 201; body: DossierSignResult };
 const firmaExistente = Effect.fnUntraced(function* (
   dossierId: DossierId,
   masterHash: string
-): Effect.fn.Return<Firma, never, Db> {
+): Effect.fn.Return<Firma, never, Db | Anchor> {
   // Una firma cuyo anclaje quedó sin salir se reancla al repetirla (H10).
-  yield* Effect.promise(() => reanclarDe("DOSSIER_SIGNATURE", dossierId));
+  yield* Anchor.use((anchor) => anchor.reanclarDe("DOSSIER_SIGNATURE", dossierId));
   yield* reconciliar(dossierId);
   const anchor = yield* consulta((k) => q.eventoDeFirma(k, dossierId));
   return { status: 200, body: { dossierId, masterHash, ...(anchor && { anchor }) } };
@@ -190,10 +189,12 @@ export const firmar = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<
   Firma,
   ErrorDeApi<"NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_NOT_SIGNABLE">,
-  Db | Audit
+  Db | Audit | Notify | Anchor
 > {
   const db = yield* Db;
   const audit = yield* Audit;
+  const avisos = yield* Notify;
+  const anchor = yield* Anchor;
   const fila = yield* db.consulta((k) => q.dossierPorId(k, input.dossierId));
   if (!fila) return yield* new ERRORES.NOT_FOUND();
   // Repetir la firma de lo que se vio devuelve la que existe; si se firmó otra cosa, no es lo que vio.
@@ -212,14 +213,12 @@ export const firmar = Effect.fnUntraced(function* (input: {
       q.reclamarFirma(k, { dossierId: fila.id, masterHash, notaryId: input.notaryId, ahora })
     ),
     anclar: () =>
-      Effect.promise(() =>
-        anchorCommitmentEvent({
-          projectId: fila.projectId,
-          eventType: "DOSSIER_SIGNATURE",
-          commitment: commitmentDeFirma({ dossierId: fila.id, masterHash, signedAt: ahora }),
-          reference: fila.id
-        })
-      )
+      anchor.anclar({
+        projectId: fila.projectId,
+        eventType: "DOSSIER_SIGNATURE",
+        commitment: commitmentDeFirma({ dossierId: fila.id, masterHash, signedAt: ahora }),
+        reference: fila.id
+      })
   });
 
   if (!firmado) {
@@ -238,7 +237,7 @@ export const firmar = Effect.fnUntraced(function* (input: {
     }),
     ...(fila.investorId
       ? [
-          notify(db.kysely, {
+          avisos.fila({
             userId: fila.investorId,
             category: "signature",
             titleKey: "notifications.dossier.signed",
@@ -263,10 +262,11 @@ export const rechazar = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<
   { dossierId: string; status: "rejected" },
   ErrorDeApi<"NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_SIGNED" | "DOSSIER_NOT_REJECTABLE">,
-  Db | Audit
+  Db | Audit | Notify
 > {
   const db = yield* Db;
   const audit = yield* Audit;
+  const avisos = yield* Notify;
   const fila = yield* db.consulta((k) => q.dossierPorId(k, input.dossierId));
   if (!fila) return yield* new ERRORES.NOT_FOUND();
   if (fila.status === "signed") return yield* new ERRORES.DOSSIER_SIGNED();
@@ -287,7 +287,7 @@ export const rechazar = Effect.fnUntraced(function* (input: {
     }),
     ...(fila.investorId
       ? [
-          notifySiGano(db.kysely, {
+          avisos.siGano({
             userId: fila.investorId,
             category: "signature",
             titleKey: "notifications.dossier.rejected",
@@ -309,7 +309,7 @@ export const rechazar = Effect.fnUntraced(function* (input: {
 export const compartir = Effect.fnUntraced(function* (input: {
   unitId: string;
   actorId: string;
-}): Effect.fn.Return<DossierShare, ErrorDeApi<"NOT_FOUND">, Db | Audit> {
+}): Effect.fn.Return<DossierShare, ErrorDeApi<"NOT_FOUND">, Db | Audit | Anchor> {
   const db = yield* Db;
   const audit = yield* Audit;
   const fila = yield* db.consulta((k) => q.dossierDeLaUnidad(k, input.unitId));
@@ -344,7 +344,11 @@ export const compartir = Effect.fnUntraced(function* (input: {
 export const exportar = Effect.fnUntraced(function* (input: {
   unitId: string;
   actorId: string;
-}): Effect.fn.Return<{ nombreArchivo: string; pdf: Buffer }, ErrorDeApi<"NOT_FOUND">, Db | Audit> {
+}): Effect.fn.Return<
+  { nombreArchivo: string; pdf: Buffer },
+  ErrorDeApi<"NOT_FOUND">,
+  Db | Audit | Anchor
+> {
   const d = yield* leerDeLaUnidad(input.unitId);
 
   const pdf = renderTextPdf([

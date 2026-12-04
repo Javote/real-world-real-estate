@@ -11,14 +11,13 @@ backlog quedan el CRUD de `/projects` y `/users` (admin, `SPEC-221`).
 
 Desde A3 (SPEC-615), un módulo vive en `modules/<módulo>/` e implementa su contrato de
 `packages/shared/src/contract/` (path, input, output, errores y `meta.guard`): `rules.ts` puro,
-`queries.ts` con el ejecutor, `casos.ts` que devuelve `Result`, y `router.ts`, una línea por
-procedimiento y sin importar `db`; un `Result` sale como el error del contrato con `valor`
-(`platform/resultado.ts`). **`dossier` ya es Effect (E2, el piloto):** sus casos son efectos sobre
-`Db` y `Audit` que fallan con `ERRORES`, y el router los corre con `correr`
-(`platform/servicios/correr.ts`), que pasa el error con tag al del contrato con el mismo código. Se monta en `routerRaiz` (`platform/router.ts`) y
-`route-guards.test.ts` lo lee de la `meta`. El molde son `dossier` (el piloto) y `disputas`, `encuestas`
-y `metricas`, que nacieron así. Lo de abajo es la forma Express, la de los módulos que todavía no se
-mudaron (A4, `SPEC-616`).
+`queries.ts` con el ejecutor, `casos.ts` con efectos sobre los servicios de `platform/servicios/`
+que fallan con `ERRORES`, y `router.ts`, una línea por procedimiento y sin importar `db`, que corre
+cada caso con `correr` (`platform/servicios/correr.ts`): el error con tag sale como el del contrato
+con el mismo código. Se monta en `routerRaiz` (`platform/router.ts`) y `route-guards.test.ts` lo lee
+de la `meta`. El molde son los cinco módulos de `modules/` (`dossier`, el piloto de E2; `disputas`,
+`encuestas`, `metricas` y `notificaciones`, E1b). Ya no hay `Result`: un caso que falla lo dice en su
+tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (A4, `SPEC-616`).
 
 1. Schema Zod en `packages/shared` **antes** que el endpoint (regla 6).
 2. **`authorize({ roles, acceso })`**, los dos obligatorios (D-088): `"soloRol"`,
@@ -226,9 +225,14 @@ mudaron (A4, `SPEC-616`).
   - **Una falla de la base es un defecto con el error original**, no un error tipado: el puente a
     Express la vuelve a tirar y `errorHandler` responde como siempre. Una restricción que es un
     resultado del dominio la atrapa el caso y la pasa a su error de `ERRORES`.
-  - **Un caso de Effect se corre con `correr`, y solo desde el router**: un solo `ManagedRuntime`
-    con `capaDeProduccion` (`Db` + `Audit`). Un test que llama al caso directo le da esa capa con
-    `Effect.provide`. El canal del audit y el contexto de OTel cruzan la fibra porque Effect la
+  - **`Notify` y `Anchor` son como `Audit`**: `Notify.fila`/`siGano` dan la consulta sin ejecutar
+    para el `enLote`, y `Anchor` corre `anchorCommitmentEvent`, `reanclarDe` y
+    `reconciliarParaLectura` de `domain/`. **`Storage` no existe todavía**: entra con el primer caso
+    de Effect que guarde un archivo (`evidence`, E5), no antes.
+  - **Un caso de Effect se corre con `correr`**, desde su router o desde una ruta Express que todavía
+    no se mudó (la liberación de pago dispara así la encuesta): un solo `ManagedRuntime` con
+    `capaDeProduccion` (`Db`, `Audit`, `Notify`, `Anchor`). Un test que llama al caso directo usa
+    `correrCaso` o `errorDelCaso` (`test/helpers/caso.ts`). El canal del audit y el contexto de OTel cruzan la fibra porque Effect la
     retoma en el contexto async en que cedió: un caso que mande trabajo a una fibra o una cola
     compartida entre requests lo perdería (`tokens-de-agente.test.ts` lo fija). El usuario sigue
     llegando como argumento: `CurrentUser` entra con el middleware de seguridad de E3.

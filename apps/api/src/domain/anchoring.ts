@@ -43,7 +43,7 @@ export function anclajeDeLaEvidencia(evidenceId: Expression<string>, loteId?: st
   return anclajes.orderBy(sql`anclaje.txid is null`).orderBy("anclaje.createdAt", "asc").limit(1);
 }
 
-type AnclajeInput = {
+export type AnclajeInput = {
   projectId: string;
   eventType: OnChainEventType;
   commitment: string;

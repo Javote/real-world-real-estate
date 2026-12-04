@@ -1,14 +1,18 @@
 import { Cause, type Effect, Exit, Layer, ManagedRuntime, Option } from "effect";
+import { Anchor } from "./anchor.js";
 import { Audit } from "./audit.js";
 import { Db } from "./db.js";
 import type { ErrorDeApi } from "./errores.js";
+import { Notify } from "./notify.js";
 
 /** Lo que un caso de uso puede pedir. La hora es el `Clock` de Effect, que no hace falta proveer. */
-export type Servicios = Db | Audit;
+export type Servicios = Db | Audit | Notify | Anchor;
 
-export const capaDeProduccion: Layer.Layer<Servicios> = Audit.layer.pipe(
-  Layer.provideMerge(Db.layer)
-);
+export const capaDeProduccion: Layer.Layer<Servicios> = Layer.mergeAll(
+  Audit.layer,
+  Notify.layer,
+  Anchor.layer
+).pipe(Layer.provideMerge(Db.layer));
 
 const runtime = ManagedRuntime.make(capaDeProduccion);
 

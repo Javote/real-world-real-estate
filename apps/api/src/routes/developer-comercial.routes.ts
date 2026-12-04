@@ -32,6 +32,7 @@ import { paramValidator } from "../middlewares/validate-params.js";
 import * as encuestas from "../modules/encuestas/casos.js";
 import { auditSiGano } from "../platform/audit.js";
 import { idempotente } from "../platform/idempotencia.js";
+import { correr } from "../platform/servicios/correr.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { relanzarRestriccionComoOrpc } from "./_shared.js";
@@ -506,9 +507,12 @@ const releasePaymentProcedure = orpc
       metadata: { stageNumber, txid: anchor.txid }
     });
 
-    await encuestas.enviarPorPrimeraLiberacion(
-      { db, clock: () => ahora },
-      { investorId: contrato.investorId, projectId: contrato.projectId, unitId: contrato.unitId }
+    await correr(
+      encuestas.enviarPorPrimeraLiberacion({
+        investorId: contrato.investorId,
+        projectId: contrato.projectId,
+        unitId: contrato.unitId
+      })
     );
 
     return { status: 201 as const, body: { ...release, anchor } };

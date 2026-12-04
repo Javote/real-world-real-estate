@@ -6,6 +6,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import * as encuestas from "../src/modules/encuestas/casos.js";
 import { FIXTURES } from "./global-setup.js";
+import { correrCaso } from "./helpers/caso.js";
 
 const RUTA = "/api/v1/admin/pilot-metrics";
 
@@ -95,19 +96,13 @@ beforeAll(async () => {
       resolvedAt: null
     })
     .execute();
-  await encuestas.enviarPorPrimeraLiberacion(
-    { db, clock: () => new Date() },
-    { investorId, projectId: lleno, unitId }
-  );
+  await correrCaso(encuestas.enviarPorPrimeraLiberacion({ investorId, projectId: lleno, unitId }));
   const { token } = await db
     .selectFrom("NpsSurvey")
     .select("token")
     .where("projectId", "=", lleno)
     .executeTakeFirstOrThrow();
-  await encuestas.responder(
-    { db, clock: () => new Date() },
-    { token, score: 10, comment: undefined }
-  );
+  await correrCaso(encuestas.responder({ token, score: 10, comment: undefined }));
 });
 
 afterAll(async () => {

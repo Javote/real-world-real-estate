@@ -1,14 +1,11 @@
 import {
   type Dossier,
   type DossierId,
-  type Err,
-  err,
   type NotarySignature,
   type Notification,
   type NotificationId,
   type PendingDossier,
   type ProjectId,
-  type Result,
   type Serialized,
   type StageId,
   stageIdSchema,
@@ -17,6 +14,7 @@ import {
 } from "@plataforma/shared";
 import { describe, expectTypeOf, it } from "vitest";
 import { procedimiento } from "../src/platform/procedimiento.js";
+import { ERRORES, type ErrorDeApi } from "../src/platform/servicios/errores.js";
 
 // Las garantías de tipos de A1 (SPEC-613). Viven acá porque `packages/shared` no typechequea sus
 // tests y `apps/api` sí (`tsconfig.typecheck.json`): si una deja de valer, `pnpm typecheck` falla.
@@ -41,12 +39,11 @@ describe("cimientos de A1 — lo que verifica tsc", () => {
     expectTypeOf(sinGuard).toBeFunction();
   });
 
-  it("err solo acepta un ErrorCode del inventario", () => {
+  it("un caso solo falla con un ErrorCode del inventario", () => {
     // @ts-expect-error — no está en ERROR_CODES
-    err("NO_EXISTE");
-    const r: Result<number, "STAGE_NOT_FOUND"> = err("STAGE_NOT_FOUND");
-    expectTypeOf(r).toMatchTypeOf<Result<number, "STAGE_NOT_FOUND">>();
-    expectTypeOf(err("STAGE_NOT_FOUND")).toEqualTypeOf<Err<"STAGE_NOT_FOUND">>();
+    void ERRORES.NO_EXISTE;
+    expectTypeOf(new ERRORES.STAGE_NOT_FOUND()).toEqualTypeOf<ErrorDeApi<"STAGE_NOT_FOUND">>();
+    expectTypeOf(new ERRORES.STAGE_NOT_FOUND()._tag).toEqualTypeOf<"STAGE_NOT_FOUND">();
   });
 
   it("las salidas del dossier llevan sus ids con marca (SPEC-615)", () => {

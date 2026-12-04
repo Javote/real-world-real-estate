@@ -12,6 +12,7 @@ import { db } from "../src/lib/db.js";
 import * as casos from "../src/modules/disputas/casos.js";
 import * as q from "../src/modules/disputas/queries.js";
 import { FIXTURES } from "./global-setup.js";
+import { correrCaso, errorDelCaso } from "./helpers/caso.js";
 
 const login = async (f: { email: string; password: string }) =>
   (await request(app).post("/api/v1/auth/login").send(f)).body.token as string;
@@ -234,17 +235,16 @@ describe("POST /disputes/:id/resolve", () => {
   });
 
   it("resolver una disputa que no existe es NOT_FOUND, sin escribir nada", async () => {
-    const resultado = await casos.resolver(
-      { db, clock: () => new Date() },
-      {
+    const error = await errorDelCaso(
+      casos.resolver({
         id: "no-existe",
         outcome: "Dismissed",
         resolution: "Nada",
         actorId: await idDe(FIXTURES.admin.email)
-      }
+      })
     );
 
-    expect(resultado).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(error._tag).toBe("NOT_FOUND");
   });
 
   it("si otra resolución gana entre la lectura y el reclamo, la segunda es DISPUTE_ALREADY_RESOLVED", async () => {
@@ -260,13 +260,17 @@ describe("POST /disputes/:id/resolve", () => {
       return fila;
     });
 
-    const resultado = await casos.resolver(
-      { db, clock: () => new Date() },
-      { id, outcome: "Dismissed", resolution: "Tarde", actorId: await idDe(FIXTURES.admin.email) }
+    const error = await errorDelCaso(
+      casos.resolver({
+        id,
+        outcome: "Dismissed",
+        resolution: "Tarde",
+        actorId: await idDe(FIXTURES.admin.email)
+      })
     );
 
     espia.mockRestore();
-    expect(resultado).toEqual({ ok: false, code: "DISPUTE_ALREADY_RESOLVED" });
+    expect(error._tag).toBe("DISPUTE_ALREADY_RESOLVED");
   });
 });
 
@@ -293,7 +297,7 @@ describe("GET /disputes", () => {
 
 describe("disputeRate: disputas sobre liberaciones", () => {
   it("cuenta toda disputa del proyecto sobre sus liberaciones", async () => {
-    const { disputes, releases, rate } = await casos.tasaDeDisputas({ db }, [projectId]);
+    const { disputes, releases, rate } = await correrCaso(casos.tasaDeDisputas([projectId]));
 
     expect(releases).toBe(1);
     expect(disputes).toBeGreaterThan(1);
@@ -307,7 +311,7 @@ describe("disputeRate: disputas sobre liberaciones", () => {
       totalUnits: 1
     });
 
-    expect(await casos.tasaDeDisputas({ db }, [vacio])).toEqual({
+    expect(await correrCaso(casos.tasaDeDisputas([vacio]))).toEqual({
       disputes: 0,
       releases: 0,
       rate: null
@@ -315,8 +319,8 @@ describe("disputeRate: disputas sobre liberaciones", () => {
   });
 
   it("sin filtro agrega todos los proyectos", async () => {
-    const global = await casos.tasaDeDisputas({ db }, undefined);
-    const propio = await casos.tasaDeDisputas({ db }, [projectId]);
+    const global = await correrCaso(casos.tasaDeDisputas(undefined));
+    const propio = await correrCaso(casos.tasaDeDisputas([projectId]));
 
     expect(global.disputes).toBeGreaterThanOrEqual(propio.disputes);
     expect(global.releases).toBeGreaterThanOrEqual(propio.releases);
