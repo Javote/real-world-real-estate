@@ -118,15 +118,16 @@ export function nombreDeTool(metodo: string, path: string): string {
   return aSnake([metodo, ...partes].join("_"));
 }
 
-/** Sube o baja un archivo: fuera de v1 (SPEC-701 O20), la evidencia se sube por la web. */
+/**
+ * Sube o baja un archivo: fuera de v1 (SPEC-701 O20), la evidencia se sube por la web. Baja uno el
+ * éxito que no es JSON: sin contenido declarado (Express) o con otro tipo (el PDF del HttpApi).
+ */
 function esDeArchivos(op: OperacionOpenApi): boolean {
   const contenido = op.requestBody?.content;
   const subeArchivo = contenido !== undefined && !(TIPO_JSON in contenido);
   const bajaArchivo = Object.entries(op.responses ?? {}).some(
     ([status, respuesta]) =>
-      status.startsWith("2") &&
-      status !== "204" &&
-      Object.keys(respuesta.content ?? {}).length === 0
+      status.startsWith("2") && status !== "204" && !(TIPO_JSON in (respuesta.content ?? {}))
   );
   return subeArchivo || bajaArchivo;
 }

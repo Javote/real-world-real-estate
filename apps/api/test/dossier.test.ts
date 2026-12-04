@@ -109,9 +109,34 @@ describe("GET /investor/units/:id/dossier/export.pdf", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toMatch(/^attachment; filename=".+\.pdf"$/);
     const cuerpo = res.body as Buffer;
     expect(cuerpo.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(cuerpo.subarray(-6).toString("latin1")).toContain("%%EOF");
+  });
+});
+
+describe("el PDF y el link público, servidos por el HttpApi (E4)", () => {
+  it("el PDF sin sesión es el 401 del guard, antes de tocar el dossier", async () => {
+    const res = await request(app).get(`/api/v1/investor/units/${unitId}/dossier/export.pdf`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Missing or invalid token");
+  });
+
+  it("el link público lleva el limitador por path, y su 404 y su 400 tienen la forma de oRPC", async () => {
+    const noEsta = await request(app).get(`/api/v1/public/dossier/${"b".repeat(64)}`);
+    expect(noEsta.headers).toHaveProperty("ratelimit");
+    expect(noEsta.body).toEqual({
+      defined: true,
+      code: "NOT_FOUND",
+      status: 404,
+      message: "Dossier not found"
+    });
+
+    const malFormado = await request(app).get("/api/v1/public/dossier/nope");
+    expect(malFormado.body.data.issues).toEqual([
+      { path: ["shareToken"], message: "No es un hex de 64 caracteres" }
+    ]);
   });
 });
 

@@ -230,6 +230,20 @@ describe("las rutas del HttpApi, como dato", () => {
             ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
           )
           .concat([
+            {
+              metodo: "GET",
+              path: "/api/v1/investor/units/:id/dossier/export.pdf",
+              regla: DUEÑO,
+              clase: "lectura"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/public/dossier/:shareToken",
+              regla: { sinSesion: true },
+              clase: "nunca"
+            }
+          ] as never[])
+          .concat([
             { metodo: "GET", path: "/api/v1/profile", regla: PERFIL, clase: "lectura" },
             { metodo: "PATCH", path: "/api/v1/profile", regla: PERFIL, clase: "libre" },
             {

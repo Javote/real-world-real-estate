@@ -209,6 +209,17 @@ const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
     .handle("compartir", ({ params }) =>
       CurrentUser.use((u) => dossier.compartir({ unitId: params.id, actorId: u.id }))
     )
+    .handle("exportar", ({ params }) =>
+      CurrentUser.use((u) => dossier.exportar({ unitId: params.id, actorId: u.id })).pipe(
+        Effect.map(({ nombreArchivo, pdf }) =>
+          HttpServerResponse.uint8Array(pdf, {
+            contentType: "application/pdf",
+            headers: { "content-disposition": `attachment; filename="${nombreArchivo}"` }
+          })
+        )
+      )
+    )
+    .handle("publico", ({ params }) => dossier.leerPublico(params.shareToken))
 );
 
 /** Un éxito que no es el que el endpoint codifica solo: el handler lo codifica y lo manda. */

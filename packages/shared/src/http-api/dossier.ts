@@ -6,6 +6,7 @@ import {
   Cuid,
   Dossier,
   DossierCompartido,
+  DossierPublico,
   FirmaDelDossier,
   FirmarDossier,
   NotaryKpis,
@@ -14,9 +15,10 @@ import {
   PorCursor,
   queryConSuTipo,
   RechazarDossier,
-  RechazoDelDossier
+  RechazoDelDossier,
+  TokenDelLink
 } from "./esquemas";
-import { Autorizacion, ClaseDeLaRuta, ReglaDeAcceso } from "./seguridad";
+import { Autorizacion, ClaseDeLaRuta, Publico, ReglaDeAcceso } from "./seguridad";
 
 // El escribano no tiene membresía por proyecto: la cola es compartida (SPEC-615, decisión 1).
 const NOTARY_SOLO_ROL: Guard = { roles: ["admin", "notary"], acceso: "soloRol" };
@@ -42,7 +44,15 @@ const DossierCambio = errorDeclarado(
  */
 export const FirmaNueva = FirmaDelDossier.pipe(HttpApiSchema.status(201));
 
-/** El dossier en el HttpApi (E3 y E4); el PDF y el link público siguen en oRPC. */
+/** El PDF del dossier: binario, no JSON; el nombre del archivo va en `content-disposition`. */
+export const PdfDelDossier = Schema.Uint8Array.pipe(
+  HttpApiSchema.asUint8Array({ contentType: "application/pdf" })
+);
+
+/**
+ * El dossier en el HttpApi (E3 y E4). El link público va después de `.middleware(Autorizacion)`,
+ * que alcanza solo a lo agregado antes, con `Publico` y su limitador por path en `app.ts`.
+ */
 export class DossierApi extends HttpApiGroup.make("dossier")
   .add(
     HttpApiEndpoint.get("kpis", "/notary/kpis", { success: NotaryKpis })
@@ -121,4 +131,23 @@ export class DossierApi extends HttpApiGroup.make("dossier")
       .annotate(ReglaDeAcceso, DUEÑO_DE_LA_UNIDAD)
       .annotate(ClaseDeLaRuta, "nunca")
   )
-  .middleware(Autorizacion) {}
+  .add(
+    HttpApiEndpoint.get("exportar", "/investor/units/:id/dossier/export.pdf", {
+      params: { id: Cuid },
+      success: PdfDelDossier,
+      error: DossierNoEncontrado
+    })
+      .annotate(ReglaDeAcceso, DUEÑO_DE_LA_UNIDAD)
+      .annotate(ClaseDeLaRuta, "lectura")
+  )
+  .middleware(Autorizacion)
+  .add(
+    HttpApiEndpoint.get("publico", "/public/dossier/:shareToken", {
+      params: { shareToken: TokenDelLink },
+      success: DossierPublico,
+      error: DossierNoEncontrado
+    })
+      .middleware(Publico)
+      .annotate(ReglaDeAcceso, { sinSesion: true })
+      .annotate(ClaseDeLaRuta, "nunca")
+  ) {}

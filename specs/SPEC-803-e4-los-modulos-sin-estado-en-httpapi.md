@@ -123,7 +123,23 @@ usuarios en Express.
 - `CLASE_DE_AGENTE_EN_EXPRESS` pierde las entradas de `auth`, `users` y `profile`: ninguna ruta de
   Express las leía ya.
 
+### El PDF y el link público del dossier, E4-dossier (2026-12-04)
+
+`GET /investor/units/:id/dossier/export.pdf` y `GET /public/dossier/:shareToken`. Con esto el
+dossier entero lo sirve el HttpApi: el contrato de oRPC ya no tiene `dossier`, y `contract.min.json`
+lo perdió.
+
+- **El PDF es `asUint8Array` con `application/pdf`**, y el handler arma la respuesta con su
+  `content-disposition`. El OpenAPI ahora declara el binario; el de oRPC no declaraba contenido.
+  Por eso `esDeArchivos` (el catálogo del MCP) toma como descarga todo éxito que no sea JSON, no
+  solo el que no declara contenido: si no, el PDF entraba como tool.
+- **El link público va después de `.middleware(Autorizacion)`**, que alcanza solo a los endpoints
+  agregados antes, con `Publico` y `{ sinSesion: true }`. Su limitador por path pasó en `app.ts`
+  delante de `montarHttpApi`. Su OpenAPI declara un 401 que nunca da: lo trae `Publico`, por el
+  login.
+- **La web lo pide con `request()`** y no con el cliente del contrato; `port.dossier.test.ts` se
+  fue, y el caso está en `port.contract.test.ts`.
+
 ## Lo que falta
 
-- `dossier`: el PDF y el link público.
 - `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.

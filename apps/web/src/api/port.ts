@@ -290,8 +290,8 @@ export const api = {
       { method: 'POST' }
     ),
 
-  getPublicDossier: async (shareToken: string) =>
-    (await elCliente()).dossier.publico.dossier({ shareToken }),
+  getPublicDossier: (shareToken: string) =>
+    request<EnElCable<typeof Esquemas.DossierPublico>>(`/api/v1/public/dossier/${shareToken}`),
 
   respondNpsSurvey: (token: string, respuesta: RespondNpsSurveyInput) =>
     request<void>(

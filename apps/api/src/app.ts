@@ -70,6 +70,12 @@ app.use(cors);
 // El login lo sirve el HttpApi: su limitador va delante, como iba delante del procedimiento.
 app.post("/api/v1/auth/login", loginRateLimiter());
 
+// El link público se lee sin sesión: el límite va en su path, delante del HttpApi que lo sirve
+// (SPEC-211, E4).
+const limitador = dossierRateLimiter();
+const limiteDelLinkPublico: RequestHandler = (req, res, next) => limitador(req, res, next);
+app.use("/api/v1/public/dossier", limiteDelLinkPublico);
+
 // Antes del parser, que se comería el cuerpo, y por eso antes que oRPC y Express (E4, SPEC-803).
 app.use(montarHttpApi());
 
@@ -103,10 +109,6 @@ export const MONTAJE = [
   { prefijo: "/api/v1/certifier", router: certifierRoutes }
 ] as const;
 
-// El link público se lee sin sesión: el límite va en su path, delante del router (SPEC-211).
-const limitador = dossierRateLimiter();
-const limiteDelLinkPublico: RequestHandler = (req, res, next) => limitador(req, res, next);
-app.use("/api/v1/public/dossier", limiteDelLinkPublico);
 // La encuesta NPS también se responde sin sesión, con un token en el path (SPEC-503).
 const limitadorDeEncuestas = dossierRateLimiter();
 const limiteDeEncuestas: RequestHandler = (req, res, next) => limitadorDeEncuestas(req, res, next);

@@ -2,7 +2,6 @@ import type { Client } from "@orpc/client";
 import type { AnyContractRouter, ContractRouterClient } from "@orpc/contract";
 import type { Serialized } from "../serialize";
 import { disputasContrato } from "./disputas";
-import { dossierContrato } from "./dossier";
 import { encuestasContrato } from "./encuestas";
 import { metricasContrato } from "./metricas";
 import { notificacionesContrato } from "./notificaciones";
@@ -15,7 +14,6 @@ export { CLASES_DE_AGENTE } from "./guard";
  * procedimiento, un módulo por clave. La API lo implementa y la web arma su cliente con él (SPEC-609).
  */
 export const contrato = {
-  dossier: dossierContrato,
   disputas: disputasContrato,
   encuestas: encuestasContrato,
   metricas: metricasContrato,

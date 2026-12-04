@@ -53,6 +53,24 @@ export const Dossier = Schema.Struct({
 
 const KpiPendiente = Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
 
+/** El token del link público: hex de 64, como `hex64ParamSchema`. */
+export const TokenDelLink = Schema.String.check(
+  Schema.isPattern(/^[a-f0-9]{64}$/u, { message: "No es un hex de 64 caracteres" })
+);
+
+/** Lo que ve quien abre el link: el dossier sin ids ni la nota de rechazo (`publicDossierSchema`). */
+export const DossierPublico = Schema.Struct({
+  unitReference: Dossier.fields.unitReference,
+  projectName: Dossier.fields.projectName,
+  masterHash: Dossier.fields.masterHash,
+  compiledAt: Dossier.fields.compiledAt,
+  status: Dossier.fields.status,
+  completeness: Dossier.fields.completeness,
+  signatureTxid: Dossier.fields.signatureTxid,
+  signedAt: Dossier.fields.signedAt,
+  artifacts: Dossier.fields.artifacts
+});
+
 export const NotaryKpis = Schema.Struct({
   pendingDossiers: KpiPendiente,
   verified: KpiPendiente,
