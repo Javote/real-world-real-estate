@@ -7,9 +7,10 @@ Aiken **v1.1.21** · **Plutus V3** (D-019) · stdlib v3.0.0 · `aiken-lang/fuzz`
 workspace pnpm (D-054). Autonomía 🟡: el LLM propone, el humano revisa línea por línea.
 
 ```
-lib/propnexus/fsm.ak     núcleo puro: tipos, tabla de transiciones, reglas del datum (48 tests)
-validators/stage.ak      el validador: spend + mint, lo que necesita la tx           (54 tests)
-plutus.json              blueprint — se commitea tras cada build
+lib/propnexus/fsm.ak     núcleo puro: tipos, transiciones, datum y política del stage (79 tests)
+validators/stage.ak      el validador: spend + mint, lo que necesita la tx           (67 tests)
+plutus.json              blueprint v2 — se commitea tras cada build
+plutus-v1.json           blueprint v1 congelado: el de los hilos del piloto en mainnet. No se regenera
 ```
 
 **El validador es cáscara delgada sobre el núcleo puro** (D-008): si una regla se puede escribir
@@ -20,9 +21,14 @@ sin mirar la transacción, va en `fsm.ak`.
   prueban los 16 pares.
 - **El datum** es la entidad `Milestone` de M1-D2 menos todo lo legible: refs opacas ≤32 bytes,
   `sequence_order`, `validation_critical`, `state`, `evidence_root` (32 bytes o vacío),
-  `completed_at`. Un stage crítico no llega a `Completed` sin commitment de 32 bytes.
-- **Firma un solo `admin`** (D-058): la cadena prueba secuencia y momento, no atestiguación (D-026).
-  Quién pidió cada transición lo decide `authorize()` en la API.
+  `completed_at`, y desde v2 la `policy` (D-112). Un stage crítico no llega a `Completed` sin
+  commitment de 32 bytes.
+- **El `admin` firma todo** (D-058), y **v2 suma la política del stage** (D-112, `SPEC-901`):
+  `start` firma `→ InProgress`, `review` firma `→ Observed`/`→ Completed`, y vencido el `deadline`
+  (la cota inferior de la ventana lo pasó) alcanza `fallback`. Cada conjunto es M-de-N, sin claves
+  repetidas. La política se fija al acuñar y no cambia. En el piloto, los tres son `[admin]`.
+- **v1 y v2 conviven**: un hilo se avanza con el script que lo acuñó. `packages/cardano` carga
+  `plutus-v1.json` hasta M4-F2, y un test fija su hash (`0a2571c1…`, el de mainnet).
 - **El hilo es un NFT por stage** con asset name = `stage_ref`, y **no hay burn**. La unicidad por
   stage no la garantiza el validador (solo una acuñación por tx): la sostiene `retryStageMint`
   contra la cadena (`SPEC-301`); cerrarla on-chain cambia el script hash (`SPEC-305`, que el dueño
@@ -33,8 +39,9 @@ sin mirar la transacción, va en `fsm.ak`.
   con hilos ya acuñados no se puede cambiar de criterio.
 
 **Coverage.** `aiken check` no mide líneas: el criterio 2 se demuestra con cada punto de rechazo
-contra su test, medido por los dos scripts de abajo. La tabla y la corrida vigente están en
-[`aiken-coverage-report.md`](../specs/evidencia-m3/1-repo-ci-tests/aiken-coverage-report.md). Los
+contra su test, medido por los dos scripts de abajo. La corrida de v1 es
+[`aiken-coverage-report.md`](../specs/evidencia-m3/1-repo-ci-tests/aiken-coverage-report.md) (M3,
+entregada); la de v2, en `SPEC-901` §F1 hasta que F5 haga el informe en inglés. Los
 negativos van `test ... fail` porque los `expect` abortan.
 
 ## Trampas

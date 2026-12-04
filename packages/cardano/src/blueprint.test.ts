@@ -33,8 +33,24 @@ describe("stageScriptRefs", () => {
 });
 
 describe("findBlueprintPath", () => {
-  it("rechaza si no encuentra contracts/plutus.json buscando hacia arriba", () => {
-    expect(() => findBlueprintPath("/tmp")).toThrow(/No encuentro contracts\/plutus\.json/);
+  it("rechaza si no encuentra el blueprint buscando hacia arriba", () => {
+    expect(() => findBlueprintPath("/tmp")).toThrow(/No encuentro contracts\/plutus-v1\.json/);
+    expect(() => findBlueprintPath("/tmp", "plutus.json")).toThrow(
+      /No encuentro contracts\/plutus\.json/
+    );
+  });
+});
+
+describe("loadBlueprint", () => {
+  it("por defecto carga v1, el script que corre en mainnet desde el 2026-10-31 (D-112)", () => {
+    const spend = blueprint.validators.find((v) => v.title === "stage.stage.spend");
+    expect(spend?.hash).toBe("0a2571c121481939deaf742736377dd3f2145ac279b4d000f2130b6b");
+  });
+
+  it("plutus.json es otro script: v2, con la política del stage", () => {
+    const v2 = loadBlueprint(findBlueprintPath(undefined, "plutus.json"));
+    const spend = v2.validators.find((v) => v.title === "stage.stage.spend");
+    expect(spend?.hash).not.toBe("0a2571c121481939deaf742736377dd3f2145ac279b4d000f2130b6b");
   });
 });
 

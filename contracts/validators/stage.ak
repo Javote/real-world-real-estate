@@ -5,10 +5,12 @@
 //// *secuencia*: cada transición gasta el UTxO anterior, así que el historial
 //// queda encadenado y ni el operador puede reescribirlo después (D-008).
 ////
-//// El firmante es el `admin` —la wallet de servicio— porque el whitepaper
+//// El `admin` —la wallet de servicio— firma todo, porque el whitepaper
 //// §System Overview lo dice explícito: *"All blockchain interactions are
-//// performed by operator-controlled backend services"*. La co-firma CIP-30 del
-//// certificador (D-009) es Fase B y no está acá.
+//// performed by operator-controlled backend services"*. **Sobre esa firma**,
+//// cada stage lleva en el datum su política (D-112): qué conjunto M-de-N firma
+//// arrancar y qué conjunto firma juzgar, y desde qué plazo alcanza un conjunto
+//// de respaldo. En el piloto, los tres conjuntos son `[admin]`.
 ////
 //// **El hilo se identifica por su thread token**, no por la dirección: todos
 //// los stages viven en la misma dirección de script, así que sin el NFT nada
@@ -29,8 +31,8 @@ use cardano/transaction.{
 }
 use propnexus/fsm.{
   Advance, Completed, Completion, InProgress, Init, MintAction, Observed,
-  Pending, StageDatum, StageRedeemer, StageState, valid_datum_evolution,
-  valid_initial_datum,
+  Pending, SignerSet, StageDatum, StagePolicy, StageRedeemer, StageState,
+  authorized, deadline_passed, valid_datum_evolution, valid_initial_datum,
 }
 
 fn at_address(outputs: List<Output>, address: Address) -> List<Output> {
@@ -71,6 +73,16 @@ fn within_validity_range(range: ValidityRange, now: Int) -> Bool {
   and {
     now >= lower,
     now <= upper,
+  }
+}
+
+/// El plazo del stage venció si la transacción no puede entrar a un bloque
+/// antes de pasarlo: lo dice la cota **inferior** de su ventana, que el ledger
+/// hace cumplir. Sin cota inferior, no hay forma de probarlo.
+fn after_deadline(range: ValidityRange, deadline: Int) -> Bool {
+  when range.lower_bound.bound_type is {
+    Finite(earliest) -> deadline_passed(deadline, earliest)
+    _ -> False
   }
 }
 
@@ -132,9 +144,19 @@ validator stage(admin: VerificationKeyHash) {
         None -> True
       }
 
+    // Las firmas que pide la política del stage, además de la del admin.
+    let signers_ok =
+      authorized(
+        old_datum.policy,
+        to,
+        tx.extra_signatories,
+        after_deadline(tx.validity_range, old_datum.policy.deadline),
+      )
+
     and {
       valid_datum_evolution(old_datum, new_datum, to, completion),
       time_ok,
+      signers_ok,
     }
   }
 
@@ -197,6 +219,18 @@ fn wallet_address() -> Address {
   address.from_verification_key(other_key)
 }
 
+/// La política del piloto: los tres conjuntos son el admin, sin plazo.
+fn pilot_policy() -> StagePolicy {
+  let only_admin = SignerSet { keys: [admin_key], threshold: 1 }
+  StagePolicy {
+    start: only_admin,
+    review: only_admin,
+    fallback: only_admin,
+    deadline: 0,
+    weight_bps: 1000,
+  }
+}
+
 fn datum_at(state: StageState, critical: Bool) -> StageDatum {
   StageDatum {
     project_ref: #"70726f6a656374",
@@ -206,6 +240,7 @@ fn datum_at(state: StageState, critical: Bool) -> StageDatum {
     state,
     evidence_root: "",
     completed_at: 0,
+    policy: pilot_policy(),
   }
 }
 
@@ -1062,6 +1097,154 @@ test spend_rejects_dropping_the_thread_token() fail {
   )
 }
 
+// ── Tests: la política del stage (D-112) ─────────────────────────────────
+//
+// El admin firma siempre; la política pide firmas **además** de la suya. Acá
+// `start` = 2-de-2 {A, B}, `review` = {B}, `fallback` = {C} y el plazo vence
+// en 1000, para que ninguna firma pueda pasar por la de otro conjunto.
+
+const key_a: VerificationKeyHash =
+  #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+const key_b: VerificationKeyHash =
+  #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+const key_c: VerificationKeyHash =
+  #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+fn configured_policy() -> StagePolicy {
+  StagePolicy {
+    start: SignerSet { keys: [key_a, key_b], threshold: 2 },
+    review: SignerSet { keys: [key_b], threshold: 1 },
+    fallback: SignerSet { keys: [key_c], threshold: 1 },
+    deadline: 1000,
+    weight_bps: 2500,
+  }
+}
+
+/// Arrancar un stage con la política configurada, firmado por `signers` y
+/// con la ventana `[lower, 5000]`.
+fn start_with(signers: List<VerificationKeyHash>, lower: Int) -> Bool {
+  let old =
+    StageDatum { ..datum_at(Pending, True), policy: configured_policy() }
+  let new = StageDatum { ..old, state: InProgress }
+  stage.spend(
+    admin_key,
+    Some(old),
+    Advance { to: InProgress, completion: None },
+    own_ref,
+    Transaction {
+      ..transition_tx(old, new, 100),
+      extra_signatories: signers,
+      validity_range: interval.between(lower, 5000),
+    },
+  )
+}
+
+test spend_accepts_the_start_threshold() {
+  start_with([admin_key, key_a, key_b], 100)
+}
+
+test spend_rejects_the_start_threshold_not_reached() fail {
+  start_with([admin_key, key_a], 100)
+}
+
+test spend_rejects_review_signers_starting() fail {
+  start_with([admin_key, key_b], 100)
+}
+
+test spend_rejects_the_policy_signers_without_admin() fail {
+  start_with([key_a, key_b], 100)
+}
+
+test spend_accepts_review_signers_completing() {
+  let old =
+    StageDatum { ..datum_at(InProgress, False), policy: configured_policy() }
+  let new = StageDatum { ..old, state: Completed, completed_at: 100 }
+  stage.spend(
+    admin_key,
+    Some(old),
+    Advance {
+      to: Completed,
+      completion: Some(Completion { evidence_root: "", now: 100 }),
+    },
+    own_ref,
+    Transaction {
+      ..transition_tx(old, new, 100),
+      extra_signatories: [admin_key, key_b],
+    },
+  )
+}
+
+test spend_rejects_start_signers_completing() fail {
+  let old =
+    StageDatum { ..datum_at(InProgress, False), policy: configured_policy() }
+  let new = StageDatum { ..old, state: Completed, completed_at: 100 }
+  stage.spend(
+    admin_key,
+    Some(old),
+    Advance {
+      to: Completed,
+      completion: Some(Completion { evidence_root: "", now: 100 }),
+    },
+    own_ref,
+    Transaction {
+      ..transition_tx(old, new, 100),
+      extra_signatories: [admin_key, key_a],
+    },
+  )
+}
+
+test spend_accepts_fallback_after_the_deadline() {
+  start_with([admin_key, key_c], 1001)
+}
+
+test spend_rejects_fallback_at_the_deadline() fail {
+  start_with([admin_key, key_c], 1000)
+}
+
+test spend_rejects_fallback_before_the_deadline() fail {
+  start_with([admin_key, key_c], 999)
+}
+
+test spend_rejects_fallback_without_a_lower_bound() fail {
+  let old =
+    StageDatum { ..datum_at(Pending, True), policy: configured_policy() }
+  let new = StageDatum { ..old, state: InProgress }
+  stage.spend(
+    admin_key,
+    Some(old),
+    Advance { to: InProgress, completion: None },
+    own_ref,
+    Transaction {
+      ..transition_tx(old, new, 100),
+      extra_signatories: [admin_key, key_c],
+      validity_range: interval.before(5000),
+    },
+  )
+}
+
+test spend_rejects_a_policy_rewrite() fail {
+  let old =
+    StageDatum { ..datum_at(Pending, True), policy: configured_policy() }
+  let new =
+    StageDatum {
+      ..old,
+      state: InProgress,
+      policy: StagePolicy { ..configured_policy(), deadline: 0 },
+    }
+  stage.spend(
+    admin_key,
+    Some(old),
+    Advance { to: InProgress, completion: None },
+    own_ref,
+    Transaction {
+      ..transition_tx(old, new, 100),
+      extra_signatories: [admin_key, key_a, key_b],
+    },
+  )
+}
+
 // ── Tests: nacimiento del hilo (mint) ────────────────────────────────────
 
 fn mint_tx(minted: assets.Value, outputs: List<Output>) -> Transaction {
@@ -1313,5 +1496,36 @@ test else_rejects_other_script_purposes() fail {
       redeemer: 0,
       info: Withdrawing(VerificationKey(other_key)),
     },
+  )
+}
+
+test mint_rejects_an_invalid_policy() fail {
+  let initial =
+    StageDatum {
+      ..datum_at(Pending, True),
+      policy: StagePolicy { ..configured_policy(), weight_bps: 0 },
+    }
+  stage.mint(
+    admin_key,
+    Init,
+    script_hash,
+    mint_tx(
+      one_token(),
+      [script_output_with(InlineDatum(initial), locked_value())],
+    ),
+  )
+}
+
+test mint_creates_a_thread_with_a_configured_policy() {
+  let initial =
+    StageDatum { ..datum_at(Pending, True), policy: configured_policy() }
+  stage.mint(
+    admin_key,
+    Init,
+    script_hash,
+    mint_tx(
+      one_token(),
+      [script_output_with(InlineDatum(initial), locked_value())],
+    ),
   )
 }

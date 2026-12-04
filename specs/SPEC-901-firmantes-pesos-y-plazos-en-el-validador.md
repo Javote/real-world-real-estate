@@ -70,6 +70,13 @@ todo**: lo que se agrega son firmas, no se reemplaza la del operador.
 | F4 | La evidencia firmada: la clave registrada, la verificación y `EVIDENCE_UNSIGNED` | 🔴 |
 | F5 | Preprod y después mainnet (backup antes, `specs/stack.md` §8b); reescribir `reading-of-the-som.md` §2–5, el whitepaper v1.1 y los PDF de M4 | 🟡 |
 
+## F1 — hecha 2026-12-04
+
+`fsm.ak` (79 tests, antes 48) y `stage.ak` (67, antes 54), los 146 en verde. `rechazos-mutantes.mjs`:
+**74 mutantes, 74 muertos**, ninguno inválido; `rechazos-trazas.mjs`: **18 `expect`, 18 con test**. v2 compila a 3122 bytes (v1: 2289), hash `5380a681…`. `plutus-v1.json` es el
+`plutus.json` de `ffe80ce`, hash `0a2571c1…`; `blueprint.test.ts` lo fija. Falta la revisión del
+dueño línea por línea (🟡).
+
 ## Casos borde (definen los tests)
 
 - Política con umbral 0, con umbral mayor que la cantidad de claves, con una clave repetida o con una
