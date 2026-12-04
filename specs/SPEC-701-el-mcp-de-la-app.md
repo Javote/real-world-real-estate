@@ -478,7 +478,7 @@ el pedido de §Verificación en castellano; las comprobaciones de bordes, un scr
 | Un segundo alta, con la cuota en 10 ya usada | 429 `ANCHOR_QUOTA_EXCEEDED` |
 | Un token de `lectura` llamando a una mutación | `Tool … not found`: no la ve |
 | El token revocado | 401 |
-| **Los 10 anclajes** | **`Failed`**: el puerto arrancó en modo `disabled` porque la `BLOCKFROST_API_KEY` local es inválida (403 `Invalid project token`; ver `packages/cardano/CLAUDE.md`) |
+| **Los 10 anclajes** | **`Failed`**: el puerto arrancó en modo `disabled` porque la `BLOCKFROST_API_KEY` local es inválida (403 `Invalid project token`; ver `packages/cardano/CLAUDE.md`). **Es la misma clave que tiene `propnexus-api` en Render**, que por eso tampoco ancla en Preprod desde por lo menos el 2026-11-30 (`RUNBOOK-deploy.md` §Incidentes) |
 
 **Falta, para cerrar R8:** el mismo pedido con una clave de Blockfrost Preprod válida en
 `apps/api/.env`, y ver los 10 eventos `Confirmed` con TXID. El agente reportó bien la falla: avisó que
