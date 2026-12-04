@@ -127,8 +127,8 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | Anclaje de evidencia: metadata de tx, label `1904`, strings ≤64 bytes | ● — lo dispara el admin | D-006 · D-061 |
 | Merkle root del bundle en el datum, verificado por el validador | ● | D-061 |
 | Devnet local (yaci-devkit `0.10.6`, Conway + PlutusV3) | ● — `compose.dev.yml` | SPEC-013 |
-| Provider contra Preprod y Mainnet: **Blockfrost** | ● — en local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
-| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local y en `propnexus-api` (Preprod) · ○ mainnet, que sigue en Blockfrost | D-111 |
+| Provider contra Preprod y Mainnet: **Blockfrost** | ○ — reemplazado por Koios en las dos (D-111); cierra el 2027-01-31. En local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
+| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local, en `propnexus-api` (Preprod) y en `propnexus-api-mainnet` (desde el 2026-12-04, MCP-BF) | D-111 |
 | Cuenta Blockfrost (proyecto Preprod) | ● — `BLOCKFROST_API_KEY` en `apps/api/.env` y en el dashboard de Render | — |
 | Wallet de servicio: **una clave de pago**, sin seed, dirección enterprise derivada; una por red (`wallet:new` con `CARDANO_NETWORK`) | ● Preprod, fondeada por faucet · ● Mainnet (2026-10-31); coordenadas en §8b | 🔴 · D-078 · D-105 |
 | Reconciliación y `verify()` público sin cuenta | ○ — rebanada C | SPEC-013 |
@@ -182,7 +182,7 @@ Coordenadas de producción. Los valores secretos viven en el dashboard de Render
 | Base de mainnet | Turso, org `javote`: **`propnexus-mainnet`** en el grupo `propnexus` (`aws-us-west-2`), creada el 2026-10-30 vacía, con las 16 migraciones y delete protection (D-106). `libsql://propnexus-mainnet-javote.aws-us-west-2.turso.io`; el token, en el dashboard de Render. Las cinco cuentas, con los emails de Preprod y passwords propias (D-106), sembradas el 2026-10-31 |
 | Mainnet en Render | Blueprint `propnexus-mainnet` (`render.mainnet.yaml`), creado el 2026-10-31: `propnexus-api-mainnet` · `srv-dbj0h6m7bikc73e2t0t0` · https://propnexus-api-mainnet.onrender.com (free) y `propnexus-web-mainnet` · `srv-dbj0h6m7bikc73e2t0sg` · https://propnexus-web-mainnet.onrender.com |
 | Evidencia de mainnet | Cloudflare R2, bucket `propnexus-evidencia-mainnet` (creado el 2026-10-31, ubicación automática). 33,82 MB en el de Preprod ese día, contra 10 GB free de la cuenta |
-| Blockfrost de mainnet | proyecto `real-estate-mainnet`; el plan Starter no admite otro |
+| Blockfrost de mainnet | proyecto `real-estate-mainnet`; el plan Starter no admite otro. Sin uso desde el 2026-12-04 (MCP-BF): mainnet ancla por Koios |
 | Wallet de servicio de mainnet | `addr1vytx9747v5eq4xn740r6uy00mk3q9uk855smup9g23hun6qhk5qxw` · admin `1662fabe65320a9a7eabc7ae11efdda202f2c7a521be04a8546fc9e8`. La clave va en Render y offline en dos lugares que guarda el dueño, nunca en una máquina de desarrollo (D-105). No se rota (D-093) |
 | Reference script de mainnet | txid `3edf75f533132835612c2d4b03e4268ad20afe0367ffb256a43c2384f3db1ed9`, salida `#0`, 10,92 ADA, en la dirección de la wallet (D-083): una wallet que la gaste lo borra. Script `6207ff3c19443974ee81fbf92419f20b3f45a259ea8808fe4227e6ad` · `addr1w93q0leur9zrja8ws8aljfqe7g9n73dzt84gsz87ggn7dtg3axnw0`. Publicado y la API reiniciada el 2026-10-31 |
 | Evidencia | Cloudflare R2, bucket `propnexus-evidencia`, token de tipo **Account** (uno de usuario muere si esa persona pierde acceso) y endpoint *jurisdiction-specific* |

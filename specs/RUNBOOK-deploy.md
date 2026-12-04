@@ -276,7 +276,7 @@ curl -s -X POST https://propnexus-api.onrender.com/api/v1/evidence/reconcile \
   -H "Authorization: Bearer <token de admin>"      # → {"revisados":N,"confirmados":M}
 ```
 
-Consulta `/txs/{hash}` en Blockfrost por cada pendiente con TXID y confirma los que ya entraron en
+Consulta la tx en el proveedor (`tx_info` de Koios en las dos redes desde el 2026-12-04, D-111) por cada pendiente con TXID y confirma los que ya entraron en
 un bloque. Es idempotente: dispararlo de más no cuesta nada, y un evento sin TXID no se toca —ahí no
 hay nada que consultar—.
 

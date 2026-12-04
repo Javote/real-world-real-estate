@@ -37,7 +37,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | BA1 | Revisar D-109 línea por línea (la sesión es 🔴). Dueño, 2026-12-04: si los tests de cada obligación pasan, se aprueba | — | — | ✅ 2026-12-04 · D-109 aprobada |
 | BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está). Dueño, 2026-12-04: todavía no | — | — | dueño, más adelante |
 | MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | — (el dueño dijo sí, 2026-12-04) | ✅ 2026-12-04 · backup en `~/Backups/propnexus/2026-12-04_mcp-k` |
-| MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | dueño + agente |
+| MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | ✅ 2026-12-04 · backup en `~/Backups/propnexus/2026-12-04_mcp-bf` · falta el primer anclaje por Koios |
 | MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | libre |
 | MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
 | MCP-ON | `/mcp` en mainnet: `MCP_HABILITADO=true` en `render.mainnet.yaml`, con decisión escrita | `render.mainnet.yaml` | MCP-LEX, MCP-BF | dueño |
@@ -63,5 +63,5 @@ R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpS
   (`pnpm --filter @plataforma/shared contract:min`).
 
 **Las sesiones de hoy:** la principal, en el checkout, lleva M4 (v2 del validador). El carril `auth`
-(`bash scripts/carril.sh abrir auth 2`) cerró BA1, BA3, MCP-K y E4-dossier. Una tercera abre
+(`bash scripts/carril.sh abrir auth 2`) cerró BA1, BA3, MCP-K, E4-dossier y MCP-BF. Una tercera abre
 `bash scripts/carril.sh abrir e4 1` y toma E4-disputas. Ninguna pide migración.

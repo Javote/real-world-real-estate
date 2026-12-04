@@ -1696,9 +1696,10 @@ nivel público sin cuenta, y Lucid trae su provider.
   Koios reparte `submittx` entre nodos, y la tx que gasta el vuelto sin confirmar de la anterior
   (D-082) puede caer en uno que todavía no vio a la madre: el primer alta por MCP dejó 2 de 10
   etapas `Failed` así. Es la misma tx firmada, así que reenviarla no duplica nada.
-- **Preprod va por Koios; mainnet, por Blockfrost hasta MCP-BF** (dueño, 2026-12-04). Los dos
-  Blueprints declaran `CARDANO_PROVIDER`, y `render-config.test.ts` lo fija. Pasar mainnet es una
-  decisión aparte, con su backup y antes del 2027-01-31.
+- **Las dos redes van por Koios** (dueño, 2026-12-04: Preprod con MCP-K, mainnet con MCP-BF y el
+  backup en `~/Backups/propnexus/2026-12-04_mcp-bf`). Los dos Blueprints declaran
+  `CARDANO_PROVIDER`, y `render-config.test.ts` lo fija. `BLOCKFROST_API_KEY` sigue en los
+  dashboards sin uso.
 
 **Verificado:** P5 de `SPEC-701` con `CARDANO_PROVIDER=koios`, 10 de 10 anclajes `Confirmed` en
 Preprod, con plata del faucet ya cargada en la wallet de servicio.

@@ -142,11 +142,9 @@ describe("las dos redes no se cruzan (D-013)", () => {
     });
   });
 
-  it("Preprod ancla por Koios y mainnet sigue en Blockfrost hasta MCP-BF (D-111)", () => {
+  it("las dos redes anclan por Koios, sin clave (D-111, MCP-K y MCP-BF)", () => {
     expect(envDe(servicioApi()).get("CARDANO_PROVIDER")).toMatchObject({ value: "koios" });
-    expect(envDe(servicioApiMainnet()).get("CARDANO_PROVIDER")).toMatchObject({
-      value: "blockfrost"
-    });
+    expect(envDe(servicioApiMainnet()).get("CARDANO_PROVIDER")).toMatchObject({ value: "koios" });
   });
 
   it("la API de mainnet va en free mientras Preprod está suspendida (D-105)", () => {
