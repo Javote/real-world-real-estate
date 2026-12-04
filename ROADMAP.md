@@ -27,7 +27,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 
 | ID | Qué | Toca | Depende de | Estado |
 |---|---|---|---|---|
-| E4-dossier | El PDF del dossier (no es JSON) y el link público (sin sesión: grupo sin `Autorizacion`, limitador por path) | `modules/dossier/` · `shared/src/http-api/dossier.ts` | — | libre |
+| E4-dossier | El PDF del dossier (no es JSON) y el link público (sin sesión: grupo sin `Autorizacion`, limitador por path) | `modules/dossier/` · `shared/src/http-api/dossier.ts` | — | ▶ auth |
 | E4-disputas | `disputas` a HttpApi | `modules/disputas/` · `shared/src/http-api/disputas.ts` | — | libre |
 | E4-encuestas | `encuestas` a HttpApi | `modules/encuestas/` · `shared/src/http-api/encuestas.ts` | — | libre |
 | E4-metricas | `metricas` a HttpApi | `modules/metricas/` · `shared/src/http-api/metricas.ts` | — | libre |
@@ -63,5 +63,5 @@ R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpS
   (`pnpm --filter @plataforma/shared contract:min`).
 
 **Las sesiones de hoy:** la principal, en el checkout, lleva M4 (v2 del validador). El carril `auth`
-(`bash scripts/carril.sh abrir auth 2`) tiene BA1, BA3 y MCP-K. Una tercera abre
+(`bash scripts/carril.sh abrir auth 2`) cerró BA1, BA3 y MCP-K, y sigue con E4-dossier. Una tercera abre
 `bash scripts/carril.sh abrir e4 1` y toma E4-disputas. Ninguna pide migración.
