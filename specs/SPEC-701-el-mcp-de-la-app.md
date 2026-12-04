@@ -412,6 +412,54 @@ declarada no entra.
   `authorize`); v1 es solo developer (R8) y ese filtro es de `tools/list`. `buildOpenApiDocument`
   vive en `scripts/`, que el build no emite: para generar el catálogo al arrancar, P3 lo muda a `src/`.
 
+#### P3: `/mcp`, hecho el 2026-12-04
+
+`rutaMcp()` (`apps/api/src/platform/mcp.ts`, el único archivo que importa el SDK) se monta en
+`app.ts` **antes que CORS y que `express.json()`**: no le contesta a un navegador y el SDK lee su
+propio body (4 MiB de techo). El pipeline, en orden:
+
+1. **`MCP_HABILITADO`** (default `false`, `"false"` en los dos Blueprints): apagado, el pedido sale
+   del router y es el 404 de la app. Se lee en cada pedido.
+2. **`Origin`** con `validateOriginHeader` del SDK y allowlist vacía: todo `Origin` presente, también
+   `null`, es 403. Los clientes MCP no mandan `Origin`.
+3. **Solo un token de agente** de un rol de `ROLES_DE_V1` (`developer`): sin credencial o con un
+   token revocado o vencido, 401 con el mensaje de `sesionDesde`; con la sesión de la web, 401; con
+   un `pnx_` de buyer, 403.
+4. **El limitador por usuario**: `MCP_RATE_LIMIT_MAX` pedidos cada 15 min por `userId` (default 300,
+   los dos Blueprints), 429 pasado el tope. Cada `tools/call` es un pedido.
+5. **`createMcpHandler` + `toNodeHandler`**, sin estado: atiende el handshake de 2025 (el default del
+   cliente oficial) y el de 2026-07-28; `GET` y `DELETE` son 405. El factory arma un `McpServer` por
+   pedido con solo las tools que `toolVisible` deja: `alcancePermite` contra la clase y el rol contra
+   los de la ruta. Lo que necesita de quien llama le llega en `AuthInfo.extra`.
+
+Cada tool es un `fetch` a la API misma por el puerto en el que entró el pedido (`127.0.0.1` y
+`req.socket.localPort`), con el mismo `Authorization`, el `Idempotency-Key` si vino y el
+`Accept-Language` del pedido a `/mcp` (`es` → `es-AR`; el resto, `en-US`). La respuesta pasa por
+`resultadoDeTool`; un cuerpo vacío (204) es `null`. Cada llamada es un span `mcp.tool <nombre>` con
+el status HTTP.
+
+**El catálogo se arma una vez por proceso, en el primer pedido**, con `buildOpenApiDocument`, que
+pasó de `scripts/generate-openapi.ts` a `src/platform/openapi.ts` (el script solo escribe el
+archivo). Al entrar al umbral de coverage perdió las ramas que ninguna ruta de Express alcanza hoy
+(un 204, un `query` en `REQUEST_SCHEMAS`, una ruta pública, un parámetro sin schema), y el OpenAPI
+generado no cambió.
+
+Tests: `test/mcp.test.ts`, contra `app` con supertest, incluida la idempotencia del alta y el audit
+con `canal = agente`. Medido además sobre el `dist` con el `startCommand` de producción: un developer
+con `escritura` ve 39 tools.
+
+**Cuatro desvíos de lo escrito arriba:**
+
+- **`/mcp` no acepta la sesión de la web**: R7 habla del "token" de quien llama, y la sesión de la
+  web vive en `sessionStorage` (`SPEC-606`). Si un día un cliente MCP entra con OAuth, es `SPEC-702`.
+- **Un rol fuera de v1 recibe 403, no una lista vacía**: un `McpServer` sin tools no publica la
+  capacidad, y para el cliente sería un error opaco. P6 es sumar `buyer` a `ROLES_DE_V1`.
+- **El limitador es solo de `/mcp`** (`MCP_RATE_LIMIT_MAX`), no el `USER_RATE_LIMIT_MAX` de R4 sobre
+  toda ruta que muta: la API directa con un token sigue sin limitador por usuario, como la web.
+  Llevarlo a toda la API es de R4 del stack nuevo (D-108), donde vive el transporte.
+- **`MCP_HABILITADO` es `false` también en Preprod**: P5 corre en local (D7), así que no hay razón para
+  tener `/mcp` abierto en un servicio público antes de verificarlo.
+
 ### R8 — v1, y lo que no entra
 
 **v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con

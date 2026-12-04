@@ -3,7 +3,7 @@
   "info": {
     "title": "PropNexus API",
     "version": "1.0.0",
-    "description": "Generated from the mounted router (`pnpm --filter @plataforma/api docs:openapi`), not maintained by hand — see apps/api/scripts/generate-openapi.ts. The success code is read from the handler's actual `res.status(2xx)` (the creation code when the handler has more than one, the idempotent case). Bodies, queries and 76 of the 85 success responses are the real Zod schema, validated at runtime before responding — the remaining 9 legitimately have no JSON body (`204 No Content` or a binary file)."
+    "description": "Generated from the mounted router (`pnpm --filter @plataforma/api docs:openapi`), not maintained by hand — see apps/api/src/platform/openapi.ts. The success code is read from the handler's actual `res.status(2xx)` (the creation code when the handler has more than one, the idempotent case). Bodies, queries and 76 of the 85 success responses are the real Zod schema, validated at runtime before responding — the remaining 9 legitimately have no JSON body (`204 No Content` or a binary file)."
   },
   "servers": [
     {

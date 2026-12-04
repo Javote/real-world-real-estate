@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ARCHIVO_OPENAPI, buildOpenApiDocument } from "../scripts/generate-openapi.js";
+import { ARCHIVO_OPENAPI } from "../scripts/generate-openapi.js";
+import { buildOpenApiDocument } from "../src/platform/openapi.js";
 
 describe("api-docs/propnexus.openapi.json", () => {
   it("coincide con lo que generaría el router montado ahora mismo", async () => {

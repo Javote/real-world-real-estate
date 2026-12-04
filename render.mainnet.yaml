@@ -78,6 +78,13 @@ services:
       # Un alta de proyecto consume 10; pasado el tope, 429 ANCHOR_QUOTA_EXCEEDED.
       - key: ANCHOR_DAILY_QUOTA
         value: "50"
+      # SPEC-701 R7: /mcp, solo para tokens pnx_ de un developer. Apagado hasta que se verifique
+      # v1 (P5, en local contra Preprod); en mainnet lo enciende una decisión escrita (invariante 6).
+      - key: MCP_HABILITADO
+        value: "false"
+      # Pedidos a /mcp por usuario cada 15 min (cada tools/call es uno); pasado el tope, 429.
+      - key: MCP_RATE_LIMIT_MAX
+        value: "300"
       - key: UPLOAD_DIR
         value: /tmp/uploads
       - key: STORAGE_DRIVER

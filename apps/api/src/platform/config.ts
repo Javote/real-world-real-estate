@@ -40,6 +40,8 @@ export const esquemaDelEntorno = z.object({
   LOGIN_RATE_LIMIT_MAX: entero(1, 20),
   DOSSIER_RATE_LIMIT_MAX: entero(1, 60),
   ANCHOR_DAILY_QUOTA: entero(1, 50),
+  MCP_HABILITADO: booleano("false"),
+  MCP_RATE_LIMIT_MAX: entero(1, 300),
 
   DATABASE_URL: conDefault(DEFAULT_DATABASE_URL),
   DATABASE_AUTH_TOKEN: noVacio,
@@ -86,6 +88,8 @@ const BIEN_FORMADA: Partial<Record<VariableDelEntorno, RegExp>> = {
   LOGIN_RATE_LIMIT_MAX: /^[1-9]\d*$/,
   DOSSIER_RATE_LIMIT_MAX: /^[1-9]\d*$/,
   ANCHOR_DAILY_QUOTA: /^[1-9]\d*$/,
+  MCP_HABILITADO: /^(true|false)$/,
+  MCP_RATE_LIMIT_MAX: /^[1-9]\d*$/,
   S3_FORCE_PATH_STYLE: /^(true|false)$/,
   S3_CREATE_BUCKET: /^(true|false)$/
 };

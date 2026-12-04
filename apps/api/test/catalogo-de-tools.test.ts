@@ -1,6 +1,5 @@
 import { userRoleSchema } from "@plataforma/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildOpenApiDocument } from "../scripts/generate-openapi.js";
 import { db } from "../src/lib/db.js";
 import { rutasParaAgente } from "../src/lib/route-inventory.js";
 import {
@@ -11,6 +10,7 @@ import {
   resultadoDeTool,
   type ToolDelCatalogo
 } from "../src/platform/catalogo-de-tools.js";
+import { buildOpenApiDocument } from "../src/platform/openapi.js";
 
 afterAll(async () => {
   await db.destroy();

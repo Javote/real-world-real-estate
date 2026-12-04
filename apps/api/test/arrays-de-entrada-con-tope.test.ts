@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildOpenApiDocument } from "../scripts/generate-openapi.js";
+import { buildOpenApiDocument } from "../src/platform/openapi.js";
 
 // Zod valida cada elemento de un array y junta un error por cada uno que falla, sin cortar:
 // 50.000 elementos inválidos en el body de 100 kB de `express.json()` son ~34 MB por pedido.

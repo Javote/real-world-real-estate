@@ -1,8 +1,8 @@
 import { CURRENCY, FECHA_O_INSTANTE, MINOR_UNITS } from "@plataforma/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildOpenApiDocument } from "../scripts/generate-openapi.js";
 import { db } from "../src/lib/db.js";
 import { claseDeAgente } from "../src/lib/route-inventory.js";
+import { buildOpenApiDocument } from "../src/platform/openapi.js";
 import {
   errorParaAgente,
   montoFormateado,

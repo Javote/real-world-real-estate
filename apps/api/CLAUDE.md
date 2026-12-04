@@ -25,7 +25,7 @@ mudaron (A4, `SPEC-616`).
    campo. Nunca un `if` de autorización suelto en el handler.
 3. `safeParse` → 400 con `error.flatten()`.
 4. Un path param con nombre nuevo va a `packages/shared/src/params.ts`, a su `router.param(...)` y a
-   `PARAM_SCHEMAS` de `generate-openapi.ts`.
+   `PARAM_SCHEMAS` de `platform/openapi.ts` (sin él, el OpenAPI y el catálogo del MCP rompen).
 5. `writeAuditLog` si es mutación relevante, con el `txid` en el metadata si ancla.
 6. Test del camino feliz y de cada rechazo.
 7. Path y test ID **idénticos** a los de M2-D5.
@@ -37,7 +37,7 @@ mudaron (A4, `SPEC-616`).
    el nombre de una persona, texto de otro usuario, una fecha o seguro? Y si no es `nunca` es una tool del MCP: entra en
    el literal de `test/catalogo-de-tools.test.ts`.
 9. Si valida con `safeParse` a mano (no oRPC), su schema va a `REQUEST_SCHEMAS` de
-   `generate-openapi.ts`.
+   `platform/openapi.ts`.
 
 ## Trampas
 
@@ -134,6 +134,10 @@ mudaron (A4, `SPEC-616`).
   (`alcancePermite`) en `authorize` y en `guardOrpc`, antes que el rol: por eso una ruta nueva
   declara su clase, o para un token es `nunca`. Los tokens se emiten y revocan con
   `pnpm --filter @plataforma/api agente:token`.
+- **`/mcp` es solo para un `pnx_` de developer, y está apagado por `MCP_HABILITADO`** (SPEC-701 §P3):
+  va antes que CORS y que `express.json()`, rechaza todo `Origin`, y sus tools llaman a la API por
+  loopback con el mismo `Authorization`, así que pasan por los guards de siempre. El catálogo se arma
+  en el primer pedido y queda para todo el proceso: una ruta nueva aparece en `/mcp` al reiniciar.
 - **El canal del audit sale del contexto, no del handler**: `authenticate` y `guardOrpc` corren el
   resto de la request con `conAgente` (`platform/canal.ts`), y `filaDeAudit` pone `canal` y
   `{ tokenId, nombre }`. Un audit que no pasa por `platform/audit.ts` queda `web` aunque lo haga un
