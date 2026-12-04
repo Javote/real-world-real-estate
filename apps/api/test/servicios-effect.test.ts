@@ -7,6 +7,7 @@ import { db } from "../src/lib/db.js";
 import type { Sesion } from "../src/middlewares/auth.js";
 import type { EntradaDeAudit } from "../src/platform/audit.js";
 import { Audit } from "../src/platform/servicios/audit.js";
+import { correr } from "../src/platform/servicios/correr.js";
 import { CurrentUser } from "../src/platform/servicios/current-user.js";
 import { Db } from "../src/platform/servicios/db.js";
 import { Entorno } from "../src/platform/servicios/entorno.js";
@@ -409,5 +410,28 @@ describe("CurrentUser", () => {
       usuario: { id: usuario, email: FIXTURES.activo.email, role: "developer" }
     };
     expect(await leer(CurrentUser.layerTest(sesion))).toBe(sesion);
+  });
+});
+
+describe("correr: el puente de oRPC a Effect", () => {
+  const delContrato = { NOT_FOUND: () => new Error("el NOT_FOUND del contrato") };
+
+  it("devuelve el valor, con los servicios de producción", async () => {
+    const leerProyecto = Db.use((db) =>
+      db.consulta((k) => k.selectFrom("Project").select("id").where("id", "=", proyecto).execute())
+    );
+    expect(await correr(leerProyecto)).toEqual([{ id: proyecto }]);
+  });
+
+  it("un error de ERRORES sale como el error del contrato con su mismo código", async () => {
+    await expect(correr(Effect.fail(new ERRORES.NOT_FOUND()), delContrato)).rejects.toThrow(
+      "el NOT_FOUND del contrato"
+    );
+  });
+
+  it("un defecto, como una falla de la base, sale tal cual: el mismo objeto", async () => {
+    const original = new Error("SQLITE_CONSTRAINT: lo que dijo libSQL");
+    const falla = Db.use((db) => db.consulta(() => Promise.reject(original)));
+    await expect(correr(falla)).rejects.toBe(original);
   });
 });

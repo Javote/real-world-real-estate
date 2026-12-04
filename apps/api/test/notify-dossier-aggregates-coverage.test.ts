@@ -1,9 +1,11 @@
+import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createId } from "../src/db/id.js";
 import { notify, notifyUnitInvestors } from "../src/domain/notify.js";
 import { agregadosDeProyectos } from "../src/domain/project-aggregates.js";
 import { db } from "../src/lib/db.js";
 import { leerDeLaUnidad } from "../src/modules/dossier/casos.js";
+import { capaDeProduccion } from "../src/platform/servicios/correr.js";
 import { FIXTURES } from "./global-setup.js";
 
 let proyecto: string;
@@ -124,10 +126,10 @@ describe("la forma vieja de domain/ se traga el error hasta A4 (SPEC-613 §La de
 describe("el dossier de una unidad que no lo tiene", () => {
   it("es NOT_FOUND, y leerlo no lo crea", async () => {
     const unitId = createId();
-    expect(await leerDeLaUnidad({ db, clock: () => new Date() }, unitId)).toMatchObject({
-      ok: false,
-      code: "NOT_FOUND"
-    });
+    const error = await Effect.runPromise(
+      leerDeLaUnidad(unitId).pipe(Effect.flip, Effect.provide(capaDeProduccion))
+    );
+    expect(error._tag).toBe("NOT_FOUND");
     const filas = await db
       .selectFrom("Dossier")
       .select("id")

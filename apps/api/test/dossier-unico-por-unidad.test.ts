@@ -1,8 +1,10 @@
+import { Effect } from "effect";
 import { afterAll, describe, expect, it } from "vitest";
 import { sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { leerDeLaUnidad } from "../src/modules/dossier/casos.js";
+import { capaDeProduccion } from "../src/platform/servicios/correr.js";
 import { FIXTURES } from "./global-setup.js";
 
 let proyecto: string;
@@ -139,11 +141,10 @@ describe("un dossier firmado (invariante 2)", () => {
       })
       .execute();
 
-    const releida = await leerDeLaUnidad({ db, clock: () => new Date() }, unidad);
-    expect(releida).toMatchObject({
-      ok: true,
-      value: { masterHash: hashFirmado, status: "signed" }
-    });
+    const releida = await Effect.runPromise(
+      leerDeLaUnidad(unidad).pipe(Effect.provide(capaDeProduccion))
+    );
+    expect(releida).toMatchObject({ masterHash: hashFirmado, status: "signed" });
 
     const filas = await db.selectFrom("Dossier").selectAll().where("unitId", "=", unidad).execute();
     expect(filas).toHaveLength(1);

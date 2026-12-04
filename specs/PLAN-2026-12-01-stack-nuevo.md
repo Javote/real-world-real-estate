@@ -202,6 +202,28 @@ sirviendo, y los handlers llaman a `runtime.runPromise(...)`.
 del piloto antes y después, tiempo de la suite, arranque en frío de la API). **Si no le convence, el
 plan se frena acá** y la app queda con Effect solo adentro, sin deuda: Express y oRPC siguen.
 
+**E2, medido (2026-12-04).** `dossier` es el piloto: sus casos son efectos sobre `Db` y `Audit` que
+fallan con `ERRORES`, y el router los corre con `correr` (`platform/servicios/correr.ts`), el puente
+con un solo `ManagedRuntime`. Arnés intacto: la suite entera verde con coverage 100, con sus tests
+sin tocar salvo los tres que llamaban al caso directo (ahora le dan la capa), y cuatro tests nuevos
+(el puente y el canal del audit a través de la fibra). Medido en una máquina compartida con carga de
+30 a 212, así que **base y nuevo se corrieron intercalados** y se reporta también el tiempo de CPU,
+que la contención casi no mueve:
+
+| Número | Antes | Después | Qué dice |
+|---|---|---|---|
+| **Líneas del piloto** | `casos.ts` 356 · `router.ts` 77 | `casos.ts` 384 · `router.ts` 76, más `correr.ts` 35 (una vez para todos los módulos) | **+28 en el caso (+8 %)**. No baja: crecen las firmas, que ahora declaran el error y los servicios (`Effect.fn.Return<A, E, R>`), y cada caso que escribe pide `Db` y `Audit` en dos líneas. Lo que se gana no son líneas: el error de cada caso está en su tipo y la base, el audit y la hora se cambian en un test sin `vi.mock` |
+| **Tiempo de la suite** (API, 1243 tests) | pared 208 y 269 s · CPU 716 y 630 s | pared 206 y 309 s · CPU 730 y 797 s | **Sin diferencia medible bajo este ruido.** Lo que agrega es cargar `effect` en los 93 archivos de test que cargan la app: ~0,6 s de CPU cada uno, ~+55 s de CPU (~+8 %), unos +5 s de pared con 12 workers. El número limpio es el job `Tests + coverage (api)` de CI: 2:03 a 3:02 en las cinco corridas antes de E2 |
+| **Arranque en frío** (`startCommand` literal hasta `API listening`, 15 intercalados) | CPU mediana 4,94 s (mín 4,30) | CPU mediana 5,37 s (mín 4,64) | **+0,35 a +0,43 s de CPU.** Es cargar `effect`, que antes nadie importaba al arrancar: por el barril (`from "effect"`, como está escrito) cuesta ~0,5 s de pared en un proceso nuevo; **por submódulos (`effect/Effect`, `effect/Layer`…), ~0,32 s**. La pared local va de 3,3 a 21 s por la carga y no sirve |
+
+Dos cosas más para el gate: los rojos sueltos que aparecieron con la carga sobre 100 salieron en las
+dos versiones (en la base, dos `404` en `auth` y `dossier`; en la nueva, timeouts de 5 s en los tests
+de OTel), ninguno reproducible. Los 58 tests de `dossier` con la versión nueva dieron un rojo en 10
+corridas, el primero, sin la salida guardada para saber cuál; las 9 siguientes y las 3 de la suite
+entera, verdes. Y
+`CurrentUser` no entró al piloto: el usuario sigue llegando como argumento, porque armar la `Sesion`
+desde `context.usuario` perdería el `agente`; entra con el middleware de seguridad de E3.
+
 ### R3 — El contrato, módulo por módulo
 
 Reemplaza A4 y A5. Por cada módulo, en el orden de `SPEC-616` (primero los que las máquinas de

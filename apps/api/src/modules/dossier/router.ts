@@ -2,7 +2,7 @@ import { implement } from "@orpc/server";
 import { contrato } from "@plataforma/shared/contract";
 import { guardOrpc } from "../../middlewares/guard-orpc.js";
 import type { Contexto } from "../../platform/contexto.js";
-import { valor } from "../../platform/resultado.js";
+import { correr } from "../../platform/servicios/correr.js";
 import * as casos from "./casos.js";
 
 const impl = implement(contrato.dossier).$context<Contexto>().use(guardOrpc);
@@ -11,15 +11,15 @@ const impl = implement(contrato.dossier).$context<Contexto>().use(guardOrpc);
 export const dossierRouter = impl.router({
   notary: {
     kpis: impl.notary.kpis.handler(({ context }) =>
-      casos.kpis(context, context.usuario!.role === "admin" ? null : context.usuario!.id)
+      correr(casos.kpis(context.usuario!.role === "admin" ? null : context.usuario!.id))
     ),
-    pendientes: impl.notary.pendientes.handler(({ context }) => casos.cola(context)),
-    porId: impl.notary.porId.handler(async ({ context, input, errors }) =>
-      valor(await casos.leerPorId(context, input.id), errors)
+    pendientes: impl.notary.pendientes.handler(() => correr(casos.cola)),
+    porId: impl.notary.porId.handler(({ input, errors }) =>
+      correr(casos.leerPorId(input.id), errors)
     ),
-    firmar: impl.notary.firmar.handler(async ({ context, input, errors }) =>
-      valor(
-        await casos.firmar(context, {
+    firmar: impl.notary.firmar.handler(({ context, input, errors }) =>
+      correr(
+        casos.firmar({
           dossierId: input.id,
           notaryId: context.usuario!.id,
           masterHash: input.masterHash
@@ -27,9 +27,9 @@ export const dossierRouter = impl.router({
         errors
       )
     ),
-    rechazar: impl.notary.rechazar.handler(async ({ context, input, errors }) =>
-      valor(
-        await casos.rechazar(context, {
+    rechazar: impl.notary.rechazar.handler(({ context, input, errors }) =>
+      correr(
+        casos.rechazar({
           dossierId: input.id,
           notaryId: context.usuario!.id,
           nota: input.note,
@@ -39,21 +39,23 @@ export const dossierRouter = impl.router({
       )
     ),
     firmas: impl.notary.firmas.handler(({ context, input }) =>
-      casos.firmasDe(context, {
-        limit: input.limit,
-        cursor: input.cursor,
-        signedById: context.usuario!.role === "admin" ? null : context.usuario!.id
-      })
+      correr(
+        casos.firmasDe({
+          limit: input.limit,
+          cursor: input.cursor,
+          signedById: context.usuario!.role === "admin" ? null : context.usuario!.id
+        })
+      )
     )
   },
 
   investor: {
-    dossier: impl.investor.dossier.handler(async ({ context, input, errors }) =>
-      valor(await casos.leerDeLaUnidad(context, input.id), errors)
+    dossier: impl.investor.dossier.handler(({ input, errors }) =>
+      correr(casos.leerDeLaUnidad(input.id), errors)
     ),
     exportar: impl.investor.exportar.handler(async ({ context, input, errors }) => {
-      const { nombreArchivo, pdf } = valor(
-        await casos.exportar(context, { unitId: input.id, actorId: context.usuario!.id }),
+      const { nombreArchivo, pdf } = await correr(
+        casos.exportar({ unitId: input.id, actorId: context.usuario!.id }),
         errors
       );
       return {
@@ -61,17 +63,14 @@ export const dossierRouter = impl.router({
         body: new File([Uint8Array.from(pdf)], nombreArchivo, { type: "application/pdf" })
       };
     }),
-    compartir: impl.investor.compartir.handler(async ({ context, input, errors }) =>
-      valor(
-        await casos.compartir(context, { unitId: input.id, actorId: context.usuario!.id }),
-        errors
-      )
+    compartir: impl.investor.compartir.handler(({ context, input, errors }) =>
+      correr(casos.compartir({ unitId: input.id, actorId: context.usuario!.id }), errors)
     )
   },
 
   publico: {
-    dossier: impl.publico.dossier.handler(async ({ context, input, errors }) =>
-      valor(await casos.leerPublico(context, input.shareToken), errors)
+    dossier: impl.publico.dossier.handler(({ input, errors }) =>
+      correr(casos.leerPublico(input.shareToken), errors)
     )
   }
 });

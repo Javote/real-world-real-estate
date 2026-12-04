@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { Effect } from "effect";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import app from "../src/app.js";
 import { agenteToken, emitir, listar, main, revocar } from "../src/db/agente-token.js";
 import { createId } from "../src/db/id.js";
@@ -13,6 +15,8 @@ import { audit } from "../src/platform/audit.js";
 import { auth } from "../src/platform/better-auth.js";
 import { procedimiento } from "../src/platform/procedimiento.js";
 import { montarRouter } from "../src/platform/router.js";
+import { Audit } from "../src/platform/servicios/audit.js";
+import { correr } from "../src/platform/servicios/correr.js";
 import { alcanceDe, rolPermite } from "../src/platform/tokens-de-agente.js";
 import { FIXTURES } from "./global-setup.js";
 import { usuarioConSesion } from "./helpers/sesion.js";
@@ -369,6 +373,55 @@ describe("el canal del audit", () => {
       (await request(servidor).post("/api/v1/prueba/audita").set(bearer(escritura))).status
     ).toBe(200);
     expect((await ultimoAudit("UPDATE_PROFILE", "por-orpc")).canal).toBe("agente");
+  });
+
+  it("a través de un caso de Effect, sin cruzarse con la request de la web que corre a la vez", async () => {
+    // Las dos fibras ceden a la vez antes de auditar: cada una tiene que volver con su canal.
+    let llegaron = 0;
+    let soltar: () => void = () => {};
+    const ambas = new Promise<void>((r) => {
+      soltar = r;
+    });
+    const audita = procedimiento({ roles: ["developer"], acceso: "soloRol" })
+      .meta({ agente: "libre" })
+      .route({ method: "POST", path: "/prueba/audita-con-effect" })
+      .input(z.object({ entityId: z.string() }))
+      .handler(({ context, input }) =>
+        correr(
+          Effect.gen(function* () {
+            if (++llegaron === 2) soltar();
+            yield* Effect.promise(() => ambas);
+            yield* Effect.yieldNow;
+            yield* (yield* Audit).registrar({
+              actorUserId: context.usuario!.id,
+              action: "UPDATE_PROFILE",
+              entityType: "User",
+              entityId: input.entityId
+            });
+            return { ok: true };
+          })
+        )
+      );
+    const servidor = express().use(express.json()).use(montarRouter({ audita }));
+    const web = (
+      await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email: FIXTURES.activo.email, password: FIXTURES.activo.password })
+    ).body.token as string;
+    const pedir = (token: string, entityId: string) =>
+      request(servidor)
+        .post("/api/v1/prueba/audita-con-effect")
+        .set(bearer(token))
+        .send({ entityId });
+
+    const respuestas = await Promise.all([
+      pedir(escritura, "effect-agente"),
+      pedir(web, "effect-web")
+    ]);
+
+    expect(respuestas.map((r) => r.status)).toEqual([200, 200]);
+    expect((await ultimoAudit("UPDATE_PROFILE", "effect-agente")).canal).toBe("agente");
+    expect((await ultimoAudit("UPDATE_PROFILE", "effect-web")).canal).toBe("web");
   });
 
   it("ningún audit se escribe por fuera de platform/audit.ts, que es el que pone el canal", () => {

@@ -1,23 +1,22 @@
 import { randomBytes } from "node:crypto";
-import {
-  type Dossier,
-  type DossierId,
-  type DossierShare,
-  type DossierSignResult,
-  err,
-  type NotaryKpis,
-  ok,
-  type PendingDossier,
-  type PublicDossier,
-  type Result
+import type {
+  Dossier,
+  DossierId,
+  DossierShare,
+  DossierSignResult,
+  NotaryKpis,
+  PendingDossier,
+  PublicDossier
 } from "@plataforma/shared";
+import { DateTime, Effect } from "effect";
+import type { Database } from "../../db/types.js";
 import { anchorCommitmentEvent, reanclarDe } from "../../domain/anchoring.js";
 import { reconciliarParaLectura } from "../../domain/reconcile.js";
-import { enLote } from "../../lib/db.js";
-import { anclarConReclamo } from "../../platform/anclaje.js";
-import { audit, auditSiGano } from "../../platform/audit.js";
-import type { Contexto } from "../../platform/contexto.js";
+import type { Kysely } from "../../lib/kysely.js";
 import { notify, notifySiGano } from "../../platform/notify.js";
+import { Audit } from "../../platform/servicios/audit.js";
+import { Db } from "../../platform/servicios/db.js";
+import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import { renderTextPdf } from "../../utils/pdf.js";
 import * as q from "./queries.js";
 import {
@@ -31,20 +30,26 @@ import {
   masterHashDe
 } from "./rules.js";
 
-type Deps = Pick<Contexto, "db" | "clock">;
-
 const COLA_MAXIMA = 50;
+
+const consulta = <A>(f: (kysely: Kysely<Database>) => Promise<A>) => Db.use((db) => db.consulta(f));
+
+const reconciliar = (referenceId: string) =>
+  Effect.promise(() => reconciliarParaLectura({ referenceId }));
 
 // Ninguna lectura escribe el dossier (SPEC-615, decisión 2): el hash y el estado vigentes se calculan
 // acá. La firma es lo único que fija el `masterHash`.
-async function compilado(deps: Deps, fila: q.FilaDeDossier, insumos: Insumos): Promise<Dossier> {
+const compilado = Effect.fnUntraced(function* (
+  fila: q.FilaDeDossier,
+  insumos: Insumos
+): Effect.fn.Return<Dossier, never, Db> {
   const firmado = fila.status === "signed";
   // Firmar siempre escribe `signedAt`.
   const artefactos = artefactosDe(firmado ? insumosAlFirmar(insumos, fila.signedAt!) : insumos);
   const hashActual = masterHashDe(artefactos);
 
-  if (firmado) await reconciliarParaLectura({ referenceId: fila.id });
-  const firma = firmado ? await q.eventoDeFirma(deps.db, fila.id) : undefined;
+  if (firmado) yield* reconciliar(fila.id);
+  const firma = firmado ? yield* consulta((k) => q.eventoDeFirma(k, fila.id)) : undefined;
 
   return {
     id: fila.id,
@@ -53,7 +58,7 @@ async function compilado(deps: Deps, fila: q.FilaDeDossier, insumos: Insumos): P
     projectId: fila.projectId,
     projectName: fila.projectName,
     masterHash: firmado ? fila.masterHash : hashActual,
-    compiledAt: firmado ? new Date(fila.compiledAt) : deps.clock(),
+    compiledAt: firmado ? new Date(fila.compiledAt) : yield* DateTime.nowAsDate,
     status: estadoVigente(fila, hashActual),
     artifacts: artefactos,
     completeness: completitud(artefactos),
@@ -61,75 +66,79 @@ async function compilado(deps: Deps, fila: q.FilaDeDossier, insumos: Insumos): P
     signedAt: fila.signedAt ? new Date(fila.signedAt) : null,
     rejectionNote: fila.rejectionNote
   };
-}
+});
 
-async function insumosDeUna(deps: Deps, fila: q.FilaDeDossier): Promise<Insumos> {
-  const insumos = await q.insumosDe(deps.db, [fila]);
-  return insumos.get(fila.unitId)!;
-}
+const insumosDeUna = (fila: q.FilaDeDossier) =>
+  consulta((k) => q.insumosDe(k, [fila])).pipe(Effect.map((insumos) => insumos.get(fila.unitId)!));
 
-async function leer(
-  deps: Deps,
+const leer = Effect.fnUntraced(function* (
   fila: q.FilaDeDossier | undefined
-): Promise<Result<Dossier, "NOT_FOUND">> {
-  if (!fila) return err("NOT_FOUND");
-  return ok(await compilado(deps, fila, await insumosDeUna(deps, fila)));
-}
+): Effect.fn.Return<Dossier, ErrorDeApi<"NOT_FOUND">, Db> {
+  if (!fila) return yield* new ERRORES.NOT_FOUND();
+  return yield* compilado(fila, yield* insumosDeUna(fila));
+});
 
-export const leerPorId = async (deps: Deps, dossierId: string) =>
-  leer(deps, await q.dossierPorId(deps.db, dossierId));
+export const leerPorId = (dossierId: string) =>
+  consulta((k) => q.dossierPorId(k, dossierId)).pipe(Effect.flatMap(leer));
 
-export const leerDeLaUnidad = async (deps: Deps, unitId: string) =>
-  leer(deps, await q.dossierDeLaUnidad(deps.db, unitId));
+export const leerDeLaUnidad = (unitId: string) =>
+  consulta((k) => q.dossierDeLaUnidad(k, unitId)).pipe(Effect.flatMap(leer));
 
-export async function leerPublico(
-  deps: Deps,
-  shareToken: string
-): Promise<Result<PublicDossier, "NOT_FOUND">> {
-  const leido = await leer(deps, await q.dossierPorToken(deps.db, shareToken));
-  if (!leido.ok) return leido;
-  const d = leido.value;
-  return ok({
-    unitReference: d.unitReference,
-    projectName: d.projectName,
-    masterHash: d.masterHash,
-    compiledAt: d.compiledAt,
-    status: d.status,
-    completeness: d.completeness,
-    signatureTxid: d.signatureTxid,
-    signedAt: d.signedAt,
-    artifacts: d.artifacts
-  });
-}
+export const leerPublico = (shareToken: string) =>
+  consulta((k) => q.dossierPorToken(k, shareToken)).pipe(
+    Effect.flatMap(leer),
+    Effect.map(
+      (d): PublicDossier => ({
+        unitReference: d.unitReference,
+        projectName: d.projectName,
+        masterHash: d.masterHash,
+        compiledAt: d.compiledAt,
+        status: d.status,
+        completeness: d.completeness,
+        signatureTxid: d.signatureTxid,
+        signedAt: d.signedAt,
+        artifacts: d.artifacts
+      })
+    )
+  );
 
 /** Los que esperan al notary, con el hash vigente de cada uno calculado en lote: sin N+1. */
-async function esperandoAlNotary(deps: Deps, filas: q.FilaDeDossier[]) {
-  const insumos = await q.insumosDe(deps.db, filas);
-  return filas.flatMap((fila) => {
-    const artefactos = artefactosDe(insumos.get(fila.unitId)!);
-    return esperaAlNotary(fila, masterHashDe(artefactos))
-      ? [{ fila, completeness: completitud(artefactos) }]
-      : [];
-  });
-}
+const esperandoAlNotary = (filas: q.FilaDeDossier[]) =>
+  consulta((k) => q.insumosDe(k, filas)).pipe(
+    Effect.map((insumos) =>
+      filas.flatMap((fila) => {
+        const artefactos = artefactosDe(insumos.get(fila.unitId)!);
+        return esperaAlNotary(fila, masterHashDe(artefactos))
+          ? [{ fila, completeness: completitud(artefactos) }]
+          : [];
+      })
+    )
+  );
 
-export async function cola(deps: Deps): Promise<PendingDossier[]> {
-  const pendientes = await esperandoAlNotary(deps, await q.candidatosALaCola(deps.db));
-  return pendientes.slice(0, COLA_MAXIMA).map(({ fila, completeness }) => ({
-    dossierId: fila.id,
-    unitLabel: fila.unitReference,
-    investorName: fila.investorName ?? fila.unitReference,
-    completeness
-  }));
-}
+export const cola: Effect.Effect<PendingDossier[], never, Db> = consulta(q.candidatosALaCola).pipe(
+  Effect.flatMap(esperandoAlNotary),
+  Effect.map((pendientes) =>
+    pendientes.slice(0, COLA_MAXIMA).map(({ fila, completeness }) => ({
+      dossierId: fila.id,
+      unitLabel: fila.unitReference,
+      investorName: fila.investorName ?? fila.unitReference,
+      completeness
+    }))
+  )
+);
 
-export async function kpis(deps: Deps, notaryId: string | null): Promise<NotaryKpis> {
-  const [candidatos, firmadosTodos, firmadosPropios] = await Promise.all([
-    q.candidatosALaCola(deps.db),
-    q.firmadosPorNotary(deps.db, null),
-    notaryId ? q.firmadosPorNotary(deps.db, notaryId) : null
-  ]);
-  const pendientes = (await esperandoAlNotary(deps, candidatos)).length;
+export const kpis = Effect.fnUntraced(function* (
+  notaryId: string | null
+): Effect.fn.Return<NotaryKpis, never, Db> {
+  const [candidatos, firmadosTodos, firmadosPropios] = yield* Effect.all(
+    [
+      consulta(q.candidatosALaCola),
+      consulta((k) => q.firmadosPorNotary(k, null)),
+      notaryId ? consulta((k) => q.firmadosPorNotary(k, notaryId)) : Effect.succeed(null)
+    ],
+    { concurrency: "unbounded" }
+  );
+  const pendientes = (yield* esperandoAlNotary(candidatos)).length;
 
   return {
     pendingDossiers: pendientes,
@@ -138,78 +147,89 @@ export async function kpis(deps: Deps, notaryId: string | null): Promise<NotaryK
     // Un dossier por unidad (índice único de `Dossier.unitId`).
     unitsUnderReview: pendientes
   };
-}
+});
 
-export async function firmasDe(
-  deps: Deps,
-  filtro: { limit: number; cursor: string | undefined; signedById: string | null }
-) {
-  const filas = await q.firmas(deps.db, filtro);
-  const items = filas.map((f) => ({
-    dossierId: f.dossierId,
-    unitReference: f.unitReference,
-    projectName: f.projectName,
-    masterHash: f.masterHash,
-    signatureTxid: f.signatureTxid,
-    // Firmar siempre escribe `signedAt`, y la consulta filtra `status = "signed"`.
-    signedAt: new Date(f.signedAt!),
-    status: "signed" as const
-  }));
-  return { items, nextCursor: items.at(-1)?.signedAt.toISOString() ?? null };
-}
+export const firmasDe = (filtro: {
+  limit: number;
+  cursor: string | undefined;
+  signedById: string | null;
+}) =>
+  consulta((k) => q.firmas(k, filtro)).pipe(
+    Effect.map((filas) => {
+      const items = filas.map((f) => ({
+        dossierId: f.dossierId,
+        unitReference: f.unitReference,
+        projectName: f.projectName,
+        masterHash: f.masterHash,
+        signatureTxid: f.signatureTxid,
+        // Firmar siempre escribe `signedAt`, y la consulta filtra `status = "signed"`.
+        signedAt: new Date(f.signedAt!),
+        status: "signed" as const
+      }));
+      return { items, nextCursor: items.at(-1)?.signedAt.toISOString() ?? null };
+    })
+  );
 
 type Firma = { status: 200 | 201; body: DossierSignResult };
 
-async function firmaExistente(
-  deps: Deps,
+const firmaExistente = Effect.fnUntraced(function* (
   dossierId: DossierId,
   masterHash: string
-): Promise<Firma> {
+): Effect.fn.Return<Firma, never, Db> {
   // Una firma cuyo anclaje quedó sin salir se reancla al repetirla (H10).
-  await reanclarDe("DOSSIER_SIGNATURE", dossierId);
-  await reconciliarParaLectura({ referenceId: dossierId });
-  const anchor = await q.eventoDeFirma(deps.db, dossierId);
+  yield* Effect.promise(() => reanclarDe("DOSSIER_SIGNATURE", dossierId));
+  yield* reconciliar(dossierId);
+  const anchor = yield* consulta((k) => q.eventoDeFirma(k, dossierId));
   return { status: 200, body: { dossierId, masterHash, ...(anchor && { anchor }) } };
-}
+});
 
-export async function firmar(
-  deps: Deps,
-  input: { dossierId: string; notaryId: string; masterHash: string }
-): Promise<Result<Firma, "NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_NOT_SIGNABLE">> {
-  const fila = await q.dossierPorId(deps.db, input.dossierId);
-  if (!fila) return err("NOT_FOUND");
+export const firmar = Effect.fnUntraced(function* (input: {
+  dossierId: string;
+  notaryId: string;
+  masterHash: string;
+}): Effect.fn.Return<
+  Firma,
+  ErrorDeApi<"NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_NOT_SIGNABLE">,
+  Db | Audit
+> {
+  const db = yield* Db;
+  const audit = yield* Audit;
+  const fila = yield* db.consulta((k) => q.dossierPorId(k, input.dossierId));
+  if (!fila) return yield* new ERRORES.NOT_FOUND();
   // Repetir la firma de lo que se vio devuelve la que existe; si se firmó otra cosa, no es lo que vio.
   if (fila.status === "signed") {
-    if (fila.masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
-    return ok(await firmaExistente(deps, fila.id, fila.masterHash));
+    if (fila.masterHash !== input.masterHash) return yield* new ERRORES.DOSSIER_CHANGED();
+    return yield* firmaExistente(fila.id, fila.masterHash);
   }
 
-  const masterHash = masterHashDe(artefactosDe(await insumosDeUna(deps, fila)));
-  if (masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
-  if (!esperaAlNotary(fila, masterHash)) return err("DOSSIER_NOT_SIGNABLE");
+  const masterHash = masterHashDe(artefactosDe(yield* insumosDeUna(fila)));
+  if (masterHash !== input.masterHash) return yield* new ERRORES.DOSSIER_CHANGED();
+  if (!esperaAlNotary(fila, masterHash)) return yield* new ERRORES.DOSSIER_NOT_SIGNABLE();
 
-  const ahora = deps.clock();
-  const firmado = await anclarConReclamo({
-    reclamar: () =>
-      q.reclamarFirma(deps.db, { dossierId: fila.id, masterHash, notaryId: input.notaryId, ahora }),
+  const ahora = yield* DateTime.nowAsDate;
+  const firmado = yield* db.anclarConReclamo({
+    reclamar: db.consulta((k) =>
+      q.reclamarFirma(k, { dossierId: fila.id, masterHash, notaryId: input.notaryId, ahora })
+    ),
     anclar: () =>
-      anchorCommitmentEvent({
-        projectId: fila.projectId,
-        eventType: "DOSSIER_SIGNATURE",
-        commitment: commitmentDeFirma({ dossierId: fila.id, masterHash, signedAt: ahora }),
-        reference: fila.id
-      })
+      Effect.promise(() =>
+        anchorCommitmentEvent({
+          projectId: fila.projectId,
+          eventType: "DOSSIER_SIGNATURE",
+          commitment: commitmentDeFirma({ dossierId: fila.id, masterHash, signedAt: ahora }),
+          reference: fila.id
+        })
+      )
   });
 
   if (!firmado) {
-    const actual = await q.dossierPorId(deps.db, fila.id);
-    if (actual?.status === "signed")
-      return ok(await firmaExistente(deps, fila.id, actual.masterHash));
-    return err("DOSSIER_NOT_SIGNABLE");
+    const actual = yield* db.consulta((k) => q.dossierPorId(k, fila.id));
+    if (actual?.status === "signed") return yield* firmaExistente(fila.id, actual.masterHash);
+    return yield* new ERRORES.DOSSIER_NOT_SIGNABLE();
   }
 
-  await enLote(
-    audit(deps.db, {
+  yield* db.enLote(
+    audit.fila({
       actorUserId: input.notaryId,
       action: "SIGN_DOSSIER",
       entityType: "Dossier",
@@ -218,7 +238,7 @@ export async function firmar(
     }),
     ...(fila.investorId
       ? [
-          notify(deps.db, {
+          notify(db.kysely, {
             userId: fila.investorId,
             category: "signature",
             titleKey: "notifications.dossier.signed",
@@ -229,33 +249,36 @@ export async function firmar(
       : [])
   );
 
-  return ok({
+  return {
     status: 201,
     body: { dossierId: fila.id, masterHash, signedAt: ahora, anchor: firmado.evento }
-  });
-}
+  };
+});
 
-export async function rechazar(
-  deps: Deps,
-  input: { dossierId: string; notaryId: string; nota: string; masterHash: string }
-): Promise<
-  Result<
-    { dossierId: string; status: "rejected" },
-    "NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_SIGNED" | "DOSSIER_NOT_REJECTABLE"
-  >
+export const rechazar = Effect.fnUntraced(function* (input: {
+  dossierId: string;
+  notaryId: string;
+  nota: string;
+  masterHash: string;
+}): Effect.fn.Return<
+  { dossierId: string; status: "rejected" },
+  ErrorDeApi<"NOT_FOUND" | "DOSSIER_CHANGED" | "DOSSIER_SIGNED" | "DOSSIER_NOT_REJECTABLE">,
+  Db | Audit
 > {
-  const fila = await q.dossierPorId(deps.db, input.dossierId);
-  if (!fila) return err("NOT_FOUND");
-  if (fila.status === "signed") return err("DOSSIER_SIGNED");
+  const db = yield* Db;
+  const audit = yield* Audit;
+  const fila = yield* db.consulta((k) => q.dossierPorId(k, input.dossierId));
+  if (!fila) return yield* new ERRORES.NOT_FOUND();
+  if (fila.status === "signed") return yield* new ERRORES.DOSSIER_SIGNED();
 
-  const masterHash = masterHashDe(artefactosDe(await insumosDeUna(deps, fila)));
-  if (masterHash !== input.masterHash) return err("DOSSIER_CHANGED");
-  if (!esperaAlNotary(fila, masterHash)) return err("DOSSIER_NOT_REJECTABLE");
+  const masterHash = masterHashDe(artefactosDe(yield* insumosDeUna(fila)));
+  if (masterHash !== input.masterHash) return yield* new ERRORES.DOSSIER_CHANGED();
+  if (!esperaAlNotary(fila, masterHash)) return yield* new ERRORES.DOSSIER_NOT_REJECTABLE();
 
   // Un lote: el reclamo, su audit y el aviso al investor, los dos solo si el reclamo ganó.
-  const [reclamado] = await enLote(
-    q.reclamarRechazo(deps.db, { dossierId: fila.id, masterHash, nota: input.nota }),
-    auditSiGano(deps.db, {
+  const [reclamado] = yield* db.enLote(
+    q.reclamarRechazo(db.kysely, { dossierId: fila.id, masterHash, nota: input.nota }),
+    audit.siGano({
       actorUserId: input.notaryId,
       action: "REJECT_DOSSIER",
       entityType: "Dossier",
@@ -264,7 +287,7 @@ export async function rechazar(
     }),
     ...(fila.investorId
       ? [
-          notifySiGano(deps.db, {
+          notifySiGano(db.kysely, {
             userId: fila.investorId,
             category: "signature",
             titleKey: "notifications.dossier.rejected",
@@ -275,49 +298,54 @@ export async function rechazar(
   );
 
   if (reclamado.length === 0) {
-    const actual = await q.dossierPorId(deps.db, fila.id);
-    return err(actual?.status === "signed" ? "DOSSIER_SIGNED" : "DOSSIER_NOT_REJECTABLE");
+    const actual = yield* db.consulta((k) => q.dossierPorId(k, fila.id));
+    return yield* actual?.status === "signed"
+      ? new ERRORES.DOSSIER_SIGNED()
+      : new ERRORES.DOSSIER_NOT_REJECTABLE();
   }
-  return ok({ dossierId: fila.id, status: "rejected" as const });
-}
+  return { dossierId: fila.id, status: "rejected" };
+});
 
-export async function compartir(
-  deps: Deps,
-  input: { unitId: string; actorId: string }
-): Promise<Result<DossierShare, "NOT_FOUND">> {
-  const fila = await q.dossierDeLaUnidad(deps.db, input.unitId);
-  if (!fila) return err("NOT_FOUND");
-  const dossier = await compilado(deps, fila, await insumosDeUna(deps, fila));
+export const compartir = Effect.fnUntraced(function* (input: {
+  unitId: string;
+  actorId: string;
+}): Effect.fn.Return<DossierShare, ErrorDeApi<"NOT_FOUND">, Db | Audit> {
+  const db = yield* Db;
+  const audit = yield* Audit;
+  const fila = yield* db.consulta((k) => q.dossierDeLaUnidad(k, input.unitId));
+  if (!fila) return yield* new ERRORES.NOT_FOUND();
+  const dossier = yield* compilado(fila, yield* insumosDeUna(fila));
 
   let token = fila.shareToken;
   if (!token) {
     const nuevo = randomBytes(32).toString("hex");
-    const [reclamado] = await enLote(
-      q.reclamarToken(deps.db, fila.id, nuevo),
-      auditSiGano(deps.db, {
+    const [reclamado] = yield* db.enLote(
+      q.reclamarToken(db.kysely, fila.id, nuevo),
+      audit.siGano({
         actorUserId: input.actorId,
         action: "SHARE_DOSSIER",
         entityType: "Dossier",
         entityId: fila.id
       })
     );
-    token = reclamado.length > 0 ? nuevo : (await q.dossierPorId(deps.db, fila.id))!.shareToken!;
+    token =
+      reclamado.length > 0
+        ? nuevo
+        : (yield* db.consulta((k) => q.dossierPorId(k, fila.id)))!.shareToken!;
   }
 
-  return ok({
+  return {
     shareToken: token,
     path: `/api/v1/public/dossier/${token}`,
     masterHash: dossier.masterHash
-  });
-}
+  };
+});
 
-export async function exportar(
-  deps: Deps,
-  input: { unitId: string; actorId: string }
-): Promise<Result<{ nombreArchivo: string; pdf: Buffer }, "NOT_FOUND">> {
-  const leido = await leerDeLaUnidad(deps, input.unitId);
-  if (!leido.ok) return leido;
-  const d = leido.value;
+export const exportar = Effect.fnUntraced(function* (input: {
+  unitId: string;
+  actorId: string;
+}): Effect.fn.Return<{ nombreArchivo: string; pdf: Buffer }, ErrorDeApi<"NOT_FOUND">, Db | Audit> {
+  const d = yield* leerDeLaUnidad(input.unitId);
 
   const pdf = renderTextPdf([
     "PropNexus - Proof dossier",
@@ -344,13 +372,13 @@ export async function exportar(
   ]);
 
   // Exportar no cambia el dossier, pero queda en el audit log quién se llevó qué hash.
-  await audit(deps.db, {
+  yield* (yield* Audit).registrar({
     actorUserId: input.actorId,
     action: "EXPORT_DOSSIER",
     entityType: "Dossier",
     entityId: d.id,
     metadata: { masterHash: d.masterHash }
-  }).execute();
+  });
 
-  return ok({ nombreArchivo: `dossier-${d.unitReference.replace(/[^\w.-]/g, "_")}.pdf`, pdf });
-}
+  return { nombreArchivo: `dossier-${d.unitReference.replace(/[^\w.-]/g, "_")}.pdf`, pdf };
+});

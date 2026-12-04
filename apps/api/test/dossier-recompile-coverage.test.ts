@@ -1,20 +1,19 @@
+import { Effect } from "effect";
 import { afterAll, describe, expect, it } from "vitest";
 import { sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
 import { transitionStage } from "../src/domain/stage-transition.js";
 import { db } from "../src/lib/db.js";
 import { leerDeLaUnidad } from "../src/modules/dossier/casos.js";
+import { capaDeProduccion } from "../src/platform/servicios/correr.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 afterAll(async () => {
   await db.destroy();
 });
 
-const leer = async (unitId: string) => {
-  const leido = await leerDeLaUnidad({ db, clock: () => new Date() }, unitId);
-  if (!leido.ok) throw new Error(leido.code);
-  return leido.value;
-};
+const leer = (unitId: string) =>
+  Effect.runPromise(leerDeLaUnidad(unitId).pipe(Effect.provide(capaDeProduccion)));
 
 describe("el dossier se calcula al leerlo, cuando lo que compromete cambió", () => {
   it("el masterHash cambia al completar un stage del proyecto, y leerlo no escribe la fila", async () => {
