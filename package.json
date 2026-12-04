@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel -r --filter './apps/**' dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r typecheck",
+    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r --filter '!@plataforma/shared' typecheck",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "pnpm -r test",
