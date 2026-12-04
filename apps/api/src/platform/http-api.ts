@@ -38,6 +38,7 @@ import type { RequestHandler } from "express";
 import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
+import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
 import { capaDeProduccion } from "./servicios/correr.js";
@@ -201,6 +202,7 @@ const conStatus = <T>(status: number, esquema: Schema.Codec<T, unknown>, valor: 
 const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(DossierLive),
   Layer.provide(ProfileLive),
+  Layer.provide(UsersLive),
   Layer.provide(AutorizacionLive)
 );
 

@@ -87,8 +87,21 @@ preferencias ahora declaran sus cinco campos como `required`, que es como salía
   Effect 4 no tiene cómo rechazarla. No suma permisos: lo que no está en el esquema no llega al caso.
 - **El audit de `UPDATE_PROFILE` va en el mismo lote que el cambio**; antes era una escritura aparte.
 
+### `users`, de BA3 (2026-12-04)
+
+Los cinco de `/users` (`UsersApi`, `{ roles: ["admin"], acceso: "soloRol" }`, todos `nunca`). Los
+casos en `modules/users/casos.ts`. `Email` y `Password` en `esquemas.ts` repiten la regex y los
+mensajes de `z.email()` y `passwordSchema` (el conteo de bytes es el mismo `byteLength`), y
+`test/users.test.ts` fija los tres mensajes. El OpenAPI es el de oRPC más el `pattern` del email, y
+sin el 400 `RELATED_RESOURCE_NOT_FOUND` del alta, que no podía darse: `User` no tiene foreign keys.
+
+- **El alta va en un lote** (usuario, credencial y audit): un email repetido es el 409 declarado y no
+  deja nada. Antes, `CREATE_USER` se escribía aparte.
+- **El audit de `UPDATE_USER` y `DELETE_USER` va en el lote del cambio**, con la credencial nueva y la
+  revocación de sesiones cuando corresponden.
+
 ## Lo que falta
 
 - `dossier`: el PDF y el link público.
 - `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.
-- BA3: `users` y `auth` (el login, sin sesión y con su limitador).
+- BA3: `auth` (`me` y el login, sin sesión y con su limitador).

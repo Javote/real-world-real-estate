@@ -1,5 +1,5 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
-import { userRoleSchema } from "../auth";
+import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
 import { DOSSIER_STATUSES } from "../dossier";
 import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
@@ -197,3 +197,60 @@ export const ActualizarPreferencias = Schema.Struct(
     Schema.optionalKey<typeof Schema.Boolean>
   >
 );
+
+/** Un email, con la regex y el mensaje de `z.email()`. */
+export const Email = Schema.String.annotate({ format: "email" }).check(
+  Schema.isPattern(
+    /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/u,
+    { message: "Invalid email address" }
+  )
+);
+
+/** La política de `passwordSchema`: caracteres por abajo, bytes por arriba (bcrypt corta a los 72). */
+export const Password = Schema.String.check(
+  Schema.makeFilter(
+    (pw: string) =>
+      [...pw].length >= PASSWORD_MIN_CHARS ||
+      `La contraseña necesita al menos ${PASSWORD_MIN_CHARS} caracteres`
+  ),
+  Schema.makeFilter(
+    (pw: string) =>
+      byteLength(pw) <= PASSWORD_MAX_BYTES ||
+      `La contraseña no puede superar los ${PASSWORD_MAX_BYTES} bytes`
+  )
+);
+
+/** Un usuario en el listado del admin, como `userSummarySchema`. */
+export const UsuarioResumen = Schema.Struct({
+  id: Schema.String,
+  email: Email,
+  role: Rol,
+  fullName: Schema.String,
+  isActive: Schema.Boolean,
+  createdAt: Fecha
+});
+
+/** Lo que devuelve un alta o un cambio, como `userMutationResultSchema`. */
+export const UsuarioCambiado = Schema.Struct({
+  id: Schema.String,
+  email: Email,
+  role: Rol,
+  fullName: Schema.String,
+  isActive: Schema.Boolean
+});
+
+const NombreCompleto = Schema.String.check(Schema.isMinLength(1));
+
+export const CrearUsuario = Schema.Struct({
+  email: Email,
+  password: Password,
+  role: Rol,
+  fullName: NombreCompleto
+});
+
+export const ActualizarUsuario = Schema.Struct({
+  fullName: Schema.optionalKey(NombreCompleto),
+  role: Schema.optionalKey(Rol),
+  isActive: Schema.optionalKey(Schema.Boolean),
+  password: Schema.optionalKey(Password)
+});

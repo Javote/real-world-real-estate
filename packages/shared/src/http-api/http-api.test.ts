@@ -146,7 +146,12 @@ describe("el Api", () => {
       "POST /api/v1/investor/units/:id/dossier/share",
       "GET /api/v1/profile",
       "PATCH /api/v1/profile",
-      "PATCH /api/v1/profile/notifications"
+      "PATCH /api/v1/profile/notifications",
+      "GET /api/v1/users",
+      "POST /api/v1/users",
+      "GET /api/v1/users/:id",
+      "PATCH /api/v1/users/:id",
+      "DELETE /api/v1/users/:id"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -154,7 +159,8 @@ describe("el Api", () => {
       ...Array(3).fill("nunca"),
       "lectura",
       "libre",
-      "libre"
+      "libre",
+      ...Array(5).fill("nunca")
     ]);
     expect(endpoints[2]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
   });

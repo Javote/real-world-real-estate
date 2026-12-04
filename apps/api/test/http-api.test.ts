@@ -194,6 +194,7 @@ describe("las rutas del HttpApi, como dato", () => {
       acceso: { scopeEnQuery: "Dossier.signedById = usuario" }
     };
     const DUEÑO = { roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } };
+    const SOLO_ADMIN = { roles: ["admin"], acceso: "soloRol" };
     const PERFIL = {
       roles: ["admin", "developer", "buyer", "verifier", "notary"],
       acceso: { scopeEnQuery: "User.id = usuario" }
@@ -219,6 +220,17 @@ describe("las rutas del HttpApi, como dato", () => {
           { metodo: "PATCH", path: "/api/v1/profile", regla: PERFIL, clase: "libre" },
           { metodo: "PATCH", path: "/api/v1/profile/notifications", regla: PERFIL, clase: "libre" }
         ])
+        .concat(
+          (
+            [
+              ["GET", "/api/v1/users"],
+              ["POST", "/api/v1/users"],
+              ["GET", "/api/v1/users/:id"],
+              ["PATCH", "/api/v1/users/:id"],
+              ["DELETE", "/api/v1/users/:id"]
+            ] as const
+          ).map(([metodo, path]) => ({ metodo, path, regla: SOLO_ADMIN, clase: "nunca" }))
+        )
     );
   });
 

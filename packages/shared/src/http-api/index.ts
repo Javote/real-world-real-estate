@@ -1,11 +1,13 @@
 import { HttpApi } from "effect/http-api";
 import { DossierApi } from "./dossier";
 import { ProfileApi } from "./profile";
+import { UsersApi } from "./users";
 
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
 export * as Esquemas from "./esquemas";
 export { ProfileApi } from "./profile";
+export { UsersApi, UsuarioNoEncontrado } from "./users";
 
 /** Lo que viaja por el cable de un esquema: el tipo que tipa el cliente fino de la web (D2). */
 export type EnElCable<S extends { readonly Encoded: unknown }> = S["Encoded"];
@@ -27,4 +29,5 @@ export {
 export class Api extends HttpApi.make("propnexus")
   .add(DossierApi)
   .add(ProfileApi)
+  .add(UsersApi)
   .prefix("/api/v1") {}

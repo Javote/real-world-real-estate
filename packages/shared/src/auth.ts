@@ -7,7 +7,8 @@ export const PASSWORD_MIN_CHARS = 8;
 
 export const PASSWORD_MAX_BYTES = 72;
 
-function byteLength(value: string): number {
+/** Los bytes de `value` en UTF-8: lo que bcrypt cuenta. */
+export function byteLength(value: string): number {
   let bytes = 0;
   for (const char of value) {
     // Cada `char` de un `for...of` sobre un string es un code point completo: nunca `undefined`.

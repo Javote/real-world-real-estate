@@ -33,7 +33,6 @@ import {
 } from "../routes/projects-obra.routes.js";
 import { publicOrpcRouter } from "../routes/public.routes.js";
 import { type StagesContext, stagesOrpcRouter } from "../routes/stages.routes.js";
-import { type UsersContext, usersOrpcRouter } from "../routes/users.routes.js";
 import { PREFIJO_API } from "./router.js";
 
 type SchemaEntry = { body: ZodType; bodyContentType: string };
@@ -132,11 +131,6 @@ const ORPC_MIGRADAS = new Set([
   "DELETE /api/v1/evidence/:id",
   "GET /api/v1/evidence/:bundleId/proof/:fileHash",
   "GET /api/v1/evidence/:bundleId/files",
-  "GET /api/v1/users",
-  "POST /api/v1/users",
-  "GET /api/v1/users/:id",
-  "PATCH /api/v1/users/:id",
-  "DELETE /api/v1/users/:id",
   "GET /api/v1/certifier/kpis",
   "GET /api/v1/certifier/assignments",
   "GET /api/v1/certifier/stages/:id",
@@ -296,14 +290,6 @@ export async function buildOpenApiDocument() {
     }
   );
   Object.assign(paths, documentoEvidence.paths);
-
-  const documentoUsers = await generadorOrpc.generate(
-    os.$context<UsersContext>().prefix("/api/v1/users").router(usersOrpcRouter),
-    {
-      info: { title: "PropNexus API — users (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoUsers.paths);
 
   // Los módulos que ya implementan el contrato de `shared` (SPEC-607): el documento sale del contrato.
   const documentoContrato = await generadorOrpc.generate(contrato, {
