@@ -23,10 +23,23 @@ paso() {
   fi
 }
 
+# Los tests que importan un .ts cambiado (staged, sin stagear o nuevo), paquete por paquete. Un
+# package.json o un config no disparan la suite entera: eso, y coverage, lo corre CI una vez.
+tests_de_lo_que_cambio() {
+  local cambiados pkg archivos
+  cambiados="$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } |
+    grep -E '\.(ts|tsx|mts)$' | sort -u || true)"
+  for pkg in packages/shared packages/cardano apps/api apps/web; do
+    archivos="$(printf '%s\n' "$cambiados" | grep "^$pkg/" | sed "s#^$pkg/##" || true)"
+    [ -n "$archivos" ] || continue
+    # shellcheck disable=SC2086
+    (cd "$pkg" && pnpm exec vitest related --run --passWithNoTests $archivos) || return 1
+  done
+}
+
 paso "biome" pnpm lint:fix
 paso "typecheck" pnpm typecheck
-# Solo los tests de lo que cambió respecto de HEAD, sin coverage: el umbral lo mide CI.
-paso "tests de lo que cambió" pnpm -r run test --changed --passWithNoTests
+paso "tests de lo que cambió" tests_de_lo_que_cambio
 if [ -n "$(git status --porcelain -- contracts/)" ]; then
   paso "aiken" pnpm contracts:verify
 fi

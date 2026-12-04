@@ -277,7 +277,7 @@ final". El porqué de estas reglas, en
 ```bash
 pnpm install                      # bootstrap del workspace
 pnpm dev                          # web + api en paralelo
-pnpm precommit                    # antes de cada commit: Biome --write + typecheck + tests de lo que cambió (~1 min)
+pnpm precommit                    # antes de cada commit: Biome, typecheck incremental y los tests que importan lo cambiado (~30 s)
 pnpm verify                       # app TS: lint + typecheck + testids + tests con umbral de coverage + build
 pnpm contracts:verify             # Aiken: fmt + check + build
 pnpm verify:all                   # las dos, encadenadas
