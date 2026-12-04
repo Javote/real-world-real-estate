@@ -55,6 +55,11 @@ export const EVIDENCE_METADATA_LABEL = 1904;
 export interface AnchorPort {
   readonly mode: PortMode;
   readonly network: AnchorNetwork | null;
+  /**
+   * La clave que firma toda transacción (el `admin` del script). Con ella se arma la política de
+   * un stage del piloto (D-112); `null` si el anclaje está inhabilitado.
+   */
+  readonly operatorKeyHash: string | null;
   openThread(input: OpenThreadInput): Promise<AnchorReceipt>;
   advanceThread(input: AdvanceThreadInput): Promise<AnchorReceipt>;
   findLiveThread(stageRef: string): Promise<LiveThread | null>;

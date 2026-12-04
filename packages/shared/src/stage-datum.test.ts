@@ -3,10 +3,16 @@ import {
   buildStageDatum,
   COMMITMENT_HEX_LENGTH,
   canCompleteWithEvidence,
+  firmasSuficientes,
   hexToRef,
   isValidInitialDatum,
   MAX_REF_BYTES,
-  refToHex
+  plazoVencido,
+  politicaDeUnaClave,
+  refToHex,
+  signerSetSchema,
+  stagePolicySchema,
+  TOTAL_WEIGHT_BPS
 } from "./stage-datum";
 
 const fuente = {
@@ -94,5 +100,79 @@ describe("canCompleteWithEvidence", () => {
     expect(canCompleteWithEvidence(true, "")).toBe(false);
     expect(canCompleteWithEvidence(true, "aabb")).toBe(false);
     expect(canCompleteWithEvidence(false, "")).toBe(true);
+  });
+});
+
+describe("la política del stage (D-112): espejo de fsm.ak", () => {
+  const a = "aa".repeat(28);
+  const b = "bb".repeat(28);
+  const c = "cc".repeat(28);
+  const politica = {
+    start: { keys: [a], threshold: 1 },
+    review: { keys: [b], threshold: 1 },
+    fallback: { keys: [c], threshold: 1 },
+    deadline: 1000,
+    weightBps: 1000
+  };
+
+  it.each([
+    ["umbral 0", { keys: [a], threshold: 0 }],
+    ["umbral mayor que las claves", { keys: [a], threshold: 2 }],
+    ["sin claves", { keys: [], threshold: 1 }],
+    ["una clave de 27 bytes", { keys: ["aa".repeat(27)], threshold: 1 }],
+    ["una clave repetida", { keys: [a, a], threshold: 2 }]
+  ])("un conjunto con %s no es válido", (_, conjunto) => {
+    expect(signerSetSchema.safeParse(conjunto).success).toBe(false);
+  });
+
+  it("un 2-de-2 con claves distintas es válido", () => {
+    expect(signerSetSchema.safeParse({ keys: [a, b], threshold: 2 }).success).toBe(true);
+  });
+
+  it.each([
+    ["peso 0", { weightBps: 0 }],
+    ["peso 10001", { weightBps: TOTAL_WEIGHT_BPS + 1 }],
+    ["plazo negativo", { deadline: -1 }]
+  ])("una política con %s no es válida", (_, cambio) => {
+    expect(stagePolicySchema.safeParse({ ...politica, ...cambio }).success).toBe(false);
+  });
+
+  it("el datum lleva la política, y una política inválida no nace", () => {
+    const datum = buildStageDatum({ ...fuente, policy: politica });
+    expect(datum.policy).toEqual(politica);
+    expect(isValidInitialDatum(datum)).toBe(true);
+    expect(isValidInitialDatum({ ...datum, policy: { ...politica, weightBps: 0 } })).toBe(false);
+    expect(buildStageDatum(fuente)).not.toHaveProperty("policy");
+  });
+
+  it("politicaDeUnaClave pone la misma clave en los tres conjuntos", () => {
+    expect(politicaDeUnaClave(a, { weightBps: 2500 })).toEqual({
+      start: { keys: [a], threshold: 1 },
+      review: { keys: [a], threshold: 1 },
+      fallback: { keys: [a], threshold: 1 },
+      deadline: 0,
+      weightBps: 2500
+    });
+    expect(politicaDeUnaClave(a, { weightBps: 1, deadline: 9 }).deadline).toBe(9);
+    expect(() => politicaDeUnaClave(a, { weightBps: 0 })).toThrow();
+  });
+
+  it("plazoVencido: hay plazo y el momento más temprano ya lo pasó", () => {
+    expect(plazoVencido(1000, 1001)).toBe(true);
+    expect(plazoVencido(1000, 1000)).toBe(false);
+    expect(plazoVencido(0, 5000)).toBe(false);
+  });
+
+  it("firmasSuficientes: start arranca, review juzga, fallback solo después del plazo", () => {
+    expect(firmasSuficientes(politica, "InProgress", [a], false)).toBe(true);
+    expect(firmasSuficientes(politica, "InProgress", [b], false)).toBe(false);
+    expect(firmasSuficientes(politica, "Completed", [b], false)).toBe(true);
+    expect(firmasSuficientes(politica, "Observed", [a], false)).toBe(false);
+    expect(firmasSuficientes(politica, "Completed", [c], false)).toBe(false);
+    expect(firmasSuficientes(politica, "Completed", [c], true)).toBe(true);
+    expect(firmasSuficientes(politica, "Completed", [], true)).toBe(false);
+    const dosDeDos = { ...politica, start: { keys: [a, b], threshold: 2 } };
+    expect(firmasSuficientes(dosDeDos, "InProgress", [a], false)).toBe(false);
+    expect(firmasSuficientes(dosDeDos, "InProgress", [b, a], false)).toBe(true);
   });
 });

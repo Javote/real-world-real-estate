@@ -1728,5 +1728,10 @@ ramas de respaldo en el contrato, y una firma verificada en la evidencia. El có
   verificar. `packages/cardano` habla las dos versiones. Revierte *"el validador no se recompila"*
   de D-105.
 
+- **La evidencia la firma quien la sube, con una passkey** (WebAuthn, el challenge es el root del
+  lote), y se guarda para re-verificarla sin nosotros. **Un agente no sube evidencia.**
+- **Un hilo v2 bloquea el mínimo del ledger para su datum completo** (2,10759 ADA con la política
+  del piloto), no los 2 ADA de D-105.
+
 **Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
 tabla de arriba se borran en el commit que cierra cada rebanada.

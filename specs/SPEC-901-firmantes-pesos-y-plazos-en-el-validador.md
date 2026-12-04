@@ -77,6 +77,35 @@ todo**: lo que se agrega son firmas, no se reemplaza la del operador.
 `plutus.json` de `ffe80ce`, hash `0a2571c1…`; `blueprint.test.ts` lo fija. Falta la revisión del
 dueño línea por línea (🟡).
 
+## F2 — hecha 2026-12-04
+
+`shared` tiene la política (`stagePolicySchema`, `firmasSuficientes`, `plazoVencido`,
+`politicaDeUnaClave`) y el datum la lleva opcional: sin ella es v1. `cardano` habla las dos
+versiones (ver su `CLAUDE.md`), y el puerto expone `operatorKeyHash`. Probado contra el validador
+v2 real en el `Emulator`: la FSM entera, la convivencia con v1, la política reescrita, el respaldo
+después del plazo y los dos rechazos previos. Coverage 100 en `cardano` y `shared`. `test:yaci` no
+se corrió.
+
+**Costo:** un hilo v2 bloquea **2,10759 ADA** (v1: 2), unos 21,1 ADA por proyecto de 10 etapas.
+
+## F3 y F4 — decididas 2026-12-04
+
+- **F3: pesos, plazos y firmantes se configuran por la API (y por el MCP), sin formulario en la
+  web.** Ninguna captura lo muestra. Sin configuración, cada stage nace con el peso del catálogo y
+  `[operador]` en los tres conjuntos.
+- **F4: la evidencia la firma quien la sube, con una passkey** (dueño: opaca, segura y
+  recuperable). La aserción WebAuthn lleva como `challenge` el root del lote. La API la verifica con
+  `@simplewebauthn/server@13.3.3`, sin el plugin de Better Auth (pide cookie firmada y sesión
+  fresca con su handler apagado), y guarda `authenticatorData`, `clientDataJSON`, `signature` y la
+  clave COSE para re-verificarla sin nosotros. `userVerification: "required"`; el contador no
+  defiende de nada (las passkeys sincronizadas dan 0): lo que ata la firma al lote es el challenge.
+  Varias passkeys por usuario, y re-registro tras recuperar la cuenta.
+  - **El rpID es el dominio de la web** (`onrender.com` está en la Public Suffix List): **si la web
+    cambia de dominio, todas las passkeys quedan inválidas.** Antes de que los usuarios de mainnet
+    registren la suya, el dominio tiene que ser el definitivo.
+  - **Un agente no sube evidencia**: `POST …/stages/:stageId/evidence` pasa a `nunca`, porque la
+    firma es de una persona.
+
 ## Casos borde (definen los tests)
 
 - Política con umbral 0, con umbral mayor que la cantidad de claves, con una clave repetida o con una
@@ -91,9 +120,5 @@ dueño línea por línea (🟡).
 
 ## Preguntas abiertas
 
-- **F4: quién firma la evidencia en el piloto.** *"Piloto con admin"* no aplica acá: que el servidor
-  firme lo que él mismo verifica no prueba nada. Recomendada: una clave Ed25519 por usuario, generada
-  en el navegador con WebCrypto (no extraíble, en IndexedDB), cuya clave pública el usuario registra
-  una vez. El agente MCP firma con la suya. Es del dueño.
-- **F3: dónde se configuran pesos, plazos y firmantes.** Ninguna captura de M2-D2 lo muestra. Por
-  la API y el MCP alcanza para el criterio; un formulario en la web sería una superficie nueva.
+- **El dominio definitivo de la web de mainnet**, antes del primer registro de passkey (ver F4). Es
+  del dueño.

@@ -6,9 +6,10 @@ import {
   scriptFromNative
 } from "@lucid-evolution/lucid";
 import { Emulator } from "@lucid-evolution/provider";
-import { buildStageDatum } from "@plataforma/shared";
+import { buildStageDatum, politicaDeUnaClave, type StagePolicy } from "@plataforma/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeStageDatum } from "./codec";
+import { AnchorRejectedError } from "./port";
 import {
   BLOCKFROST_TIMEOUT_MS,
   enviarReintentando,
@@ -367,9 +368,12 @@ describe("verify: un UTxO en el script no es un hilo hasta que lleva el thread t
     ]);
     const otroStage = buildStageDatum({ ...fuente, id: "clh3k9x0000008l3fstage99" });
 
+    // El proveedor devuelve el hilo de v1 con el datum de otro stage; en v2 no hay nada.
     const espia = vi
       .spyOn(lucid, "utxosAt")
-      .mockResolvedValueOnce([{ ...vivo!, datum: encodeStageDatum(otroStage) }]);
+      .mockImplementation(async (direccion) =>
+        direccion === adapter.address ? [{ ...vivo!, datum: encodeStageDatum(otroStage) }] : []
+      );
 
     try {
       expect(await adapter.verify(abierto.txid)).toBeNull();
@@ -421,6 +425,192 @@ describe("findLiveThread — Capa 1, contra el proveedor de verdad", () => {
   it("un UTxO de otro stage en la misma dirección no lo confunde: no lleva el unit buscado", async () => {
     await abrirHilo();
     expect(await adapter.findLiveThread("stage-que-tampoco-existe")).toBeNull();
+  });
+});
+
+describe("v2: el hilo con política (D-112)", () => {
+  const otraClave = "ab".repeat(28);
+
+  function conPolitica(politica: StagePolicy, extra: Partial<typeof fuente> = {}) {
+    return (cambios: Parameters<typeof buildStageDatum>[0] | object = {}) =>
+      buildStageDatum({ ...fuente, ...extra, ...cambios, policy: politica });
+  }
+
+  function delPiloto() {
+    return politicaDeUnaClave(adapter.operatorKeyHash, { weightBps: 1000 });
+  }
+
+  it("la clave del operador es el payment credential de la wallet", async () => {
+    expect(adapter.operatorKeyHash).toBe(paymentCredentialOf(adapter.walletAddress).hash);
+  });
+
+  it("acuña en la dirección de v2, distinta de la de v1, y la prueba trae la política", async () => {
+    const datum = conPolitica(delPiloto())();
+    const recibo = await abrirHilo(datum);
+
+    expect(adapter.addressV2).not.toBe(adapter.address);
+    const [salida] = await lucid.utxosByOutRef([
+      { txHash: recibo.txid, outputIndex: Number(recibo.outputRef.split("#")[1]) }
+    ]);
+    expect(salida?.address).toBe(adapter.addressV2);
+    expect((await adapter.verify(recibo.txid))?.datum).toEqual(datum);
+  });
+
+  it("recorre la FSM entera con la política del piloto, contra el validador v2", async () => {
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    const enCurso = d({ state: "InProgress" });
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: enCurso
+    });
+    emulator.awaitBlock(1);
+
+    const cierre = d({ state: "Completed", evidenceRoot: root, completedAt: emulator.now() });
+    const fin = await adapter.advanceThread({
+      outputRef: paso.outputRef,
+      previous: enCurso,
+      next: cierre
+    });
+    emulator.awaitBlock(1);
+
+    expect((await adapter.verify(fin.txid))?.datum).toEqual(cierre);
+    expect(await adapter.findLiveThread(cierre.stageRef)).toEqual({
+      outputRef: fin.outputRef,
+      datum: cierre
+    });
+  });
+
+  it("v1 y v2 conviven: cada hilo se encuentra y se avanza con su script", async () => {
+    const v1 = buildStageDatum(fuente);
+    const v2 = conPolitica(delPiloto(), { id: "clh3k9x0000008l3fstage02" })();
+    const abiertoV1 = await abrirHilo(v1);
+    const abiertoV2 = await abrirHilo(v2);
+
+    expect((await adapter.findLiveThread(v1.stageRef))?.outputRef).toBe(abiertoV1.outputRef);
+    expect((await adapter.findLiveThread(v2.stageRef))?.outputRef).toBe(abiertoV2.outputRef);
+
+    const pasoV1 = await adapter.advanceThread({
+      outputRef: abiertoV1.outputRef,
+      previous: v1,
+      next: { ...v1, state: "InProgress" }
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(pasoV1.txid))?.datum.state).toBe("InProgress");
+  });
+
+  it("el validador v2 rechaza reescribir la política al avanzar", async () => {
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    await expect(
+      adapter.advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: { ...d({ state: "InProgress" }), policy: { ...delPiloto(), weightBps: 2000 } }
+      })
+    ).rejects.toThrow(/failed script execution/);
+  });
+
+  it("si la política pide otra clave y el respaldo tampoco es el operador: POLICY_SIGNERS_MISSING", async () => {
+    const ajena = politicaDeUnaClave(otraClave, { weightBps: 1000 });
+    const d = conPolitica(ajena);
+    const abierto = await abrirHilo(d());
+
+    const error = await adapter
+      .advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: d({ state: "InProgress" })
+      })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AnchorRejectedError);
+    expect(error).toMatchObject({ code: "POLICY_SIGNERS_MISSING" });
+  });
+
+  it("con el respaldo en el operador pero el plazo sin vencer: POLICY_DEADLINE_NOT_REACHED", async () => {
+    const politica = {
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline: emulator.now() + 60 * 60 * 1000
+    };
+    const d = conPolitica(politica);
+    const abierto = await abrirHilo(d());
+
+    await expect(
+      adapter.advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: d({ state: "InProgress" })
+      })
+    ).rejects.toMatchObject({ code: "POLICY_DEADLINE_NOT_REACHED" });
+  });
+
+  it("vencido el plazo, el respaldo firma solo y el validador v2 lo acepta", async () => {
+    const politica = {
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline: emulator.now() - 10 * 60 * 1000
+    };
+    const d = conPolitica(politica);
+    const abierto = await abrirHilo(d());
+
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: d({ state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(paso.txid))?.datum.state).toBe("InProgress");
+  });
+
+  it("v1 sigue bloqueando 2 ADA; v2, el mínimo de su datum completo, que es más", async () => {
+    const bloqueado = async (datum: ReturnType<typeof buildStageDatum>) => {
+      const recibo = await abrirHilo(datum);
+      const [salida] = await lucid.utxosByOutRef([
+        { txHash: recibo.txid, outputIndex: Number(recibo.outputRef.split("#")[1]) }
+      ]);
+      return salida!.assets.lovelace;
+    };
+    const v1 = await bloqueado(buildStageDatum(fuente));
+    const v2 = await bloqueado(conPolitica(delPiloto(), { id: "clh3k9x0000008l3fstage03" })());
+    expect(v1).toBe(THREAD_MIN_LOVELACE);
+    // Con la política del piloto (una clave por conjunto) y el coinsPerUtxoByte de hoy (4310).
+    expect(v2).toBe(2_107_590n);
+  });
+
+  it("verify no acepta, en la dirección de v2, un datum sin política", async () => {
+    const abierto = await abrirHilo(conPolitica(delPiloto())());
+    const [vivo] = await lucid.utxosByOutRef([
+      { txHash: abierto.txid, outputIndex: Number(abierto.outputRef.split("#")[1]) }
+    ]);
+    const espia = vi
+      .spyOn(lucid, "utxosAt")
+      .mockImplementation(async (direccion) =>
+        direccion === adapter.addressV2
+          ? [{ ...vivo!, datum: encodeStageDatum(buildStageDatum(fuente)) }]
+          : []
+      );
+    try {
+      expect(await adapter.verify(abierto.txid)).toBeNull();
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
+  it("con el reference script de v1 publicado, un hilo v2 lleva su script adentro", async () => {
+    await adapter.publishReferenceScript();
+    emulator.awaitBlock(1);
+
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: d({ state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(paso.txid))?.datum.state).toBe("InProgress");
   });
 });
 

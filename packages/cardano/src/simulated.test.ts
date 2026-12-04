@@ -1,9 +1,9 @@
-import { buildStageDatum } from "@plataforma/shared";
+import { buildStageDatum, politicaDeUnaClave, type StagePolicy } from "@plataforma/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createAnchorPort } from "./factory";
 import { InMemoryLedgerStore } from "./ledger";
 import { AnchorRejectedError } from "./port";
-import { canonical, SimulatedAnchorAdapter } from "./simulated";
+import { canonical, SIMULATED_OPERATOR_KEY_HASH, SimulatedAnchorAdapter } from "./simulated";
 
 const fuente = {
   id: "clh3k9x0000008l3fstage01",
@@ -419,5 +419,66 @@ describe("sobrevive a un reinicio del proceso — mismo store, instancia nueva",
 
     expect(avanzado.status).toBe("Pending");
     expect((await despues.verify(avanzado.txid))?.datum.state).toBe("InProgress");
+  });
+});
+
+describe("la política del stage (D-112): el simulador rechaza lo mismo que v2", () => {
+  const otra = "ab".repeat(28);
+
+  function conPolitica(policy: StagePolicy) {
+    return (cambios: object = {}) => buildStageDatum({ ...fuente, ...cambios, policy });
+  }
+
+  async function intentar(policy: StagePolicy, siguiente: object = {}, ahora = 1_700_000_000) {
+    const sim = new SimulatedAnchorAdapter({ store: new InMemoryLedgerStore(), now: () => ahora });
+    const d = conPolitica(policy);
+    const abierto = await sim.openThread({ datum: d() });
+    return sim.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: { ...d({ state: "InProgress" }), ...siguiente }
+    });
+  }
+
+  it("firma con su propia clave: la política del piloto avanza", async () => {
+    expect(port.operatorKeyHash).toBe(SIMULATED_OPERATOR_KEY_HASH);
+    const recibo = await intentar(
+      politicaDeUnaClave(SIMULATED_OPERATOR_KEY_HASH, { weightBps: 1 })
+    );
+    expect(recibo.status).toBe("Pending");
+  });
+
+  it("una política que pide otra clave: POLICY_SIGNERS_MISSING", async () => {
+    await expect(intentar(politicaDeUnaClave(otra, { weightBps: 1 }))).rejects.toMatchObject({
+      code: "POLICY_SIGNERS_MISSING"
+    });
+  });
+
+  it("vencido el plazo, alcanza el respaldo; antes, no", async () => {
+    const politica = {
+      ...politicaDeUnaClave(SIMULATED_OPERATOR_KEY_HASH, { weightBps: 1, deadline: 5000 }),
+      start: { keys: [otra], threshold: 1 }
+    };
+    await expect(intentar(politica, {}, 4000)).rejects.toMatchObject({
+      code: "POLICY_SIGNERS_MISSING"
+    });
+    expect((await intentar(politica, {}, 6000)).status).toBe("Pending");
+  });
+
+  it("reescribir la política es reescribir la identidad", async () => {
+    const piloto = politicaDeUnaClave(SIMULATED_OPERATOR_KEY_HASH, { weightBps: 1 });
+    await expect(intentar(piloto, { policy: { ...piloto, weightBps: 2 } })).rejects.toMatchObject({
+      code: "IDENTITY_REWRITTEN"
+    });
+  });
+
+  it("no nace con una política inválida", async () => {
+    const datum = {
+      ...buildStageDatum(fuente),
+      policy: { ...politicaDeUnaClave(otra, { weightBps: 1 }), weightBps: 0 }
+    };
+    await expect(port.openThread({ datum })).rejects.toMatchObject({
+      code: "INVALID_INITIAL_DATUM"
+    });
   });
 });

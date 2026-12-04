@@ -15,6 +15,7 @@ export const ANCHOR_DISABLED = "ANCHOR_DISABLED";
 export class DisabledAnchorAdapter implements AnchorPort {
   readonly mode = "disabled" as const;
   readonly network = null;
+  readonly operatorKeyHash = null;
 
   constructor(readonly reason: string) {}
 

@@ -1,4 +1,5 @@
 import {
+  calculateMinLovelaceFromUTxO,
   type LucidEvolution,
   mintingPolicyToId,
   type Network,
@@ -6,8 +7,20 @@ import {
   type TxBuilder,
   type UTxO
 } from "@lucid-evolution/lucid";
-import type { StageDatum } from "@plataforma/shared";
-import { type Blueprint, loadBlueprint, type StageScriptRefs, stageScriptRefs } from "./blueprint";
+import {
+  firmasSuficientes,
+  plazoVencido,
+  type StageDatum,
+  type StagePolicy,
+  type StageState
+} from "@plataforma/shared";
+import {
+  type Blueprint,
+  findBlueprintPath,
+  loadBlueprint,
+  type StageScriptRefs,
+  stageScriptRefs
+} from "./blueprint";
 import {
   decodeStageDatum,
   encodeAdvanceRedeemer,
@@ -31,6 +44,9 @@ import {
 
 export const THREAD_MIN_LOVELACE = 2_000_000n;
 
+// El datum más grande que va a tener un hilo: completo, con root y una fecha de 8 bytes.
+const ROOT_MAS_LARGO = "f".repeat(64);
+
 // Más de 300 s pasa el safe zone de la era en un devnet y el nodo responde PastHorizon.
 export const VALIDITY_WINDOW_MS = 3 * 60 * 1000;
 
@@ -40,6 +56,9 @@ export const TIP_LAG_MARGIN_MS = 2 * 60 * 1000;
 export const PENDING_UTXO_TTL_MS = 3 * 60 * 1000;
 
 export const BLOCKFROST_TIMEOUT_MS = 10 * 1000;
+
+// La cota inferior que ve el validador es el comienzo de un slot: hasta 1 s antes de la pedida.
+export const SLOT_MS = 1000;
 
 // Koios reparte `submittx` entre nodos: la tx que gasta el vuelto de la anterior puede caer en uno que
 // todavía no vio a la madre, y el nodo contesta "All inputs are spent". Es la misma tx firmada:
@@ -73,6 +92,8 @@ export interface LucidAnchorOptions {
   lucid: LucidEvolution;
   network: Network;
   blueprint?: Blueprint;
+  /** El script v2 (D-112): el de los hilos con política. Por defecto, `contracts/plutus.json`. */
+  blueprintV2?: Blueprint;
   validityWindowMs?: number;
   tipLagMarginMs?: number;
   pendingUtxoTtlMs?: number;
@@ -89,7 +110,9 @@ export class LucidAnchorAdapter implements AnchorPort {
   readonly walletAddress: string;
 
   private readonly lucid: LucidEvolution;
+  // v1 es el script de los hilos del piloto; v2, el de los hilos con política. Conviven (D-112).
   private readonly refs: StageScriptRefs;
+  private readonly refsV2: StageScriptRefs;
   private readonly now: () => number;
 
   private readonly validityWindowMs: number;
@@ -109,6 +132,7 @@ export class LucidAnchorAdapter implements AnchorPort {
   private constructor(config: {
     lucid: LucidEvolution;
     refs: StageScriptRefs;
+    refsV2: StageScriptRefs;
     walletAddress: string;
     network: AnchorNetwork;
     now: () => number;
@@ -122,6 +146,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     this.lucid = config.lucid;
     this.network = config.network;
     this.refs = config.refs;
+    this.refsV2 = config.refsV2;
     this.walletAddress = config.walletAddress;
     this.now = config.now;
     this.validityWindowMs = config.validityWindowMs;
@@ -140,6 +165,14 @@ export class LucidAnchorAdapter implements AnchorPort {
     return this.refs.policyId;
   }
 
+  get addressV2(): string {
+    return this.refsV2.address;
+  }
+
+  get operatorKeyHash(): string {
+    return this.refs.adminKeyHash;
+  }
+
   static async create(options: LucidAnchorOptions): Promise<LucidAnchorAdapter> {
     const walletAddress = await options.lucid.wallet().address();
     const adminKeyHash = paymentCredentialOf(walletAddress).hash;
@@ -148,12 +181,18 @@ export class LucidAnchorAdapter implements AnchorPort {
       options.network,
       options.blueprint ?? loadBlueprint()
     );
+    const refsV2 = stageScriptRefs(
+      adminKeyHash,
+      options.network,
+      options.blueprintV2 ?? loadBlueprint(findBlueprintPath(undefined, "plutus.json"))
+    );
 
     const referenceUtxo = await buscarReferenceScript(options.lucid, walletAddress, refs.policyId);
 
     return new LucidAnchorAdapter({
       lucid: options.lucid,
       refs,
+      refsV2,
       walletAddress,
       network: options.network,
       now: options.now ?? (() => Date.now()),
@@ -167,20 +206,23 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 
   async openThread({ datum }: OpenThreadInput): Promise<AnchorReceipt> {
+    const refs = this.refsDe(datum);
     const unit = this.unitOf(datum);
 
     return this.enCola(async () =>
       this.reciboDelHilo(
+        refs,
         unit,
         await this.enviar(
           this.conElValidador(
+            refs,
             this.lucid
               .newTx()
               .mintAssets({ [unit]: 1n }, encodeInitRedeemer())
               .pay.ToContract(
-                this.refs.address,
+                refs.address,
                 { kind: "inline", value: encodeStageDatum(datum) },
-                { lovelace: THREAD_MIN_LOVELACE, [unit]: 1n }
+                { lovelace: this.lovelaceDelHilo(refs, datum, unit), [unit]: 1n }
               )
               .addSignerKey(this.adminKeyHash())
           )
@@ -194,17 +236,22 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 
   async findLiveThread(stageRef: string): Promise<LiveThread | null> {
-    const unit = `${this.refs.policyId}${stageRef}`;
-    const utxos = await this.lucid.utxosAt(this.refs.address);
-    const vivo = utxos.find((u) => (u.assets[unit] ?? 0n) > 0n);
-    if (!vivo?.datum) return null;
-    return {
-      outputRef: `${vivo.txHash}#${vivo.outputIndex}`,
-      datum: decodeStageDatum(vivo.datum)
-    };
+    for (const refs of [this.refsV2, this.refs]) {
+      const unit = `${refs.policyId}${stageRef}`;
+      const utxos = await this.lucid.utxosAt(refs.address);
+      const vivo = utxos.find((u) => (u.assets[unit] ?? 0n) > 0n);
+      if (vivo?.datum) {
+        return {
+          outputRef: `${vivo.txHash}#${vivo.outputIndex}`,
+          datum: decodeStageDatum(vivo.datum)
+        };
+      }
+    }
+    return null;
   }
 
-  private async avanzar({ outputRef, next }: AdvanceThreadInput): Promise<AnchorReceipt> {
+  private async avanzar({ outputRef, previous, next }: AdvanceThreadInput): Promise<AnchorReceipt> {
+    const refs = this.refsDe(previous);
     const utxo = await this.utxoAt(outputRef);
     const now = this.now();
 
@@ -220,13 +267,16 @@ export class LucidAnchorAdapter implements AnchorPort {
     );
     const hasta = Math.max(now, completion?.now ?? now) + this.validityWindowMs;
 
+    if (previous.policy) this.exigirFirmas(previous.policy, next.state, desde);
+
     const enviado = await this.enviar(
       this.conElValidador(
+        refs,
         this.lucid
           .newTx()
           .collectFrom([utxo], encodeAdvanceRedeemer({ to: next.state, completion }))
           .pay.ToContract(
-            this.refs.address,
+            refs.address,
             { kind: "inline", value: encodeStageDatum(next) },
             utxo.assets
           )
@@ -237,7 +287,29 @@ export class LucidAnchorAdapter implements AnchorPort {
     );
 
     this.salidasPendientes.delete(outputRef);
-    return this.reciboDelHilo(this.unitOf(next), enviado);
+    return this.reciboDelHilo(refs, this.unitOf(next), enviado);
+  }
+
+  /**
+   * El operador es la única clave que firma (D-112: piloto con admin). Si la política pide otras,
+   * la transacción no puede salir; si solo alcanza el respaldo, la cota inferior —que es lo que el
+   * validador mira— tiene que haber pasado el plazo, con un slot de margen.
+   */
+  private exigirFirmas(politica: StagePolicy, hacia: StageState, desde: number): void {
+    const operador = [this.adminKeyHash()];
+    if (firmasSuficientes(politica, hacia, operador, false)) return;
+    if (!firmasSuficientes(politica, hacia, operador, true)) {
+      throw new AnchorRejectedError(
+        `La política del stage pide firmas que el operador no tiene para ir a ${hacia}`,
+        "POLICY_SIGNERS_MISSING"
+      );
+    }
+    if (!plazoVencido(politica.deadline, desde - SLOT_MS)) {
+      throw new AnchorRejectedError(
+        "Solo el respaldo puede firmar, y el plazo del stage todavía no venció",
+        "POLICY_DEADLINE_NOT_REACHED"
+      );
+    }
   }
 
   async anchorCommitment({
@@ -382,8 +454,38 @@ export class LucidAnchorAdapter implements AnchorPort {
     return this.refs.adminKeyHash;
   }
 
+  /**
+   * El valor del hilo no puede cambiar nunca (lo exige el validador), y el datum crece al completar
+   * (el root). Por eso se acuña con el mínimo del ledger para su forma final, o con
+   * `THREAD_MIN_LOVELACE` si alcanza: con la política de v2, no alcanza (D-105, D-112).
+   */
+  private lovelaceDelHilo(refs: StageScriptRefs, datum: StageDatum, unit: string): bigint {
+    const final: StageDatum = {
+      ...datum,
+      state: "Completed",
+      evidenceRoot: ROOT_MAS_LARGO,
+      completedAt: Number.MAX_SAFE_INTEGER
+    };
+    const minimo = calculateMinLovelaceFromUTxO(
+      this.lucid.config().protocolParameters!.coinsPerUtxoByte,
+      {
+        txHash: "0".repeat(64),
+        outputIndex: 0,
+        address: refs.address,
+        assets: { lovelace: THREAD_MIN_LOVELACE * 10n, [unit]: 1n },
+        datum: encodeStageDatum(final)
+      }
+    );
+    return minimo > THREAD_MIN_LOVELACE ? minimo : THREAD_MIN_LOVELACE;
+  }
+
+  /** Un hilo se acuña y se avanza con el script de su versión: con política, v2. */
+  private refsDe(datum: StageDatum): StageScriptRefs {
+    return datum.policy ? this.refsV2 : this.refs;
+  }
+
   private unitOf(datum: StageDatum): string {
-    return `${this.refs.policyId}${datum.stageRef}`;
+    return `${this.refsDe(datum).policyId}${datum.stageRef}`;
   }
 
   private async utxoAt(outputRef: OutputRef): Promise<UTxO> {
@@ -440,11 +542,12 @@ export class LucidAnchorAdapter implements AnchorPort {
 
   // El token y no la dirección: cualquiera puede pagarle al script, solo el validador acuña el token.
   private reciboDelHilo(
+    refs: StageScriptRefs,
     unit: string,
     { txid, salidas }: { txid: string; salidas: UTxO[] }
   ): AnchorReceipt {
     const hilo = salidas.find(
-      (salida) => salida.address === this.refs.address && (salida.assets[unit] ?? 0n) > 0n
+      (salida) => salida.address === refs.address && (salida.assets[unit] ?? 0n) > 0n
     );
     if (!hilo) {
       throw new Error(`La transacción ${txid} se envió pero no dejó el hilo en el script.`);
@@ -452,10 +555,11 @@ export class LucidAnchorAdapter implements AnchorPort {
     return { txid, outputRef: `${hilo.txHash}#${hilo.outputIndex}`, status: "Pending" };
   }
 
-  private conElValidador(tx: TxBuilder): TxBuilder {
-    return this.referenceUtxo
+  // El reference script publicado es el de v1: v2 viaja adentro de la transacción.
+  private conElValidador(refs: StageScriptRefs, tx: TxBuilder): TxBuilder {
+    return this.referenceUtxo && refs === this.refs
       ? tx.readFrom([this.referenceUtxo])
-      : tx.attach.Script(this.refs.script);
+      : tx.attach.Script(refs.script);
   }
 
   private async entradasDeLaWallet(): Promise<UTxO[]> {
@@ -468,7 +572,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     this.lucid.overrideUTxOs(utxosDeLaWallet);
 
     for (const salida of salidas) {
-      if (salida.address === this.refs.address) {
+      if (salida.address === this.refs.address || salida.address === this.refsV2.address) {
         this.salidasPendientes.set(`${salida.txHash}#${salida.outputIndex}`, salida);
       }
     }
@@ -486,23 +590,28 @@ export class LucidAnchorAdapter implements AnchorPort {
 
   // `verify` no sabe el stage: primero algún token de la policy, y el exacto recién con el datum.
   private async threadProof(txid: string): Promise<AnchorProof | null> {
-    const utxos = await this.lucid.utxosAt(this.refs.address);
-    const vivo = utxos.find(
-      (u) =>
-        u.txHash === txid &&
-        Object.keys(u.assets).some((unit) => unit.startsWith(this.refs.policyId))
-    );
-    if (!vivo?.datum) return null;
+    for (const refs of [this.refsV2, this.refs]) {
+      const utxos = await this.lucid.utxosAt(refs.address);
+      const vivo = utxos.find(
+        (u) =>
+          u.txHash === txid && Object.keys(u.assets).some((unit) => unit.startsWith(refs.policyId))
+      );
+      if (!vivo?.datum) continue;
 
-    const datum = decodeStageDatum(vivo.datum);
-    if ((vivo.assets[this.unitOf(datum)] ?? 0n) === 0n) return null;
+      // El token tiene que ser el del stage que dice el datum, y de la versión de esta dirección.
+      const datum = decodeStageDatum(vivo.datum);
+      if (this.refsDe(datum) !== refs || (vivo.assets[this.unitOf(datum)] ?? 0n) === 0n) {
+        return null;
+      }
 
-    return {
-      txid,
-      outputRef: `${vivo.txHash}#${vivo.outputIndex}`,
-      blockTimestamp: await this.confirmedAt(txid),
-      datum
-    };
+      return {
+        txid,
+        outputRef: `${vivo.txHash}#${vivo.outputIndex}`,
+        blockTimestamp: await this.confirmedAt(txid),
+        datum
+      };
+    }
+    return null;
   }
 }
 

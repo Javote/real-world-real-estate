@@ -1,5 +1,5 @@
 import { Constr, Data } from "@lucid-evolution/lucid";
-import { buildStageDatum } from "@plataforma/shared";
+import { buildStageDatum, type StagePolicy } from "@plataforma/shared";
 import { describe, expect, it } from "vitest";
 import {
   decodeStageDatum,
@@ -18,6 +18,56 @@ const datum = buildStageDatum({
   sequenceOrder: 1,
   validationCritical: true,
   state: "Pending"
+});
+
+// El mismo datum que `t_golden_datum_encoding` en `contracts/lib/propnexus/fsm.ak`: v2, con política.
+const GOLDEN_V2 =
+  "d8799f4770726f6a65637445737461676501d87a80d879804000d8799fd8799f9f581c" +
+  "a".repeat(56) +
+  "ff01ffd8799f9f581c" +
+  "b".repeat(56) +
+  "ff01ffd8799f9f581c" +
+  "c".repeat(56) +
+  "ff01ff001903e8ffff";
+
+const politica: StagePolicy = {
+  start: { keys: ["a".repeat(56)], threshold: 1 },
+  review: { keys: ["b".repeat(56)], threshold: 1 },
+  fallback: { keys: ["c".repeat(56)], threshold: 1 },
+  deadline: 0,
+  weightBps: 1000
+};
+
+const datumV2 = buildStageDatum({
+  id: "stage",
+  projectId: "project",
+  sequenceOrder: 1,
+  validationCritical: true,
+  state: "Pending",
+  policy: politica
+});
+
+describe("el datum v2 (D-112)", () => {
+  it("produce exactamente el CBOR que serializa Aiken", () => {
+    expect(encodeStageDatum(datumV2)).toBe(GOLDEN_V2);
+  });
+
+  it("va y vuelve con la política entera, M-de-N y plazo incluidos", () => {
+    const completo = {
+      ...datumV2,
+      policy: {
+        ...politica,
+        start: { keys: ["a".repeat(56), "d".repeat(56)], threshold: 2 },
+        deadline: 1_800_000_000_000,
+        weightBps: 2500
+      }
+    };
+    expect(decodeStageDatum(encodeStageDatum(completo))).toEqual(completo);
+  });
+
+  it("un datum v1 sigue saliendo sin política", () => {
+    expect(decodeStageDatum(GOLDEN)).not.toHaveProperty("policy");
+  });
 });
 
 describe("encodeStageDatum", () => {
@@ -74,6 +124,14 @@ describe("decodeStageDatum valida lo que vuelve de la cadena (SPEC-408)", () => 
     return conCampos(campos.map((campo, i) => (i === posicion ? valor : campo)));
   }
 
+  function politicaCon(posicion: number, valor: Data): Constr<Data> {
+    const original = stageDatumToData(datumV2).fields[7] as Constr<Data>;
+    return new Constr(
+      0,
+      original.fields.map((campo, i) => (i === posicion ? valor : campo))
+    );
+  }
+
   function rechazo(hex: string): unknown {
     try {
       decodeStageDatum(hex);
@@ -99,7 +157,24 @@ describe("decodeStageDatum valida lo que vuelve de la cadena (SPEC-408)", () => 
   it.each([
     ["4 campos", conCampos(campos.slice(0, 4))],
     ["6 campos", conCampos(campos.slice(0, 6))],
-    ["8 campos", conCampos([...campos, 0n])],
+    ["8 campos con una política que no es un Constr", conCampos([...campos, 0n])],
+    ["9 campos", conCampos([...campos, ...stageDatumToData(datumV2).fields.slice(7), 0n])],
+    ["una política de otro constructor", conCampos([...campos, new Constr(1, [])])],
+    ["una política de 4 campos", conCampos([...campos, new Constr(0, [0n, 0n, 0n, 0n])])],
+    ["un conjunto de firmantes que no es un Constr", conCampos([...campos, politicaCon(0, 7n)])],
+    [
+      "un conjunto de firmantes de otro constructor",
+      conCampos([...campos, politicaCon(1, new Constr(1, [["a".repeat(56)], 1n]))])
+    ],
+    [
+      "un conjunto de firmantes con la clave repetida",
+      conCampos([...campos, politicaCon(2, new Constr(0, [["c".repeat(56), "c".repeat(56)], 2n]))])
+    ],
+    [
+      "un conjunto de firmantes con umbral 0",
+      conCampos([...campos, politicaCon(0, new Constr(0, [["a".repeat(56)], 0n]))])
+    ],
+    ["un peso en 0", conCampos([...campos, politicaCon(4, 0n)])],
     ["otro constructor", conCampos(campos, 1)],
     ["un entero en vez de un Constr", Data.to(5n)],
     ["sequenceOrder en cero", conCampo(2, 0n)],

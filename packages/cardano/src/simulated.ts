@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import type { StageDatum } from "@plataforma/shared";
-import { canCompleteWithEvidence, canTransition, isValidInitialDatum } from "@plataforma/shared";
+import {
+  canCompleteWithEvidence,
+  canTransition,
+  firmasSuficientes,
+  isValidInitialDatum,
+  plazoVencido
+} from "@plataforma/shared";
 import { InMemoryLedgerStore, type LedgerStore } from "./ledger";
 import {
   type AdvanceThreadInput,
@@ -43,9 +49,13 @@ function identityPreserved(previous: StageDatum, next: StageDatum): boolean {
     next.projectRef === previous.projectRef &&
     next.stageRef === previous.stageRef &&
     next.sequenceOrder === previous.sequenceOrder &&
-    next.validationCritical === previous.validationCritical
+    next.validationCritical === previous.validationCritical &&
+    canonical(next.policy) === canonical(previous.policy)
   );
 }
+
+/** La "clave" con la que firma el simulador: no hay wallet, pero la política necesita una. */
+export const SIMULATED_OPERATOR_KEY_HASH = "5e".repeat(28);
 
 export interface SimulatedAnchorOptions {
   store?: LedgerStore;
@@ -55,6 +65,7 @@ export interface SimulatedAnchorOptions {
 export class SimulatedAnchorAdapter implements AnchorPort {
   readonly mode = "simulated" as const;
   readonly network = "Simulated" as const;
+  readonly operatorKeyHash = SIMULATED_OPERATOR_KEY_HASH;
 
   private readonly store: LedgerStore;
   private readonly now: () => number;
@@ -99,6 +110,20 @@ export class SimulatedAnchorAdapter implements AnchorPort {
       !canCompleteWithEvidence(previous.validationCritical, next.evidenceRoot)
     ) {
       reject("EVIDENCE_REQUIRED", "Un stage validation-critical no se completa sin commitment");
+    }
+    if (
+      previous.policy &&
+      !firmasSuficientes(
+        previous.policy,
+        next.state,
+        [this.operatorKeyHash],
+        plazoVencido(previous.policy.deadline, this.now())
+      )
+    ) {
+      reject(
+        "POLICY_SIGNERS_MISSING",
+        "La política del stage pide firmas que el operador no tiene (D-112)"
+      );
     }
 
     const txid = txidOf("spend", { outputRef, next });
