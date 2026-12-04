@@ -47,9 +47,9 @@ afterAll(async () => {
 
 describe("el cliente del contrato de dossier, contra el servidor real", () => {
   it("sin token, el guard rechaza antes de que el handler conteste", async () => {
-    await expect(
-      cliente().dossier.notary.firmar({ id: "a".repeat(24), masterHash: "a".repeat(64) })
-    ).rejects.toMatchObject({ status: 401 });
+    await expect(cliente().dossier.investor.exportar({ id: "a".repeat(24) })).rejects.toMatchObject(
+      { status: 401 }
+    );
   });
 
   it("publico.dossier: sin ningún header, devuelve el dossier recortado", async () => {

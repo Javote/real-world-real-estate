@@ -70,6 +70,9 @@ const cors: RequestHandler = (req, res, next) => {
 
 app.use(cors);
 
+// Antes del parser, que se comería el cuerpo, y por eso antes que oRPC y Express (E4, SPEC-803).
+app.use(montarHttpApi());
+
 app.use(express.json());
 
 app.get("/health", async (_req, res) => {
@@ -114,8 +117,6 @@ app.use("/api/v1/investor/surveys", limiteDeEncuestas);
 
 // Antes que las rutas de Express: lo que el router oRPC no conoce sigue de largo (SPEC-607).
 app.use(montarRouter(routerRaiz));
-// Después de oRPC y antes de Express: el HttpApi atiende sus endpoints y deja seguir lo demás (E3).
-app.use(montarHttpApi());
 
 for (const { prefijo, router } of MONTAJE) {
   app.use(prefijo, router);

@@ -104,6 +104,17 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     );
   });
 
+  it("una firma lleva `signedAt` y `anchor` solo si los tiene: ni `null` ni `undefined`", () => {
+    const firma = { dossierId: "d1", masterHash: "a".repeat(64) };
+    expect(Schema.decodeUnknownSync(Esquemas.FirmaDelDossier)(firma)).toEqual(firma);
+    expect(() =>
+      Schema.decodeUnknownSync(Esquemas.FirmaDelDossier)({ ...firma, signedAt: null })
+    ).toThrow();
+    expect(() =>
+      Schema.decodeUnknownSync(Esquemas.RechazarDossier)({ note: "", masterHash: firma.masterHash })
+    ).toThrow();
+  });
+
   it("una fecha viaja en ISO y adentro es un Date", () => {
     const iso = "2026-12-04T12:00:00.000Z";
     expect(Schema.decodeUnknownSync(Esquemas.Fecha)(iso)).toEqual(new Date(iso));
@@ -129,9 +140,16 @@ describe("el Api", () => {
       "GET /api/v1/notary/dossiers/pending",
       "GET /api/v1/notary/dossiers/:id",
       "GET /api/v1/notary/signatures",
-      "GET /api/v1/investor/units/:id/dossier"
+      "GET /api/v1/investor/units/:id/dossier",
+      "POST /api/v1/notary/dossiers/:id/sign",
+      "POST /api/v1/notary/dossiers/:id/reject",
+      "POST /api/v1/investor/units/:id/dossier/share"
     ]);
-    expect(endpoints.every((e) => e.clase === "lectura")).toBe(true);
+    // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
+    expect(endpoints.map((e) => e.clase)).toEqual([
+      ...Array(5).fill("lectura"),
+      ...Array(3).fill("nunca")
+    ]);
     expect(endpoints[2]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
   });
 });

@@ -9,7 +9,7 @@ import {
 import type { MetaDeProcedimiento } from "../middlewares/guard-orpc.js";
 import { CLASE_DE_AGENTE_EN_EXPRESS } from "../platform/agente.js";
 import type { RutaParaAgente } from "../platform/catalogo-de-tools.js";
-import { rutasDelHttpApi } from "../platform/http-api.js";
+import { atiendeElHttpApi, rutasDelHttpApi } from "../platform/http-api.js";
 import { idempotente } from "../platform/idempotencia.js";
 import { PREFIJO_API, routerRaiz } from "../platform/router.js";
 import { en } from "./arrays.js";
@@ -173,7 +173,10 @@ export function leerHttpApi(): Map<string, { guards: GuardDescriptor[]; clase: C
   );
 }
 
-/** Las rutas de Express, del router oRPC y del HttpApi, juntas. Una ruta con dos dueños es un error. */
+/**
+ * Las rutas de Express, del router oRPC y del HttpApi, juntas. Una ruta con dos dueños es un error, y
+ * también una que el HttpApi atendería por ella.
+ */
 export function rutasConGuards(router: object = routerRaiz): Map<string, GuardDescriptor[]> {
   const todas = new Map<string, GuardDescriptor[]>();
   for (const { rutas } of leerMontaje()) {
@@ -183,9 +186,18 @@ export function rutasConGuards(router: object = routerRaiz): Map<string, GuardDe
     if (todas.has(clave)) throw new Error(`${clave} está en Express y en el router oRPC`);
     todas.set(clave, guards);
   }
+  const deOtros = [...todas.keys()];
   for (const [clave, { guards }] of leerHttpApi()) {
     if (todas.has(clave)) throw new Error(`${clave} está en el HttpApi y en otro router`);
     todas.set(clave, guards);
+  }
+  // El HttpApi atiende antes que oRPC y que Express: un `/:id` suyo no puede tragarse un path de ellos.
+  const atiende = atiendeElHttpApi();
+  for (const clave of deOtros) {
+    const [metodo = "", path = ""] = clave.split(" ");
+    if (atiende(metodo, path.replaceAll(/:[^/]+/g, "x"))) {
+      throw new Error(`${clave} lo atiende el HttpApi antes que su router`);
+    }
   }
   return todas;
 }

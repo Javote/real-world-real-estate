@@ -6,14 +6,32 @@ import {
   Autorizacion,
   ClaseDeLaRuta,
   CurrentUser,
+  Esquemas,
   NoEncontradoPorElGuard,
   PedidoInvalido,
   Prohibido,
   ReglaDeAcceso,
   SinSesion
 } from "@plataforma/shared/http-api";
-import { Cause, Context, Effect, Layer, Option, Predicate, SchemaIssue, Scope } from "effect";
-import { FindMyWay, HttpRouter, HttpServer } from "effect/http";
+import {
+  ByteSize,
+  Cause,
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+  SchemaIssue,
+  Scope
+} from "effect";
+import {
+  FindMyWay,
+  HttpIncomingMessage,
+  HttpRouter,
+  HttpServer,
+  HttpServerResponse
+} from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiError } from "effect/http-api";
 import type { unhandled } from "effect/Types";
 import type { RequestHandler } from "express";
@@ -143,7 +161,41 @@ const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
       )
     )
     .handle("deLaUnidad", ({ params }) => dossier.leerDeLaUnidad(params.id))
+    .handle("firmar", ({ params, payload }) =>
+      CurrentUser.use((u) =>
+        dossier.firmar({ dossierId: params.id, notaryId: u.id, masterHash: payload.masterHash })
+      ).pipe(
+        Effect.flatMap(
+          ({
+            status,
+            body
+          }): Effect.Effect<
+            typeof Esquemas.FirmaDelDossier.Type | HttpServerResponse.HttpServerResponse
+          > =>
+            status === 201 ? Effect.succeed(body) : conStatus(200, Esquemas.FirmaDelDossier, body)
+        )
+      )
+    )
+    .handle("rechazar", ({ params, payload }) =>
+      CurrentUser.use((u) =>
+        dossier.rechazar({
+          dossierId: params.id,
+          notaryId: u.id,
+          nota: payload.note,
+          masterHash: payload.masterHash
+        })
+      )
+    )
+    .handle("compartir", ({ params }) =>
+      CurrentUser.use((u) => dossier.compartir({ unitId: params.id, actorId: u.id }))
+    )
 );
+
+/** Un éxito que no es el que el endpoint codifica solo: el handler lo codifica y lo manda. */
+const conStatus = <T>(status: number, esquema: Schema.Codec<T, unknown>, valor: T) =>
+  Effect.map(Effect.orDie(Schema.encodeEffect(esquema)(valor)), (cuerpo) =>
+    HttpServerResponse.jsonUnsafe(cuerpo, { status })
+  );
 
 const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(DossierLive),
@@ -169,12 +221,25 @@ export function rutasDelHttpApi(): Ruta[] {
   return rutas;
 }
 
+/** Qué pedidos atiende el HttpApi: el montaje los toma, y el inventario lo cruza con los demás. */
+export function atiendeElHttpApi(): (metodo: string, path: string) => boolean {
+  const rutas = FindMyWay.make<true>();
+  for (const { metodo, path } of rutasDelHttpApi()) {
+    rutas.on(metodo as never, path as never, true);
+  }
+  return (metodo, path) => rutas.find(metodo as never, path) !== undefined;
+}
+
+/** El límite de `express.json()`: el HttpApi va antes del parser y lee su propio cuerpo. */
+export const LIMITE_DEL_CUERPO = 100 * 1024;
+
 /**
- * El HttpApi montado dentro de Express (R3): atiende lo suyo y deja seguir lo demás, como el router
- * oRPC raíz. Va después de él: un path estático que siga en oRPC le gana a un `/:id` del HttpApi del
- * mismo nivel (así fue `/notary/dossiers/pending` hasta mudarse en E4). Va después de `express.json()`, así que por ahora solo sirve endpoints sin
- * cuerpo. La sesión se resuelve acá y no en el middleware, para correr el handler con el canal del
- * audit a la vista (`conAgente`): sin Express (R4), el canal pasa a ser un servicio.
+ * El HttpApi montado dentro de Express (R3): atiende lo suyo y deja seguir lo demás. Va antes que
+ * `express.json()`, que se comería el cuerpo, y por eso antes que oRPC: que ningún `/:id` suyo se
+ * trague un path de otro router lo cuida `rutasConGuards`. Del parser hereda el límite: un
+ * `Content-Length` de más es el 413 de Express, y el cuerpo se lee con `MaxBodySize`. La sesión se
+ * resuelve acá y no en el middleware, para correr el handler con el canal del audit a la vista
+ * (`conAgente`): sin Express (R4), el canal pasa a ser un servicio.
  */
 export function montarHttpApi(): RequestHandler {
   const nodeHandler = Effect.runSync(
@@ -184,19 +249,23 @@ export function montarHttpApi(): RequestHandler {
       );
       // Los servicios de los casos se arman una vez, no por pedido: los mismos de `correr`.
       const servicios = yield* Layer.build(capaDeProduccion);
-      return yield* NodeHttpServer.makeHandler(app.pipe(Effect.provideContext(servicios)), {
-        scope: yield* Scope.Scope
-      });
+      return yield* NodeHttpServer.makeHandler(
+        app.pipe(
+          Effect.provideContext(servicios),
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(LIMITE_DEL_CUERPO))
+        ),
+        { scope: yield* Scope.Scope }
+      );
     }).pipe(Scope.provide(Scope.makeUnsafe()))
   );
 
-  const rutas = FindMyWay.make<true>();
-  for (const { metodo, path } of rutasDelHttpApi()) {
-    rutas.on(metodo as never, path as never, true);
-  }
+  const atiende = atiendeElHttpApi();
 
   return async function routerHttpApi(req, res, next) {
-    if (!rutas.find(req.method, req.path)) return next();
+    if (!atiende(req.method, req.path)) return next();
+    if (Number(req.headers["content-length"]) > LIMITE_DEL_CUERPO) {
+      return res.status(413).json({ message: "request entity too large" });
+    }
     const sesion = await sesionDesde(req.headers.authorization);
     const agente = "rechazo" in sesion ? undefined : sesion.agente;
     conAgente(agente, () => almacen.run(sesion, () => nodeHandler(req, res)));

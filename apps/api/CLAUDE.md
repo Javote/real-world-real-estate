@@ -155,9 +155,9 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 
 - **El router oRPC raíz atiende antes que Express**: lo que no conoce sigue de largo con `next()`, y
   cada request suma un span `routerOrpc`. Una ruta en los dos lados es un error de `rutasConGuards`.
-- **El HttpApi (`montarHttpApi`) va entre oRPC y Express, y después de `express.json()`**: un path
-  estático que siga en oRPC le gana a un `/:id` suyo del mismo nivel, y por ahora solo sirve
-  endpoints sin cuerpo. El primero con cuerpo mueve el montaje antes del parser (`SPEC-802`).
+- **El HttpApi (`montarHttpApi`) va detrás de CORS y antes que `express.json()`, oRPC y Express**:
+  lee su propio cuerpo (100 KB, el 413 de Express por `Content-Length`). Un `/:id` suyo que se trague
+  un path de otro router pone rojo `rutasConGuards` (`SPEC-803`).
 - **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `guardOrpc`
   y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
   montaje, para correr el handler adentro de `conAgente`; el middleware la lee de un

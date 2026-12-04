@@ -10,6 +10,7 @@ import * as casos from "../src/modules/dossier/casos.js";
 import {
   claseDe,
   guardar,
+  LIMITE_DEL_CUERPO,
   reglaDe,
   rutasDelHttpApi,
   type SesionDelPedido
@@ -155,6 +156,36 @@ describe("GET /notary/dossiers/:id, servido por el HttpApi", () => {
   });
 });
 
+// El HttpApi va antes que `express.json()` (E4): el límite del cuerpo y el JSON roto son suyos.
+describe("un cuerpo en el HttpApi", () => {
+  const rechazar = (cuerpo: string, headers: Record<string, string> = {}) =>
+    request(app)
+      .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
+      .set("Authorization", `Bearer ${notario}`)
+      .set("Content-Type", "application/json")
+      .set(headers)
+      .send(cuerpo);
+
+  it("pasado el límite de `express.json()`, el mismo 413 de Express", async () => {
+    const res = await rechazar(JSON.stringify({ note: "x".repeat(LIMITE_DEL_CUERPO) }));
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({ message: "request entity too large" });
+  });
+
+  it("un JSON roto es un 400, con la forma de oRPC", async () => {
+    const res = await rechazar("{ no es json");
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: "BAD_REQUEST", message: "Input validation failed" });
+    expect(res.body.data.issues).toEqual([{ path: [], message: "Expected a valid JSON body" }]);
+  });
+
+  it("un cuerpo que no cumple el schema es el 400 con el issue en su clave", async () => {
+    const res = await rechazar(JSON.stringify({ note: "", masterHash: "a".repeat(64) }));
+    expect(res.status).toBe(400);
+    expect(res.body.data.issues).toEqual([expect.objectContaining({ path: ["note"] })]);
+  });
+});
+
 describe("las rutas del HttpApi, como dato", () => {
   it("declaran su regla y su clase de agente", () => {
     const SOLO_NOTARY = { roles: ["admin", "notary"], acceso: "soloRol" };
@@ -170,7 +201,15 @@ describe("las rutas del HttpApi, como dato", () => {
         ["/api/v1/notary/dossiers/:id", SOLO_NOTARY],
         ["/api/v1/notary/signatures", LO_SUYO],
         ["/api/v1/investor/units/:id/dossier", DUEÑO]
-      ].map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
+      ]
+        .map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
+        .concat(
+          [
+            ["/api/v1/notary/dossiers/:id/sign", SOLO_NOTARY],
+            ["/api/v1/notary/dossiers/:id/reject", SOLO_NOTARY],
+            ["/api/v1/investor/units/:id/dossier/share", DUEÑO]
+          ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
+        )
     );
   });
 

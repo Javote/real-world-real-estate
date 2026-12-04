@@ -1,5 +1,6 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { DOSSIER_STATUSES } from "../dossier";
+import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
 // rechaza, el HttpApi también. La `u` no cambia qué aceptan: sin ella, `isPattern` no lleva el
@@ -14,6 +15,10 @@ export const Sha256Hex = Schema.String.check(
 );
 export const Txid = Schema.String.check(
   Schema.isPattern(/^[0-9a-fA-F]{64}$/u, { message: "No es un TXID: hex de 64 caracteres" })
+);
+
+export const OutputRef = Schema.String.check(
+  Schema.isPattern(/^[0-9a-fA-F]{64}#\d+$/u, { message: "No es un outputRef: <txid>#<índice>" })
 );
 
 /** Una fecha viaja como string ISO en UTC (`date-time` en el OpenAPI, como en oRPC); adentro, `Date`. */
@@ -104,3 +109,52 @@ export const Pagina = <S extends Schema.Top>(item: S) =>
   Schema.Struct({ items: Schema.Array(item), nextCursor: Schema.NullOr(Schema.String) });
 
 export const PaginaDeFirmas = Pagina(NotarySignature);
+
+const EstadoDeEtapa = Schema.NullOr(Schema.Literals(STAGE_STATES));
+
+/** Un evento on-chain, como `onChainEventSchema`. */
+export const OnChainEvent = Schema.Struct({
+  id: Schema.String,
+  projectId: Schema.String,
+  stageId: Schema.NullOr(Schema.String),
+  evidenceId: Schema.NullOr(Schema.String),
+  referenceId: Schema.NullOr(Schema.String),
+  eventIndex: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  eventType: Schema.Literals(ONCHAIN_EVENT_TYPES),
+  fromState: EstadoDeEtapa,
+  toState: EstadoDeEtapa,
+  commitment: Schema.NullOr(Sha256Hex),
+  status: Schema.Literals(ONCHAIN_EVENT_STATUSES),
+  txid: Schema.NullOr(Txid),
+  network: Schema.NullOr(Schema.String),
+  outputRef: Schema.NullOr(OutputRef),
+  blockTimestamp: Schema.NullOr(Fecha),
+  createdAt: Fecha,
+  updatedAt: Fecha
+});
+
+/** Lo que el notary firma: el `masterHash` que vio (H9). */
+export const FirmarDossier = Schema.Struct({ masterHash: Sha256Hex });
+
+export const RechazarDossier = Schema.Struct({
+  note: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+  masterHash: Sha256Hex
+});
+
+export const FirmaDelDossier = Schema.Struct({
+  dossierId: Schema.String,
+  masterHash: Sha256Hex,
+  signedAt: Schema.optionalKey(Fecha),
+  anchor: Schema.optionalKey(OnChainEvent)
+});
+
+export const RechazoDelDossier = Schema.Struct({
+  dossierId: Schema.String,
+  status: Schema.Literal("rejected")
+});
+
+export const DossierCompartido = Schema.Struct({
+  shareToken: Schema.String,
+  path: Schema.String,
+  masterHash: Sha256Hex
+});

@@ -1,15 +1,20 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
 import type { Guard } from "../contract/guard";
 import { errorDeclarado } from "./errores";
 import {
   Cuid,
   Dossier,
+  DossierCompartido,
+  FirmaDelDossier,
+  FirmarDossier,
   NotaryKpis,
   PaginaDeFirmas,
   PendingDossier,
   PorCursor,
-  queryConSuTipo
+  queryConSuTipo,
+  RechazarDossier,
+  RechazoDelDossier
 } from "./esquemas";
 import { Autorizacion, ClaseDeLaRuta, ReglaDeAcceso } from "./seguridad";
 
@@ -25,8 +30,19 @@ const DUEÑO_DE_LA_UNIDAD: Guard = {
 };
 
 export const DossierNoEncontrado = errorDeclarado("NOT_FOUND", "Dossier not found");
+// Lo que el notary revisó ya no es lo que el dossier compromete: tiene que volver a mirarlo (H9).
+const DossierCambio = errorDeclarado(
+  "DOSSIER_CHANGED",
+  "The dossier changed since it was reviewed"
+);
 
-/** Las lecturas del dossier (E3 y E4): las mutaciones siguen en oRPC hasta que el HttpApi reciba cuerpos. */
+/**
+ * Firmar es 201 la primera vez y 200 si repite la firma con el hash firmado: el 201 es el éxito que
+ * se codifica solo; el 200 lo arma el handler.
+ */
+export const FirmaNueva = FirmaDelDossier.pipe(HttpApiSchema.status(201));
+
+/** El dossier en el HttpApi (E3 y E4); el PDF y el link público siguen en oRPC. */
 export class DossierApi extends HttpApiGroup.make("dossier")
   .add(
     HttpApiEndpoint.get("kpis", "/notary/kpis", { success: NotaryKpis })
@@ -66,5 +82,43 @@ export class DossierApi extends HttpApiGroup.make("dossier")
     })
       .annotate(ReglaDeAcceso, DUEÑO_DE_LA_UNIDAD)
       .annotate(ClaseDeLaRuta, "lectura")
+  )
+  .add(
+    HttpApiEndpoint.post("firmar", "/notary/dossiers/:id/sign", {
+      params: { id: Cuid },
+      payload: FirmarDossier,
+      success: [FirmaNueva, FirmaDelDossier],
+      error: [
+        DossierNoEncontrado,
+        DossierCambio,
+        errorDeclarado("DOSSIER_NOT_SIGNABLE", "Dossier is not awaiting signature")
+      ]
+    })
+      .annotate(ReglaDeAcceso, NOTARY_SOLO_ROL)
+      .annotate(ClaseDeLaRuta, "nunca")
+  )
+  .add(
+    HttpApiEndpoint.post("rechazar", "/notary/dossiers/:id/reject", {
+      params: { id: Cuid },
+      payload: RechazarDossier,
+      success: RechazoDelDossier,
+      error: [
+        DossierNoEncontrado,
+        DossierCambio,
+        errorDeclarado("DOSSIER_SIGNED", "Dossier already signed"),
+        errorDeclarado("DOSSIER_NOT_REJECTABLE", "Dossier is not awaiting review")
+      ]
+    })
+      .annotate(ReglaDeAcceso, NOTARY_SOLO_ROL)
+      .annotate(ClaseDeLaRuta, "nunca")
+  )
+  .add(
+    HttpApiEndpoint.post("compartir", "/investor/units/:id/dossier/share", {
+      params: { id: Cuid },
+      success: DossierCompartido.pipe(HttpApiSchema.status(201)),
+      error: DossierNoEncontrado
+    })
+      .annotate(ReglaDeAcceso, DUEÑO_DE_LA_UNIDAD)
+      .annotate(ClaseDeLaRuta, "nunca")
   )
   .middleware(Autorizacion) {}

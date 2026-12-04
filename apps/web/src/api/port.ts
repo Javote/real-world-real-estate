@@ -280,7 +280,11 @@ export const api = {
   exportUnitDossier: (id: string): Promise<Blob> =>
     requestBlob(`/api/v1/investor/units/${id}/dossier/export.pdf`),
 
-  shareUnitDossier: async (id: string) => (await elCliente()).dossier.investor.compartir({ id }),
+  shareUnitDossier: (id: string) =>
+    request<EnElCable<typeof Esquemas.DossierCompartido>>(
+      `/api/v1/investor/units/${id}/dossier/share`,
+      { method: 'POST' }
+    ),
 
   getPublicDossier: async (shareToken: string) =>
     (await elCliente()).dossier.publico.dossier({ shareToken }),
@@ -364,11 +368,17 @@ export const api = {
   getDossier: (dossierId: string) =>
     request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/notary/dossiers/${dossierId}`),
 
-  signDossier: async (dossierId: string, masterHash: string) =>
-    (await (await elCliente()).dossier.notary.firmar({ id: dossierId, masterHash })).body,
+  signDossier: (dossierId: string, masterHash: string) =>
+    request<EnElCable<typeof Esquemas.FirmaDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sign`,
+      jsonInit('POST', { masterHash })
+    ),
 
-  rejectDossier: async (dossierId: string, note: string, masterHash: string) =>
-    (await elCliente()).dossier.notary.rechazar({ id: dossierId, note, masterHash }),
+  rejectDossier: (dossierId: string, note: string, masterHash: string) =>
+    request<EnElCable<typeof Esquemas.RechazoDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/reject`,
+      jsonInit('POST', { note, masterHash })
+    ),
 
   listSignatures: (cursor?: string) =>
     request<EnElCable<typeof Esquemas.PaginaDeFirmas>>(

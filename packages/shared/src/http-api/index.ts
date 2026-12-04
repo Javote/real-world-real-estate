@@ -1,7 +1,7 @@
 import { HttpApi } from "effect/http-api";
 import { DossierApi } from "./dossier";
 
-export { DossierApi, DossierNoEncontrado } from "./dossier";
+export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
 export * as Esquemas from "./esquemas";
 

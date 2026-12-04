@@ -28,48 +28,14 @@ function responder(cuerpo: unknown, status = 200) {
   )
 }
 
-// Los métodos del dossier van por el cliente del contrato (SPEC-609): las requests son las mismas
-// que armaba `request()` a mano, salvo el `{}` que mandaban `share` y `sign`, que ahora van sin cuerpo.
+// El link público sigue por el cliente del contrato (SPEC-609): la request es la que armaba
+// `request()` a mano. Lo demás del dossier lo sirve el HttpApi y va por `request()` (E4).
 describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it.each<[string, () => Promise<unknown>, Pedido]>([
-    [
-      'rejectDossier',
-      () => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64)),
-      {
-        metodo: 'POST',
-        ruta: '/api/v1/notary/dossiers/d1/reject',
-        cuerpo: `{"note":"falta el plano","masterHash":"${'a'.repeat(64)}"}`
-      }
-    ],
-    [
-      'shareUnitDossier',
-      () => api.shareUnitDossier('u1'),
-      { metodo: 'POST', ruta: '/api/v1/investor/units/u1/dossier/share', cuerpo: '' }
-    ],
-    [
-      'getPublicDossier',
-      () => api.getPublicDossier('tok'),
-      { metodo: 'GET', ruta: '/api/v1/public/dossier/tok', cuerpo: '' }
-    ]
-  ])('%s', async (_nombre, llamar, esperado) => {
+  it('getPublicDossier', async () => {
     responder({})
-    await llamar()
-    expect(pedidos).toEqual([esperado])
-  })
-
-  it('signDossier devuelve el cuerpo de la respuesta, no el status que la acompaña', async () => {
-    const firma = { dossierId: 'd1', masterHash: 'a'.repeat(64) }
-    responder(firma, 201)
-
-    await expect(api.signDossier('d1', firma.masterHash)).resolves.toEqual(firma)
-    expect(pedidos).toEqual([
-      {
-        metodo: 'POST',
-        ruta: '/api/v1/notary/dossiers/d1/sign',
-        cuerpo: `{"masterHash":"${firma.masterHash}"}`
-      }
-    ])
+    await api.getPublicDossier('tok')
+    expect(pedidos).toEqual([{ metodo: 'GET', ruta: '/api/v1/public/dossier/tok', cuerpo: '' }])
   })
 })

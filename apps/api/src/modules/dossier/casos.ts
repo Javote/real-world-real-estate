@@ -3,11 +3,11 @@ import type {
   Dossier,
   DossierId,
   DossierShare,
-  DossierSignResult,
   NotaryKpis,
   PendingDossier,
   PublicDossier
 } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import type { Database } from "../../db/types.js";
 import type { Kysely } from "../../lib/kysely.js";
@@ -169,7 +169,7 @@ export const firmasDe = (filtro: {
     })
   );
 
-type Firma = { status: 200 | 201; body: DossierSignResult };
+type Firma = { status: 200 | 201; body: typeof Esquemas.FirmaDelDossier.Type };
 
 const firmaExistente = Effect.fnUntraced(function* (
   dossierId: DossierId,

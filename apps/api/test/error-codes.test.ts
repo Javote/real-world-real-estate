@@ -9,17 +9,10 @@ import {
 import { describe, expect, it } from "vitest";
 
 const SRC = join(import.meta.dirname, "..", "src");
-// Los errores de un módulo mudado los declara su contrato (SPEC-607).
-const CONTRATO = join(
-  import.meta.dirname,
-  "..",
-  "..",
-  "..",
-  "packages",
-  "shared",
-  "src",
-  "contract"
-);
+// Los errores de un módulo mudado los declara su contrato: el de oRPC (SPEC-607) o el HttpApi (E4).
+const SHARED = join(import.meta.dirname, "..", "..", "..", "packages", "shared", "src");
+const CONTRATO = join(SHARED, "contract");
+const HTTP_API = join(SHARED, "http-api");
 
 const fuentes = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -30,7 +23,7 @@ const fuentes = (dir: string): string[] =>
         : []
   );
 
-const codigo = [...fuentes(SRC), ...fuentes(CONTRATO)].join("\n");
+const codigo = [...fuentes(SRC), ...fuentes(CONTRATO), ...fuentes(HTTP_API)].join("\n");
 const todos = (re: RegExp) => [...codigo.matchAll(re)];
 
 // `X: { status: N` en `.errors()`, y `status: N, code: "X"` en el dominio y en `errorHandler`. Las
@@ -45,6 +38,7 @@ const conStatus = [
 const enElCodigo = new Set([
   ...conStatus.map(([c]) => c),
   ...todos(/new ORPCError\("([A-Z_]+)"/g).map((m) => m[1] as string),
+  ...todos(/errorDeclarado\(\s*"([A-Z_]+)"/g).map((m) => m[1] as string),
   ...todos(/code: "([A-Z][A-Z_]{3,})"/g).map((m) => m[1] as string),
   ...Object.values(STAGE_TRANSITION_ERRORS)
 ]);

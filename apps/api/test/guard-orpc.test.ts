@@ -323,4 +323,13 @@ describe("el inventario lee el router oRPC con la forma de Express", () => {
       "GET /api/v1/notary/dossiers/:id está en el HttpApi y en otro router"
     );
   });
+
+  it("una ruta de oRPC que un `/:id` del HttpApi se tragaría es un error", () => {
+    const tragada = procedimiento({ sinSesion: true })
+      .route({ method: "GET", path: "/notary/dossiers/historial" })
+      .handler(() => null);
+    expect(() => rutasConGuards({ tragada })).toThrow(
+      "GET /api/v1/notary/dossiers/historial lo atiende el HttpApi antes que su router"
+    );
+  });
 });

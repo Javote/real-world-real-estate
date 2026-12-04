@@ -43,8 +43,34 @@ Por lo que el montaje de E3 ya sabe servir, no por módulo entero:
   el JSON Schema del lado del tipo. Todo endpoint con un query numérico lo lleva.
 - **Un query que no decodifica es el 400 de oRPC**, con el issue en su clave (`path: ["limit"]`).
 
+### `dossier`, las mutaciones (2026-12-04)
+
+| Endpoint | Regla | Nota |
+|---|---|---|
+| `POST /notary/dossiers/:id/sign` | `soloRol` | 201 la firma nueva, 200 la repetida con el hash firmado: el 201 se codifica solo, el 200 lo arma el handler (`conStatus`) |
+| `POST /notary/dossiers/:id/reject` | `soloRol` | |
+| `POST /investor/units/:id/dossier/share` | `dueño` vía `Unit` | sin cuerpo, 201 |
+
+- **El HttpApi va antes que `express.json()`**, que se comería el cuerpo: Effect no toma uno ya
+  parseado. Detrás de CORS y, por eso, **antes que oRPC y que Express**. Que un `/:id` suyo no se
+  trague un path de otro router lo cuida `rutasConGuards`: arma cada path de los otros con sus
+  parámetros llenos y falla si el HttpApi lo atendería (`atiendeElHttpApi`, el mismo router que el
+  montaje).
+- **Del parser hereda dos cosas:** un `Content-Length` de más de 100 KB es el 413 de Express
+  (`{ message: "request entity too large" }`, antes de entrar a Effect), y el cuerpo se lee con
+  `MaxBodySize` en el mismo límite. Un JSON roto es 400, **con la forma de oRPC** (`BAD_REQUEST`, el
+  issue `Expected a valid JSON body` en `data.issues`), no el `{ message }` de `errorHandler`: el
+  status es el mismo y la web no lee ese cuerpo. **Lo que no cubre:** un cuerpo *chunked* (sin
+  `Content-Length`) de más del límite corta la lectura como defecto, 500 en vez de 413; y un
+  `Content-Type` que no es JSON es 415, donde `express.json()` lo dejaba pasar vacío y oRPC daba 400.
+  Ningún cliente nuestro manda ninguno de los dos.
+- **Los tres 2xx del OpenAPI son los de oRPC**, comparados por semántica: `signedAt` y `anchor` van
+  con `optionalKey` (con `optional` el OpenAPI los dibuja `null`-ables), y el caso tipa su firma con
+  `Esquemas.FirmaDelDossier`.
+- **Los códigos de error de un endpoint del HttpApi los declara `errorDeclarado`**, y
+  `error-codes.test.ts` lee también `shared/src/http-api`.
+
 ## Lo que falta
 
-- `dossier`: firmar y rechazar (con cuerpo; firmar responde 200 o 201 según sea nueva), compartir,
-  el PDF y el link público.
+- `dossier`: el PDF y el link público.
 - `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.
