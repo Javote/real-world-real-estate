@@ -101,8 +101,8 @@ se corrió.
   defiende de nada (las passkeys sincronizadas dan 0): lo que ata la firma al lote es el challenge.
   Varias passkeys por usuario, y re-registro tras recuperar la cuenta.
   - **El rpID es el dominio de la web** (`onrender.com` está en la Public Suffix List): **si la web
-    cambia de dominio, todas las passkeys quedan inválidas.** Antes de que los usuarios de mainnet
-    registren la suya, el dominio tiene que ser el definitivo.
+    cambia de dominio, todas las passkeys quedan inválidas.** El de mainnet queda
+    `propnexus-web-mainnet.onrender.com` y no cambia (dueño, 2026-12-04).
   - **Un agente no sube evidencia**: `POST …/stages/:stageId/evidence` pasa a `nunca`, porque la
     firma es de una persona.
 
@@ -163,5 +163,5 @@ se corrió.
 
 ## Preguntas abiertas
 
-- **El dominio definitivo de la web de mainnet**, antes del primer registro de passkey (ver F4). Es
-  del dueño.
+
+Ninguna: el dominio de la web de mainnet quedó fijo (F4).
