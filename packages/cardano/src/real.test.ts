@@ -11,6 +11,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeStageDatum } from "./codec";
 import {
   BLOCKFROST_TIMEOUT_MS,
+  enviarReintentando,
+  KOIOS_REENVIOS,
   LucidAnchorAdapter,
   PENDING_UTXO_TTL_MS,
   THREAD_MIN_LOVELACE
@@ -569,6 +571,103 @@ describe("confirmedAt — timeout contra Blockfrost", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("con Koios", () => {
+  const koios = { url: "https://preprod.koios.rest/api/v1" };
+  const conKoios = () =>
+    LucidAnchorAdapter.create({ lucid, network: "Custom", now: () => emulator.now(), koios });
+
+  it("confirmedAt pide tx_info por POST y pasa tx_timestamp a milisegundos", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify([{ tx_timestamp: 1_700_000_000 }]), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await (await conKoios()).confirmedAt("a".repeat(64))).toBe(1_700_000_000_000);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${koios.url}/tx_info`,
+        expect.objectContaining({ method: "POST" })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("una lista vacía es que Koios no la conoce todavía: null", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { status: 200 }))
+    );
+    try {
+      expect(await (await conKoios()).confirmedAt("a".repeat(64))).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("un status que no es 2xx se propaga", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 }))
+    );
+    try {
+      await expect((await conKoios()).confirmedAt("a".repeat(64))).rejects.toThrow(
+        /Koios respondió 500/
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("si Koios no contesta, lo dice", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new DOMException("The operation was aborted", "AbortError");
+      })
+    );
+    try {
+      await expect((await conKoios()).confirmedAt("a".repeat(64))).rejects.toThrow(
+        /Koios no contestó/
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("ancla igual que con Blockfrost: el envío pasa por el reenvío", async () => {
+    const recibo = await (await conKoios()).openThread({ datum: buildStageDatum(fuente) });
+    expect(recibo).toMatchObject({ txid: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  });
+});
+
+describe("enviarReintentando — el nodo de Koios que todavía no vio a la madre", () => {
+  const noVe = new Error(
+    'ConwayMempoolFailure "All inputs are spent. Transaction has probably already been included"'
+  );
+
+  it("reenvía la misma tx hasta que el nodo ve las entradas", async () => {
+    const enviar = vi
+      .fn()
+      .mockRejectedValueOnce(noVe)
+      .mockRejectedValueOnce(noVe)
+      .mockResolvedValue("tx");
+    expect(await enviarReintentando(enviar, 0)).toBe("tx");
+    expect(enviar).toHaveBeenCalledTimes(3);
+  });
+
+  it("otro rechazo sale en el acto, sin reenviar", async () => {
+    const enviar = vi.fn().mockRejectedValue(new Error("ValueNotConservedUTxO"));
+    await expect(enviarReintentando(enviar, 0)).rejects.toThrow(/ValueNotConserved/);
+    expect(enviar).toHaveBeenCalledOnce();
+  });
+
+  it("se rinde después de KOIOS_REENVIOS reenvíos", async () => {
+    const enviar = vi.fn().mockRejectedValue(noVe);
+    await expect(enviarReintentando(enviar, 0)).rejects.toBe(noVe);
+    expect(enviar).toHaveBeenCalledTimes(KOIOS_REENVIOS + 1);
   });
 });
 

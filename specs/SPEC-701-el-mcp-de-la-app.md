@@ -480,9 +480,32 @@ el pedido de §Verificación en castellano; las comprobaciones de bordes, un scr
 | El token revocado | 401 |
 | **Los 10 anclajes** | **`Failed`**: el puerto arrancó en modo `disabled` porque la `BLOCKFROST_API_KEY` local es inválida (403 `Invalid project token`; ver `packages/cardano/CLAUDE.md`). **Es la misma clave que tiene `propnexus-api` en Render**, que por eso tampoco ancla en Preprod desde por lo menos el 2026-11-30 (`RUNBOOK-deploy.md` §Incidentes) |
 
-**Falta, para cerrar R8:** el mismo pedido con una clave de Blockfrost Preprod válida en
-`apps/api/.env`, y ver los 10 eventos `Confirmed` con TXID. El agente reportó bien la falla: avisó que
-ninguna etapa tenía TXID y no dio el proyecto por registrado.
+El agente reportó bien la falla: avisó que ninguna etapa tenía TXID y no dio el proyecto por
+registrado.
+
+#### P5, la cadena: repetido el 2026-12-04 con Koios — verde
+
+Lo mismo, con `CARDANO_PROVIDER=koios` (D-111) en vez de la clave muerta, y la wallet de servicio de
+Preprod (9.731 tADA). **El primer alta dejó 8 de 10 `Confirmed` y 2 `Failed`** con *"All inputs are
+spent"*: Koios reparte `submittx` entre nodos y una tx encadenada cayó en uno que no había visto a la
+madre. Con el reenvío de la misma tx firmada (`enviarReintentando`), **el segundo alta (proyecto
+`torre-demo-mcp-2`, 2 unidades) dejó 10 de 10 `Confirmed`** con TXID, y dos de ellos
+(`d9c4fe3f…a9ee`, `279d2d4d…04e6`) aparecen en `tx_status` de Koios con confirmaciones: la cadena, no
+nuestra base. El agente esperó consultando las etapas y reportó estado y TXID de cada una.
+
+**Para repetir la demo** (todo local, costo cero), desde `apps/api`:
+
+```bash
+export DATABASE_URL=file:/tmp/demo/demo.db             # una base nueva, aparte de dev.db
+pnpm db:migrate && pnpm db:seed
+pnpm agente:token emitir developer@example.com demo escritura   # imprime el pnx_ una sola vez
+DATABASE_URL=$DATABASE_URL PORT=4100 ANCHOR_MODE=real CARDANO_NETWORK=Preprod \
+  CARDANO_PROVIDER=koios MCP_HABILITADO=true npx tsx --import ./src/instrumentation.ts src/server.ts
+```
+
+y en otra terminal, `claude -p "<el pedido>" --mcp-config mcp.json --strict-mcp-config`, con
+`mcp.json` apuntando a `http://localhost:4100/mcp` y el header `Authorization: Bearer pnx_…`. La
+`SERVICE_WALLET_PRIVATE_KEY` la lee de `apps/api/.env`.
 
 Dos cosas que el guion mostró y no son del MCP: `ISSUE_AGENT_TOKEN` queda con `canal = web` aunque lo
 emita el comando, y `totalUnits` es lo que se declaró en el alta (0 si no se dijo), no las unidades

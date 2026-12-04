@@ -58,6 +58,7 @@ export const esquemaDelEntorno = z.object({
 
   ANCHOR_MODE: conDefault("simulated"),
   CARDANO_NETWORK: texto,
+  CARDANO_PROVIDER: texto,
   BLOCKFROST_API_KEY: texto,
   BLOCKFROST_URL: texto,
   SERVICE_WALLET_PRIVATE_KEY: texto,

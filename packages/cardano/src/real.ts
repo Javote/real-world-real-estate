@@ -41,6 +41,28 @@ export const PENDING_UTXO_TTL_MS = 3 * 60 * 1000;
 
 export const BLOCKFROST_TIMEOUT_MS = 10 * 1000;
 
+// Koios reparte `submittx` entre nodos: la tx que gasta el vuelto de la anterior puede caer en uno que
+// todavía no vio a la madre, y el nodo contesta "All inputs are spent". Es la misma tx firmada:
+// reenviarla no duplica nada.
+export const KOIOS_REENVIOS = 6;
+export const KOIOS_ESPERA_REENVIO_MS = 5 * 1000;
+const ENTRADAS_QUE_EL_NODO_NO_VE = /All inputs are spent/;
+
+/** Reenvía mientras el nodo no vea las entradas; cualquier otro rechazo sale en el acto. */
+export async function enviarReintentando(
+  enviar: () => Promise<string>,
+  esperaMs: number = KOIOS_ESPERA_REENVIO_MS
+): Promise<string> {
+  for (let intento = 0; ; intento++) {
+    try {
+      return await enviar();
+    } catch (error) {
+      if (intento >= KOIOS_REENVIOS || !ENTRADAS_QUE_EL_NODO_NO_VE.test(String(error))) throw error;
+      await new Promise((resolver) => setTimeout(resolver, esperaMs));
+    }
+  }
+}
+
 export interface ReferenceScriptPublication {
   outputRef: OutputRef;
   txid: string | null;
@@ -56,6 +78,7 @@ export interface LucidAnchorOptions {
   pendingUtxoTtlMs?: number;
   now?: () => number;
   blockfrost?: { url: string; apiKey: string };
+  koios?: { url: string };
 }
 
 export class LucidAnchorAdapter implements AnchorPort {
@@ -73,6 +96,7 @@ export class LucidAnchorAdapter implements AnchorPort {
   private readonly tipLagMarginMs: number;
   private readonly pendingUtxoTtlMs: number;
   private readonly blockfrost: { url: string; apiKey: string } | undefined;
+  private readonly koios: { url: string } | undefined;
 
   private cola: Promise<unknown> = Promise.resolve();
 
@@ -92,6 +116,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     tipLagMarginMs: number;
     pendingUtxoTtlMs: number;
     blockfrost: { url: string; apiKey: string } | undefined;
+    koios: { url: string } | undefined;
     referenceUtxo: UTxO | null;
   }) {
     this.lucid = config.lucid;
@@ -103,6 +128,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     this.tipLagMarginMs = config.tipLagMarginMs;
     this.pendingUtxoTtlMs = config.pendingUtxoTtlMs;
     this.blockfrost = config.blockfrost;
+    this.koios = config.koios;
     this.referenceUtxo = config.referenceUtxo;
   }
 
@@ -135,6 +161,7 @@ export class LucidAnchorAdapter implements AnchorPort {
       tipLagMarginMs: options.tipLagMarginMs ?? TIP_LAG_MARGIN_MS,
       pendingUtxoTtlMs: options.pendingUtxoTtlMs ?? PENDING_UTXO_TTL_MS,
       blockfrost: options.blockfrost,
+      koios: options.koios,
       referenceUtxo
     });
   }
@@ -286,6 +313,7 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 
   async confirmedAt(txid: string): Promise<number | null> {
+    if (this.koios) return this.horaEnKoios(this.koios.url, txid);
     if (!this.blockfrost) return null;
 
     let res: Response;
@@ -307,6 +335,39 @@ export class LucidAnchorAdapter implements AnchorPort {
 
     const cuerpo = (await res.json()) as { block_time?: number };
     return typeof cuerpo.block_time === "number" ? cuerpo.block_time * 1000 : null;
+  }
+
+  /** La hora del bloque según Koios: `tx_info` sin las partes pesadas; `[]` es que no la conoce. */
+  private async horaEnKoios(url: string, txid: string): Promise<number | null> {
+    let res: Response;
+    try {
+      res = await fetch(`${url}/tx_info`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          _tx_hashes: [txid],
+          _inputs: false,
+          _metadata: false,
+          _assets: false,
+          _withdrawals: false,
+          _certs: false,
+          _scripts: false,
+          _bytecode: false
+        }),
+        signal: AbortSignal.timeout(BLOCKFROST_TIMEOUT_MS)
+      });
+    } catch (error) {
+      throw new Error(`Koios no contestó en ${BLOCKFROST_TIMEOUT_MS}ms al consultar ${txid}`, {
+        cause: error
+      });
+    }
+
+    if (!res.ok) {
+      throw new Error(`Koios respondió ${res.status} al consultar ${txid}`);
+    }
+
+    const [tx] = (await res.json()) as { tx_timestamp?: number }[];
+    return typeof tx?.tx_timestamp === "number" ? tx.tx_timestamp * 1000 : null;
   }
 
   async awaitConfirmation(txid: string): Promise<AnchorProof> {
@@ -369,7 +430,9 @@ export class LucidAnchorAdapter implements AnchorPort {
       presetWalletInputs: await this.entradasDeLaWallet()
     });
     const firmada = await firmable.sign.withWallet().complete();
-    const txid = await firmada.submit();
+    const txid = this.koios
+      ? await enviarReintentando(() => firmada.submit())
+      : await firmada.submit();
 
     this.anotarLoEnviado(utxosDeLaWallet, salidas);
     return { txid, salidas };

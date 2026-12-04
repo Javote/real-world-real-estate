@@ -67,6 +67,7 @@ const CASOS: [keyof Entorno, string | undefined, unknown][] = [
   ["ANCHOR_MODE", undefined, "simulated"],
   ["ANCHOR_MODE", "", ""],
   ["CARDANO_NETWORK", "", ""],
+  ["CARDANO_PROVIDER", "koios", "koios"],
   ["BLOCKFROST_API_KEY", "", ""],
   ["BLOCKFROST_URL", undefined, undefined],
   ["SERVICE_WALLET_PRIVATE_KEY", "", ""],

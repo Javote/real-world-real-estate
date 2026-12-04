@@ -11,7 +11,8 @@ simulated.ts   adaptador simulado: rechaza lo mismo que rechazaría el validador
 real.ts        LucidAnchorAdapter: construye las transacciones de verdad
 codec.ts       StageDatum ⇄ Data de Plutus — el contrato binario con contracts/
 blueprint.ts   carga plutus.json, aplica el admin, deriva dirección y policy
-factory.ts     createAnchorPort(): ANCHOR_MODE, sin defaults inseguros; la red por defecto es Preprod
+factory.ts     createAnchorPort(): ANCHOR_MODE, sin defaults inseguros; la red por defecto es Preprod,
+               el provider Blockfrost (`CARDANO_PROVIDER=koios`, sin clave: D-111)
 ```
 
 **El valor dorado.** `codec.test.ts` compara el CBOR del datum contra un hex fijo, y el mismo hex
@@ -62,6 +63,9 @@ rojos a propósito. Los índices de constructor salen del orden de declaración 
 - **Una clave de Blockfrost inválida no dice "clave inválida"**: Lucid lee los parámetros de
   protocolo del 403 y el arranque inhabilita el puerto con *"Cannot convert undefined to a BigInt"*.
   Probala con `curl -H "project_id: …" https://cardano-preprod.blockfrost.io/api/v0/epochs/latest/parameters`.
+- **Koios reparte `submittx` entre nodos**: dos anclajes encadenados pueden dar *"All inputs are
+  spent"* aunque nada esté gastado (el nodo no vio a la madre). `enviarReintentando()` reenvía la
+  misma tx; sacarlo deja etapas `Failed` sueltas en cada alta (D-111).
 
 ## Comandos
 

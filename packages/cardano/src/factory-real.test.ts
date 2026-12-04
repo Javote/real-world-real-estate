@@ -8,8 +8,12 @@ function Blockfrost(this: { url: string; apiKey: string }, url: string, apiKey: 
   this.apiKey = apiKey;
 }
 const BlockfrostMock = vi.fn(Blockfrost);
+function Koios(this: { url: string }, url: string) {
+  this.url = url;
+}
+const KoiosMock = vi.fn(Koios);
 
-vi.mock("@lucid-evolution/lucid", () => ({ Lucid, Blockfrost: BlockfrostMock }));
+vi.mock("@lucid-evolution/lucid", () => ({ Lucid, Blockfrost: BlockfrostMock, Koios: KoiosMock }));
 
 const create = vi.fn().mockResolvedValue({
   walletAddress: "addr_test1vwallet",
@@ -82,6 +86,40 @@ describe("crearAdaptadorReal — el cableado, con Lucid mockeado", () => {
     await expect(
       createAnchorPort({ mode: "real", network: "Custom", blockfrostApiKey: "k", privateKey: "s" })
     ).rejects.toThrow(/No hay URL de Blockfrost/);
+  });
+
+  it("con CARDANO_PROVIDER=koios arma Koios con la URL de la red y no pide clave de Blockfrost", async () => {
+    BlockfrostMock.mockClear();
+    await createAnchorPort({ mode: "real", provider: "koios", privateKey: "s" });
+
+    expect(KoiosMock).toHaveBeenCalledWith("https://preprod.koios.rest/api/v1");
+    expect(BlockfrostMock).not.toHaveBeenCalled();
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ koios: { url: "https://preprod.koios.rest/api/v1" } })
+    );
+  });
+
+  it("Koios en Mainnet usa la URL de mainnet", async () => {
+    await createAnchorPort({
+      mode: "real",
+      provider: "koios",
+      network: "Mainnet",
+      privateKey: "s"
+    });
+
+    expect(KoiosMock).toHaveBeenLastCalledWith("https://api.koios.rest/api/v1");
+  });
+
+  it("un proveedor que no existe rechaza antes de cargar nada", async () => {
+    await expect(
+      createAnchorPort({ mode: "real", provider: "ogmios", privateKey: "s" })
+    ).rejects.toThrow(/CARDANO_PROVIDER="ogmios" no existe/);
+  });
+
+  it("Koios en Custom rechaza — no hay URL pública para esa red", async () => {
+    await expect(
+      createAnchorPort({ mode: "real", provider: "koios", network: "Custom", privateKey: "s" })
+    ).rejects.toThrow(/No hay URL de Koios/);
   });
 
   it("publicarReferenceScript devuelve datos planos, no la instancia de Lucid", async () => {

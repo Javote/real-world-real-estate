@@ -185,11 +185,12 @@ describe("render.mainnet.yaml es render.yaml con otra red, no otra receta", () =
 });
 
 describe("render.yaml — cobertura de variables", () => {
-  // `PORT` lo pone Render, `NODE_ENV` va inline en el startCommand y `BLOCKFROST_URL` tiene default
-  // en el adaptador. Los `SEED_*` son del seed de producción, que se corre a mano (RUNBOOK §1.3).
+  // `PORT` lo pone Render, `NODE_ENV` va inline en el startCommand, y `BLOCKFROST_URL` y
+  // `CARDANO_PROVIDER` tienen default en el adaptador (Blockfrost; Koios solo en local por ahora). Los `SEED_*` son del seed de producción, que se corre a mano (RUNBOOK §1.3).
   const OPCIONALES = new Set([
     "PORT",
     "BLOCKFROST_URL",
+    "CARDANO_PROVIDER",
     "NODE_ENV",
     "SEED_ADMIN_EMAIL",
     "SEED_ADMIN_PASSWORD",

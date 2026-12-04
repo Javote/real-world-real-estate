@@ -128,6 +128,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | Merkle root del bundle en el datum, verificado por el validador | ● | D-061 |
 | Devnet local (yaci-devkit `0.10.6`, Conway + PlutusV3) | ● — `compose.dev.yml` | SPEC-013 |
 | Provider contra Preprod y Mainnet: **Blockfrost** | ● — en local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
+| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local contra Preprod · ○ en Render | D-111 |
 | Cuenta Blockfrost (proyecto Preprod) | ● — `BLOCKFROST_API_KEY` en `apps/api/.env` y en el dashboard de Render | — |
 | Wallet de servicio: **una clave de pago**, sin seed, dirección enterprise derivada; una por red (`wallet:new` con `CARDANO_NETWORK`) | ● Preprod, fondeada por faucet · ● Mainnet (2026-10-31); coordenadas en §8b | 🔴 · D-078 · D-105 |
 | Reconciliación y `verify()` público sin cuenta | ○ — rebanada C | SPEC-013 |

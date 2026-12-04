@@ -132,7 +132,8 @@ async function crearPuerto(): Promise<AnchorPort> {
       blockfrostApiKey: env.BLOCKFROST_API_KEY,
       privateKey: env.SERVICE_WALLET_PRIVATE_KEY,
       network: env.CARDANO_NETWORK,
-      blockfrostUrl: env.BLOCKFROST_URL
+      blockfrostUrl: env.BLOCKFROST_URL,
+      provider: env.CARDANO_PROVIDER
     });
   } catch (error) {
     puerto = inhabilitar(error instanceof Error ? error.message : String(error));

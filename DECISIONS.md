@@ -1678,3 +1678,26 @@ Under construction / Delivered* con *Stage state* como prueba; hasta acá el alt
   `estimatedDelivery` sería la plataforma afirmando que una obra está atrasada (D-026). Un
   `?status=delayed` es 400 en la API y la web lo descarta de la URL.
 
+## D-111 — Koios como segundo proveedor de Cardano, sin clave, elegido por `CARDANO_PROVIDER`
+
+**Dueño, 2026-12-04:** "no importa cómo, solo importa que el costo sea 0, pero necesitamos una demo
+de punta a punta usando MCP". Blockfrost cierra (Preview el 2026-12-15, Preprod el 2026-12-30,
+mainnet el 2027-01-31), la clave de Preprod ya da 403 y la cuenta no deja entrar. Koios tiene un
+nivel público sin cuenta, y Lucid trae su provider.
+
+**Qué obliga:**
+
+- **`CARDANO_PROVIDER` elige el provider: `blockfrost` (default) o `koios`.** Con `koios`,
+  `BLOCKFROST_API_KEY` no se pide y la URL sale de la red (`api`, `preprod` o `preview.koios.rest`);
+  `Custom` no tiene URL pública y rechaza al arrancar. El default deja a mainnet como estaba.
+- **La hora de confirmación sale de `tx_info`** (`tx_timestamp`, segundos); una lista vacía es "no
+  la conoce todavía", igual que el 404 de Blockfrost.
+- **Con Koios, el envío se reintenta solo ante *"All inputs are spent"***, hasta 6 veces cada 5 s.
+  Koios reparte `submittx` entre nodos, y la tx que gasta el vuelto sin confirmar de la anterior
+  (D-082) puede caer en uno que todavía no vio a la madre: el primer alta por MCP dejó 2 de 10
+  etapas `Failed` así. Es la misma tx firmada, así que reenviarla no duplica nada.
+- **Por ahora, solo en local.** Ningún Blueprint declara `CARDANO_PROVIDER`; pasar `propnexus-api`
+  o mainnet a Koios es una decisión aparte, con su backup y antes del cierre de cada red.
+
+**Verificado:** P5 de `SPEC-701` con `CARDANO_PROVIDER=koios`, 10 de 10 anclajes `Confirmed` en
+Preprod, con plata del faucet ya cargada en la wallet de servicio.
