@@ -133,7 +133,9 @@ const FUERA_DEL_BACKLOG = new Map([
   // pantalla del admin no hace falta listarlos: el patrón no los reclama.
   ["CER-INVITATIONS-003", "D-095 · SPEC-221 · invitaciones a certificar en el panel"],
   // Tampoco sale de una captura: la encuesta NPS de M4 no tiene superficie en `docs/` (D-104).
-  ["INV-SURVEY-NPS-001", "D-104 · SPEC-503 · la pantalla para responder la encuesta"]
+  ["INV-SURVEY-NPS-001", "D-104 · SPEC-503 · la pantalla para responder la encuesta"],
+  ["DEV-EVIDENCE-SIGNATURE-001", "D-112 · SPEC-901 F4 · el aviso cuando la firma del lote no sale"],
+  ["DEV-PASSKEY-REGISTER-001", "D-112 · SPEC-901 F4 · registrar una passkey en este dispositivo"]
 ]);
 
 const reclamados = new Map();

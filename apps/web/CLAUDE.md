@@ -138,6 +138,8 @@ unidad.
 - **En dev `/api` va por el proxy de Vite; en producción por `VITE_API_ORIGIN`**: si la consola dice
   CORS, falta `WEB_ORIGIN` en la API (`specs/RUNBOOK-deploy.md`).
 - **Los E2E entran con la password del seed** (`e2e/_credenciales.ts`), nunca con un literal.
+- **Un test ID que M2-D5 no lista va a `FUERA_DEL_BACKLOG`** (`scripts/check-testids.mjs`), con su
+  porqué: `precommit` no corre `testids` y CI se pone rojo en Lint.
 - **Un E2E que sube evidencia firma con un autenticador virtual** (`conAutenticadorVirtual` antes
   de entrar, `anclarFirmando` en vez del click): solo Chromium tiene WebAuthn por CDP. Las passkeys
   que dejó otro test no están en este autenticador, y `anclarFirmando` registra una acá (D-112).
