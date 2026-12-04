@@ -18,7 +18,6 @@ import { en } from "../lib/arrays.js";
 import { OpenAPIGenerator, os, ZodToJsonSchemaConverter } from "../lib/orpc.js";
 import { describeGuardEn, leerMontaje } from "../lib/route-inventory.js";
 import { auditOrpcRouter } from "../routes/audit.routes.js";
-import { type AuthContext, authOrpcRouter } from "../routes/auth.routes.js";
 import { capitalOrpcRouter } from "../routes/capital.routes.js";
 import { type CertifierContext, certifierOrpcRouter } from "../routes/certifier.routes.js";
 import { contractsOrpcRouter } from "../routes/contracts.routes.js";
@@ -102,8 +101,6 @@ function aPathOpenApi(ruta: string): string {
 }
 
 const ORPC_MIGRADAS = new Set([
-  "GET /api/v1/auth/me",
-  "POST /api/v1/auth/login",
   "GET /api/v1/public/projects/:id/cover",
   "GET /api/v1/audit-logs",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
@@ -226,14 +223,6 @@ export async function buildOpenApiDocument() {
   const generadorOrpc = new OpenAPIGenerator({
     schemaConverters: [new ZodToJsonSchemaConverter()]
   });
-
-  const documentoAuth = await generadorOrpc.generate(
-    os.$context<AuthContext>().prefix("/api/v1/auth").router(authOrpcRouter),
-    {
-      info: { title: "PropNexus API — auth (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoAuth.paths);
 
   const documentoPublic = await generadorOrpc.generate(
     os.prefix("/api/v1/public").router(publicOrpcRouter),

@@ -10,6 +10,7 @@ import {
   NoEncontradoPorElGuard,
   PedidoInvalido,
   Prohibido,
+  Publico,
   ReglaDeAcceso,
   SinSesion
 } from "@plataforma/shared/http-api";
@@ -36,6 +37,7 @@ import { HttpApi, HttpApiBuilder, HttpApiError } from "effect/http-api";
 import type { unhandled } from "effect/Types";
 import type { RequestHandler } from "express";
 import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.js";
+import { AuthLive } from "../modules/auth/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
@@ -64,9 +66,29 @@ function issuesDe(error: HttpApiError.HttpApiSchemaError) {
  * envuelto en el `HandlerError` privado del builder (`{ error }`), que tampoco aparece en su tipo.
  */
 const errorDelDecode = (fallo: unknown) =>
-  Predicate.hasProperty(fallo, "error") && HttpApiError.HttpApiSchemaError.is(fallo.error)
-    ? Option.some(fallo.error)
-    : Option.none();
+  HttpApiError.HttpApiSchemaError.is(fallo)
+    ? Option.some(fallo)
+    : Predicate.hasProperty(fallo, "error") && HttpApiError.HttpApiSchemaError.is(fallo.error)
+      ? Option.some(fallo.error)
+      : Option.none();
+
+/** Sin esto, el decode que falla sale 400 con el cuerpo vacío: con esto, el 400 de oRPC. */
+const conElDecodeDeOrpc = <A, R>(handler: Effect.Effect<A, unhandled, R>) =>
+  handler.pipe(
+    Effect.catchCause((causa) => {
+      const error = Cause.findErrorOption(causa).pipe(Option.flatMap(errorDelDecode));
+      return Effect.failCause<unhandled | InstanceType<typeof PedidoInvalido.Clase>>(
+        Option.isNone(error)
+          ? causa
+          : Cause.fail(
+              new PedidoInvalido.Clase({
+                message: "Input validation failed",
+                issues: issuesDe(error.value)
+              })
+            )
+      );
+    })
+  );
 
 /** La regla de D-088 que el endpoint anota. Sin regla no se sirve: es un error de configuración. */
 export const reglaDe = (anotaciones: Context.Context<never>): Guard =>
@@ -129,25 +151,20 @@ const AutorizacionLive = Layer.succeed(Autorizacion)({
         yield* Effect.sync(() => almacen.getStore()),
         ruta.params
       );
-      return yield* handler.pipe(
-        Effect.provideService(CurrentUser, usuario),
-        // Sin esto, el decode que falla sale 400 con el cuerpo vacío.
-        Effect.catchCause((causa) => {
-          const error = Cause.findErrorOption(causa).pipe(Option.flatMap(errorDelDecode));
-          return Effect.failCause<unhandled | InstanceType<typeof PedidoInvalido.Clase>>(
-            Option.isNone(error)
-              ? causa
-              : Cause.fail(
-                  new PedidoInvalido.Clase({
-                    message: "Input validation failed",
-                    issues: issuesDe(error.value)
-                  })
-                )
-          );
-        })
-      );
+      return yield* conElDecodeDeOrpc(handler.pipe(Effect.provideService(CurrentUser, usuario)));
     })
 });
+
+/** Lo público: solo un endpoint que anota `{ sinSesion: true }`, y con el 400 de oRPC. */
+export const servirPublico = <A, R>(
+  handler: Effect.Effect<A, unhandled, R>,
+  { endpoint }: { readonly endpoint: { readonly annotations: Context.Context<never> } }
+) =>
+  "sinSesion" in reglaDe(endpoint.annotations)
+    ? conElDecodeDeOrpc(handler)
+    : Effect.die(new Error("Route misconfiguration: endpoint with a guard served as public"));
+
+const PublicoLive = Layer.succeed(Publico)(servirPublico);
 
 /** Lo que filtra "lo suyo" del notary: el admin ve todo (`null`). */
 const propioDelNotary = CurrentUser.use((u) => Effect.succeed(u.role === "admin" ? null : u.id));
@@ -200,10 +217,12 @@ const conStatus = <T>(status: number, esquema: Schema.Codec<T, unknown>, valor: 
   );
 
 const ApiLive = HttpApiBuilder.layer(Api).pipe(
+  Layer.provide(AuthLive),
   Layer.provide(DossierLive),
   Layer.provide(ProfileLive),
   Layer.provide(UsersLive),
-  Layer.provide(AutorizacionLive)
+  Layer.provide(AutorizacionLive),
+  Layer.provide(PublicoLive)
 );
 
 type Ruta = { metodo: string; path: string; regla: Guard; clase: ClaseDeAgente };

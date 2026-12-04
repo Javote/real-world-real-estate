@@ -80,7 +80,12 @@ describe("la sesión trae al usuario de la base en cada pedido: su rol y su isAc
     const res = await request(app).get("/api/v1/auth/me").set("Authorization", `Bearer ${t}`);
 
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ message: "Invalid token" });
+    expect(res.body).toEqual({
+      defined: false,
+      code: "UNAUTHORIZED",
+      status: 401,
+      message: "Invalid token"
+    });
   });
 
   it("usuario inactivo y regla que revienta: 401, no 500: la regla no llega a correr", async () => {

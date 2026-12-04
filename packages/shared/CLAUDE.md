@@ -54,6 +54,10 @@ falla el typecheck de los dos lados.
   (`docs:openapi`) resuelve el `dist`: después de tocar `src/http-api/`, `build` antes.
 - **`Schema.isPattern` lleva el `pattern` al OpenAPI solo si la regex tiene la flag `u`**: sin ella
   sale `{ type: "string" }`, en silencio.
+- **El decode del HttpApi junta todos los issues por la anotación del `Api`**
+  (`HttpApi.PayloadParseOptions`, `errors: "all"`). Un cuerpo que en Zod era `strictObject` anota en
+  su grupo también `onExcessProperty: "error"` (`profile.ts`): el `Struct` solo, la clave de más la
+  ignora.
 - **El tipo del guard vive en `contract/guard.ts`** (`ReglaDeAutorizacion`, `Guard`): la `meta` de
   cada procedimiento lo declara y `apps/api/src/middlewares/auth.ts` lo evalúa. En los tests de la
   API, `@plataforma/shared/contract` tiene su propio alias, antes que el del índice.

@@ -1,6 +1,8 @@
-import { Context, Schema } from "effect";
+import { Context, Result, Schema } from "effect";
 import { HttpApi } from "effect/http-api";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { passwordSchema } from "../auth";
 import { ERROR_CODES } from "../errors";
 import { queryConSuTipo } from "./esquemas";
 import {
@@ -115,6 +117,23 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     ).toThrow();
   });
 
+  it("una password y un email: lo que Zod acepta y con qué mensaje rechaza", () => {
+    const mensajesDeEffect = (valor: string) => {
+      const resultado = Schema.decodeUnknownResult(Esquemas.Password)(valor);
+      return Result.isSuccess(resultado) ? [] : [resultado.failure.message];
+    };
+    const mensajesDeZod = (esquema: z.ZodType, valor: unknown) => {
+      const resultado = esquema.safeParse(valor);
+      return resultado.success ? [] : resultado.error.issues.map((i) => i.message);
+    };
+    for (const pw of ["corta", "ocho-car", "ñ".repeat(36), "ñ".repeat(37), "x".repeat(72)]) {
+      expect(mensajesDeEffect(pw)).toEqual(mensajesDeZod(passwordSchema, pw));
+    }
+    for (const email of ["a@b.co", "no-es-un-email", "a.b+c@sub.dominio.com.ar", "@x.com"]) {
+      expect(Schema.is(Esquemas.Email)(email)).toBe(z.email().safeParse(email).success);
+    }
+  });
+
   it("una fecha viaja en ISO y adentro es un Date", () => {
     const iso = "2026-12-04T12:00:00.000Z";
     expect(Schema.decodeUnknownSync(Esquemas.Fecha)(iso)).toEqual(new Date(iso));
@@ -136,6 +155,8 @@ describe("el Api", () => {
       }
     });
     expect(endpoints.map((e) => e.path)).toEqual([
+      "POST /api/v1/auth/login",
+      "GET /api/v1/auth/me",
       "GET /api/v1/notary/kpis",
       "GET /api/v1/notary/dossiers/pending",
       "GET /api/v1/notary/dossiers/:id",
@@ -155,6 +176,8 @@ describe("el Api", () => {
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
+      "nunca",
+      "lectura",
       ...Array(5).fill("lectura"),
       ...Array(3).fill("nunca"),
       "lectura",
@@ -162,7 +185,8 @@ describe("el Api", () => {
       "libre",
       ...Array(5).fill("nunca")
     ]);
-    expect(endpoints[2]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
+    expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
+    expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
   });
 });
 

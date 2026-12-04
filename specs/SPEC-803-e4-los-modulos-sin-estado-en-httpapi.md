@@ -83,8 +83,9 @@ preferencias ahora declaran sus cinco campos como `required`, que es como salía
 - **Los rechazos del guard toman la forma de oRPC** (`{ defined: false, code, status, message }`)
   en vez del `{ message }` de `authenticate`. El `message` es el mismo, y la web lee `message` y
   `code` (`transporte.ts`, `claveDeError.ts`).
-- **Una clave de más en el cuerpo se ignora** en vez del 400 del `strictObject`: el `Struct` de
-  Effect 4 no tiene cómo rechazarla. No suma permisos: lo que no está en el esquema no llega al caso.
+- **Una clave de más sigue siendo 400**, como con el `strictObject`, pero por otro camino: el grupo
+  anota `HttpApi.PayloadParseOptions` con `onExcessProperty: "error"` (el `Struct` de Effect 4 no
+  tiene cómo pedirlo). El issue lleva la clave en su `path`; el de Zod la llevaba en `keys`.
 - **El audit de `UPDATE_PROFILE` va en el mismo lote que el cambio**; antes era una escritura aparte.
 
 ### `users`, de BA3 (2026-12-04)
@@ -100,8 +101,29 @@ sin el 400 `RELATED_RESOURCE_NOT_FOUND` del alta, que no podía darse: `User` no
 - **El audit de `UPDATE_USER` y `DELETE_USER` va en el lote del cambio**, con la credencial nueva y la
   revocación de sesiones cuando corresponden.
 
+### `auth`, de BA3 (2026-12-04)
+
+`POST /auth/login` y `GET /auth/me` (`AuthApi`). Con esto BA3 termina: no queda nada de sesión ni de
+usuarios en Express.
+
+- **El login es el primer endpoint público del HttpApi.** Lleva el middleware `Publico` en vez de
+  `Autorizacion`, y `{ sinSesion: true }`: `PublicoLive` no sirve un endpoint con otra regla, como
+  `guardar` no sirve uno público detrás de la sesión. Su 401 (`Invalid credentials`, con la forma
+  de oRPC) lo declara `Publico` y no el endpoint: declarado en los dos lados, el generador del
+  OpenAPI lo nombraba distinto leyendo `dist` que leyendo el fuente, y `openapi-freshness` quedaba
+  rojo.
+- **Su limitador va en `app.ts`, delante de `montarHttpApi`** (`app.post("/api/v1/auth/login",
+  loginRateLimiter())`): cuenta por IP y no lee el cuerpo. El link público del dossier (E4-dossier)
+  se arma igual.
+- **`/me` contesta con el 401 de `Autorizacion`** si el usuario se borró entre el guard y la lectura.
+- **El 400 lista todos los issues** (`HttpApi.PayloadParseOptions` con `errors: "all"`, en el `Api`),
+  como Zod: sin eso, el decode de Effect corta en el primero. Vale para todos los módulos mudados.
+- **Fuera de un middleware de seguridad, el `HttpApiSchemaError` llega crudo**, no envuelto en el
+  `HandlerError` del builder: `errorDelDecode` acepta las dos formas.
+- `CLASE_DE_AGENTE_EN_EXPRESS` pierde las entradas de `auth`, `users` y `profile`: ninguna ruta de
+  Express las leía ya.
+
 ## Lo que falta
 
 - `dossier`: el PDF y el link público.
 - `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.
-- BA3: `auth` (`me` y el login, sin sesión y con su limitador).

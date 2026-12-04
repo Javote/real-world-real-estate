@@ -1,3 +1,4 @@
+import { ReglaDeAcceso } from "@plataforma/shared/http-api";
 import { Cause, Context, Effect, Exit, Option } from "effect";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,7 +14,8 @@ import {
   LIMITE_DEL_CUERPO,
   reglaDe,
   rutasDelHttpApi,
-  type SesionDelPedido
+  type SesionDelPedido,
+  servirPublico
 } from "../src/platform/http-api.js";
 import { FIXTURES } from "./global-setup.js";
 import { correrCaso } from "./helpers/caso.js";
@@ -200,37 +202,54 @@ describe("las rutas del HttpApi, como dato", () => {
       acceso: { scopeEnQuery: "User.id = usuario" }
     };
     expect(rutasDelHttpApi()).toEqual(
-      [
-        ["/api/v1/notary/kpis", LO_SUYO],
-        ["/api/v1/notary/dossiers/pending", SOLO_NOTARY],
-        ["/api/v1/notary/dossiers/:id", SOLO_NOTARY],
-        ["/api/v1/notary/signatures", LO_SUYO],
-        ["/api/v1/investor/units/:id/dossier", DUEÑO]
-      ]
-        .map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
-        .concat(
-          [
-            ["/api/v1/notary/dossiers/:id/sign", SOLO_NOTARY],
-            ["/api/v1/notary/dossiers/:id/reject", SOLO_NOTARY],
-            ["/api/v1/investor/units/:id/dossier/share", DUEÑO]
-          ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
-        )
-        .concat([
-          { metodo: "GET", path: "/api/v1/profile", regla: PERFIL, clase: "lectura" },
-          { metodo: "PATCH", path: "/api/v1/profile", regla: PERFIL, clase: "libre" },
-          { metodo: "PATCH", path: "/api/v1/profile/notifications", regla: PERFIL, clase: "libre" }
-        ])
-        .concat(
-          (
+      (
+        [
+          {
+            metodo: "POST",
+            path: "/api/v1/auth/login",
+            regla: { sinSesion: true },
+            clase: "nunca"
+          },
+          { metodo: "GET", path: "/api/v1/auth/me", regla: PERFIL, clase: "lectura" }
+        ] as unknown[]
+      ).concat(
+        [
+          ["/api/v1/notary/kpis", LO_SUYO],
+          ["/api/v1/notary/dossiers/pending", SOLO_NOTARY],
+          ["/api/v1/notary/dossiers/:id", SOLO_NOTARY],
+          ["/api/v1/notary/signatures", LO_SUYO],
+          ["/api/v1/investor/units/:id/dossier", DUEÑO]
+        ]
+          .map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
+          .concat(
             [
-              ["GET", "/api/v1/users"],
-              ["POST", "/api/v1/users"],
-              ["GET", "/api/v1/users/:id"],
-              ["PATCH", "/api/v1/users/:id"],
-              ["DELETE", "/api/v1/users/:id"]
-            ] as const
-          ).map(([metodo, path]) => ({ metodo, path, regla: SOLO_ADMIN, clase: "nunca" }))
-        )
+              ["/api/v1/notary/dossiers/:id/sign", SOLO_NOTARY],
+              ["/api/v1/notary/dossiers/:id/reject", SOLO_NOTARY],
+              ["/api/v1/investor/units/:id/dossier/share", DUEÑO]
+            ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
+          )
+          .concat([
+            { metodo: "GET", path: "/api/v1/profile", regla: PERFIL, clase: "lectura" },
+            { metodo: "PATCH", path: "/api/v1/profile", regla: PERFIL, clase: "libre" },
+            {
+              metodo: "PATCH",
+              path: "/api/v1/profile/notifications",
+              regla: PERFIL,
+              clase: "libre"
+            }
+          ])
+          .concat(
+            (
+              [
+                ["GET", "/api/v1/users"],
+                ["POST", "/api/v1/users"],
+                ["GET", "/api/v1/users/:id"],
+                ["PATCH", "/api/v1/users/:id"],
+                ["DELETE", "/api/v1/users/:id"]
+              ] as const
+            ).map(([metodo, path]) => ({ metodo, path, regla: SOLO_ADMIN, clase: "nunca" }))
+          )
+      )
     );
   });
 
@@ -281,6 +300,16 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
   it("una ruta pública detrás de la autorización es un defecto", async () => {
     const causa = await errorDe(correrGuard({ sinSesion: true }, sesionDe("notary")));
     expect(String(causa)).toContain("public endpoint behind auth");
+  });
+
+  it("y una con guard servida como pública, también", async () => {
+    const endpoint = {
+      annotations: Context.make(ReglaDeAcceso, { roles: ["admin"], acceso: "soloRol" })
+    } as { annotations: Context.Context<never> };
+    const causa = await errorDe(
+      Effect.runPromiseExit(servirPublico(Effect.succeed("respuesta"), { endpoint }))
+    );
+    expect(String(causa)).toContain("endpoint with a guard served as public");
   });
 
   it("un recurso que no existe es el 404 del guard, y un param que falta, su 400", async () => {

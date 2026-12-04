@@ -1,8 +1,9 @@
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
+import * as credencial from "../src/platform/credencial.js";
 import { FIXTURES } from "./global-setup.js";
 import { usuarioConSesion } from "./helpers/sesion.js";
 
@@ -16,6 +17,8 @@ beforeAll(async () => {
       .send({ email: FIXTURES.admin.email, password: FIXTURES.admin.password })
   ).body.token;
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 afterAll(async () => {
   await db.destroy();
@@ -77,6 +80,20 @@ describe("/api/v1/users, servido por el HttpApi (BA3)", () => {
       status: 409,
       message: "Resource already exists"
     });
+  });
+
+  it("otra falla de la base es 500, y el lote no deja el usuario sin su credencial", async () => {
+    // Una credencial que la base rechaza por otra restricción que no es el email repetido.
+    vi.spyOn(credencial, "guardarCredencial").mockImplementationOnce(
+      (ejecutor) => ejecutor.insertInto("Account").values({} as never) as never
+    );
+    const email = `sin-credencial-${createId()}@example.com`;
+    const res = await comoAdmin(request(app).post("/api/v1/users")).send(alta(email));
+
+    expect(res.status).toBe(500);
+    expect(
+      await db.selectFrom("User").select("id").where("email", "=", email).executeTakeFirst()
+    ).toBeUndefined();
   });
 
   it("una password corta es el 400 con el mensaje de la política", async () => {

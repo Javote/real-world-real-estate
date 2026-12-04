@@ -167,7 +167,12 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   montaje, para correr el handler adentro de `conAgente`; el middleware la lee de un
   `AsyncLocalStorage`. Corre antes del decode del payload: una regla que lee el body es un 500.
 - **El `HttpApiSchemaError` del decode no está en el tipo del handler**, y `Autorizacion` lo recibe
-  envuelto en el `HandlerError` privado del builder: sin `errorDelDecode`, el 400 sale vacío.
+  envuelto en el `HandlerError` privado del builder (`Publico`, crudo): sin `errorDelDecode`, el 400
+  sale vacío.
+- **Un endpoint público del HttpApi lleva `.middleware(Publico)` y `{ sinSesion: true }`**, y su
+  limitador va en `app.ts` delante de `montarHttpApi()` (el login, `SPEC-803`). Un error que también
+  declara un middleware no se repite en el endpoint: el OpenAPI lo nombra distinto según lea `dist`
+  o el fuente.
 - **El guard de un procedimiento corre antes de validar el input** (`guardOrpc`): sin sesión es 401
   aunque el body sea inválido. Un middleware que se agregue antes de `.input()` corre con el input
   crudo; `test/guard-orpc.test.ts` fija el orden.

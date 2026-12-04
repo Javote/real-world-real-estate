@@ -1,4 +1,4 @@
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { Guard } from "../contract/guard";
 import { ActualizarPerfil, ActualizarPreferencias, Perfil, Preferencias, ROLES } from "./esquemas";
 import { Autorizacion, ClaseDeLaRuta, ReglaDeAcceso } from "./seguridad";
@@ -29,4 +29,6 @@ export class ProfileApi extends HttpApiGroup.make("profile")
       .annotate(ReglaDeAcceso, LO_SUYO)
       .annotate(ClaseDeLaRuta, "libre")
   )
-  .middleware(Autorizacion) {}
+  .middleware(Autorizacion)
+  // Los cuerpos del perfil eran `strictObject`: una clave de más es 400, no se ignora.
+  .annotate(HttpApi.PayloadParseOptions, { errors: "all", onExcessProperty: "error" }) {}

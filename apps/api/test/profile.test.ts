@@ -104,6 +104,16 @@ describe("GET y PATCH /api/v1/profile, servidos por el HttpApi (BA3)", () => {
     expect(res.body.data.issues[0].path).toEqual(["fullName"]);
   });
 
+  it("una clave de más es 400, como con el strictObject: no se ignora", async () => {
+    const res = await request(app)
+      .patch("/api/v1/profile/notifications")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ role: "admin" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.data.issues.map((i: { path: unknown }) => i.path)).toEqual([["role"]]);
+  });
+
   it("sin sesión es 401, con el mismo mensaje que antes", async () => {
     const res = await request(app).get("/api/v1/profile");
 

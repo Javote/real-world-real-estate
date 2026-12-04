@@ -1,8 +1,10 @@
 import { HttpApi } from "effect/http-api";
+import { AuthApi } from "./auth";
 import { DossierApi } from "./dossier";
 import { ProfileApi } from "./profile";
 import { UsersApi } from "./users";
 
+export { AuthApi } from "./auth";
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
 export * as Esquemas from "./esquemas";
@@ -18,6 +20,7 @@ export {
   NoEncontradoPorElGuard,
   PedidoInvalido,
   Prohibido,
+  Publico,
   ReglaDeAcceso,
   SinSesion
 } from "./seguridad";
@@ -27,7 +30,10 @@ export {
  * lo sirve el HttpApi, y deja de estar en el de oRPC. Entrada aparte del índice, que sigue sin `effect`.
  */
 export class Api extends HttpApi.make("propnexus")
+  .add(AuthApi)
   .add(DossierApi)
   .add(ProfileApi)
   .add(UsersApi)
+  // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
+  .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

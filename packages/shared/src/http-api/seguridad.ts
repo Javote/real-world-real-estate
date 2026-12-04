@@ -106,3 +106,12 @@ export class Autorizacion extends HttpApiMiddleware.Service<
     PedidoInvalido.EnElCable
   ]
 }) {}
+
+/**
+ * Lo público (`{ sinSesion: true }`): sin sesión ni usuario, y con el 400 del decode en la forma de
+ * oRPC, como el de `Autorizacion`. El 401 es el del login con credenciales que no entran; va acá y
+ * no en el endpoint para que el OpenAPI lo nombre una sola vez.
+ */
+export class Publico extends HttpApiMiddleware.Service<Publico>()("@plataforma/shared/Publico", {
+  error: [SinSesion.EnElCable, PedidoInvalido.EnElCable]
+}) {}

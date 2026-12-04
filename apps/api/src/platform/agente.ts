@@ -35,15 +35,6 @@ export function claseDeRutaExpress(req: Request): ClaseDeAgente {
  * Una ruta que no está ni acá ni en su `meta` es `nunca`.
  */
 export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>> = {
-  "POST /api/v1/auth/login": "nunca",
-  "GET /api/v1/auth/me": "lectura",
-
-  "GET /api/v1/users": "nunca",
-  "POST /api/v1/users": "nunca",
-  "GET /api/v1/users/:id": "nunca",
-  "PATCH /api/v1/users/:id": "nunca",
-  "DELETE /api/v1/users/:id": "nunca",
-
   "GET /api/v1/projects": "lectura",
   "POST /api/v1/projects": "nunca",
   "GET /api/v1/projects/:id": "lectura",
@@ -75,10 +66,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "GET /api/v1/evidence/:bundleId/files": "lectura",
 
   "GET /api/v1/contracts/:contractId/releases": "lectura",
-
-  "GET /api/v1/profile": "lectura",
-  "PATCH /api/v1/profile": "libre",
-  "PATCH /api/v1/profile/notifications": "libre",
 
   "GET /api/v1/audit-logs": "nunca",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "nunca",

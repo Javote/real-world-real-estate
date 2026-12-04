@@ -308,10 +308,10 @@ describe("el inventario lee el router oRPC con la forma de Express", () => {
 
   it("una ruta en Express y en oRPC a la vez es un error", () => {
     const duplicada = procedimiento({ sinSesion: true })
-      .route({ method: "POST", path: "/auth/login" })
+      .route({ method: "POST", path: "/projects" })
       .handler(() => null);
     expect(() => rutasConGuards({ duplicada })).toThrow(
-      "POST /api/v1/auth/login está en Express y en el router oRPC"
+      "POST /api/v1/projects está en Express y en el router oRPC"
     );
   });
 

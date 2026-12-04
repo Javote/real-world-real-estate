@@ -254,3 +254,30 @@ export const ActualizarUsuario = Schema.Struct({
   isActive: Schema.optionalKey(Schema.Boolean),
   password: Schema.optionalKey(Password)
 });
+
+/** Lo que pide el login, como `loginRequestSchema`: la política de passwords no se le aplica. */
+export const Ingreso = Schema.Struct({
+  email: Email,
+  password: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1024))
+});
+
+/** El usuario de la sesión, como `sessionUserSchema`. */
+export const UsuarioDeLaSesion = Schema.Struct({
+  id: Schema.String,
+  email: Email,
+  role: Rol,
+  fullName: Schema.String
+});
+
+/** El token y su usuario, como `loginResponseSchema`. */
+export const SesionIniciada = Schema.Struct({
+  token: Schema.String.check(Schema.isMinLength(1)),
+  user: UsuarioDeLaSesion
+});
+
+/** Quién pide, como `meResponseSchema`. */
+export const Yo = Schema.Struct({
+  ...UsuarioDeLaSesion.fields,
+  isActive: Schema.Boolean,
+  createdAt: Fecha
+});

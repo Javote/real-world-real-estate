@@ -7,13 +7,12 @@ import { db } from "./lib/db.js";
 import { statusDeError } from "./lib/error-status.js";
 import { sql } from "./lib/kysely.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
-import { dossierRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
+import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
 import { entorno } from "./platform/config.js";
 import { montarHttpApi } from "./platform/http-api.js";
 import { rutaMcp } from "./platform/mcp.js";
 import { montarRouter, routerRaiz } from "./platform/router.js";
 import auditRoutes from "./routes/audit.routes.js";
-import authRoutes from "./routes/auth.routes.js";
 import capitalRoutes from "./routes/capital.routes.js";
 import certifierRoutes from "./routes/certifier.routes.js";
 import contractsRoutes from "./routes/contracts.routes.js";
@@ -68,6 +67,9 @@ const cors: RequestHandler = (req, res, next) => {
 
 app.use(cors);
 
+// El login lo sirve el HttpApi: su limitador va delante, como iba delante del procedimiento.
+app.post("/api/v1/auth/login", loginRateLimiter());
+
 // Antes del parser, que se comería el cuerpo, y por eso antes que oRPC y Express (E4, SPEC-803).
 app.use(montarHttpApi());
 
@@ -85,7 +87,6 @@ app.get("/health", async (_req, res) => {
 
 // El orden es semántico: dos routers con el mismo prefijo comparten pipeline, y el test de guards lee esta tabla.
 export const MONTAJE = [
-  { prefijo: "/api/v1/auth", router: authRoutes },
   { prefijo: "/api/v1/projects", router: projectsRoutes },
   { prefijo: "/api/v1/projects", router: projectsObraRoutes },
   { prefijo: "/api/v1/stages", router: stagesRoutes },

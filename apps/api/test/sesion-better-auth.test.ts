@@ -79,7 +79,12 @@ describe("el token de sesión (bearer con requireSignature)", () => {
 
     const res = await me(crudo as string);
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ message: "Invalid token" });
+    expect(res.body).toEqual({
+      defined: false,
+      code: "UNAUTHORIZED",
+      status: 401,
+      message: "Invalid token"
+    });
   });
 
   it("con la firma alterada no entra", async () => {
@@ -172,7 +177,12 @@ describe("el admin sobre usuarios (/users)", () => {
     );
     const despues = await me(token);
     expect(despues.status).toBe(401);
-    expect(despues.body).toEqual({ message: "Invalid token" });
+    expect(despues.body).toEqual({
+      defined: false,
+      code: "UNAUTHORIZED",
+      status: 401,
+      message: "Invalid token"
+    });
   });
 
   it("cambiar la password la escribe en la credencial: la nueva entra y la vieja no", async () => {
