@@ -6,9 +6,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "prepare": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
+    "prepare": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.http-api.json --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "contract:min": "tsx scripts/contrato-min.ts"
@@ -16,6 +16,7 @@
   "dependencies": {
     "@orpc/client": "1.15.2",
     "@orpc/contract": "1.15.2",
+    "effect": "4.1.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -44,6 +45,10 @@
     "./contract": {
       "types": "./dist/contract/index.d.ts",
       "default": "./dist/contract/index.js"
+    },
+    "./http-api": {
+      "types": "./src/http-api/index.ts",
+      "default": "./dist/http-api/index.js"
     },
     "./contract.min.json": "./src/contract/contract.min.json"
   }

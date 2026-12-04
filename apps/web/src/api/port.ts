@@ -30,6 +30,7 @@ import type {
   UpdateUnitInput
 } from '@plataforma/shared'
 import type { ApiClient } from '@plataforma/shared/contract'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { IDEMPOTENCY_HEADER } from '@plataforma/shared/idempotencia'
 import { clearSession, getSession } from '../auth/session'
 import { API_BASE, ApiError, fetchConSesion } from './transporte'
@@ -357,8 +358,9 @@ export const api = {
       jsonInit('POST', {})
     ),
 
-  getDossier: async (dossierId: string) =>
-    (await elCliente()).dossier.notary.porId({ id: dossierId }),
+  // Lo sirve el HttpApi (E3): el cliente fino de D2, con el tipo del cable del mismo esquema.
+  getDossier: (dossierId: string) =>
+    request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/notary/dossiers/${dossierId}`),
 
   signDossier: async (dossierId: string, masterHash: string) =>
     (await (await elCliente()).dossier.notary.firmar({ id: dossierId, masterHash })).body,

@@ -14,9 +14,6 @@ export const dossierRouter = impl.router({
       correr(casos.kpis(context.usuario!.role === "admin" ? null : context.usuario!.id))
     ),
     pendientes: impl.notary.pendientes.handler(() => correr(casos.cola)),
-    porId: impl.notary.porId.handler(({ input, errors }) =>
-      correr(casos.leerPorId(input.id), errors)
-    ),
     firmar: impl.notary.firmar.handler(({ context, input, errors }) =>
       correr(
         casos.firmar({

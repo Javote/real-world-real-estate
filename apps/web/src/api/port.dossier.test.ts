@@ -45,11 +45,6 @@ describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', (
       { metodo: 'GET', ruta: '/api/v1/notary/dossiers/pending', cuerpo: '' }
     ],
     [
-      'getDossier',
-      () => api.getDossier('d1'),
-      { metodo: 'GET', ruta: '/api/v1/notary/dossiers/d1', cuerpo: '' }
-    ],
-    [
       'rejectDossier',
       () => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64)),
       {

@@ -1,0 +1,227 @@
+import { Cause, Context, Effect, Exit, Option } from "effect";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import app from "../src/app.js";
+import { sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import type { Sesion } from "../src/middlewares/auth.js";
+import * as casos from "../src/modules/dossier/casos.js";
+import {
+  claseDe,
+  guardar,
+  reglaDe,
+  rutasDelHttpApi,
+  type SesionDelPedido
+} from "../src/platform/http-api.js";
+import { FIXTURES } from "./global-setup.js";
+import { correrCaso } from "./helpers/caso.js";
+import { usuarioConSesion } from "./helpers/sesion.js";
+
+let notario: string;
+let investor: string;
+let dossierId: string;
+
+beforeAll(async () => {
+  notario = (await usuarioConSesion("notary", "http-api")).token;
+  investor = (await usuarioConSesion("buyer", "http-api")).token;
+  const proyecto = await db
+    .selectFrom("Project")
+    .select("id")
+    .where("slug", "=", FIXTURES.proyecto.slug)
+    .executeTakeFirstOrThrow();
+  const comprador = await db
+    .selectFrom("User")
+    .select("id")
+    .where("email", "=", FIXTURES.investor.email)
+    .executeTakeFirstOrThrow();
+  const { unitId } = await sembrarUnidadVendida(db, {
+    projectId: proyecto.id,
+    investorId: comprador.id,
+    unitReference: `HTTP-API-${createId()}`,
+    floor: 1,
+    sizeM2: 40,
+    priceMinorUnits: 5_000_000,
+    currency: "USD"
+  });
+  dossierId = (
+    await db
+      .selectFrom("Dossier")
+      .select("id")
+      .where("unitId", "=", unitId)
+      .executeTakeFirstOrThrow()
+  ).id;
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
+const pedir = (path: string, token?: string) => {
+  const r = request(app).get(path);
+  return token ? r.set("Authorization", `Bearer ${token}`) : r;
+};
+
+// Los cuerpos que mandaba oRPC para esta ruta, medidos antes de mudarla (E3): la vara es literal.
+describe("GET /notary/dossiers/:id, servido por el HttpApi", () => {
+  it("sin sesión es el mismo 401", async () => {
+    const res = await pedir(`/api/v1/notary/dossiers/${createId()}`);
+    expect(res.status).toBe(401);
+    expect(res.headers["content-type"]).toMatch(/^application\/json/);
+    expect(res.body).toEqual({
+      defined: false,
+      code: "UNAUTHORIZED",
+      status: 401,
+      message: "Missing or invalid token"
+    });
+  });
+
+  it("con un token que no es una sesión, el mismo 401 con su mensaje", async () => {
+    const res = await pedir(`/api/v1/notary/dossiers/${createId()}`, "no-es-un-token");
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Invalid token");
+  });
+
+  it("un rol que no es notary es el mismo 403, antes que el 400 del id", async () => {
+    const res = await pedir("/api/v1/notary/dossiers/NO-VALE", investor);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({
+      defined: false,
+      code: "FORBIDDEN",
+      status: 403,
+      message: "Forbidden"
+    });
+  });
+
+  it("un id mal formado es el 400 de oRPC, con el mensaje del schema en data.issues", async () => {
+    const res = await pedir("/api/v1/notary/dossiers/NO-VALE", notario);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      defined: false,
+      code: "BAD_REQUEST",
+      status: 400,
+      message: "Input validation failed"
+    });
+    expect(res.body.data.issues).toEqual([
+      { path: ["id"], message: "No tiene forma de id válido" }
+    ]);
+  });
+
+  it("un dossier que no existe es el 404 que declara el contrato", async () => {
+    const res = await pedir(`/api/v1/notary/dossiers/${createId()}`, notario);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      defined: true,
+      code: "NOT_FOUND",
+      status: 404,
+      message: "Dossier not found"
+    });
+  });
+
+  it("el dossier sale con la forma de oRPC: lo mismo que el caso, con las fechas en ISO", async () => {
+    const res = await pedir(`/api/v1/notary/dossiers/${dossierId}`, notario);
+    const delCaso = await correrCaso(casos.leerPorId(dossierId));
+
+    expect(res.status).toBe(200);
+    expect({ ...res.body, compiledAt: null }).toEqual({
+      ...JSON.parse(JSON.stringify(delCaso)),
+      compiledAt: null
+    });
+    expect(res.body.compiledAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+  });
+
+  it("lo que no es del HttpApi sigue de largo: la cola es de oRPC y lo desconocido de Express", async () => {
+    expect((await pedir("/api/v1/notary/dossiers/pending", notario)).status).toBe(200);
+    expect((await pedir("/api/v1/no-existe", notario)).status).toBe(404);
+  });
+});
+
+describe("las rutas del HttpApi, como dato", () => {
+  it("declaran su regla y su clase de agente", () => {
+    expect(rutasDelHttpApi()).toEqual([
+      {
+        metodo: "GET",
+        path: "/api/v1/notary/dossiers/:id",
+        regla: { roles: ["admin", "notary"], acceso: "soloRol" },
+        clase: "lectura"
+      }
+    ]);
+  });
+
+  it("un endpoint sin regla no se sirve, y sin clase es `nunca`", () => {
+    expect(() => reglaDe(Context.empty())).toThrow("endpoint without guard");
+    expect(claseDe(Context.empty())).toBe("nunca");
+  });
+});
+
+describe("guardar: el guard de un endpoint, sin HTTP", () => {
+  const SOLO_NOTARY = { roles: ["admin", "notary"], acceso: "soloRol" } as const;
+  const sesionDe = (role: "notary" | "developer", agente?: Sesion["agente"]): Sesion => ({
+    usuario: { id: createId(), email: "x@example.com", role },
+    ...(agente && { agente })
+  });
+  const correrGuard = (
+    regla: Parameters<typeof guardar>[0],
+    sesion: SesionDelPedido | undefined,
+    params: Record<string, string | undefined> = {}
+  ) => Effect.runPromiseExit(guardar(regla, "lectura", sesion, params));
+  const errorDe = async (exit: Promise<Exit.Exit<unknown, unknown>>) => {
+    const resultado = await exit;
+    if (Exit.isSuccess(resultado)) throw new Error("pasó el guard");
+    return resultado.cause;
+  };
+
+  it("pasa con el usuario de la sesión", async () => {
+    const sesion = sesionDe("notary");
+    const exit = await correrGuard({ roles: [...SOLO_NOTARY.roles], acceso: "soloRol" }, sesion);
+    expect(exit).toEqual(Exit.succeed({ id: sesion.usuario.id, role: "notary" }));
+  });
+
+  it("sin sesión en el pedido, 401", async () => {
+    const causa = await errorDe(
+      correrGuard({ roles: [...SOLO_NOTARY.roles], acceso: "soloRol" }, undefined)
+    );
+    expect(String(causa)).toContain("Missing or invalid token");
+  });
+
+  it("un token de lectura no entra a una ruta de otra clase", async () => {
+    const sesion = sesionDe("notary", { tokenId: "t", nombre: "n", alcance: "lectura" });
+    const exit = await Effect.runPromiseExit(
+      guardar({ roles: [...SOLO_NOTARY.roles], acceso: "soloRol" }, "libre", sesion, {})
+    );
+    expect(Exit.isFailure(exit) && String(exit.cause)).toContain("scope does not allow");
+  });
+
+  it("una ruta pública detrás de la autorización es un defecto", async () => {
+    const causa = await errorDe(correrGuard({ sinSesion: true }, sesionDe("notary")));
+    expect(String(causa)).toContain("public endpoint behind auth");
+  });
+
+  it("un recurso que no existe es el 404 del guard, y un param que falta, su 400", async () => {
+    const regla = {
+      roles: ["developer" as const],
+      acceso: {
+        proyecto: { via: "Stage" as const, param: "id" },
+        membresias: ["developer" as const]
+      }
+    };
+    const noExiste = await errorDe(correrGuard(regla, sesionDe("developer"), { id: createId() }));
+    expect(Cause.findErrorOption(noExiste)).toEqual(
+      Option.some(expect.objectContaining({ _tag: "NoEncontradoPorElGuard" }))
+    );
+    const sinParam = await errorDe(correrGuard(regla, sesionDe("developer")));
+    expect(String(sinParam)).toContain('Missing or invalid "id"');
+  });
+
+  it("una regla que lee el body es un defecto: el guard corre antes del decode del payload", async () => {
+    const regla = {
+      roles: ["developer" as const],
+      acceso: {
+        proyecto: { via: "Stage" as const, param: "stageId", en: "body" as const },
+        membresias: ["developer" as const]
+      }
+    };
+    const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { stageId: createId() }));
+    expect(String(causa)).toContain('"stageId" read from the body');
+  });
+});

@@ -3,7 +3,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { en } from "../src/lib/arrays.js";
 import { esPuntoDeEntrada } from "../src/lib/punto-de-entrada.js";
-import { describeGuardEn, leerMontaje, leerRouterOrpc } from "../src/lib/route-inventory.js";
+import {
+  describeGuardEn,
+  leerHttpApi,
+  leerMontaje,
+  leerRouterOrpc
+} from "../src/lib/route-inventory.js";
 import { PREFIJO_API, routerRaiz } from "../src/platform/router.js";
 
 type EjemploBody =
@@ -65,8 +70,10 @@ function agruparPorPrefijo(): Map<string, Map<string, string>> {
     porPrefijo.set(prefijo, existente);
   }
 
-  // Las del router oRPC, en la carpeta de su primer segmento: `/api/v1/notary/kpis` va en `/api/v1/notary`.
-  for (const [clave, guards] of leerRouterOrpc(routerRaiz)) {
+  // Las del router oRPC y las del HttpApi, en la carpeta de su primer segmento: `/api/v1/notary/kpis`
+  // va en `/api/v1/notary`.
+  const httpApi = [...leerHttpApi()].map(([clave, { guards }]) => [clave, guards] as const);
+  for (const [clave, guards] of [...leerRouterOrpc(routerRaiz), ...httpApi]) {
     const segmento = en(en(clave.split(" "), 1).slice(PREFIJO_API.length).split("/"), 1);
     const prefijo = `${PREFIJO_API}/${segmento}`;
     const existente = porPrefijo.get(prefijo) ?? new Map<string, string>();

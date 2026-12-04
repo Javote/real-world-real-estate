@@ -81,7 +81,6 @@ const DEL_CONTRATO = [
   'getUnitDossier',
   'shareUnitDossier',
   'getPublicDossier',
-  'getDossier',
   'signDossier',
   'rejectDossier',
   'listSignatures',
@@ -99,6 +98,7 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
       api.listProjects({ status: 'in_progress', q: 'x', bbox: '0,0,1,1', sort: 'name', city: 'c' })
   ],
   getDeveloperKpis: [() => api.getDeveloperKpis()],
+  getDossier: [() => api.getDossier('d1')],
   getCertifierKpis: [() => api.getCertifierKpis()],
   getCertifierAssignments: [() => api.getCertifierAssignments()],
   getPilotMetrics: [() => api.getPilotMetrics()],

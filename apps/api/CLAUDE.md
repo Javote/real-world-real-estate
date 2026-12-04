@@ -19,6 +19,13 @@ de la `meta`. El molde son los cinco módulos de `modules/` (`dossier`, el pilot
 `encuestas`, `metricas` y `notificaciones`, E1b). Ya no hay `Result`: un caso que falla lo dice en su
 tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (A4, `SPEC-616`).
 
+**El destino es el HttpApi de Effect** (E3, `SPEC-802`): el endpoint se declara en
+`packages/shared/src/http-api/` (su grupo, con `.annotate(ReglaDeAcceso, …)` y
+`.annotate(ClaseDeLaRuta, …)`, el middleware `Autorizacion` y sus errores con `errorDeclarado`), se
+implementa con una línea en `platform/http-api.ts` (`HttpApiBuilder.group`) y sale del contrato de
+oRPC en el mismo commit. El inventario de rutas, el OpenAPI y el catálogo del MCP lo leen solos. Hoy
+lo sirve así solo `GET /notary/dossiers/:id`; E4 muda el resto.
+
 1. Schema Zod en `packages/shared` **antes** que el endpoint (regla 6).
 2. **`authorize({ roles, acceso })`**, los dos obligatorios (D-088): `"soloRol"`,
    `{ proyecto, membresias }`, `{ dueño }`, `{ alguna: [...] }` o `{ scopeEnQuery: "<el filtro>" }`.
@@ -148,6 +155,15 @@ tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mud
 
 - **El router oRPC raíz atiende antes que Express**: lo que no conoce sigue de largo con `next()`, y
   cada request suma un span `routerOrpc`. Una ruta en los dos lados es un error de `rutasConGuards`.
+- **El HttpApi (`montarHttpApi`) va entre oRPC y Express, y después de `express.json()`**: un path
+  estático de oRPC (`/notary/dossiers/pending`) le gana a su `/:id`, y por ahora solo sirve
+  endpoints sin cuerpo. El primero con cuerpo mueve el montaje antes del parser (`SPEC-802`).
+- **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `guardOrpc`
+  y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
+  montaje, para correr el handler adentro de `conAgente`; el middleware la lee de un
+  `AsyncLocalStorage`. Corre antes del decode del payload: una regla que lee el body es un 500.
+- **El `HttpApiSchemaError` del decode no está en el tipo del handler**, y `Autorizacion` lo recibe
+  envuelto en el `HandlerError` privado del builder: sin `errorDelDecode`, el 400 sale vacío.
 - **El guard de un procedimiento corre antes de validar el input** (`guardOrpc`): sin sesión es 401
   aunque el body sea inválido. Un middleware que se agregue antes de `.input()` corre con el input
   crudo; `test/guard-orpc.test.ts` fija el orden.
@@ -235,7 +251,8 @@ tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mud
     `correrCaso` o `errorDelCaso` (`test/helpers/caso.ts`). El canal del audit y el contexto de OTel cruzan la fibra porque Effect la
     retoma en el contexto async en que cedió: un caso que mande trabajo a una fibra o una cola
     compartida entre requests lo perdería (`tokens-de-agente.test.ts` lo fija). El usuario sigue
-    llegando como argumento: `CurrentUser` entra con el middleware de seguridad de E3.
+    llegando como argumento: `CurrentUser` lo provee `Autorizacion` a los handlers del HttpApi
+    (E3), y el handler se lo pasa al caso que lo necesite.
 - **Una columna nueva va a la migración y a `db/types.ts` en el mismo commit**:
   `test/esquema-contra-tipos.test.ts` los compara.
 - **Escrituras que no dependen de una lectura intermedia van con `enLote`, no con `db.transaction()`**:
@@ -312,7 +329,7 @@ pnpm --filter @plataforma/api db:seed:produccion  # la demo desplegada: RUNBOOK 
 pnpm --filter @plataforma/api db:seed:admin  # mainnet: solo el admin (RUNBOOK-mainnet-cutover §1.8)
 pnpm --filter @plataforma/api test:s3        # storage contra MinIO — NO corre en CI
 pnpm --filter @plataforma/api docs:api       # regenera la colección Postman de api-docs/
-pnpm --filter @plataforma/api docs:openapi   # regenera el OpenAPI de api-docs/ (el de evidencia-m3 no se toca: D-103)
+pnpm --filter @plataforma/api docs:openapi   # regenera el OpenAPI de api-docs/ (el de evidencia-m3 no se toca: D-103); tras tocar shared/src/http-api, `pnpm --filter @plataforma/shared build` antes: tsx lee su dist
 ```
 
 Una migración nueva se escribe a mano en `migrations/*.sql`, con `--> statement-breakpoint` entre

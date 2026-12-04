@@ -2,7 +2,8 @@ import type { api } from '#/api/port'
 
 type Salida<M extends keyof typeof api> = Awaited<ReturnType<(typeof api)[M]>>
 
-type Dossier = Salida<'getDossier'>
+// El de la unidad, que sigue en oRPC con ids con marca: también sirve donde se espera el del HttpApi.
+type Dossier = Salida<'getUnitDossier'>
 type DossierPublico = Salida<'getPublicDossier'>
 type Pendiente = Salida<'getNotaryPendingDossiers'>[number]
 type Firma = Salida<'listSignatures'>['items'][number]

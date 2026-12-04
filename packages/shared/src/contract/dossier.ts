@@ -53,13 +53,6 @@ export const dossierContrato = {
       .meta({ ...NOTARY_SOLO_ROL, agente: "lectura" })
       .output(z.array(pendingDossierSchema)),
 
-    porId: base
-      .route({ method: "GET", path: "/notary/dossiers/{id}" })
-      .meta({ ...NOTARY_SOLO_ROL, agente: "lectura" })
-      .errors(NO_ENCONTRADO)
-      .input(porId)
-      .output(dossierSchema),
-
     firmar: base
       .route({
         method: "POST",

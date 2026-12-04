@@ -9,6 +9,7 @@ import { sql } from "./lib/kysely.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
 import { dossierRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
 import { entorno } from "./platform/config.js";
+import { montarHttpApi } from "./platform/http-api.js";
 import { rutaMcp } from "./platform/mcp.js";
 import { montarRouter, routerRaiz } from "./platform/router.js";
 import auditRoutes from "./routes/audit.routes.js";
@@ -113,6 +114,8 @@ app.use("/api/v1/investor/surveys", limiteDeEncuestas);
 
 // Antes que las rutas de Express: lo que el router oRPC no conoce sigue de largo (SPEC-607).
 app.use(montarRouter(routerRaiz));
+// Después de oRPC y antes de Express: el HttpApi atiende sus endpoints y deja seguir lo demás (E3).
+app.use(montarHttpApi());
 
 for (const { prefijo, router } of MONTAJE) {
   app.use(prefijo, router);

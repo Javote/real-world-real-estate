@@ -4,16 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createId } from "../src/db/id.js";
 import type { OnChainEventRow } from "../src/db/types.js";
 import { db } from "../src/lib/db.js";
-import type { Sesion } from "../src/middlewares/auth.js";
 import type { EntradaDeAudit } from "../src/platform/audit.js";
 import { Audit } from "../src/platform/servicios/audit.js";
 import { correr } from "../src/platform/servicios/correr.js";
-import { CurrentUser } from "../src/platform/servicios/current-user.js";
 import { Db } from "../src/platform/servicios/db.js";
 import { Entorno } from "../src/platform/servicios/entorno.js";
 import { ERRORES, esErrorDeApi } from "../src/platform/servicios/errores.js";
 import { FIXTURES } from "./global-setup.js";
-import { usuarioConSesion } from "./helpers/sesion.js";
 
 let proyecto: string;
 let usuario: string;
@@ -64,10 +61,6 @@ async function crearUnidad() {
 
 const leerEntorno = Effect.gen(function* () {
   return yield* (yield* Entorno).leer;
-});
-
-const leerUsuario = Effect.gen(function* () {
-  return yield* CurrentUser;
 });
 
 const estadoDe = async (unitId: string) =>
@@ -377,39 +370,6 @@ describe("Audit", () => {
     expect(registradas).toEqual([entrada(entidad)]);
     expect(await auditsDe(entidad)).toEqual([]);
     expect(sql.every((s) => s.includes('"AuditLog"'))).toBe(true);
-  });
-});
-
-describe("CurrentUser", () => {
-  const leer = (capa: Layer.Layer<CurrentUser, unknown>) =>
-    Effect.runPromise(Effect.provide(leerUsuario, capa));
-
-  it("la capa de producción es la sesión que lee sesionDesde", async () => {
-    const notario = await usuarioConSesion("notary", "current-user");
-    const sesion = await leer(CurrentUser.layer(`Bearer ${notario.token}`));
-    expect(sesion.usuario).toEqual({ id: notario.id, email: notario.email, role: "notary" });
-    expect(sesion.agente).toBeUndefined();
-  });
-
-  it("sin sesión falla con UNAUTHORIZED y el mensaje del 401 de hoy", async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(leerUsuario, CurrentUser.layer(undefined)))
-    );
-    expect(error).toBeInstanceOf(ERRORES.UNAUTHORIZED);
-    expect(error.status).toBe(401);
-    expect(error.message).toBe("Missing or invalid token");
-
-    const invalido = await Effect.runPromise(
-      Effect.flip(Effect.provide(leerUsuario, CurrentUser.layer("Bearer no-es-un-token")))
-    );
-    expect(invalido.message).toBe("Invalid token");
-  });
-
-  it("la de test da la sesión que recibe", async () => {
-    const sesion: Sesion = {
-      usuario: { id: usuario, email: FIXTURES.activo.email, role: "developer" }
-    };
-    expect(await leer(CurrentUser.layerTest(sesion))).toBe(sesion);
   });
 });
 

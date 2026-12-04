@@ -10,6 +10,8 @@ import {
   stageEvidenceUploadSchema
 } from "@plataforma/shared";
 import { contrato } from "@plataforma/shared/contract";
+import { Api } from "@plataforma/shared/http-api";
+import { OpenApi } from "effect/http-api";
 import { type ZodType, z } from "zod";
 import { createDocument } from "zod-openapi";
 import { en } from "../lib/arrays.js";
@@ -366,6 +368,11 @@ export async function buildOpenApiDocument() {
   );
   Object.assign(paths, documentoCapital.paths);
 
+  // Los endpoints del HttpApi (E3): el documento sale del mismo `Api` que los sirve, y sus errores
+  // son componentes con nombre (`#/components/schemas/…`).
+  const documentoHttpApi = OpenApi.fromApi(Api);
+  Object.assign(paths, documentoHttpApi.paths);
+
   for (const clave of leerMontaje().flatMap((m) => [...m.idempotentes])) {
     const [metodo, ruta] = clave.split(" ") as [string, string];
     const operacion = paths[aPathOpenApi(ruta)]![metodo.toLowerCase()] as {
@@ -389,6 +396,7 @@ export async function buildOpenApiDocument() {
     },
     servers: [{ url: "http://localhost:8787", description: "Local (pnpm dev)" }],
     components: {
+      schemas: documentoHttpApi.components.schemas,
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "opaque session token" }
       }

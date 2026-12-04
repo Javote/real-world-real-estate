@@ -314,4 +314,13 @@ describe("el inventario lee el router oRPC con la forma de Express", () => {
       "POST /api/v1/auth/login está en Express y en el router oRPC"
     );
   });
+
+  it("una ruta en el HttpApi y en oRPC a la vez es un error", () => {
+    const duplicada = procedimiento({ sinSesion: true })
+      .route({ method: "GET", path: "/notary/dossiers/{id}" })
+      .handler(() => null);
+    expect(() => rutasConGuards({ duplicada })).toThrow(
+      "GET /api/v1/notary/dossiers/:id está en el HttpApi y en otro router"
+    );
+  });
 });

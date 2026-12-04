@@ -57,12 +57,6 @@ describe("el cliente del contrato de dossier, contra el servidor real", () => {
     expect(typeof kpis.unitsUnderReview).toBe("number");
   });
 
-  it("notary.porId: un id inexistente llega como el mismo 404 que ve `supertest`", async () => {
-    await expect(
-      cliente(tokenNotario).dossier.notary.porId({ id: "aaaaaaaaaaaaaaaaaaaaaaaa" })
-    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
-  });
-
   it("sin token, el guard rechaza antes de que el handler conteste", async () => {
     await expect(cliente().dossier.notary.kpis()).rejects.toMatchObject({ status: 401 });
   });

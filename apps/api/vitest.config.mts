@@ -9,6 +9,10 @@ export default defineConfig({
         import.meta.dirname,
         "../../packages/shared/src/contract/index.ts"
       ),
+      "@plataforma/shared/http-api": path.resolve(
+        import.meta.dirname,
+        "../../packages/shared/src/http-api/index.ts"
+      ),
       "@plataforma/shared": path.resolve(import.meta.dirname, "../../packages/shared/src/index.ts"),
       "@plataforma/cardano": path.resolve(
         import.meta.dirname,

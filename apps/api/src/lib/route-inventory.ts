@@ -1,4 +1,4 @@
-import type { ClaseDeAgente } from "@plataforma/shared/contract";
+import type { ClaseDeAgente, Guard } from "@plataforma/shared/contract";
 import { MONTAJE } from "../app.js";
 import {
   type GuardDescriptor,
@@ -9,6 +9,7 @@ import {
 import type { MetaDeProcedimiento } from "../middlewares/guard-orpc.js";
 import { CLASE_DE_AGENTE_EN_EXPRESS } from "../platform/agente.js";
 import type { RutaParaAgente } from "../platform/catalogo-de-tools.js";
+import { rutasDelHttpApi } from "../platform/http-api.js";
 import { idempotente } from "../platform/idempotencia.js";
 import { PREFIJO_API, routerRaiz } from "../platform/router.js";
 import { en } from "./arrays.js";
@@ -150,20 +151,29 @@ export function leerRouterOrpc(
   const rutas = new Map<string, GuardDescriptor[]>();
   for (const [clave, { guard }] of metasOrpc(router, prefijo)) {
     if (!guard) throw new Error(`${clave} no declara guard`);
-    rutas.set(
-      clave,
-      "sinSesion" in guard
-        ? []
-        : [
-            { kind: "authenticate" },
-            { kind: "authorize", roles: guard.roles, acceso: guard.acceso }
-          ]
-    );
+    rutas.set(clave, guardsDeLaRegla(guard));
   }
   return rutas;
 }
 
-/** Las rutas de Express y las del router oRPC, juntas. Una ruta con dos dueños es un error. */
+/** Una regla de D-088 del contrato (oRPC o HttpApi), en la forma de los guards de Express. */
+function guardsDeLaRegla(guard: Guard): GuardDescriptor[] {
+  return "sinSesion" in guard
+    ? []
+    : [{ kind: "authenticate" }, { kind: "authorize", roles: guard.roles, acceso: guard.acceso }];
+}
+
+/** Los endpoints del HttpApi (E3), por método y path en la forma de Express, con su regla. */
+export function leerHttpApi(): Map<string, { guards: GuardDescriptor[]; clase: ClaseDeAgente }> {
+  return new Map(
+    rutasDelHttpApi().map(({ metodo, path, regla, clase }) => [
+      `${metodo} ${path}`,
+      { guards: guardsDeLaRegla(regla), clase }
+    ])
+  );
+}
+
+/** Las rutas de Express, del router oRPC y del HttpApi, juntas. Una ruta con dos dueños es un error. */
 export function rutasConGuards(router: object = routerRaiz): Map<string, GuardDescriptor[]> {
   const todas = new Map<string, GuardDescriptor[]>();
   for (const { rutas } of leerMontaje()) {
@@ -171,6 +181,10 @@ export function rutasConGuards(router: object = routerRaiz): Map<string, GuardDe
   }
   for (const [clave, guards] of leerRouterOrpc(router)) {
     if (todas.has(clave)) throw new Error(`${clave} está en Express y en el router oRPC`);
+    todas.set(clave, guards);
+  }
+  for (const [clave, { guards }] of leerHttpApi()) {
+    if (todas.has(clave)) throw new Error(`${clave} está en el HttpApi y en otro router`);
     todas.set(clave, guards);
   }
   return todas;
@@ -186,15 +200,19 @@ export function matrizViva(router: object = routerRaiz): Record<string, string> 
 
 /**
  * La clase de agente que declara cada ruta montada (SPEC-701 R2): la de su `meta` si es del router
- * oRPC, la de `CLASE_DE_AGENTE_EN_EXPRESS` si no. `undefined` es que no declara ninguna.
+ * oRPC, su anotación si es del HttpApi, la de `CLASE_DE_AGENTE_EN_EXPRESS` si no. `undefined` es que no declara ninguna.
  */
 export function clasesDeAgenteDeclaradas(
   router: object = routerRaiz
 ): Map<string, ClaseDeAgente | undefined> {
   const metas = metasOrpc(router, PREFIJO_API);
+  const httpApi = leerHttpApi();
   const clases = new Map<string, ClaseDeAgente | undefined>();
   for (const clave of rutasConGuards(router).keys()) {
-    clases.set(clave, metas.get(clave)?.agente ?? CLASE_DE_AGENTE_EN_EXPRESS[clave]);
+    clases.set(
+      clave,
+      metas.get(clave)?.agente ?? httpApi.get(clave)?.clase ?? CLASE_DE_AGENTE_EN_EXPRESS[clave]
+    );
   }
   return clases;
 }

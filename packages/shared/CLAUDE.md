@@ -23,6 +23,7 @@ falla el typecheck de los dos lados.
 | tests de la API | el fuente, por alias en `vitest.config.mts` |
 | runtime del front | nada (solo tipos), salvo las entradas sin dependencias como `@plataforma/shared/evidence-rules`, `@plataforma/shared/errors` y `@plataforma/shared/idempotencia`, que apuntan al `.ts`, y `@plataforma/shared/contract.min.json` |
 | el contrato de oRPC | `@plataforma/shared/contract` (`dist/contract/`), una entrada aparte del índice: `cardano` no lo carga nunca |
+| el contrato del HttpApi (E3) | `@plataforma/shared/http-api`: tipos del **fuente** (`src/http-api/index.ts`), runtime de `dist/http-api/`. Es la única entrada con `effect`; la web importa de acá solo tipos |
 
 `pnpm typecheck` reconstruye este package antes de verificar, y `prepare` lo compila en cada
 `pnpm install`.
@@ -47,6 +48,12 @@ falla el typecheck de los dos lados.
 - **`contract.min.json` se commitea**: después de tocar el contrato,
   `pnpm --filter @plataforma/shared contract:min`. `contract.test.ts` lo compara con lo que generaría,
   y Biome no lo formatea.
+- **`src/http-api/` compila aparte y sin `.d.ts`** (`tsconfig.http-api.json`; `tsconfig.json` la
+  excluye): tsc no sabe nombrar en una declaración el `unique symbol` que `effect` pone en sus clases
+  (TS4023), y ningún import lo arregla. Por eso su `types` apunta al fuente. Un script con `tsx`
+  (`docs:openapi`) resuelve el `dist`: después de tocar `src/http-api/`, `build` antes.
+- **`Schema.isPattern` lleva el `pattern` al OpenAPI solo si la regex tiene la flag `u`**: sin ella
+  sale `{ type: "string" }`, en silencio.
 - **El tipo del guard vive en `contract/guard.ts`** (`ReglaDeAutorizacion`, `Guard`): la `meta` de
   cada procedimiento lo declara y `apps/api/src/middlewares/auth.ts` lo evalúa. En los tests de la
   API, `@plataforma/shared/contract` tiene su propio alias, antes que el del índice.
