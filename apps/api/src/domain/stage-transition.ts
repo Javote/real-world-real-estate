@@ -5,10 +5,14 @@ import {
   buildStageDatum,
   canTransition,
   evidenciaSinAtribuir,
+  firmantesDeLaEtapaSchema,
   MAQUINA_ANCLAJE,
   merkleRoot,
+  politicaDeLaEtapa,
   refToHex,
   STAGE_TRANSITION_ERRORS,
+  type StageDatum,
+  type StageDatumSource,
   type StageState
 } from "@plataforma/shared";
 import { createId } from "../db/id.js";
@@ -71,6 +75,33 @@ function toDatumSource(stage: StageRow, evidenceRoot: string) {
     evidenceRoot,
     completedAt: stage.certifiedAt ? new Date(stage.certifiedAt).getTime() : 0
   };
+}
+
+/**
+ * El datum de una etapa. Si tiene fila en `StagePolicy`, su hilo es v2 y el datum lleva la política,
+ * con el operador donde no se configuró otra cosa (D-112). Se llama adentro del `try` del anclaje:
+ * sin operador (anclaje inhabilitado) la política no cierra y el evento queda `Failed`, como todo
+ * anclaje que no sale.
+ */
+async function datumDe(
+  stage: StageRow,
+  fuente: StageDatumSource,
+  operador: string | null
+): Promise<StageDatum> {
+  const politica = await db
+    .selectFrom("StagePolicy")
+    .select(["signers", "deadline"])
+    .where("stageId", "=", stage.id)
+    .executeTakeFirst();
+  if (!politica) return buildStageDatum(fuente);
+  return buildStageDatum({
+    ...fuente,
+    policy: politicaDeLaEtapa(
+      firmantesDeLaEtapaSchema.parse(JSON.parse(politica.signers)),
+      operador ?? "",
+      { weightBps: stage.weightBps, deadline: politica.deadline }
+    )
+  });
 }
 
 const sha256Pair = (a: string, b: string) =>
@@ -179,15 +210,24 @@ async function anchorEvent(
   let receipt: AnchorReceipt;
   try {
     const puerto = await anchorPortListo();
+    const operador = puerto.operatorKeyHash;
     receipt =
       previous === null
-        ? await puerto.openThread({ datum: buildStageDatum(toDatumSource(stage, "")) })
+        ? await puerto.openThread({
+            datum: await datumDe(stage, toDatumSource(stage, ""), operador)
+          })
         : await puerto.advanceThread({
             outputRef: (await cabezaDelHilo(stage.id)) ?? "",
-            previous: buildStageDatum(
-              toDatumSource(previous, previous.state === "Completed" ? root : "")
+            previous: await datumDe(
+              previous,
+              toDatumSource(previous, previous.state === "Completed" ? root : ""),
+              operador
             ),
-            next: buildStageDatum(toDatumSource(stage, stage.state === "Completed" ? root : ""))
+            next: await datumDe(
+              stage,
+              toDatumSource(stage, stage.state === "Completed" ? root : ""),
+              operador
+            )
           });
   } catch (error) {
     console.error("[anchor] el anclaje falló", { eventId: event.id, error });
@@ -324,11 +364,15 @@ export async function sincronizarHilo(
       recibo = await puerto.advanceThread({
         outputRef: vivo.outputRef,
         previous: vivo.datum,
-        next: buildStageDatum({
-          ...toDatumSource(stage, root),
-          state: evento.toState as StageState,
-          completedAt: completa ? new Date(stage.certifiedAt!).getTime() : 0
-        })
+        next: await datumDe(
+          stage,
+          {
+            ...toDatumSource(stage, root),
+            state: evento.toState as StageState,
+            completedAt: completa ? new Date(stage.certifiedAt!).getTime() : 0
+          },
+          puerto.operatorKeyHash
+        )
       });
     } catch (error) {
       console.error("[anchor] la sincronización del hilo falló", { eventId: evento.id, error });

@@ -21,6 +21,7 @@ const stage = (n: number, state: string) => ({
   sequenceOrder: n,
   state,
   validationCritical: true,
+  weightBps: 1000,
   certifiedAt: null,
   certifiedById: null,
   createdAt: '2026-01-01T00:00:00.000Z',

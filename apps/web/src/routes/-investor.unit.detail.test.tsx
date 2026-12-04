@@ -36,6 +36,7 @@ const etapas = [
     name: 'Cimientos',
     sequenceOrder: 1,
     state: 'Completed',
+    weightBps: 1000,
     bundleId: 'b1',
     txid: TX1
   },
@@ -44,6 +45,7 @@ const etapas = [
     name: 'Cimientos',
     sequenceOrder: 1,
     state: 'Completed',
+    weightBps: 1000,
     bundleId: 'b1',
     txid: TX1
   },
@@ -52,6 +54,7 @@ const etapas = [
     name: 'Estructura',
     sequenceOrder: 2,
     state: 'InProgress',
+    weightBps: 1000,
     bundleId: 'b2',
     txid: null
   },
@@ -60,6 +63,7 @@ const etapas = [
     name: 'Terminaciones',
     sequenceOrder: 3,
     state: 'Pending',
+    weightBps: 1000,
     bundleId: null,
     txid: null
   }
@@ -318,6 +322,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: null,
               txid: null
             }
@@ -743,6 +748,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: null,
               txid: TX1
             }
@@ -791,6 +797,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b1',
               txid: null
             }
@@ -895,6 +902,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b1',
               txid: TX1
             },
@@ -903,6 +911,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Estructura',
               sequenceOrder: 2,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b2',
               txid: TX2
             }
@@ -910,6 +919,7 @@ describe('/investor/unit/$unitId', () => {
         })
       })
       vi.spyOn(api, 'getBundleFiles').mockImplementation(async (id) => ({
+        weightBps: 1000,
         bundleId: id,
         merkleRoot: RAIZ,
         files: [{ evidenceId: 'e1', sha256Hash: HASH_A, filename: `archivo-${id}.pdf` }]

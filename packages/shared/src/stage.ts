@@ -46,19 +46,21 @@ export type ObserveStageInput = z.infer<typeof observeStageSchema>;
 export interface StageCatalogEntry {
   name: string;
   sequenceOrder: number;
+  /** El peso por defecto en el avance (D-112): los diez suman 10000. */
+  weightBps: number;
 }
 
 export const DEFAULT_STAGE_CATALOG: readonly StageCatalogEntry[] = [
-  { name: "Adquisición del terreno", sequenceOrder: 1 },
-  { name: "Proyecto ejecutivo", sequenceOrder: 2 },
-  { name: "Movimiento de suelos y excavación", sequenceOrder: 3 },
-  { name: "Cimentación", sequenceOrder: 4 },
-  { name: "Estructura planta baja", sequenceOrder: 5 },
-  { name: "Estructura niveles superiores", sequenceOrder: 6 },
-  { name: "Cerramientos y mampostería", sequenceOrder: 7 },
-  { name: "Instalaciones", sequenceOrder: 8 },
-  { name: "Terminaciones", sequenceOrder: 9 },
-  { name: "Final de obra y subdivisión", sequenceOrder: 10 }
+  { name: "Adquisición del terreno", sequenceOrder: 1, weightBps: 1000 },
+  { name: "Proyecto ejecutivo", sequenceOrder: 2, weightBps: 1000 },
+  { name: "Movimiento de suelos y excavación", sequenceOrder: 3, weightBps: 1000 },
+  { name: "Cimentación", sequenceOrder: 4, weightBps: 1000 },
+  { name: "Estructura planta baja", sequenceOrder: 5, weightBps: 1000 },
+  { name: "Estructura niveles superiores", sequenceOrder: 6, weightBps: 1000 },
+  { name: "Cerramientos y mampostería", sequenceOrder: 7, weightBps: 1000 },
+  { name: "Instalaciones", sequenceOrder: 8, weightBps: 1000 },
+  { name: "Terminaciones", sequenceOrder: 9, weightBps: 1000 },
+  { name: "Final de obra y subdivisión", sequenceOrder: 10, weightBps: 1000 }
 ] as const;
 
 export const stageSchema = z.strictObject({
@@ -68,6 +70,8 @@ export const stageSchema = z.strictObject({
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
   validationCritical: z.boolean(),
+  /** Peso en el avance del proyecto, en puntos básicos (D-112). */
+  weightBps: z.number().int().nonnegative(),
   certifiedAt: z.coerce.date().nullable(),
   certifiedById: z.string().nullable(),
   createdAt: z.coerce.date(),
@@ -148,6 +152,7 @@ export const developerProgressItemSchema = z.strictObject({
   stageName: z.string(),
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
+  weightBps: z.number().int().nonnegative(),
   certifiedAt: z.coerce.date().nullable(),
   projectId: z.string(),
   projectName: z.string(),

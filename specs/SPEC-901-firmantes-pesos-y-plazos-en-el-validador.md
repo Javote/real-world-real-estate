@@ -66,7 +66,7 @@ todo**: lo que se agrega son firmas, no se reemplaza la del operador.
 |---|---|---|
 | F1 | `fsm.ak` + `stage.ak` v2, con sus tests y los dos scripts de rechazos en verde. `contracts/plutus-v1.json` congela el blueprint de hoy, y `packages/cardano` lo sigue usando: ningún servicio cambia de comportamiento | 🟡 |
 | F2 | `packages/cardano`: codec del datum v2, `stageScriptRefs` por versión, el armado de la tx con los firmantes de la política y la cota inferior cuando se usa el respaldo, y `test:yaci` | 🟡 |
-| F3 | Migración `0020` (`weightBps`, `deadlineAt`, `signerPolicy`, `threadVersion` = 1 para lo existente), la política en el alta del proyecto (default: pesos del catálogo, `[admin]` en los tres conjuntos), el avance ponderado | 🟡 |
+| F3 | Migración `0020` (`Stage.weightBps` y la tabla `StagePolicy`), la política en el alta del proyecto (default: pesos del catálogo, el operador en los tres conjuntos), el avance ponderado | 🟡 |
 | F4 | La evidencia firmada: la clave registrada, la verificación y `EVIDENCE_UNSIGNED` | 🔴 |
 | F5 | Preprod y después mainnet (backup antes, `specs/stack.md` §8b); reescribir `reading-of-the-som.md` §2–5, el whitepaper v1.1 y los PDF de M4 | 🟡 |
 
@@ -105,6 +105,23 @@ se corrió.
     registren la suya, el dominio tiene que ser el definitivo.
   - **Un agente no sube evidencia**: `POST …/stages/:stageId/evidence` pasa a `nunca`, porque la
     firma es de una persona.
+
+## F3 — hecha 2026-12-04
+
+- **`0020`**: `Stage.weightBps` (default 1000; lo existente se reparte 10000 en partes iguales por
+  proyecto, el resto a la última etapa) y la tabla `StagePolicy` (`signers` en JSON, `deadline` en ms,
+  0 = sin plazo). **Una etapa con fila en `StagePolicy` tiene hilo v2; sin fila, v1**: no hay
+  `threadVersion` aparte, y ninguna etapa de antes tiene fila.
+- **`HILOS_V2`** (env, default `false`) decide si un proyecto nuevo nace v2: `true` en Preprod,
+  `false` en mainnet hasta F5.
+- **El alta acepta `stages`**: diez entradas con `weightBps` (suman 10000) y, opcionales, `start`,
+  `review`, `fallback` y `deadline` (ISO). Lo que no se configura es el operador, resuelto al armar el
+  datum (`politicaDeLaEtapa`), así que la fila no guarda la clave del operador. 400
+  `STAGE_POLICY_INVALID` si se configuran firmantes o plazo sin `HILOS_V2`, sin anclaje, o si el
+  operador no podría mover el hilo solo (`elOperadorPuedeFirmar`: sin eso nacería trabado).
+- **El avance es `avanceDeEtapas`** (`shared/src/avance.ts`), en la API (listados, KPIs) y en la web;
+  `/developer/progress` y el detalle de la unidad devuelven `weightBps` por etapa.
+- El MCP recibe `stages` solo: la tool del alta sale del contrato.
 
 ## Casos borde (definen los tests)
 

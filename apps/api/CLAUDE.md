@@ -96,6 +96,10 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   `POST /evidence/reconcile` barre con `reanclarVencidos` (`reanclados` en la respuesta). La evidencia
   y los documentos no entran: su camino es `anclarEvidenciaUnaVez`. Un tipo nuevo por commitment suma
   su tipo a `REANCLABLES`, o queda sin vuelta.
+- **Una etapa con fila en `StagePolicy` tiene hilo v2, sin fila v1** (D-112, `SPEC-901`): la fila
+  nace en el lote del alta solo con `HILOS_V2`, y todo datum de la etapa sale de `datumDe`
+  (`domain/stage-transition.ts`), que le pone la política con el operador donde no se configuró
+  otro. Un `buildStageDatum` suelto sobre una etapa v2 arma un datum v1 y el hilo lo rechaza.
 - **Antes de anclar algo nuevo, definí cómo se vuelve del registro a su TXID**: `OnChainEvent.referenceId`.
 - **Lo que ancla y se expone a un agente cuenta en la cuota** (`entraEnLaCuota`, SPEC-701 R4): va en
   el `WHERE` de la primera sentencia del lote, y los `OnChainEvent` entran en ese mismo lote. Un

@@ -6,6 +6,7 @@ import {
   firmasSuficientes,
   hexToRef,
   isValidInitialDatum,
+  MAX_FIRMANTES,
   MAX_REF_BYTES,
   plazoVencido,
   politicaDeUnaClave,
@@ -120,7 +121,16 @@ describe("la política del stage (D-112): espejo de fsm.ak", () => {
     ["umbral mayor que las claves", { keys: [a], threshold: 2 }],
     ["sin claves", { keys: [], threshold: 1 }],
     ["una clave de 27 bytes", { keys: ["aa".repeat(27)], threshold: 1 }],
-    ["una clave repetida", { keys: [a, a], threshold: 2 }]
+    ["una clave repetida", { keys: [a, a], threshold: 2 }],
+    [
+      "una clave más que el tope",
+      {
+        keys: Array.from({ length: MAX_FIRMANTES + 1 }, (_, i) =>
+          i.toString(16).padStart(2, "0").repeat(28)
+        ),
+        threshold: 1
+      }
+    ]
   ])("un conjunto con %s no es válido", (_, conjunto) => {
     expect(signerSetSchema.safeParse(conjunto).success).toBe(false);
   });

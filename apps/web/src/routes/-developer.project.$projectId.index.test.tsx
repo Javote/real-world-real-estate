@@ -14,7 +14,8 @@ const etapa = (id: string, orden: number, state: string) => ({
   id,
   name: `Etapa ${orden}`,
   sequenceOrder: orden,
-  state
+  state,
+  weightBps: 1000
 })
 
 const proyecto = (over: Record<string, unknown> = {}): Proyecto =>

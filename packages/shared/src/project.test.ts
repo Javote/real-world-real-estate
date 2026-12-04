@@ -48,6 +48,7 @@ const stage = {
   sequenceOrder: 1,
   state: "Pending" as const,
   validationCritical: true,
+  weightBps: 1000,
   certifiedAt: null,
   certifiedById: null,
   createdAt: new Date().toISOString(),

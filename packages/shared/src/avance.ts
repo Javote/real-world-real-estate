@@ -1,0 +1,12 @@
+/**
+ * El avance de un proyecto, de 0 a 100: el peso de sus etapas completadas sobre el peso de todas
+ * (D-112). Sin dependencias, para que la web lo importe por su propia entrada.
+ */
+export function avanceDeEtapas(etapas: readonly { state: string; weightBps: number }[]): number {
+  const total = etapas.reduce((suma, e) => suma + e.weightBps, 0);
+  if (total === 0) return 0;
+  const hecho = etapas
+    .filter((e) => e.state === "Completed")
+    .reduce((suma, e) => suma + e.weightBps, 0);
+  return Math.round((hecho / total) * 100);
+}

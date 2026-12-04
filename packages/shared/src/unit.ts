@@ -84,6 +84,7 @@ export const investorUnitStageSchema = z.strictObject({
   name: z.string(),
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
+  weightBps: z.number().int().nonnegative(),
   bundleId: z.string().nullable(),
   txid: txidSchema.nullable()
 });

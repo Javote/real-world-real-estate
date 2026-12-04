@@ -15,6 +15,7 @@ const ENTEROS = new Set([
   "number",
   "SqliteBoolean",
   "SqliteBooleanConDefault",
+  "SqliteEnteroConDefault",
   "SqliteTimestamp",
   "SqliteTimestampSinCoercion"
 ]);

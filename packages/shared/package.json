@@ -34,6 +34,10 @@
       "types": "./src/evidence-rules.ts",
       "default": "./src/evidence-rules.ts"
     },
+    "./avance": {
+      "types": "./src/avance.ts",
+      "default": "./src/avance.ts"
+    },
     "./errors": {
       "types": "./src/errors.ts",
       "default": "./src/errors.ts"

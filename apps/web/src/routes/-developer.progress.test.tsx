@@ -15,6 +15,7 @@ const fila = (sobre: Partial<ProgressRow>): ProgressRow => ({
   stageName: 'Cimentación',
   sequenceOrder: 1,
   state: 'Pending',
+  weightBps: 1000,
   certifiedAt: null,
   projectId: 'p1',
   projectName: 'Torre A',

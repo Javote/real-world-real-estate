@@ -1,3 +1,4 @@
+import { avanceDeEtapas } from "@plataforma/shared";
 import type { UserRole } from "../db/types.js";
 import { db } from "../lib/db.js";
 import { projectScope } from "../middlewares/auth.js";
@@ -30,14 +31,12 @@ export async function avancePorProyecto(projectIds: string[]): Promise<Map<strin
 
   const stages = await db
     .selectFrom("Stage")
-    .select(["projectId", "state"])
+    .select(["projectId", "state", "weightBps"])
     .where("projectId", "in", projectIds)
     .execute();
 
   for (const id of projectIds) {
-    const suyos = stages.filter((s) => s.projectId === id);
-    const completados = suyos.filter((s) => s.state === "Completed").length;
-    mapa.set(id, suyos.length ? Math.round((completados / suyos.length) * 100) : 0);
+    mapa.set(id, avanceDeEtapas(stages.filter((s) => s.projectId === id)));
   }
   return mapa;
 }

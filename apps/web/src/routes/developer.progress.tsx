@@ -34,6 +34,7 @@ interface DetalleStage {
   stageId: string
   name: string
   state: StageState
+  weightBps: number
   certifiedAt: string | null
 }
 
@@ -76,6 +77,7 @@ function DeveloperProgress() {
       stageId: f.stageId,
       name: f.stageName,
       state: f.state,
+      weightBps: f.weightBps,
       certifiedAt: f.certifiedAt
     })
     porProyecto.set(f.projectId, actual)
@@ -145,7 +147,7 @@ function DeveloperProgress() {
           [...porProyecto.entries()].map(([id, p]) => {
             const idxActual = p.stages.findIndex((s) => s.state === 'current')
             const total = p.stages.length
-            const porcentaje = avanceDeStages(p.detalle.map((s) => ({ state: s.state })))
+            const porcentaje = avanceDeStages(p.detalle)
             return (
               <article key={id} className={cn('flex flex-col gap-s4', CARD_SHELL)}>
                 <h2 className="text-body font-bold text-text-primary">{p.nombre}</h2>

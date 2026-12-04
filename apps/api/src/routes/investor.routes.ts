@@ -189,6 +189,7 @@ const unitDetailProcedure = os
         "Stage.name as name",
         "Stage.sequenceOrder as sequenceOrder",
         "Stage.state as state",
+        "Stage.weightBps as weightBps",
         "EvidenceBundle.id as bundleId",
         "OnChainEvent.txid as txid"
       ])

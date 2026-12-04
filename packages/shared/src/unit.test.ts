@@ -110,6 +110,7 @@ describe("investorUnitStageSchema y investorUnitDetailSchema", () => {
       name: "Cimentación",
       sequenceOrder: 1,
       state: "Pending" as const,
+      weightBps: 1000,
       bundleId: null,
       txid: null
     };

@@ -2,6 +2,8 @@ import {
   anchorDocumentSchema,
   auditLogEntrySchema,
   auditLogQuerySchema,
+  avanceDeEtapas,
+  type ConfiguracionDeEtapa,
   createDeveloperProjectSchema,
   cuidParamSchema,
   DEFAULT_STAGE_CATALOG,
@@ -12,12 +14,14 @@ import {
   developerProjectCreateResultSchema,
   developerProjectDetailSchema,
   developerProjectListItemSchema,
+  elOperadorPuedeFirmar,
   estadoDelProyecto,
   geocodeQuerySchema,
   geocodeResultSchema,
   INITIAL_STAGE_STATE,
   onChainEventSchema,
-  paginatedResponseSchema
+  paginatedResponseSchema,
+  politicaDeLaEtapa
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
@@ -27,6 +31,7 @@ import { anclarEvidenciaUnaVez } from "../domain/anchoring.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { anchorEvent } from "../domain/stage-transition.js";
+import { anchorPortListo } from "../lib/anchor.js";
 import { db, enLote } from "../lib/db.js";
 import { geocodificador } from "../lib/geocode.js";
 import type { ExpressionBuilder } from "../lib/kysely.js";
@@ -140,9 +145,45 @@ const siEntroElProyecto = (projectId: string, fila: Fila) =>
     .select((eb) => valores(eb as never, fila))
     .where("Project.id", "=", projectId) as never;
 
+/** Lo que una etapa configura además del peso: si no dice nada, nace con el operador y sin plazo. */
+const configuraFirmas = (c: ConfiguracionDeEtapa) =>
+  c.start !== undefined ||
+  c.review !== undefined ||
+  c.fallback !== undefined ||
+  c.deadline !== undefined;
+
+/**
+ * Por qué la política pedida no se puede aplicar, o `null` si se puede (D-112). Sin hilos v2 no hay
+ * dónde ponerla; con ellos, el operador tiene que poder mover el hilo solo (piloto con admin), o el
+ * hilo nace trabado para siempre.
+ */
+async function politicaInaplicable(
+  configuradas: readonly ConfiguracionDeEtapa[]
+): Promise<string | null> {
+  const conFirmas = configuradas.filter(configuraFirmas);
+  if (conFirmas.length === 0) return null;
+  if (!entorno().HILOS_V2) return "Signers and deadlines need v2 threads, which are off here";
+  const operador = (await anchorPortListo()).operatorKeyHash;
+  if (operador === null) return "Anchoring is disabled: the signers cannot be checked";
+  const trabada = conFirmas.some(
+    (c) =>
+      !elOperadorPuedeFirmar(
+        politicaDeLaEtapa(c, operador, {
+          weightBps: c.weightBps,
+          deadline: c.deadline ? Date.parse(c.deadline) : 0
+        }),
+        operador
+      )
+  );
+  return trabada
+    ? "The operator cannot sign every transition of a stage, not even through the fallback"
+    : null;
+}
+
 const createProjectProcedure = orpc
   .errors({
     RESOURCE_ALREADY_EXISTS: { status: 409, message: "Resource already exists" },
+    STAGE_POLICY_INVALID: { status: 400, message: "The stage policy cannot be applied" },
     RELATED_RESOURCE_NOT_FOUND: { status: 400, message: "A referenced resource does not exist" },
     ANCHOR_QUOTA_EXCEEDED: {
       status: 429,
@@ -154,6 +195,9 @@ const createProjectProcedure = orpc
   .input(createDeveloperProjectSchema)
   .output(developerProjectCreateResultSchema)
   .handler(async ({ input, context, errors }) => {
+    const inaplicable = await politicaInaplicable(input.stages ?? []);
+    if (inaplicable) throw errors.STAGE_POLICY_INVALID({ message: inaplicable });
+
     const ahora = new Date();
     const projectId = createId();
 
@@ -171,16 +215,29 @@ const createProjectProcedure = orpc
       createdAt: ahora,
       updatedAt: ahora
     };
-    const etapas = DEFAULT_STAGE_CATALOG.map((etapa) => ({
+    const etapas = DEFAULT_STAGE_CATALOG.map((etapa, i) => ({
       id: createId(),
       projectId,
       name: etapa.name,
       sequenceOrder: etapa.sequenceOrder,
       state: INITIAL_STAGE_STATE,
       validationCritical: 1 as const,
+      weightBps: input.stages?.[i]?.weightBps ?? etapa.weightBps,
       createdAt: ahora,
       updatedAt: ahora
     }));
+    // Con hilos v2, cada etapa nace con su política: la fila es lo que hace v2 a su hilo (D-112).
+    const politicas = entorno().HILOS_V2
+      ? etapas.map((etapa, i) => {
+          const { start, review, fallback, deadline } = input.stages?.[i] ?? {};
+          return {
+            stageId: etapa.id,
+            signers: JSON.stringify({ start, review, fallback }),
+            deadline: deadline ? Date.parse(deadline) : 0,
+            createdAt: ahora
+          };
+        })
+      : [];
     const eventos = etapas.map((etapa) => ({
       id: createId(),
       projectId,
@@ -232,6 +289,12 @@ const createProjectProcedure = orpc
           .columns(columnas(evento))
           .expression(siEntroElProyecto(projectId, evento))
           .returningAll()
+      ),
+      ...politicas.map((politica) =>
+        db
+          .insertInto("StagePolicy")
+          .columns(columnas(politica))
+          .expression(siEntroElProyecto(projectId, politica))
       )
     ).catch((err) => relanzarRestriccionComoOrpc(err, errors));
 
@@ -291,6 +354,7 @@ const progressProcedure = orpc
         "Stage.name as stageName",
         "Stage.sequenceOrder as sequenceOrder",
         "Stage.state as state",
+        "Stage.weightBps as weightBps",
         "Stage.certifiedAt as certifiedAt",
         "Project.id as projectId",
         "Project.name as projectName",
@@ -512,7 +576,7 @@ const kpisProcedure = orpc
 
     const stages = await db
       .selectFrom("Stage")
-      .select(["state"])
+      .select(["state", "weightBps"])
       .where("projectId", "in", ids)
       .execute();
 
@@ -539,13 +603,11 @@ const kpisProcedure = orpc
       .where("Unit.projectId", "in", ids)
       .executeTakeFirst();
 
-    const completados = stages.filter((s) => s.state === "Completed").length;
-
     return {
       activeProjects: ids.length,
       totalUnits: Number(unidades.total),
       capitalRaisedMinorUnits: Number(contratos?.total ?? 0),
-      averageProgress: stages.length ? Math.round((completados / stages.length) * 100) : 0,
+      averageProgress: avanceDeEtapas(stages),
       verifiedDocuments: Number(anclados.total)
     };
   });

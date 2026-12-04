@@ -36,6 +36,8 @@ type SqliteBoolean = ColumnType<boolean, boolean | number, boolean | number>;
 type SqliteBooleanConDefault = ColumnType<boolean, boolean | number | undefined, boolean | number>;
 type SqliteTimestamp = ColumnType<Date, Date | number, Date | number>;
 type SqliteTimestampSinCoercion = ColumnType<number, Date | number, Date | number>;
+// Una entera con `DEFAULT` en la base: el insert la puede omitir.
+type SqliteEnteroConDefault = ColumnType<number, number | undefined, number>;
 type GeneratedId = Generated<string>;
 
 export interface UserTable {
@@ -171,10 +173,22 @@ export interface StageTable {
   sequenceOrder: number;
   state: StageState;
   validationCritical: SqliteBoolean;
+  /** Peso en el avance, en puntos básicos (D-112). La base pone 1000 si no se dice. */
+  weightBps: SqliteEnteroConDefault;
   certifiedAt: SqliteTimestamp | null;
   certifiedById: string | null;
   createdAt: SqliteTimestamp;
   updatedAt: SqliteTimestamp;
+}
+
+/** La política del hilo v2 de una etapa (D-112). Sin fila, el hilo es v1. */
+export interface StagePolicyTable {
+  stageId: string;
+  /** JSON de `firmantesDeLaEtapaSchema`: un conjunto ausente es el operador. */
+  signers: string;
+  /** POSIX ms del plazo; 0, sin plazo. */
+  deadline: SqliteEnteroConDefault;
+  createdAt: SqliteTimestamp;
 }
 
 export interface EvidenceTable {
@@ -389,6 +403,7 @@ export interface Database {
   ProjectCover: ProjectCoverTable;
   ProjectMember: ProjectMemberTable;
   Stage: StageTable;
+  StagePolicy: StagePolicyTable;
   Evidence: EvidenceTable;
   AuditLog: AuditLogTable;
   OnChainEvent: OnChainEventTable;
@@ -421,6 +436,7 @@ export type ProjectMemberRow = Selectable<ProjectMemberTable>;
 export type NewProjectMember = Insertable<ProjectMemberTable>;
 
 export type StageRow = Selectable<StageTable>;
+export type StagePolicyRow = Selectable<StagePolicyTable>;
 export type NewStage = Insertable<StageTable>;
 export type StageUpdate = Updateable<StageTable>;
 

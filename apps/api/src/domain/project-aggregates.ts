@@ -1,3 +1,4 @@
+import { avanceDeEtapas } from "@plataforma/shared";
 import { db } from "../lib/db.js";
 
 export interface AgregadoDeProyecto {
@@ -16,7 +17,11 @@ export async function agregadosDeProyectos(
   if (ids.length === 0) return salida;
 
   const [stages, unidades] = await Promise.all([
-    db.selectFrom("Stage").select(["projectId", "state"]).where("projectId", "in", ids).execute(),
+    db
+      .selectFrom("Stage")
+      .select(["projectId", "state", "weightBps"])
+      .where("projectId", "in", ids)
+      .execute(),
     db
       .selectFrom("Unit")
       .select(["projectId", "priceMinorUnits", "currency", "sizeM2"])
@@ -26,8 +31,6 @@ export async function agregadosDeProyectos(
 
   for (const id of ids) {
     const suyos = stages.filter((s) => s.projectId === id);
-    const completados = suyos.filter((s) => s.state === "Completed").length;
-
     const suyas = unidades.filter((u) => u.projectId === id);
     const conPrecio = suyas.filter((u) => u.priceMinorUnits !== null);
     const monedas = new Set(conPrecio.map((u) => u.currency));
@@ -41,7 +44,7 @@ export async function agregadosDeProyectos(
 
     salida.set(id, {
       stageCount: suyos.length,
-      progress: suyos.length ? Math.round((completados / suyos.length) * 100) : 0,
+      progress: avanceDeEtapas(suyos),
       priceFromMinorUnits: barata?.priceMinorUnits ?? null,
       priceCurrency: barata?.currency ?? null,
       sizeMinM2: medidas.length ? Math.min(...medidas) : null,

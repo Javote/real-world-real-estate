@@ -1,7 +1,18 @@
 import { z } from "zod";
 import { userRoleSchema } from "./auth";
 import { FECHA_O_INSTANTE, INSTANTE } from "./descripciones";
-import { onChainEventSchema, type StageState, stageSchema } from "./stage";
+import { DEFAULT_STAGE_CATALOG, onChainEventSchema, type StageState, stageSchema } from "./stage";
+import { firmantesDeLaEtapaSchema, TOTAL_WEIGHT_BPS } from "./stage-datum";
+
+/**
+ * Cómo nace cada etapa del catálogo (D-112): su peso en el avance, su plazo y quién firma. Lo que no
+ * se dice queda en el valor por defecto: el peso del catálogo, sin plazo, el operador.
+ */
+export const configuracionDeEtapaSchema = firmantesDeLaEtapaSchema.extend({
+  weightBps: z.number().int().min(1).max(TOTAL_WEIGHT_BPS),
+  deadline: z.iso.datetime().describe(INSTANTE).optional()
+});
+export type ConfiguracionDeEtapa = z.infer<typeof configuracionDeEtapaSchema>;
 
 export const PROJECT_STATUSES = ["planning", "in_progress", "completed"] as const;
 export const projectStatusSchema = z.enum(PROJECT_STATUSES);
@@ -78,7 +89,15 @@ export const createDeveloperProjectSchema = z.strictObject({
   latitude: latitudeSchema,
   longitude: longitudeSchema,
   totalUnits: z.number().int().nonnegative().optional(),
-  estimatedDelivery: z.iso.date().or(z.iso.datetime()).describe(FECHA_O_INSTANTE).optional()
+  estimatedDelivery: z.iso.date().or(z.iso.datetime()).describe(FECHA_O_INSTANTE).optional(),
+  stages: z
+    .array(configuracionDeEtapaSchema)
+    .length(DEFAULT_STAGE_CATALOG.length)
+    .refine((etapas) => etapas.reduce((suma, e) => suma + e.weightBps, 0) === TOTAL_WEIGHT_BPS, {
+      message: "los pesos de las etapas suman 10000 (100 %)"
+    })
+    .describe("Una por etapa del catálogo, en orden: peso, plazo y firmantes (D-112)")
+    .optional()
 });
 export type CreateDeveloperProjectInput = z.infer<typeof createDeveloperProjectSchema>;
 

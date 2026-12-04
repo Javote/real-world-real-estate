@@ -15,22 +15,40 @@ describe('avanceDeStages', () => {
   it('cuenta completadas sobre el total', () => {
     expect(
       avanceDeStages([
-        { state: 'Completed' },
-        { state: 'Completed' },
-        { state: 'InProgress' },
-        { state: 'Pending' }
+        { state: 'Completed', weightBps: 1000 },
+        { state: 'Completed', weightBps: 1000 },
+        { state: 'InProgress', weightBps: 1000 },
+        { state: 'Pending', weightBps: 1000 }
       ])
     ).toBe(50)
   })
 
   it('redondea, no trunca', () => {
     expect(
-      avanceDeStages([{ state: 'Completed' }, { state: 'Pending' }, { state: 'Pending' }])
+      avanceDeStages([
+        { state: 'Completed', weightBps: 1000 },
+        { state: 'Pending', weightBps: 1000 },
+        { state: 'Pending', weightBps: 1000 }
+      ])
     ).toBe(33)
   })
 
+  it('pondera por el peso de cada etapa (D-112)', () => {
+    expect(
+      avanceDeStages([
+        { state: 'Completed', weightBps: 7000 },
+        { state: 'Pending', weightBps: 3000 }
+      ])
+    ).toBe(70)
+  })
+
   it('todas completadas es 100', () => {
-    expect(avanceDeStages([{ state: 'Completed' }, { state: 'Completed' }])).toBe(100)
+    expect(
+      avanceDeStages([
+        { state: 'Completed', weightBps: 1000 },
+        { state: 'Completed', weightBps: 1000 }
+      ])
+    ).toBe(100)
   })
 })
 

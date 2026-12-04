@@ -20,10 +20,16 @@ export const keyHashSchema = z
   .string()
   .regex(/^[0-9a-f]{56}$/, "un VerificationKeyHash: 28 bytes en hex");
 
+/**
+ * Tope de claves por conjunto. El validador no lo pone; lo pone el datum, que tiene que entrar en un
+ * output (cada clave son 30 bytes de CBOR) y en el mínimo del ledger que bloquea el hilo.
+ */
+export const MAX_FIRMANTES = 16;
+
 /** Espejo de `valid_signer_set` de `fsm.ak`: umbral alcanzable y sin claves repetidas. */
 export const signerSetSchema = z
   .strictObject({
-    keys: z.array(keyHashSchema).min(1),
+    keys: z.array(keyHashSchema).min(1).max(MAX_FIRMANTES),
     threshold: z.number().int().min(1)
   })
   .refine((s) => s.threshold <= s.keys.length, {
@@ -127,23 +133,56 @@ export function canCompleteWithEvidence(
   return !validationCritical || evidenceRoot.length === COMMITMENT_HEX_LENGTH;
 }
 
-/** La política de un stage cuyos tres conjuntos son una sola clave: la del piloto (D-112). */
-export function politicaDeUnaClave(
-  keyHash: string,
+/**
+ * Los firmantes que se guardan de un stage (`StagePolicy.signers`). Un conjunto que no se dice es
+ * el operador: así lo guardado no depende de qué wallet firme en cada entorno.
+ */
+export const firmantesDeLaEtapaSchema = z.strictObject({
+  start: signerSetSchema.optional(),
+  review: signerSetSchema.optional(),
+  fallback: signerSetSchema.optional()
+});
+
+export type FirmantesDeLaEtapa = z.infer<typeof firmantesDeLaEtapaSchema>;
+
+/** La política del datum: los firmantes guardados, con el operador donde no se dijo nada. */
+export function politicaDeLaEtapa(
+  firmantes: FirmantesDeLaEtapa,
+  operador: string,
   { weightBps, deadline = 0 }: { weightBps: number; deadline?: number }
 ): StagePolicy {
-  const unaClave = { keys: [keyHash], threshold: 1 };
+  const delOperador = { keys: [operador], threshold: 1 };
   return stagePolicySchema.parse({
-    start: unaClave,
-    review: unaClave,
-    fallback: unaClave,
+    start: firmantes.start ?? delOperador,
+    review: firmantes.review ?? delOperador,
+    fallback: firmantes.fallback ?? delOperador,
     deadline,
     weightBps
   });
 }
 
+/** La política de un stage cuyos tres conjuntos son una sola clave: la del piloto (D-112). */
+export function politicaDeUnaClave(
+  keyHash: string,
+  opciones: { weightBps: number; deadline?: number }
+): StagePolicy {
+  return politicaDeLaEtapa({}, keyHash, opciones);
+}
+
 function firmadoPor(conjunto: SignerSet, firmantes: readonly string[]): boolean {
   return conjunto.keys.filter((k) => firmantes.includes(k)).length >= conjunto.threshold;
+}
+
+/**
+ * Si el operador puede mover el hilo solo (D-112: piloto con admin): arrancar y juzgar los firma él,
+ * o el respaldo cuando hay plazo. Una política que no cumple esto deja el hilo trabado para siempre.
+ */
+export function elOperadorPuedeFirmar(policy: StagePolicy, operador: string): boolean {
+  const solo = [operador];
+  const respaldo = policy.deadline > 0 && firmadoPor(policy.fallback, solo);
+  return (
+    (firmadoPor(policy.start, solo) || respaldo) && (firmadoPor(policy.review, solo) || respaldo)
+  );
 }
 
 /** Espejo de `deadline_passed`: hay plazo y el momento más temprano de la tx ya lo pasó. */
