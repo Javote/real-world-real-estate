@@ -33,10 +33,10 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | E4-metricas | `metricas` a HttpApi | `modules/metricas/` · `shared/src/http-api/metricas.ts` | — | libre |
 | E4-notificaciones | `notificaciones` a HttpApi | `modules/notificaciones/` · `shared/src/http-api/notificaciones.ts` | — | libre |
 | E4-audit | `audit` a HttpApi | sus rutas · `shared/src/http-api/audit.ts` | — | libre |
-| BA3 | `profile`·`user`·`auth` en HttpApi: los paths de M2-D5 se quedan y delegan en Better Auth 🟡 | `routes/profile.routes.ts`, `platform/better-auth.ts` | — | libre |
-| BA1 | Revisar D-109 línea por línea (la sesión es 🔴) | — | — | dueño |
-| BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está) | — | — | dueño |
-| MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | que el dueño diga sí | espera al dueño |
+| BA3 | `profile`·`user`·`auth` en HttpApi: los paths de M2-D5 se quedan y delegan en Better Auth 🟡 | `routes/profile.routes.ts`, `platform/better-auth.ts` | — | ▶ auth |
+| BA1 | Revisar D-109 línea por línea (la sesión es 🔴). Dueño, 2026-12-04: si los tests de cada obligación pasan, se aprueba | — | — | ▶ auth |
+| BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está). Dueño, 2026-12-04: todavía no | — | — | dueño, más adelante |
+| MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | — (el dueño dijo sí, 2026-12-04) | ▶ auth |
 | MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | dueño + agente |
 | MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | libre |
 | MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
@@ -62,6 +62,6 @@ R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpS
   (`pnpm --filter @plataforma/api docs:openapi`) y `packages/shared/src/contract/contract.min.json`
   (`pnpm --filter @plataforma/shared contract:min`).
 
-**Para sumar sesiones hoy:** la principal sigue en el checkout (E4-dossier); la segunda abre
-`bash scripts/carril.sh abrir e4 1` y toma E4-disputas, y la tercera `bash scripts/carril.sh abrir ba3 2`
-y toma BA3. Ninguna pide migración.
+**Las sesiones de hoy:** la principal, en el checkout, lleva M4 (v2 del validador). El carril `auth`
+(`bash scripts/carril.sh abrir auth 2`) tiene BA1, BA3 y MCP-K. Una tercera abre
+`bash scripts/carril.sh abrir e4 1` y toma E4-disputas. Ninguna pide migración.
