@@ -460,6 +460,34 @@ con `escritura` ve 39 tools.
 - **`MCP_HABILITADO` es `false` también en Preprod**: P5 corre en local (D7), así que no hay razón para
   tener `/mcp` abierto en un servicio público antes de verificarlo.
 
+#### P5: el guion, corrido el 2026-12-04 — verde salvo la cadena
+
+En local, sobre una base nueva sembrada con `db:seed` (`DATABASE_URL` en un directorio temporal),
+`ANCHOR_MODE=real`, `CARDANO_NETWORK=Preprod`, `MCP_HABILITADO=true` y `ANCHOR_DAILY_QUOTA=10`, con
+dos tokens de `developer@example.com` emitidos con `agente:token`. **El cliente fue Claude Code**
+(`claude -p` con `--mcp-config` apuntando a `http://localhost:4100/mcp` y `--strict-mcp-config`), con
+el pedido de §Verificación en castellano; las comprobaciones de bordes, un script JSON-RPC.
+
+| Qué | Resultado |
+|---|---|
+| `tools/list` | `escritura`: 39 tools; `lectura`: 31, ninguna mutación. Ninguna certifica, firma ni acepta |
+| El pedido, por Claude Code | proyecto, 10 etapas, 3 unidades con `priceMinorUnits = 12000000` y una invitación |
+| Audit | `CREATE_PROJECT`, `CREATE_UNIT` y `CREATE_INVITATION` con `canal = agente` |
+| Repetir el alta con la misma `Idempotency-Key` | la primera respuesta, mismo `id`; proyectos, eventos y unidades sin cambio |
+| La misma clave con otro body | 409 `IDEMPOTENCY_KEY_REUSED` |
+| Un segundo alta, con la cuota en 10 ya usada | 429 `ANCHOR_QUOTA_EXCEEDED` |
+| Un token de `lectura` llamando a una mutación | `Tool … not found`: no la ve |
+| El token revocado | 401 |
+| **Los 10 anclajes** | **`Failed`**: el puerto arrancó en modo `disabled` porque la `BLOCKFROST_API_KEY` local es inválida (403 `Invalid project token`; ver `packages/cardano/CLAUDE.md`) |
+
+**Falta, para cerrar R8:** el mismo pedido con una clave de Blockfrost Preprod válida en
+`apps/api/.env`, y ver los 10 eventos `Confirmed` con TXID. El agente reportó bien la falla: avisó que
+ninguna etapa tenía TXID y no dio el proyecto por registrado.
+
+Dos cosas que el guion mostró y no son del MCP: `ISSUE_AGENT_TOKEN` queda con `canal = web` aunque lo
+emita el comando, y `totalUnits` es lo que se declaró en el alta (0 si no se dijo), no las unidades
+creadas.
+
 ### R8 — v1, y lo que no entra
 
 **v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con

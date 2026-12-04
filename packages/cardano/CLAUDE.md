@@ -59,6 +59,9 @@ rojos a propósito. Los índices de constructor salen del orden de declaración 
 - **La ventana de validez no puede pasar el safe zone de la era** (`PastHorizon`, 300 s en el
   devnet): por eso `VALIDITY_WINDOW_MS` son 3 minutos.
 - **En `yaci.test.ts` el test del reference script va último**: publicar muta el adaptador.
+- **Una clave de Blockfrost inválida no dice "clave inválida"**: Lucid lee los parámetros de
+  protocolo del 403 y el arranque inhabilita el puerto con *"Cannot convert undefined to a BigInt"*.
+  Probala con `curl -H "project_id: …" https://cardano-preprod.blockfrost.io/api/v0/epochs/latest/parameters`.
 
 ## Comandos
 
