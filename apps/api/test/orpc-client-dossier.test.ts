@@ -19,7 +19,6 @@ function cliente(token?: string) {
 
 let servidor: http.Server;
 let baseUrl: string;
-let tokenNotario: string;
 let shareToken: string;
 
 beforeAll(async () => {
@@ -29,7 +28,6 @@ beforeAll(async () => {
 
   const login = (f: { email: string; password: string }) =>
     request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
-  tokenNotario = (await login(FIXTURES.notario)).body.token;
 
   const unidad = await db
     .selectFrom("Unit")
@@ -48,17 +46,10 @@ afterAll(async () => {
 });
 
 describe("el cliente del contrato de dossier, contra el servidor real", () => {
-  it("notary.kpis: recibe la misma forma que devuelve el handler", async () => {
-    const kpis = await cliente(tokenNotario).dossier.notary.kpis();
-
-    expect(typeof kpis.pendingDossiers).toBe("number");
-    expect(typeof kpis.verified).toBe("number");
-    expect(typeof kpis.signed).toBe("number");
-    expect(typeof kpis.unitsUnderReview).toBe("number");
-  });
-
   it("sin token, el guard rechaza antes de que el handler conteste", async () => {
-    await expect(cliente().dossier.notary.kpis()).rejects.toMatchObject({ status: 401 });
+    await expect(
+      cliente().dossier.notary.firmar({ id: "a".repeat(24), masterHash: "a".repeat(64) })
+    ).rejects.toMatchObject({ status: 401 });
   });
 
   it("publico.dossier: sin ningún header, devuelve el dossier recortado", async () => {

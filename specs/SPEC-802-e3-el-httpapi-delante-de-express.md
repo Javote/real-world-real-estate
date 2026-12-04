@@ -60,7 +60,7 @@ el handler es una línea, `dossier.leerPorId(params.id)`.
 ## Cómo funciona, y sus bordes
 
 - **El HttpApi va después del router oRPC y antes de las rutas de Express.** Después de oRPC porque
-  un path estático de oRPC (`/notary/dossiers/pending`) tiene que ganarle al `/:id` del HttpApi; antes
+  un path estático de oRPC (`/notary/dossiers/pending`, hasta que E4 lo mudó) tiene que ganarle al `/:id` del HttpApi; antes
   de Express porque lo que no es suyo sigue de largo.
 - **Va después de `express.json()`**: el body ya se consumió, así que **hoy solo sirve endpoints sin
   cuerpo**. El primero con cuerpo (E4) mueve el montaje antes del parser, y `FindMyWay` tiene que

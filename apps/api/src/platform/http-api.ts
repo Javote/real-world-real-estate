@@ -129,8 +129,20 @@ const AutorizacionLive = Layer.succeed(Autorizacion)({
     })
 });
 
+/** Lo que filtra "lo suyo" del notary: el admin ve todo (`null`). */
+const propioDelNotary = CurrentUser.use((u) => Effect.succeed(u.role === "admin" ? null : u.id));
+
 const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
-  handlers.handle("porId", ({ params }) => dossier.leerPorId(params.id))
+  handlers
+    .handle("kpis", () => Effect.flatMap(propioDelNotary, dossier.kpis))
+    .handle("pendientes", () => dossier.cola)
+    .handle("porId", ({ params }) => dossier.leerPorId(params.id))
+    .handle("firmas", ({ query }) =>
+      Effect.flatMap(propioDelNotary, (signedById) =>
+        dossier.firmasDe({ limit: query.limit, cursor: query.cursor, signedById })
+      )
+    )
+    .handle("deLaUnidad", ({ params }) => dossier.leerDeLaUnidad(params.id))
 );
 
 const ApiLive = HttpApiBuilder.layer(Api).pipe(
@@ -159,8 +171,8 @@ export function rutasDelHttpApi(): Ruta[] {
 
 /**
  * El HttpApi montado dentro de Express (R3): atiende lo suyo y deja seguir lo demás, como el router
- * oRPC raíz. Va después de él: un path estático de oRPC (`/notary/dossiers/pending`) le gana al
- * `/:id` del HttpApi. Va después de `express.json()`, así que por ahora solo sirve endpoints sin
+ * oRPC raíz. Va después de él: un path estático que siga en oRPC le gana a un `/:id` del HttpApi del
+ * mismo nivel (así fue `/notary/dossiers/pending` hasta mudarse en E4). Va después de `express.json()`, así que por ahora solo sirve endpoints sin
  * cuerpo. La sesión se resuelve acá y no en el middleware, para correr el handler con el canal del
  * audit a la vista (`conAgente`): sin Express (R4), el canal pasa a ser un servicio.
  */

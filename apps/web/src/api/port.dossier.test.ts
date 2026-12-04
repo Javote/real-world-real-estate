@@ -35,16 +35,6 @@ describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', (
 
   it.each<[string, () => Promise<unknown>, Pedido]>([
     [
-      'getNotaryKpis',
-      () => api.getNotaryKpis(),
-      { metodo: 'GET', ruta: '/api/v1/notary/kpis', cuerpo: '' }
-    ],
-    [
-      'getNotaryPendingDossiers',
-      () => api.getNotaryPendingDossiers(),
-      { metodo: 'GET', ruta: '/api/v1/notary/dossiers/pending', cuerpo: '' }
-    ],
-    [
       'rejectDossier',
       () => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64)),
       {
@@ -52,21 +42,6 @@ describe('el dossier por el cliente del contrato: mismo verbo, path y cuerpo', (
         ruta: '/api/v1/notary/dossiers/d1/reject',
         cuerpo: `{"note":"falta el plano","masterHash":"${'a'.repeat(64)}"}`
       }
-    ],
-    [
-      'listSignatures',
-      () => api.listSignatures(),
-      { metodo: 'GET', ruta: '/api/v1/notary/signatures', cuerpo: '' }
-    ],
-    [
-      'listSignatures con cursor',
-      () => api.listSignatures('k1'),
-      { metodo: 'GET', ruta: '/api/v1/notary/signatures?cursor=k1', cuerpo: '' }
-    ],
-    [
-      'getUnitDossier',
-      () => api.getUnitDossier('u1'),
-      { metodo: 'GET', ruta: '/api/v1/investor/units/u1/dossier', cuerpo: '' }
     ],
     [
       'shareUnitDossier',

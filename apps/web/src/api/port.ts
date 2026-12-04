@@ -142,9 +142,10 @@ export const api = {
   getDeveloperKpis: () => request<DeveloperKpis>('/api/v1/developer/kpis'),
   getCertifierKpis: () => request<CertifierKpis>('/api/v1/certifier/kpis'),
   getCertifierAssignments: () => request<CertifierAssignment[]>('/api/v1/certifier/assignments'),
-  getNotaryKpis: async () => (await elCliente()).dossier.notary.kpis(),
+  getNotaryKpis: () => request<EnElCable<typeof Esquemas.NotaryKpis>>('/api/v1/notary/kpis'),
   getPilotMetrics: () => request<PilotMetricsReport>('/api/v1/admin/pilot-metrics'),
-  getNotaryPendingDossiers: async () => (await elCliente()).dossier.notary.pendientes(),
+  getNotaryPendingDossiers: () =>
+    request<EnElCable<typeof Esquemas.PendingDossier>[]>('/api/v1/notary/dossiers/pending'),
 
   getProject: (id: string) => request<ProjectDetail>(`/api/v1/projects/${id}`),
 
@@ -273,7 +274,8 @@ export const api = {
   listContractReleases: (contractId: string) =>
     request<ContractRelease[]>(`/api/v1/contracts/${contractId}/releases`),
 
-  getUnitDossier: async (id: string) => (await elCliente()).dossier.investor.dossier({ id }),
+  getUnitDossier: (id: string) =>
+    request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/investor/units/${id}/dossier`),
 
   exportUnitDossier: (id: string): Promise<Blob> =>
     requestBlob(`/api/v1/investor/units/${id}/dossier/export.pdf`),
@@ -358,7 +360,7 @@ export const api = {
       jsonInit('POST', {})
     ),
 
-  // Lo sirve el HttpApi (E3): el cliente fino de D2, con el tipo del cable del mismo esquema.
+  // Los sirve el HttpApi (E3, E4): el cliente fino de D2, con el tipo del cable del mismo esquema.
   getDossier: (dossierId: string) =>
     request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/notary/dossiers/${dossierId}`),
 
@@ -368,7 +370,10 @@ export const api = {
   rejectDossier: async (dossierId: string, note: string, masterHash: string) =>
     (await elCliente()).dossier.notary.rechazar({ id: dossierId, note, masterHash }),
 
-  listSignatures: async (cursor?: string) => (await elCliente()).dossier.notary.firmas({ cursor }),
+  listSignatures: (cursor?: string) =>
+    request<EnElCable<typeof Esquemas.PaginaDeFirmas>>(
+      `/api/v1/notary/signatures${cursor ? `?${new URLSearchParams({ cursor })}` : ''}`
+    ),
 
   getProfile: () => request<Profile>('/api/v1/profile'),
 

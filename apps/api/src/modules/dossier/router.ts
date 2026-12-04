@@ -10,10 +10,6 @@ const impl = implement(contrato.dossier).$context<Contexto>().use(guardOrpc);
 // Con guard, `usuario` siempre está: sin sesión, `guardOrpc` ya contestó 401.
 export const dossierRouter = impl.router({
   notary: {
-    kpis: impl.notary.kpis.handler(({ context }) =>
-      correr(casos.kpis(context.usuario!.role === "admin" ? null : context.usuario!.id))
-    ),
-    pendientes: impl.notary.pendientes.handler(() => correr(casos.cola)),
     firmar: impl.notary.firmar.handler(({ context, input, errors }) =>
       correr(
         casos.firmar({
@@ -34,22 +30,10 @@ export const dossierRouter = impl.router({
         }),
         errors
       )
-    ),
-    firmas: impl.notary.firmas.handler(({ context, input }) =>
-      correr(
-        casos.firmasDe({
-          limit: input.limit,
-          cursor: input.cursor,
-          signedById: context.usuario!.role === "admin" ? null : context.usuario!.id
-        })
-      )
     )
   },
 
   investor: {
-    dossier: impl.investor.dossier.handler(({ input, errors }) =>
-      correr(casos.leerDeLaUnidad(input.id), errors)
-    ),
     exportar: impl.investor.exportar.handler(async ({ context, input, errors }) => {
       const { nombreArchivo, pdf } = await correr(
         casos.exportar({ unitId: input.id, actorId: context.usuario!.id }),

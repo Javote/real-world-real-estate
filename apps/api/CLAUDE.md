@@ -23,8 +23,8 @@ tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mud
 `packages/shared/src/http-api/` (su grupo, con `.annotate(ReglaDeAcceso, …)` y
 `.annotate(ClaseDeLaRuta, …)`, el middleware `Autorizacion` y sus errores con `errorDeclarado`), se
 implementa con una línea en `platform/http-api.ts` (`HttpApiBuilder.group`) y sale del contrato de
-oRPC en el mismo commit. El inventario de rutas, el OpenAPI y el catálogo del MCP lo leen solos. Hoy
-lo sirve así solo `GET /notary/dossiers/:id`; E4 muda el resto.
+oRPC en el mismo commit. El inventario de rutas, el OpenAPI y el catálogo del MCP lo leen solos. Un
+query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mudó: `SPEC-803`.
 
 1. Schema Zod en `packages/shared` **antes** que el endpoint (regla 6).
 2. **`authorize({ roles, acceso })`**, los dos obligatorios (D-088): `"soloRol"`,
@@ -156,7 +156,7 @@ lo sirve así solo `GET /notary/dossiers/:id`; E4 muda el resto.
 - **El router oRPC raíz atiende antes que Express**: lo que no conoce sigue de largo con `next()`, y
   cada request suma un span `routerOrpc`. Una ruta en los dos lados es un error de `rutasConGuards`.
 - **El HttpApi (`montarHttpApi`) va entre oRPC y Express, y después de `express.json()`**: un path
-  estático de oRPC (`/notary/dossiers/pending`) le gana a su `/:id`, y por ahora solo sirve
+  estático que siga en oRPC le gana a un `/:id` suyo del mismo nivel, y por ahora solo sirve
   endpoints sin cuerpo. El primero con cuerpo mueve el montaje antes del parser (`SPEC-802`).
 - **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `guardOrpc`
   y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el

@@ -2,16 +2,12 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import {
   dossierRejectResultSchema,
-  dossierSchema,
   dossierShareSchema,
   dossierSignResultSchema,
-  notarySignatureSchema,
   publicDossierSchema,
   rejectDossierSchema,
   signDossierSchema
 } from "../dossier";
-import { cursorPaginationSchema, paginatedResponseSchema } from "../pagination";
-import { notaryKpisSchema, pendingDossierSchema } from "../panels";
 import { cuidParamSchema, hex64ParamSchema } from "../params";
 import type { MetaDeProcedimiento } from "./guard";
 
@@ -20,9 +16,6 @@ const base = oc.$meta<MetaDeProcedimiento>({});
 // El escribano no tiene membresía por proyecto: la cola es compartida (SPEC-615, decisión 1).
 const NOTARY_SOLO_ROL = {
   guard: { roles: ["admin", "notary"], acceso: "soloRol" }
-} satisfies MetaDeProcedimiento;
-const NOTARY_LO_SUYO = {
-  guard: { roles: ["admin", "notary"], acceso: { scopeEnQuery: "Dossier.signedById = usuario" } }
 } satisfies MetaDeProcedimiento;
 const DUEÑO_DE_LA_UNIDAD = {
   guard: { roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }
@@ -43,16 +36,6 @@ const binario = z.custom<Binario>(
 
 export const dossierContrato = {
   notary: {
-    kpis: base
-      .route({ method: "GET", path: "/notary/kpis" })
-      .meta({ ...NOTARY_LO_SUYO, agente: "lectura" })
-      .output(notaryKpisSchema),
-
-    pendientes: base
-      .route({ method: "GET", path: "/notary/dossiers/pending" })
-      .meta({ ...NOTARY_SOLO_ROL, agente: "lectura" })
-      .output(z.array(pendingDossierSchema)),
-
     firmar: base
       .route({
         method: "POST",
@@ -84,23 +67,10 @@ export const dossierContrato = {
         DOSSIER_NOT_REJECTABLE: { status: 409, message: "Dossier is not awaiting review" }
       })
       .input(rejectDossierSchema.extend({ id: cuidParamSchema }))
-      .output(dossierRejectResultSchema),
-
-    firmas: base
-      .route({ method: "GET", path: "/notary/signatures" })
-      .meta({ ...NOTARY_LO_SUYO, agente: "lectura" })
-      .input(cursorPaginationSchema)
-      .output(paginatedResponseSchema(notarySignatureSchema))
+      .output(dossierRejectResultSchema)
   },
 
   investor: {
-    dossier: base
-      .route({ method: "GET", path: "/investor/units/{id}/dossier" })
-      .meta({ ...DUEÑO_DE_LA_UNIDAD, agente: "lectura" })
-      .errors(NO_ENCONTRADO)
-      .input(porId)
-      .output(dossierSchema),
-
     exportar: base
       .route({
         method: "GET",

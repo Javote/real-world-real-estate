@@ -1,4 +1,4 @@
-import { Schema, SchemaTransformation } from "effect";
+import { Effect, Schema, SchemaTransformation } from "effect";
 import { DOSSIER_STATUSES } from "../dossier";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
@@ -44,3 +44,63 @@ export const Dossier = Schema.Struct({
   signedAt: Schema.NullOr(Fecha),
   rejectionNote: Schema.NullOr(Schema.String)
 });
+
+const KpiPendiente = Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
+
+export const NotaryKpis = Schema.Struct({
+  pendingDossiers: KpiPendiente,
+  verified: KpiPendiente,
+  signed: KpiPendiente,
+  unitsUnderReview: KpiPendiente
+});
+
+export const PendingDossier = Schema.Struct({
+  dossierId: Schema.String,
+  unitLabel: Schema.String,
+  investorName: Schema.String,
+  completeness: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }))
+});
+
+export const NotarySignature = Schema.Struct({
+  dossierId: Schema.String,
+  unitReference: Schema.String,
+  projectName: Schema.String,
+  masterHash: Sha256Hex,
+  signatureTxid: Schema.NullOr(Txid),
+  signedAt: Schema.NullOr(Fecha),
+  status: Schema.Literals(DOSSIER_STATUSES)
+});
+
+/** El query de un listado por cursor, como `cursorPaginationSchema`: `limit` entre 1 y 100, 20 si falta. */
+export const PorCursor = {
+  cursor: Schema.optionalKey(Schema.String),
+  limit: Schema.FiniteFromString.check(
+    Schema.isInt(),
+    Schema.isBetween({ minimum: 1, maximum: 100 })
+  )
+    .annotate({ default: 20 })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed("20")))
+};
+
+type Parametro = { readonly name: string; readonly in: string; readonly schema?: unknown };
+
+/**
+ * Un query viaja en strings, y el OpenAPI de HttpApi describe ese lado: `limit` saldría `string`. Esto
+ * lo reescribe con lo que significa, el lado del tipo (`integer`, 1 a 100, 20 por defecto), como lo
+ * declaraba oRPC: el catálogo del MCP arma con eso la entrada de la tool. Va en `OpenApi.Transform`.
+ */
+export const queryConSuTipo =
+  (campos: Readonly<Record<string, Schema.Top>>) =>
+  (operacion: Record<string, unknown>): Record<string, unknown> => ({
+    ...operacion,
+    parameters: (operacion.parameters as Parametro[]).map((p) => {
+      const campo = p.in === "query" ? campos[p.name] : undefined;
+      return campo ? { ...p, schema: Schema.toJsonSchemaDocument(Schema.toType(campo)).schema } : p;
+    })
+  });
+
+/** Una página de un listado por cursor, como `paginatedResponseSchema`. */
+export const Pagina = <S extends Schema.Top>(item: S) =>
+  Schema.Struct({ items: Schema.Array(item), nextCursor: Schema.NullOr(Schema.String) });
+
+export const PaginaDeFirmas = Pagina(NotarySignature);

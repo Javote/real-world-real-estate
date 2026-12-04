@@ -130,22 +130,48 @@ describe("GET /notary/dossiers/:id, servido por el HttpApi", () => {
     expect(res.body.compiledAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
   });
 
-  it("lo que no es del HttpApi sigue de largo: la cola es de oRPC y lo desconocido de Express", async () => {
-    expect((await pedir("/api/v1/notary/dossiers/pending", notario)).status).toBe(200);
+  it("la cola, estática, le gana al `/:id`; y lo que no es del HttpApi sigue de largo", async () => {
+    const cola = await pedir("/api/v1/notary/dossiers/pending", notario);
+    expect(cola.status).toBe(200);
+    expect(Array.isArray(cola.body)).toBe(true);
     expect((await pedir("/api/v1/no-existe", notario)).status).toBe(404);
+  });
+
+  it("un query que no decodifica es el mismo 400, con el issue en su clave", async () => {
+    const res = await pedir("/api/v1/notary/signatures?limit=0", notario);
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ defined: false, code: "BAD_REQUEST", status: 400 });
+    expect(res.body.data.issues).toEqual([{ path: ["limit"], message: expect.any(String) }]);
+  });
+
+  it("sin `limit` la página es de 20, como en oRPC", async () => {
+    const res = await pedir("/api/v1/notary/signatures", notario);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      items: expect.any(Array),
+      nextCursor: expect.toBeOneOf([null, expect.any(String)])
+    });
+    expect(res.body.items.length).toBeLessThanOrEqual(20);
   });
 });
 
 describe("las rutas del HttpApi, como dato", () => {
   it("declaran su regla y su clase de agente", () => {
-    expect(rutasDelHttpApi()).toEqual([
-      {
-        metodo: "GET",
-        path: "/api/v1/notary/dossiers/:id",
-        regla: { roles: ["admin", "notary"], acceso: "soloRol" },
-        clase: "lectura"
-      }
-    ]);
+    const SOLO_NOTARY = { roles: ["admin", "notary"], acceso: "soloRol" };
+    const LO_SUYO = {
+      roles: ["admin", "notary"],
+      acceso: { scopeEnQuery: "Dossier.signedById = usuario" }
+    };
+    const DUEÑO = { roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } };
+    expect(rutasDelHttpApi()).toEqual(
+      [
+        ["/api/v1/notary/kpis", LO_SUYO],
+        ["/api/v1/notary/dossiers/pending", SOLO_NOTARY],
+        ["/api/v1/notary/dossiers/:id", SOLO_NOTARY],
+        ["/api/v1/notary/signatures", LO_SUYO],
+        ["/api/v1/investor/units/:id/dossier", DUEÑO]
+      ].map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
+    );
   });
 
   it("un endpoint sin regla no se sirve, y sin clase es `nunca`", () => {

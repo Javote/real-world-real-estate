@@ -2,6 +2,7 @@ import { Context, Schema } from "effect";
 import { HttpApi } from "effect/http-api";
 import { describe, expect, it } from "vitest";
 import { ERROR_CODES } from "../errors";
+import { queryConSuTipo } from "./esquemas";
 import {
   Api,
   ClaseDeLaRuta,
@@ -123,12 +124,51 @@ describe("el Api", () => {
         });
       }
     });
-    expect(endpoints).toEqual([
-      {
-        path: "GET /api/v1/notary/dossiers/:id",
-        regla: { roles: ["admin", "notary"], acceso: "soloRol" },
-        clase: "lectura"
-      }
+    expect(endpoints.map((e) => e.path)).toEqual([
+      "GET /api/v1/notary/kpis",
+      "GET /api/v1/notary/dossiers/pending",
+      "GET /api/v1/notary/dossiers/:id",
+      "GET /api/v1/notary/signatures",
+      "GET /api/v1/investor/units/:id/dossier"
     ]);
+    expect(endpoints.every((e) => e.clase === "lectura")).toBe(true);
+    expect(endpoints[2]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
+  });
+});
+
+describe("queryConSuTipo: el OpenAPI de un query describe lo que significa, no el string", () => {
+  it("reescribe los campos del query que conoce, y deja el resto", () => {
+    const transformar = queryConSuTipo(Esquemas.PorCursor);
+    const operacion = transformar({
+      operationId: "x",
+      parameters: [
+        { name: "limit", in: "query", schema: { type: "string" } },
+        { name: "cursor", in: "query", schema: { type: "string" } },
+        { name: "otro", in: "query", schema: { type: "string" } },
+        { name: "limit", in: "path", schema: { type: "string" } }
+      ]
+    });
+    expect(operacion.operationId).toBe("x");
+    expect(operacion.parameters).toEqual([
+      {
+        name: "limit",
+        in: "query",
+        schema: { type: "integer", minimum: 1, maximum: 100, default: 20 }
+      },
+      { name: "cursor", in: "query", schema: { type: "string" } },
+      { name: "otro", in: "query", schema: { type: "string" } },
+      { name: "limit", in: "path", schema: { type: "string" } }
+    ]);
+  });
+
+  it("un `limit` que falta es 20, y fuera de 1 a 100 no decodifica", () => {
+    const query = Schema.Struct(Esquemas.PorCursor);
+    expect(Schema.decodeUnknownSync(query)({})).toEqual({ limit: 20 });
+    expect(Schema.decodeUnknownSync(query)({ limit: "5", cursor: "k" })).toEqual({
+      limit: 5,
+      cursor: "k"
+    });
+    expect(() => Schema.decodeUnknownSync(query)({ limit: "0" })).toThrow();
+    expect(() => Schema.decodeUnknownSync(query)({ limit: "2.5" })).toThrow();
   });
 });

@@ -76,14 +76,10 @@ afterAll(() => {
 
 // Salen del cliente del contrato (SPEC-609): verbo, path y cuerpo los fija el contrato al compilar.
 const DEL_CONTRATO = [
-  'getNotaryKpis',
-  'getNotaryPendingDossiers',
-  'getUnitDossier',
   'shareUnitDossier',
   'getPublicDossier',
   'signDossier',
   'rejectDossier',
-  'listSignatures',
   'listNotifications',
   'markNotificationRead',
   'getUnreadCount'
@@ -99,6 +95,10 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   ],
   getDeveloperKpis: [() => api.getDeveloperKpis()],
   getDossier: [() => api.getDossier('d1')],
+  getNotaryKpis: [() => api.getNotaryKpis()],
+  getNotaryPendingDossiers: [() => api.getNotaryPendingDossiers()],
+  getUnitDossier: [() => api.getUnitDossier('u1')],
+  listSignatures: [() => api.listSignatures(), () => api.listSignatures('k1')],
   getCertifierKpis: [() => api.getCertifierKpis()],
   getCertifierAssignments: [() => api.getCertifierAssignments()],
   getPilotMetrics: [() => api.getPilotMetrics()],
