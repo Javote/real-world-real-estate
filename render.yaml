@@ -196,6 +196,11 @@ services:
       # los dos apunte a la red del otro.
       - key: CARDANO_NETWORK
         value: Preprod
+      # Preprod lee y envía por Koios público, sin cuenta ni clave (D-111):
+      # Blockfrost cierra Preprod el 2026-12-30 y su clave ya da 403. Con
+      # `koios`, `BLOCKFROST_API_KEY` se ignora.
+      - key: CARDANO_PROVIDER
+        value: koios
       # **El modo vive acá y no solo en el dashboard, y ese es el punto.** Las
       # variables declaradas con `value:` las gobierna el Blueprint: un re-sync
       # pisa cualquier cambio hecho a mano. Mientras esto decía `simulated`, ese

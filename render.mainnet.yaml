@@ -107,6 +107,10 @@ services:
       # esta red llega sin `ANCHOR_MODE=real` o contra una base local.
       - key: CARDANO_NETWORK
         value: Mainnet
+      # Mainnet sigue en Blockfrost hasta MCP-BF (antes del 2027-01-31, cuando
+      # cierra): pasarla a Koios es una decisión aparte, con backup (D-111).
+      - key: CARDANO_PROVIDER
+        value: blockfrost
       - key: ANCHOR_MODE
         value: real
       # El proyecto de Blockfrost de mainnet y la clave de pago de mainnet

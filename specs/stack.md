@@ -128,7 +128,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | Merkle root del bundle en el datum, verificado por el validador | ● | D-061 |
 | Devnet local (yaci-devkit `0.10.6`, Conway + PlutusV3) | ● — `compose.dev.yml` | SPEC-013 |
 | Provider contra Preprod y Mainnet: **Blockfrost** | ● — en local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
-| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local contra Preprod · ○ en Render | D-111 |
+| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local y en `propnexus-api` (Preprod) · ○ mainnet, que sigue en Blockfrost | D-111 |
 | Cuenta Blockfrost (proyecto Preprod) | ● — `BLOCKFROST_API_KEY` en `apps/api/.env` y en el dashboard de Render | — |
 | Wallet de servicio: **una clave de pago**, sin seed, dirección enterprise derivada; una por red (`wallet:new` con `CARDANO_NETWORK`) | ● Preprod, fondeada por faucet · ● Mainnet (2026-10-31); coordenadas en §8b | 🔴 · D-078 · D-105 |
 | Reconciliación y `verify()` público sin cuenta | ○ — rebanada C | SPEC-013 |
@@ -176,7 +176,7 @@ Coordenadas de producción. Los valores secretos viven en el dashboard de Render
 
 | Qué | Dónde |
 |---|---|
-| API | `propnexus-api` · `srv-da87oaon74is739pr050` · https://propnexus-api.onrender.com · Render Oregon. **Suspendida desde el 2026-10-31** para que las 750 h de free sean de la de mainnet (D-105), y `reconcile.yml` pasó a la API de mainnet: contra esta, su corrida diaria dejaba un check rojo en `main` y frenaba todo deploy. Volver: *Resume Web Service*, y si `reconcile.yml` vuelve a Preprod, su `API` y sus dos secrets |
+| API | `propnexus-api` · `srv-da87oaon74is739pr050` · https://propnexus-api.onrender.com · Render Oregon. **Suspendida del 2026-10-31 hasta que se reanudó para verificar el MCP (D-108); activa el 2026-12-04** para que las 750 h de free sean de la de mainnet (D-105), y `reconcile.yml` pasó a la API de mainnet: contra esta, su corrida diaria dejaba un check rojo en `main` y frenaba todo deploy. Volver: *Resume Web Service*, y si `reconcile.yml` vuelve a Preprod, su `API` y sus dos secrets |
 | Web | `propnexus-web` · `srv-da87oaon74is739pr04g` · https://propnexus-web.onrender.com |
 | Base | Turso, org `javote`: **`propnexus-west`** en el grupo `propnexus` (`aws-us-west-2`) es producción desde el 2026-10-06 (`SPEC-603`). `propnexus` en el grupo `default` (`aws-us-east-1`) es la de antes del corte, sin escrituras desde entonces: el rollback es volver a apuntarle `DATABASE_URL` y `DATABASE_AUTH_TOKEN`, y desde la `0013` (2026-10-07) eso pierde todo lo escrito después del corte. `propnexus-prueba-618` (grupo `propnexus`) quedó vacía de `SPEC-618` y sin borrar porque el grupo tiene delete protection. Borrar cualquiera de las dos lo decide el dueño. Bases y grupos, con delete protection |
 | Base de mainnet | Turso, org `javote`: **`propnexus-mainnet`** en el grupo `propnexus` (`aws-us-west-2`), creada el 2026-10-30 vacía, con las 16 migraciones y delete protection (D-106). `libsql://propnexus-mainnet-javote.aws-us-west-2.turso.io`; el token, en el dashboard de Render. Las cinco cuentas, con los emails de Preprod y passwords propias (D-106), sembradas el 2026-10-31 |

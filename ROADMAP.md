@@ -36,7 +36,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | BA3 | `profile`·`user`·`auth` en HttpApi: los paths de M2-D5 se quedan y delegan en Better Auth 🟡 | `routes/profile.routes.ts`, `platform/better-auth.ts` | — | ▶ auth |
 | BA1 | Revisar D-109 línea por línea (la sesión es 🔴). Dueño, 2026-12-04: si los tests de cada obligación pasan, se aprueba | — | — | ▶ auth |
 | BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está). Dueño, 2026-12-04: todavía no | — | — | dueño, más adelante |
-| MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | — (el dueño dijo sí, 2026-12-04) | ▶ auth |
+| MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | — (el dueño dijo sí, 2026-12-04) | ✅ 2026-12-04 · backup en `~/Backups/propnexus/2026-12-04_mcp-k` |
 | MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | dueño + agente |
 | MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | libre |
 | MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
