@@ -26,7 +26,6 @@ import { type DeveloperContext, developerOrpcRouter } from "../routes/developer.
 import { developerComercialOrpcRouter } from "../routes/developer-comercial.routes.js";
 import { type EvidenceContext, evidenceOrpcRouter } from "../routes/evidence.routes.js";
 import { type InvestorContext, investorOrpcRouter } from "../routes/investor.routes.js";
-import { type ProfileContext, profileOrpcRouter } from "../routes/profile.routes.js";
 import { type ProjectsContext, projectsOrpcRouter } from "../routes/projects.routes.js";
 import {
   type ProjectsObraContext,
@@ -107,9 +106,6 @@ const ORPC_MIGRADAS = new Set([
   "GET /api/v1/auth/me",
   "POST /api/v1/auth/login",
   "GET /api/v1/public/projects/:id/cover",
-  "GET /api/v1/profile",
-  "PATCH /api/v1/profile",
-  "PATCH /api/v1/profile/notifications",
   "GET /api/v1/audit-logs",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
   "GET /api/v1/contracts/:contractId/releases",
@@ -252,14 +248,6 @@ export async function buildOpenApiDocument() {
     }
   );
   Object.assign(paths, documentoPublic.paths);
-
-  const documentoProfile = await generadorOrpc.generate(
-    os.$context<ProfileContext>().prefix("/api/v1/profile").router(profileOrpcRouter),
-    {
-      info: { title: "PropNexus API — profile (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoProfile.paths);
 
   const documentoAudit = await generadorOrpc.generate(
     os.prefix("/api/v1/audit-logs").router(auditOrpcRouter),

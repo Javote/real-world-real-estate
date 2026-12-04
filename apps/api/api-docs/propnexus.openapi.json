@@ -2005,237 +2005,6 @@
         }
       }
     },
-    "/api/v1/profile": {
-      "get": {
-        "operationId": "profileProcedure",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "email": {
-                      "type": "string"
-                    },
-                    "role": {
-                      "enum": [
-                        "admin",
-                        "developer",
-                        "buyer",
-                        "verifier",
-                        "notary"
-                      ],
-                      "type": "string"
-                    },
-                    "fullName": {
-                      "type": "string"
-                    },
-                    "isActive": {
-                      "type": "boolean"
-                    },
-                    "notificationPrefsJson": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "x-native-type": "date"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "x-native-type": "date"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "email",
-                    "role",
-                    "fullName",
-                    "isActive",
-                    "notificationPrefsJson",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "updateProfileProcedure",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "fullName": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  }
-                },
-                "required": [
-                  "fullName"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "email": {
-                      "type": "string"
-                    },
-                    "role": {
-                      "enum": [
-                        "admin",
-                        "developer",
-                        "buyer",
-                        "verifier",
-                        "notary"
-                      ],
-                      "type": "string"
-                    },
-                    "fullName": {
-                      "type": "string"
-                    },
-                    "isActive": {
-                      "type": "boolean"
-                    },
-                    "notificationPrefsJson": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "x-native-type": "date"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "x-native-type": "date"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "email",
-                    "role",
-                    "fullName",
-                    "isActive",
-                    "notificationPrefsJson",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/profile/notifications": {
-      "patch": {
-        "operationId": "updateNotificationPrefsProcedure",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "stage": {
-                    "type": "boolean"
-                  },
-                  "document": {
-                    "type": "boolean"
-                  },
-                  "release": {
-                    "type": "boolean"
-                  },
-                  "signature": {
-                    "type": "boolean"
-                  },
-                  "certificate": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "stage": {
-                      "type": "boolean",
-                      "default": true
-                    },
-                    "document": {
-                      "type": "boolean",
-                      "default": true
-                    },
-                    "release": {
-                      "type": "boolean",
-                      "default": true
-                    },
-                    "signature": {
-                      "type": "boolean",
-                      "default": true
-                    },
-                    "certificate": {
-                      "type": "boolean",
-                      "default": true
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/audit-logs": {
       "get": {
         "operationId": "auditLogsProcedure",
@@ -17200,6 +16969,382 @@
           }
         }
       }
+    },
+    "/api/v1/profile": {
+      "get": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "profile.leer",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "developer",
+                        "buyer",
+                        "verifier",
+                        "notary"
+                      ]
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "notificationPrefsJson": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "role",
+                    "fullName",
+                    "isActive",
+                    "notificationPrefsJson",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "profile.actualizar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "fullName"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "developer",
+                        "buyer",
+                        "verifier",
+                        "notary"
+                      ]
+                    },
+                    "fullName": {
+                      "type": "string"
+                    },
+                    "isActive": {
+                      "type": "boolean"
+                    },
+                    "notificationPrefsJson": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "role",
+                    "fullName",
+                    "isActive",
+                    "notificationPrefsJson",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/notifications": {
+      "patch": {
+        "tags": [
+          "profile"
+        ],
+        "operationId": "profile.preferencias",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "boolean"
+                  },
+                  "document": {
+                    "type": "boolean"
+                  },
+                  "release": {
+                    "type": "boolean"
+                  },
+                  "signature": {
+                    "type": "boolean"
+                  },
+                  "certificate": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "boolean"
+                    },
+                    "document": {
+                      "type": "boolean"
+                    },
+                    "release": {
+                      "type": "boolean"
+                    },
+                    "signature": {
+                      "type": "boolean"
+                    },
+                    "certificate": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "document",
+                    "release",
+                    "signature",
+                    "certificate"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -17223,6 +17368,86 @@
             "type": "number",
             "enum": [
               400
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            ]
+                          }
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "issues"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "NoEncontradoPorElGuardEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "NOT_FOUND"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
             ]
           },
           "message": {
@@ -17383,86 +17608,6 @@
             "type": "number",
             "enum": [
               401
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "issues": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "path": {
-                          "type": "array",
-                          "items": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              }
-                            ]
-                          }
-                        },
-                        "message": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path",
-                        "message"
-                      ],
-                      "additionalProperties": false
-                    }
-                  }
-                },
-                "required": [
-                  "issues"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "NoEncontradoPorElGuardEncoded": {
-        "type": "object",
-        "properties": {
-          "defined": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "NOT_FOUND"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              404
             ]
           },
           "message": {

@@ -194,6 +194,10 @@ describe("las rutas del HttpApi, como dato", () => {
       acceso: { scopeEnQuery: "Dossier.signedById = usuario" }
     };
     const DUEÑO = { roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } };
+    const PERFIL = {
+      roles: ["admin", "developer", "buyer", "verifier", "notary"],
+      acceso: { scopeEnQuery: "User.id = usuario" }
+    };
     expect(rutasDelHttpApi()).toEqual(
       [
         ["/api/v1/notary/kpis", LO_SUYO],
@@ -210,6 +214,11 @@ describe("las rutas del HttpApi, como dato", () => {
             ["/api/v1/investor/units/:id/dossier/share", DUEÑO]
           ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
         )
+        .concat([
+          { metodo: "GET", path: "/api/v1/profile", regla: PERFIL, clase: "lectura" },
+          { metodo: "PATCH", path: "/api/v1/profile", regla: PERFIL, clase: "libre" },
+          { metodo: "PATCH", path: "/api/v1/profile/notifications", regla: PERFIL, clase: "libre" }
+        ])
     );
   });
 

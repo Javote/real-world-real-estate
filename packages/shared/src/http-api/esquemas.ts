@@ -1,4 +1,5 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
+import { userRoleSchema } from "../auth";
 import { DOSSIER_STATUSES } from "../dossier";
 import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
@@ -158,3 +159,41 @@ export const DossierCompartido = Schema.Struct({
   path: Schema.String,
   masterHash: Sha256Hex
 });
+
+/** Los cinco roles, en el orden de `userRoleSchema`. */
+export const ROLES = userRoleSchema.options;
+export const Rol = Schema.Literals(ROLES);
+
+/** El perfil de quien pide, como `profileSchema`. */
+export const Perfil = Schema.Struct({
+  id: Schema.String,
+  email: Schema.String,
+  role: Rol,
+  fullName: Schema.String,
+  isActive: Schema.Boolean,
+  notificationPrefsJson: Schema.NullOr(Schema.String),
+  createdAt: Fecha,
+  updatedAt: Fecha
+});
+
+export const ActualizarPerfil = Schema.Struct({
+  fullName: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))
+});
+
+const CANALES = ["stage", "document", "release", "signature", "certificate"] as const;
+
+/** Las cinco preferencias, completas: lo que falta guardado es `true`. */
+export const Preferencias = Schema.Struct(
+  Object.fromEntries(CANALES.map((c) => [c, Schema.Boolean])) as Record<
+    (typeof CANALES)[number],
+    typeof Schema.Boolean
+  >
+);
+
+/** Las que cambian: cualquiera de las cinco, ninguna obligatoria. */
+export const ActualizarPreferencias = Schema.Struct(
+  Object.fromEntries(CANALES.map((c) => [c, Schema.optionalKey(Schema.Boolean)])) as Record<
+    (typeof CANALES)[number],
+    Schema.optionalKey<typeof Schema.Boolean>
+  >
+);

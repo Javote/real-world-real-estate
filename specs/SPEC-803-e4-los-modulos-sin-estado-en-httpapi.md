@@ -70,7 +70,25 @@ Por lo que el montaje de E3 ya sabe servir, no por módulo entero:
 - **Los códigos de error de un endpoint del HttpApi los declara `errorDeclarado`**, y
   `error-codes.test.ts` lee también `shared/src/http-api`.
 
+### `profile`, de BA3 (2026-12-04)
+
+`GET /profile`, `PATCH /profile` y `PATCH /profile/notifications` (`ProfileApi`, la regla
+`scopeEnQuery: "User.id = usuario"` para los cinco roles; `lectura`, `libre`, `libre`). Los casos en
+`modules/profile/casos.ts`, los handlers en `modules/profile/http-api.ts`, una línea en
+`platform/http-api.ts`. El OpenAPI de las tres, comparado por semántica, es el de oRPC; las
+preferencias ahora declaran sus cinco campos como `required`, que es como salían siempre.
+
+**Lo que cambia, a propósito, y es el primer módulo que venía de Express y no del contrato:**
+
+- **Los rechazos del guard toman la forma de oRPC** (`{ defined: false, code, status, message }`)
+  en vez del `{ message }` de `authenticate`. El `message` es el mismo, y la web lee `message` y
+  `code` (`transporte.ts`, `claveDeError.ts`).
+- **Una clave de más en el cuerpo se ignora** en vez del 400 del `strictObject`: el `Struct` de
+  Effect 4 no tiene cómo rechazarla. No suma permisos: lo que no está en el esquema no llega al caso.
+- **El audit de `UPDATE_PROFILE` va en el mismo lote que el cambio**; antes era una escritura aparte.
+
 ## Lo que falta
 
 - `dossier`: el PDF y el link público.
 - `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.
+- BA3: `users` y `auth` (el login, sin sesión y con su limitador).

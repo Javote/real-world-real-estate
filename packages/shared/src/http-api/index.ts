@@ -1,9 +1,11 @@
 import { HttpApi } from "effect/http-api";
 import { DossierApi } from "./dossier";
+import { ProfileApi } from "./profile";
 
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
 export * as Esquemas from "./esquemas";
+export { ProfileApi } from "./profile";
 
 /** Lo que viaja por el cable de un esquema: el tipo que tipa el cliente fino de la web (D2). */
 export type EnElCable<S extends { readonly Encoded: unknown }> = S["Encoded"];
@@ -22,4 +24,7 @@ export {
  * El contrato en Effect (R3 del `PLAN-2026-12-01-stack-nuevo`), módulo por módulo: lo que está acá
  * lo sirve el HttpApi, y deja de estar en el de oRPC. Entrada aparte del índice, que sigue sin `effect`.
  */
-export class Api extends HttpApi.make("propnexus").add(DossierApi).prefix("/api/v1") {}
+export class Api extends HttpApi.make("propnexus")
+  .add(DossierApi)
+  .add(ProfileApi)
+  .prefix("/api/v1") {}
