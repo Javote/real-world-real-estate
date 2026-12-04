@@ -6,6 +6,7 @@ import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const sha256Pair = (a: string, b: string) =>
@@ -36,8 +37,10 @@ async function subirLote(n: number) {
     .set("Authorization", `Bearer ${miembro}`)
     .field("evidenceType", "document")
     .field("category", "avance");
-  for (let i = 0; i < n; i++)
-    req.attach("file", pdf(), { filename: `${i}.pdf`, contentType: "application/pdf" });
+  const archivos = Array.from({ length: n }, () => pdf());
+  for (const [i, a] of archivos.entries())
+    req.attach("file", a, { filename: `${i}.pdf`, contentType: "application/pdf" });
+  req.field("signature", await firmaPara(miembro, sId, archivos));
   const res = await req;
   expect(res.status).toBe(201);
   return res.body as {

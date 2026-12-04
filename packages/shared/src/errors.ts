@@ -37,6 +37,8 @@ export const ERROR_CODES = {
   STAGE_CREATED_EVENT_NOT_FOUND: { status: 404, clave: "error.notFound" },
   STAGE_EVIDENCE_REQUIRED: { status: 409, clave: "error.generic" },
   STAGE_EVIDENCE_UNATTRIBUTED: { status: 409, clave: "error.generic" },
+  EVIDENCE_UNSIGNED: { status: 400, clave: "developer.upload.signature.failed" },
+  PASSKEY_REGISTRATION_FAILED: { status: 400, clave: "developer.upload.signature.registerFailed" },
   STAGE_IDENTITY_IMMUTABLE: { status: 409, clave: "error.generic" },
   STAGE_POLICY_INVALID: { status: 400, clave: "error.generic" },
   STAGE_NOT_CERTIFIED: { status: 409, clave: "error.generic" },

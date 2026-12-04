@@ -39,6 +39,7 @@ import type { RequestHandler } from "express";
 import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
+import { PasskeysLive } from "../modules/passkeys/http-api.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
@@ -221,6 +222,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(DossierLive),
   Layer.provide(ProfileLive),
   Layer.provide(UsersLive),
+  Layer.provide(PasskeysLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

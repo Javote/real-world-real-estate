@@ -179,6 +179,10 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   getProfile: [() => api.getProfile()],
   updateProfile: [() => api.updateProfile('Nombre')],
   updateNotificationPrefs: [() => api.updateNotificationPrefs({})],
+  listPasskeys: [() => api.listPasskeys()],
+  passkeyRegistrationOptions: [() => api.passkeyRegistrationOptions()],
+  registerPasskey: [() => api.registerPasskey({} as never)],
+  revokePasskey: [() => api.revokePasskey('k1')],
   downloadEvidence: [() => api.downloadEvidence('e1')]
 }
 

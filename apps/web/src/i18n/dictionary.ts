@@ -251,6 +251,8 @@ export const esAR = {
   'audit.action.INVITE_CERTIFIER': 'Invitó a un certificador',
   'audit.action.ISSUE_AGENT_TOKEN': 'Emitió un token de agente',
   'audit.action.REVOKE_AGENT_TOKEN': 'Revocó un token de agente',
+  'audit.action.REGISTER_PASSKEY': 'Registró una passkey',
+  'audit.action.REVOKE_PASSKEY': 'Revocó una passkey',
   'audit.action.ACCEPT_CERTIFIER_INVITATION': 'Aceptó certificar el proyecto',
   'audit.action.DECLINE_CERTIFIER_INVITATION': 'Rechazó certificar el proyecto',
   'audit.action.RELEASE_PAYMENT': 'Liberó un pago',
@@ -303,6 +305,10 @@ export const esAR = {
   'developer.upload.anchor': 'Anclar evidencia',
   'developer.upload.anchoring': 'Anclando…',
   'developer.upload.error': 'No se pudo subir. Probá de nuevo.',
+  'developer.upload.signature.failed':
+    'No se pudo firmar el lote. Si tu passkey está en otro dispositivo, registrá una en este.',
+  'developer.upload.signature.register': 'Registrar una passkey en este dispositivo',
+  'developer.upload.signature.registerFailed': 'No se pudo registrar la passkey. Probá de nuevo.',
   'developer.upload.anchorPending':
     'El archivo quedó registrado, pero el anclaje todavía no confirmó. La prueba aparece como pendiente hasta que haya TXID.',
   'developer.anchorSuccess.title': 'Evidencia anclada',

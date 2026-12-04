@@ -4,6 +4,8 @@ import {
   EVIDENCE_REJECTION_CODES,
   type EvidenceRejectionCode
 } from '@plataforma/shared/evidence-rules'
+import { CAMPO_DE_LA_FIRMA } from '@plataforma/shared/firma-de-evidencia'
+import { WebAuthnError } from '@simplewebauthn/browser'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { ShieldCheck } from 'lucide-react'
@@ -14,12 +16,13 @@ import type { StageEvidenceAnchor } from '#/api/types'
 import { AnchoringSuccessModal } from '#/components/domain/AnchoringSuccessModal'
 import { StageChip } from '#/components/domain/Chips'
 import { FileDropzone } from '#/components/domain/FileDropzone'
-import { PrimaryButton } from '#/components/domain/PrimaryButton'
+import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
 import { TextArea } from '#/components/domain/TextArea'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { firmarLote, registrarPasskey } from '#/lib/firmaDeEvidencia'
 
 export const Route = createFileRoute('/developer/project/$projectId/upload')({
   loader: ({ context: { queryClient }, params: { projectId } }) => {
@@ -50,6 +53,17 @@ function rechazosDeUnError(error: unknown): RechazoDelServidor[] | null {
   return rejected.filter(esRechazo)
 }
 
+/**
+ * La firma no salió: la persona canceló, su passkey no está en este dispositivo, o el servidor no la
+ * aceptó (D-112). Lo demás es el error de siempre.
+ */
+function faltaLaFirma(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return (error.body as { code?: unknown } | null)?.code === 'EVIDENCE_UNSIGNED'
+  }
+  return error instanceof WebAuthnError || error instanceof DOMException
+}
+
 function UploadEvidence() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation()
@@ -78,8 +92,10 @@ function UploadEvidence() {
 
   const subir = useMutation({
     mutationFn: async ({ enviados, stageId: etapaId }: { enviados: File[]; stageId: string }) => {
+      const firma = await firmarLote(etapaId, enviados)
       const form = new FormData()
       for (const archivo of enviados) form.append('file', archivo)
+      form.append(CAMPO_DE_LA_FIRMA, firma)
       form.append('evidenceType', 'document')
       form.append('category', notas.trim() ? 'inspection' : 'document')
       return api.uploadStageEvidence(projectId, etapaId, form)
@@ -105,6 +121,8 @@ function UploadEvidence() {
       setResumen('none')
     }
   })
+
+  const registrar = useMutation({ mutationFn: registrarPasskey, onSuccess: () => subir.reset() })
 
   const etapaElegida = proyecto?.stages.find((s) => s.id === stageId)
   const puedeAnclar = stageId !== null && archivos.length > 0 && !subir.isPending
@@ -195,7 +213,25 @@ function UploadEvidence() {
               </p>
             ) : null}
 
-            {subir.isError && resumen !== 'none' ? (
+            {subir.isError && faltaLaFirma(subir.error) ? (
+              <div className="flex flex-col gap-s2" data-testid="DEV-EVIDENCE-SIGNATURE-001">
+                <p role="alert" className="text-body-sm text-danger">
+                  {t('developer.upload.signature.failed')}
+                </p>
+                <SecondaryButton
+                  testId="DEV-PASSKEY-REGISTER-001"
+                  onClick={() => registrar.mutate()}
+                  loading={registrar.isPending}
+                >
+                  {t('developer.upload.signature.register')}
+                </SecondaryButton>
+                {registrar.isError ? (
+                  <p className="text-body-sm text-danger">
+                    {t('developer.upload.signature.registerFailed')}
+                  </p>
+                ) : null}
+              </div>
+            ) : subir.isError && resumen !== 'none' ? (
               <p className="text-body-sm text-danger">{t('developer.upload.error')}</p>
             ) : null}
           </article>

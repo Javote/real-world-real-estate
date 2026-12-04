@@ -12,6 +12,7 @@ import { en } from "../src/lib/arrays.js";
 import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const UPLOAD_DIR = resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./test-uploads");
@@ -67,7 +68,8 @@ afterAll(async () => {
   await db.destroy();
 });
 
-const subir = (
+// Firman como la web (D-112), salvo que el test mande su propio `signature`.
+const subir = async (
   tk: string,
   sId: string,
   campos: Record<string, string>,
@@ -79,12 +81,14 @@ const subir = (
   for (const [k, v] of Object.entries(campos)) req.field(k, v);
   if (archivo)
     req.attach("file", archivo.buf, { filename: archivo.nombre, contentType: archivo.tipo });
+  if (!("signature" in campos))
+    req.field("signature", await firmaPara(tk, sId, archivo ? [archivo.buf] : []));
   return req;
 };
 
 type Archivo = { buf: Buffer; nombre: string; tipo: string };
 
-const subirLote = (
+const subirLote = async (
   tk: string,
   sId: string,
   campos: Record<string, string>,
@@ -96,6 +100,14 @@ const subirLote = (
     .set("Authorization", `Bearer ${tk}`);
   for (const [k, v] of Object.entries(campos)) req.field(k, v);
   for (const a of archivos) req.attach("file", a.buf, { filename: a.nombre, contentType: a.tipo });
+  req.field(
+    "signature",
+    await firmaPara(
+      tk,
+      sId,
+      archivos.map((a) => a.buf)
+    )
+  );
   return req;
 };
 

@@ -100,6 +100,11 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   nace en el lote del alta solo con `HILOS_V2`, y todo datum de la etapa sale de `datumDe`
   (`domain/stage-transition.ts`), que le pone la política con el operador donde no se configuró
   otro. Un `buildStageDatum` suelto sobre una etapa v2 arma un datum v1 y el hilo lo rechaza.
+- **Toda subida de evidencia va firmada con una passkey** (D-112, `SPEC-901` F4): sin el campo
+  `signature` que verifique, 400 `EVIDENCE_UNSIGNED`. Un test que sube evidencia firma con
+  `firmaPara(token, stageId, archivos)` (`test/helpers/passkey.ts`, un autenticador P-256 de
+  software), y un agente no sube. **El rpID es el host del primer `WEB_ORIGIN`**: cambiar el dominio
+  de la web invalida todas las passkeys.
 - **Antes de anclar algo nuevo, definí cómo se vuelve del registro a su TXID**: `OnChainEvent.referenceId`.
 - **Lo que ancla y se expone a un agente cuenta en la cuota** (`entraEnLaCuota`, SPEC-701 R4): va en
   el `WHERE` de la primera sentencia del lote, y los `OnChainEvent` entran en ese mismo lote. Un

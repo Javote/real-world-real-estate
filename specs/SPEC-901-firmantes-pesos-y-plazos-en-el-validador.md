@@ -94,7 +94,7 @@ se corrió.
   web.** Ninguna captura lo muestra. Sin configuración, cada stage nace con el peso del catálogo y
   `[operador]` en los tres conjuntos.
 - **F4: la evidencia la firma quien la sube, con una passkey** (dueño: opaca, segura y
-  recuperable). La aserción WebAuthn lleva como `challenge` el root del lote. La API la verifica con
+  recuperable). La aserción WebAuthn lleva como `challenge` el hash del lote (ver F4 abajo). La API la verifica con
   `@simplewebauthn/server@13.3.3`, sin el plugin de Better Auth (pide cookie firmada y sesión
   fresca con su handler apagado), y guarda `authenticatorData`, `clientDataJSON`, `signature` y la
   clave COSE para re-verificarla sin nosotros. `userVerification: "required"`; el contador no
@@ -122,6 +122,32 @@ se corrió.
 - **El avance es `avanceDeEtapas`** (`shared/src/avance.ts`), en la API (listados, KPIs) y en la web;
   `/developer/progress` y el detalle de la unidad devuelven `weightBps` por etapa.
 - El MCP recibe `stages` solo: la tool del alta sale del contrato.
+
+## F4 — hecha 2026-12-04
+
+- **El challenge** es `SHA-256("propnexus/evidencia/v1\n<stageId>\n<sha256 archivo 1>\n…")` en
+  base64url (`mensajeDelLote`, `shared/src/firma-de-evidencia.ts`, sin dependencias: lo arman la web
+  y la API). No es el root del acta: ese lo calcula el servidor después de recibir, y la persona
+  tiene que firmar antes de mandar. Atarlo a la etapa impide usar la misma firma en otra. Cubre
+  **todo lo que se mandó**, también lo que después se rechace por tipo o duplicado.
+- **`0021`**: `Passkey` (varias por usuario; revocar pone `revokedAt` y la clave pública queda),
+  `PasskeyChallenge` (los del registro, 5 min; varios vivos por usuario, porque dos dispositivos
+  pueden registrar a la vez, y el registro consume el que firmó el navegador), `EvidenceSignature` (la aserción
+  entera) y `Evidence.signatureId`. La firma entra en el mismo `enLote` que la evidencia, con la
+  misma condición de stage abierto. La evidencia de antes queda sin firma.
+- **Rutas** (HttpApi, grupo `passkeys`, todas `nunca` para agentes): `GET /passkeys`,
+  `POST /passkeys/registration-options`, `POST /passkeys` (400 `PASSKEY_REGISTRATION_FAILED`),
+  `DELETE /passkeys/:id`. La subida pide el campo `signature`; sin él o si no verifica, 400
+  `EVIDENCE_UNSIGNED` antes de guardar nada. Pasa a `nunca` para agentes.
+- **rpID** = el host del primer `WEB_ORIGIN`; los orígenes aceptados, todos los de `WEB_ORIGIN`.
+- **Recuperar**: quien pierde el dispositivo entra con su contraseña y registra otra passkey; la
+  pantalla de subida lo ofrece cuando la firma no sale. Una passkey sincronizada (iCloud, Google)
+  ni siquiera se pierde. La firma vale lo que vale la cuenta más la verificación del dispositivo.
+- **El contador** se guarda pero no defiende: las sincronizadas reportan 0.
+- **Re-verificar sin nosotros**: con `EvidenceSignature`, la clave pública de su `Passkey` y los
+  hashes de los archivos, cualquiera rehace el challenge y corre la verificación WebAuthn
+  (`evidencia-firmada.test.ts` lo hace con `@simplewebauthn/server` puro).
+- **e2e**: autenticador virtual por CDP (`conAutenticadorVirtual`, `anclarFirmando`).
 
 ## Casos borde (definen los tests)
 

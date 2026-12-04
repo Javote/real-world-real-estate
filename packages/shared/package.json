@@ -38,6 +38,10 @@
       "types": "./src/avance.ts",
       "default": "./src/avance.ts"
     },
+    "./firma-de-evidencia": {
+      "types": "./src/firma-de-evidencia.ts",
+      "default": "./src/firma-de-evidencia.ts"
+    },
     "./errors": {
       "types": "./src/errors.ts",
       "default": "./src/errors.ts"

@@ -183,6 +183,19 @@ describe("createDeveloperProjectSchema", () => {
       }).success
     ).toBe(false);
   });
+
+  it("stages: diez etapas cuyos pesos suman 10000 (D-112)", () => {
+    const punto = { ...base, latitude: -34.6, longitude: -58.4 };
+    const pesos = (lista: number[]) => ({
+      ...punto,
+      stages: lista.map((weightBps) => ({ weightBps }))
+    });
+    expect(createDeveloperProjectSchema.safeParse(pesos(Array(10).fill(1000))).success).toBe(true);
+    expect(
+      createDeveloperProjectSchema.safeParse(pesos([...Array(9).fill(1000), 900])).success
+    ).toBe(false);
+    expect(createDeveloperProjectSchema.safeParse(pesos(Array(9).fill(1000))).success).toBe(false);
+  });
 });
 
 describe("geocodeQuerySchema y geocodeResultSchema", () => {

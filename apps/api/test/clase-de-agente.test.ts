@@ -84,8 +84,7 @@ describe("la clase de agente de cada ruta (SPEC-701 R2)", () => {
       "PATCH /api/v1/stages/:id/state",
       "POST /api/v1/developer/contracts/:id/releases/:stageNum",
       "POST /api/v1/developer/documents",
-      "POST /api/v1/developer/projects",
-      "POST /api/v1/developer/projects/:id/stages/:stageId/evidence"
+      "POST /api/v1/developer/projects"
     ]);
   });
 

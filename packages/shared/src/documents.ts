@@ -36,7 +36,15 @@ export const stageEvidenceUploadSchema = z.object({
     .string()
     .max(200)
     .optional()
-    .transform((v) => v?.trim() || null)
+    .transform((v) => v?.trim() || null),
+  // Opcional en el schema para que su falta sea `EVIDENCE_UNSIGNED` y no un 400 genérico (D-112).
+  signature: z
+    .string()
+    .max(16_384)
+    .optional()
+    .describe(
+      "The WebAuthn assertion (AuthenticationResponseJSON, as JSON) of the uploader's passkey over SHA-256 of `propnexus/evidencia/v1`, the stage id and each file's SHA-256, one per line, in upload order"
+    )
 });
 export type StageEvidenceUploadInput = z.infer<typeof stageEvidenceUploadSchema>;
 

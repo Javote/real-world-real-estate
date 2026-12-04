@@ -4,6 +4,7 @@ import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const pdf = () => Buffer.from(`%PDF-1.4\nevidencia ${createId()}\n%%EOF\n`);
@@ -44,9 +45,11 @@ async function subirLote(stageId: string, cantidad: number): Promise<Lote> {
     .set("Authorization", `Bearer ${dev}`)
     .field("evidenceType", "document")
     .field("category", "document");
-  for (let i = 0; i < cantidad; i++) {
-    req.attach("file", pdf(), { filename: `doc-${i}.pdf`, contentType: "application/pdf" });
+  const archivos = Array.from({ length: cantidad }, () => pdf());
+  for (const [i, a] of archivos.entries()) {
+    req.attach("file", a, { filename: `doc-${i}.pdf`, contentType: "application/pdf" });
   }
+  req.field("signature", await firmaPara(dev, stageId, archivos));
   const res = await req;
   expect(res.status).toBe(201);
   return res.body;

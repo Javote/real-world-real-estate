@@ -42,6 +42,7 @@
     "@plataforma/cardano": "workspace:^",
     "@plataforma/shared": "workspace:^",
     "@sentry/node": "^10.73.0",
+    "@simplewebauthn/server": "13.3.3",
     "bcrypt": "^6.0.0",
     "better-auth": "1.7.29",
     "dotenv": "^16.4.5",

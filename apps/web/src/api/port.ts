@@ -32,6 +32,10 @@ import type {
 import type { ApiClient } from '@plataforma/shared/contract'
 import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { IDEMPOTENCY_HEADER } from '@plataforma/shared/idempotencia'
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  RegistrationResponseJSON
+} from '@simplewebauthn/browser'
 import { clearSession, getSession } from '../auth/session'
 import { API_BASE, ApiError, fetchConSesion } from './transporte'
 import type {
@@ -395,6 +399,21 @@ export const api = {
       '/api/v1/profile/notifications',
       jsonInit<UpdateNotificationPrefsInput>('PATCH', prefs)
     ),
+
+  listPasskeys: () => request<EnElCable<typeof Esquemas.Passkey>[]>('/api/v1/passkeys'),
+
+  passkeyRegistrationOptions: () =>
+    request<PublicKeyCredentialCreationOptionsJSON>('/api/v1/passkeys/registration-options', {
+      method: 'POST'
+    }),
+
+  registerPasskey: (respuesta: RegistrationResponseJSON) =>
+    request<EnElCable<typeof Esquemas.Passkey>>(
+      '/api/v1/passkeys',
+      jsonInit<RegistrationResponseJSON>('POST', respuesta)
+    ),
+
+  revokePasskey: (id: string) => request<void>(`/api/v1/passkeys/${id}`, { method: 'DELETE' }),
 
   downloadEvidence: (evidenceId: string): Promise<Blob> =>
     requestBlob(`/api/v1/evidence/${evidenceId}/download`)

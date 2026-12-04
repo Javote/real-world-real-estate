@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { loginConSolapa } from './_helpers'
+import { anclarFirmando, conAutenticadorVirtual, loginConSolapa } from './_helpers'
 
 test.describe('Evidence flow — M2-D1 §6', () => {
   test('paso 1 y 2 · DEV sube evidencia y obtiene Merkle root + TXID', async ({ page }) => {
+    await conAutenticadorVirtual(page)
     await loginConSolapa(page, 'Developer')
 
     await page.goto('/developer/projects')
@@ -26,7 +27,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
       buffer: Buffer.from(`%PDF-1.4\nacta de prueba ${Date.now()}\n%%EOF\n`)
     })
 
-    await page.getByRole('button', { name: /anclar evidencia|anchor evidence/i }).click()
+    await anclarFirmando(page)
 
     await expect(page.getByTestId('DEV-ANCHOR-SUCCESS-001')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText(/merkle/i)).toBeVisible()
@@ -35,6 +36,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
   test('paso 2b · un lote de varios archivos: un anclaje, y lo rechazado queda en la lista con su motivo', async ({
     page
   }) => {
+    await conAutenticadorVirtual(page)
     await loginConSolapa(page, 'Developer')
     await page.goto('/developer/projects')
     await expect(page.getByTestId('DEV-PROJECTS-LIST-001')).toBeVisible()
@@ -65,7 +67,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
     await expect(page.getByText('lote-uno.pdf')).toBeVisible()
     await expect(page.getByText('lote-dos.pdf')).toBeVisible()
 
-    await page.getByRole('button', { name: /anclar evidencia|anchor evidence/i }).click()
+    await anclarFirmando(page)
     await expect(page.getByTestId('DEV-ANCHOR-SUCCESS-001')).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: /^(listo|done)$/i }).click()
 
@@ -73,7 +75,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
     await expect(page.getByText('lote-dos.pdf')).toHaveCount(0)
 
     await entrada.setInputFiles(pdf('lote-uno-de-nuevo.pdf', 'lote uno'))
-    await page.getByRole('button', { name: /anclar evidencia|anchor evidence/i }).click()
+    await anclarFirmando(page)
     await expect(
       page.getByText(/ya se subió a esta etapa|was already uploaded to this stage/i)
     ).toBeVisible({ timeout: 20_000 })
@@ -106,6 +108,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
   })
 
   test('paso 7 · DEV ve el ciclo indexado en el audit log, con sus TXIDs', async ({ page }) => {
+    await conAutenticadorVirtual(page)
     await loginConSolapa(page, 'Developer')
     await page.goto('/developer/audit-log')
 

@@ -326,6 +326,28 @@ describe("el canal del audit", () => {
   });
 
   it("sobrevive a la subida de archivos (Multer)", async () => {
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from(createId())
+    ]);
+    const res = await request(app)
+      .put(`/api/v1/developer/projects/${projectId}/cover`)
+      .set(bearer(escritura))
+      .attach("file", png, { filename: "portada.png", contentType: "image/png" });
+    expect(res.status).toBe(200);
+
+    const filas = await db
+      .selectFrom("AuditLog")
+      .select("canal")
+      .where("actorUserId", "=", devId)
+      .where("action", "=", "UPDATE_PROJECT_COVER")
+      .orderBy("createdAt", "desc")
+      .limit(1)
+      .execute();
+    expect(filas.map((f) => f.canal)).toEqual(["agente"]);
+  });
+
+  it("no sube evidencia: la firma es de una persona con su passkey (D-112)", async () => {
     const stage = await crearStageMinteado({
       projectId,
       name: "Stage del token de agente",
@@ -341,17 +363,7 @@ describe("el canal del audit", () => {
         filename: "a.pdf",
         contentType: "application/pdf"
       });
-    expect(res.status).toBe(201);
-
-    const filas = await db
-      .selectFrom("AuditLog")
-      .select("canal")
-      .where("actorUserId", "=", devId)
-      .where("action", "=", "UPLOAD_STAGE_EVIDENCE")
-      .orderBy("createdAt", "desc")
-      .limit(1)
-      .execute();
-    expect(filas.map((f) => f.canal)).toEqual(["agente"]);
+    expect(res.status).toBe(403);
   });
 
   it("por oRPC también", async () => {

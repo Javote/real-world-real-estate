@@ -7,6 +7,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 vi.mock("@plataforma/shared", async (importOriginal) => ({
@@ -62,13 +63,16 @@ const evidenciasDe = (sId: string) =>
 
 const url = (sId: string) => `/api/v1/developer/projects/${projectId}/stages/${sId}/evidence`;
 
-const subir = (sId: string) =>
-  request(app)
+const subir = async (sId: string) => {
+  const archivo = pdf();
+  return request(app)
     .post(url(sId))
     .set("Authorization", `Bearer ${miembro}`)
     .field("evidenceType", "document")
     .field("category", "avance")
-    .attach("file", pdf(), { filename: "a.pdf", contentType: "application/pdf" });
+    .field("signature", await firmaPara(miembro, sId, [archivo]))
+    .attach("file", archivo, { filename: "a.pdf", contentType: "application/pdf" });
+};
 
 beforeAll(async () => {
   miembro = (

@@ -1981,6 +1981,109 @@
       ]
     },
     {
+      "name": "/api/v1/passkeys",
+      "item": [
+        {
+          "name": "DELETE /api/v1/passkeys/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/passkeys/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "passkeys",
+                ":id"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = current user))"
+          }
+        },
+        {
+          "name": "GET /api/v1/passkeys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/passkeys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "passkeys"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = current user))"
+          }
+        },
+        {
+          "name": "POST /api/v1/passkeys",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/passkeys",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "passkeys"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = current user))"
+          }
+        },
+        {
+          "name": "POST /api/v1/passkeys/registration-options",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/passkeys/registration-options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "passkeys",
+                "registration-options"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = current user))"
+          }
+        }
+      ]
+    },
+    {
       "name": "/api/v1/profile",
       "item": [
         {

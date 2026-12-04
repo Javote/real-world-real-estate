@@ -3,12 +3,14 @@ import {
   buildStageDatum,
   COMMITMENT_HEX_LENGTH,
   canCompleteWithEvidence,
+  elOperadorPuedeFirmar,
   firmasSuficientes,
   hexToRef,
   isValidInitialDatum,
   MAX_FIRMANTES,
   MAX_REF_BYTES,
   plazoVencido,
+  politicaDeLaEtapa,
   politicaDeUnaClave,
   refToHex,
   signerSetSchema,
@@ -184,5 +186,36 @@ describe("la política del stage (D-112): espejo de fsm.ak", () => {
     const dosDeDos = { ...politica, start: { keys: [a, b], threshold: 2 } };
     expect(firmasSuficientes(dosDeDos, "InProgress", [a], false)).toBe(false);
     expect(firmasSuficientes(dosDeDos, "InProgress", [b, a], false)).toBe(true);
+  });
+
+  it("politicaDeLaEtapa: lo que no se configura es el operador", () => {
+    const delOperador = { keys: [a], threshold: 1 };
+    expect(politicaDeLaEtapa({}, a, { weightBps: 1000 })).toEqual({
+      start: delOperador,
+      review: delOperador,
+      fallback: delOperador,
+      deadline: 0,
+      weightBps: 1000
+    });
+    const otra = { keys: [b], threshold: 1 };
+    expect(politicaDeLaEtapa({ review: otra }, a, { weightBps: 500, deadline: 7 })).toMatchObject({
+      start: delOperador,
+      review: otra,
+      deadline: 7
+    });
+  });
+
+  it("elOperadorPuedeFirmar: arranca y juzga él, o el respaldo cuando hay plazo", () => {
+    const solo = { keys: [a], threshold: 1 };
+    const otra = { keys: [b], threshold: 1 };
+    const base = { start: solo, review: solo, fallback: solo, deadline: 0, weightBps: 1000 };
+    expect(elOperadorPuedeFirmar(base, a)).toBe(true);
+    expect(elOperadorPuedeFirmar({ ...base, start: otra }, a)).toBe(false);
+    expect(elOperadorPuedeFirmar({ ...base, review: otra }, a)).toBe(false);
+    expect(elOperadorPuedeFirmar({ ...base, start: otra, deadline: 9 }, a)).toBe(true);
+    expect(elOperadorPuedeFirmar({ ...base, review: otra, deadline: 9 }, a)).toBe(true);
+    expect(elOperadorPuedeFirmar({ ...base, review: otra, fallback: otra, deadline: 9 }, a)).toBe(
+      false
+    );
   });
 });

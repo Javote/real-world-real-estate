@@ -6,6 +6,7 @@ import { createId } from "../src/db/id.js";
 import { notifyUnitInvestors } from "../src/domain/notify.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const token = async (email: string, password: string) => {
@@ -146,12 +147,14 @@ describe("notifyUnitInvestors (B-13): un INSERT en vez de N SELECT+INSERT", () =
       actorUserId: dev.id
     });
 
+    const plano = Buffer.from("%PDF-1.4\nx\n%%EOF\n");
     const res = await request(app)
       .post(`/api/v1/developer/projects/${proyectoAislado.id}/stages/${stage.id}/evidence`)
       .set("Authorization", `Bearer ${tokenDev}`)
       .field("evidenceType", "document")
       .field("category", "plano")
-      .attach("file", Buffer.from("%PDF-1.4\nx\n%%EOF\n"), {
+      .field("signature", await firmaPara(tokenDev, stage.id, [plano]))
+      .attach("file", plano, {
         filename: "sin-investors.pdf",
         contentType: "application/pdf"
       });

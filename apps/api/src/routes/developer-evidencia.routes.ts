@@ -15,16 +15,19 @@ import {
 } from "@plataforma/shared";
 import { type Request, type RequestHandler, Router } from "express";
 import { createId } from "../db/id.js";
+import type { Database } from "../db/types.js";
 import { anchorCommitmentEvent } from "../domain/anchoring.js";
 import { notifyUnitInvestors } from "../domain/notify.js";
 import { crearBundle, transitionStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
+import type { ExpressionBuilder } from "../lib/kysely.js";
 import { call, ORPCError, os, toORPCError } from "../lib/orpc.js";
 import { leerCabecera, sha256DeArchivo, storage } from "../lib/storage.js";
 import { uploadEvidenceFiles } from "../lib/upload.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { codigoDeRestriccion } from "../middlewares/errorHandler.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { verificarFirmaDelLote } from "../platform/webauthn.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { EVIDENCE_SAFE_COLUMNS } from "./_shared.js";
 
@@ -124,6 +127,23 @@ router.post(
       const { stage, rechazo } = await stageQueAceptaSubida(projectId, stageId);
       if (rechazo) return res.status(rechazo.status).json(rechazo.body);
 
+      // La firma cubre todo lo que se mandó, en orden, también lo que después se rechace: es lo que
+      // la persona aprobó subir (D-112).
+      const hashes: string[] = [];
+      for (const file of archivos) hashes.push(await sha256DeArchivo(file.path));
+      const firma = await verificarFirmaDelLote({
+        userId: req.user!.id,
+        stageId: stage.id,
+        hashes,
+        firmaJSON: parsed.signature
+      });
+      if (!firma) {
+        return res.status(400).json({
+          message: "Evidence must be signed by its uploader with a registered passkey",
+          code: "EVIDENCE_UNSIGNED"
+        });
+      }
+
       const rechazados: EvidenceRejection[] = [];
       const candidatos: {
         indice: number;
@@ -139,7 +159,7 @@ router.post(
           rechazados.push({ index: indice, code: "UNSUPPORTED_FILE_TYPE" });
           continue;
         }
-        candidatos.push({ indice, file, mime: real, sha256: await sha256DeArchivo(file.path) });
+        candidatos.push({ indice, file, mime: real, sha256: hashes[indice]! });
       }
 
       const existentes = new Set(
@@ -225,11 +245,33 @@ router.post(
           sizeBytes: g.c.file.size,
           storagePath: g.storageRef,
           sha256Hash: g.sha256,
+          signatureId: firma.fila.id,
           uploadedAt: now,
           createdAt: now,
           updatedAt: now
         }));
-        const insertados = await enLote(
+        const sigueAbierto = (eb: ExpressionBuilder<Database, never>) =>
+          eb.exists(
+            eb
+              .selectFrom("Stage")
+              .select("Stage.id")
+              .where("Stage.id", "=", stageId)
+              .where("Stage.state", "!=", "Completed")
+          );
+        const columnasDeFirma = Object.keys(firma.fila) as (keyof typeof firma.fila)[];
+        const [, , ...insertados] = await enLote(
+          db
+            .insertInto("EvidenceSignature")
+            .columns(columnasDeFirma)
+            .expression(
+              db
+                .selectNoFrom((eb) => columnasDeFirma.map((c) => eb.val(firma.fila[c]).as(c)))
+                .where(sigueAbierto)
+            ),
+          db
+            .updateTable("Passkey")
+            .set({ counter: firma.passkey.counter, lastUsedAt: now.getTime() })
+            .where("id", "=", firma.passkey.id),
           ...filas.map((fila) => {
             const columnas = Object.keys(fila) as (keyof typeof fila)[];
             return db
@@ -238,15 +280,7 @@ router.post(
               .expression(
                 db
                   .selectNoFrom((eb) => columnas.map((c) => eb.val(fila[c]).as(c)))
-                  .where((eb) =>
-                    eb.exists(
-                      eb
-                        .selectFrom("Stage")
-                        .select("Stage.id")
-                        .where("Stage.id", "=", stageId)
-                        .where("Stage.state", "!=", "Completed")
-                    )
-                  )
+                  .where(sigueAbierto)
               )
               .returning("id");
           })

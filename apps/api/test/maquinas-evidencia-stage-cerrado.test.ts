@@ -7,6 +7,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
 import { compuerta } from "./helpers/compuerta.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 // AUDITORIA-2026-12-01 H7: el stage se mira antes de recibir el cuerpo y otra vez en el INSERT. Si
@@ -58,13 +59,16 @@ describe("la evidencia y el stage cerrado (H7)", () => {
     const antes = archivosEnDisco();
 
     // La segunda lectura del stage: la primera es la de antes de recibir el cuerpo.
+    const acta = Buffer.from(`%PDF-1.4\nH7 ${createId()}\n%%EOF\n`);
+    const firma = await firmaPara(token, stage.id, [acta]);
     const c = compuerta("selectFrom", "Stage", "despues", 1);
     const subida = request(app)
       .post(`/api/v1/developer/projects/${projectId}/stages/${stage.id}/evidence`)
       .set("Authorization", `Bearer ${token}`)
       .field("evidenceType", "document")
       .field("category", "document")
-      .attach("file", Buffer.from(`%PDF-1.4\nH7 ${createId()}\n%%EOF\n`), {
+      .field("signature", firma)
+      .attach("file", acta, {
         filename: "acta.pdf",
         contentType: "application/pdf"
       })

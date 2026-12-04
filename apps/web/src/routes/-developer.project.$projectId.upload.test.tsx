@@ -1,12 +1,27 @@
 import { EVIDENCE_MAX_FILE_MB, EVIDENCE_MAX_FILES } from '@plataforma/shared/evidence-rules'
+import { WebAuthnError } from '@simplewebauthn/browser'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
+import { firmarLote, registrarPasskey } from '#/lib/firmaDeEvidencia'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.project.$projectId.upload'
 
 const t = esAR
+
+vi.mock('#/lib/firmaDeEvidencia', () => ({
+  firmarLote: vi.fn(),
+  registrarPasskey: vi.fn()
+}))
+
+const FIRMA = '{"id":"cred"}'
+const sinPasskeyAca = () =>
+  new WebAuthnError({
+    message: 'no hay passkey',
+    code: 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY',
+    cause: new DOMException('no', 'NotAllowedError')
+  })
 
 type Resultado = Awaited<ReturnType<typeof api.uploadStageEvidence>>
 
@@ -37,6 +52,7 @@ const montar = () =>
   )
 
 function preparar() {
+  vi.mocked(firmarLote).mockResolvedValue(FIRMA)
   autenticarComo(DEVELOPER_USER)
   vi.spyOn(api, 'getDeveloperProject').mockResolvedValue({
     stages: [
@@ -156,6 +172,53 @@ describe('/developer/project/$projectId/upload', () => {
     expect(form.getAll('file')).toHaveLength(1)
     expect(form.get('evidenceType')).toBe('document')
     expect(form.get('category')).toBe('document')
+    expect(form.get('signature')).toBe(FIRMA)
+    expect(firmarLote).toHaveBeenCalledWith('s1', form.getAll('file'))
+  })
+
+  describe('la firma del lote (D-112)', () => {
+    it.each([
+      ['la passkey no está en este dispositivo', () => sinPasskeyAca()],
+      ['el navegador cancela', () => new DOMException('cancelado', 'AbortError')]
+    ])('si %s: no sube, avisa y ofrece registrar una acá', async (_, error) => {
+      const subir = preparar()
+      vi.mocked(firmarLote).mockRejectedValue(error())
+      montar()
+      await conArchivo()
+
+      fireEvent.click(anclar())
+
+      expect(await screen.findByText(t['developer.upload.signature.failed'])).toBeTruthy()
+      expect(subir).not.toHaveBeenCalled()
+      expect(screen.queryByText(t['developer.upload.error'])).toBeNull()
+      expect(screen.getByText('plano.pdf')).toBeTruthy()
+    })
+
+    it('400 EVIDENCE_UNSIGNED del servidor es el mismo aviso', async () => {
+      preparar().mockRejectedValue(new ApiError(400, 'x', { code: 'EVIDENCE_UNSIGNED' }))
+      montar()
+      await conArchivo()
+
+      fireEvent.click(anclar())
+
+      expect(await screen.findByTestId('DEV-EVIDENCE-SIGNATURE-001')).toBeTruthy()
+    })
+
+    it('registrar una passkey acá limpia el aviso; si falla, lo dice', async () => {
+      preparar()
+      vi.mocked(firmarLote).mockRejectedValue(sinPasskeyAca())
+      vi.mocked(registrarPasskey).mockRejectedValueOnce(sinPasskeyAca()).mockResolvedValueOnce()
+      montar()
+      await conArchivo()
+      fireEvent.click(anclar())
+
+      fireEvent.click(await screen.findByTestId('DEV-PASSKEY-REGISTER-001'))
+      expect(await screen.findByText(t['developer.upload.signature.registerFailed'])).toBeTruthy()
+
+      fireEvent.click(screen.getByTestId('DEV-PASSKEY-REGISTER-001'))
+      await waitFor(() => expect(screen.queryByTestId('DEV-EVIDENCE-SIGNATURE-001')).toBeNull())
+      expect(registrarPasskey).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('anclar con notas manda `category=inspection`', async () => {

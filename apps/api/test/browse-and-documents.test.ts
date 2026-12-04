@@ -7,6 +7,7 @@ import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
@@ -113,7 +114,11 @@ describe("POST /developer/projects/:id/stages/:stageId/evidence", () => {
       .set("Authorization", `Bearer ${tokenDev}`)
       .field("evidenceType", "document")
       .field("category", "permiso")
-      .attach("file", pdfDePrueba("upload-uno.pdf"));
+      .attach("file", pdfDePrueba("upload-uno.pdf"))
+      .field(
+        "signature",
+        await firmaPara(tokenDev, stageId, [fs.readFileSync(pdfDePrueba("upload-uno.pdf"))])
+      );
 
     expect(res.status).toBe(201);
     expect(res.body.merkleRoot).toMatch(/^[0-9a-f]{64}$/);
@@ -135,7 +140,11 @@ describe("POST /developer/projects/:id/stages/:stageId/evidence", () => {
       .set("Authorization", `Bearer ${tokenAdmin}`)
       .field("evidenceType", "document")
       .field("category", "permiso")
-      .attach("file", pdfDePrueba("upload-dos.pdf"));
+      .attach("file", pdfDePrueba("upload-dos.pdf"))
+      .field(
+        "signature",
+        await firmaPara(tokenAdmin, stageId, [fs.readFileSync(pdfDePrueba("upload-dos.pdf"))])
+      );
 
     expect(res.status).toBe(404);
   });
@@ -153,7 +162,13 @@ describe("POST /developer/projects/:id/stages/:stageId/evidence", () => {
       .set("Authorization", `Bearer ${tokenDev}`)
       .field("evidenceType", "document")
       .field("category", "permiso")
-      .attach("file", pdfDePrueba("upload-auto-avance.pdf"));
+      .attach("file", pdfDePrueba("upload-auto-avance.pdf"))
+      .field(
+        "signature",
+        await firmaPara(tokenDev, nuevo.id, [
+          fs.readFileSync(pdfDePrueba("upload-auto-avance.pdf"))
+        ])
+      );
 
     expect(res.status).toBe(201);
 

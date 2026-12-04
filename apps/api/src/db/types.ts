@@ -206,9 +206,45 @@ export interface EvidenceTable {
   sizeBytes: number;
   storagePath: string;
   sha256Hash: string;
+  signatureId: string | null;
   uploadedAt: SqliteTimestamp;
   createdAt: SqliteTimestamp;
   updatedAt: SqliteTimestamp;
+}
+
+/** Una credencial WebAuthn (D-112). La clave pública queda al revocarla: re-verifica las firmas viejas. */
+export interface PasskeyTable {
+  id: string;
+  userId: string;
+  /** base64url, como lo manda el navegador. */
+  credentialId: string;
+  /** La clave COSE, en base64url. */
+  publicKey: string;
+  counter: SqliteEnteroConDefault;
+  /** JSON con los `AuthenticatorTransportFuture`, o null. */
+  transports: string | null;
+  createdAt: SqliteTimestamp;
+  lastUsedAt: SqliteTimestampSinCoercion | null;
+  revokedAt: SqliteTimestampSinCoercion | null;
+}
+
+export interface PasskeyChallengeTable {
+  challenge: string;
+  userId: string;
+  expiresAt: SqliteTimestampSinCoercion;
+}
+
+/** La aserción WebAuthn de un lote de evidencia, entera y en base64url. */
+export interface EvidenceSignatureTable {
+  id: string;
+  passkeyId: string;
+  userId: string;
+  stageId: string;
+  challenge: string;
+  authenticatorData: string;
+  clientDataJSON: string;
+  signature: string;
+  createdAt: SqliteTimestamp;
 }
 
 export interface AuditLogTable {
@@ -420,6 +456,9 @@ export interface Database {
   Dispute: DisputeTable;
   NpsSurvey: NpsSurveyTable;
   IdempotencyKey: IdempotencyKeyTable;
+  Passkey: PasskeyTable;
+  PasskeyChallenge: PasskeyChallengeTable;
+  EvidenceSignature: EvidenceSignatureTable;
   EvidenceBundle: EvidenceBundleTable;
   EvidenceBundleItem: EvidenceBundleItemTable;
 }

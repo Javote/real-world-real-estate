@@ -251,6 +251,8 @@ export const enUS = {
   'audit.action.INVITE_CERTIFIER': 'Invited a certifier',
   'audit.action.ISSUE_AGENT_TOKEN': 'Issued an agent token',
   'audit.action.REVOKE_AGENT_TOKEN': 'Revoked an agent token',
+  'audit.action.REGISTER_PASSKEY': 'Registered a passkey',
+  'audit.action.REVOKE_PASSKEY': 'Revoked a passkey',
   'audit.action.ACCEPT_CERTIFIER_INVITATION': 'Agreed to certify the project',
   'audit.action.DECLINE_CERTIFIER_INVITATION': 'Declined to certify the project',
   'audit.action.RELEASE_PAYMENT': 'Released a payment',
@@ -304,6 +306,11 @@ export const enUS = {
   'developer.upload.anchor': 'Anchor evidence',
   'developer.upload.anchoring': 'Anchoring…',
   'developer.upload.error': 'Upload failed. Please try again.',
+  'developer.upload.signature.failed':
+    'The batch could not be signed. If your passkey is on another device, register one on this one.',
+  'developer.upload.signature.register': 'Register a passkey on this device',
+  'developer.upload.signature.registerFailed':
+    'The passkey could not be registered. Please try again.',
   'developer.upload.anchorPending':
     'The file was recorded, but the anchor has not confirmed yet. The proof shows as pending until there is a TXID.',
   'developer.anchorSuccess.title': 'Evidence anchored',

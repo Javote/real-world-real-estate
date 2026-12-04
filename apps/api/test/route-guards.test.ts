@@ -88,6 +88,14 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(User.id = usuario))",
   "PATCH /api/v1/profile/notifications":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(User.id = usuario))",
+  "GET /api/v1/passkeys":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/passkeys/registration-options":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/passkeys":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "DELETE /api/v1/passkeys/:id":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
   "GET /api/v1/audit-logs": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/public/dossier/:shareToken": "—",

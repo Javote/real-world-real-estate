@@ -138,6 +138,9 @@ unidad.
 - **En dev `/api` va por el proxy de Vite; en producción por `VITE_API_ORIGIN`**: si la consola dice
   CORS, falta `WEB_ORIGIN` en la API (`specs/RUNBOOK-deploy.md`).
 - **Los E2E entran con la password del seed** (`e2e/_credenciales.ts`), nunca con un literal.
+- **Un E2E que sube evidencia firma con un autenticador virtual** (`conAutenticadorVirtual` antes
+  de entrar, `anclarFirmando` en vez del click): solo Chromium tiene WebAuthn por CDP. Las passkeys
+  que dejó otro test no están en este autenticador, y `anclarFirmando` registra una acá (D-112).
 - **`INV-SURVEY-NPS-001` responde la encuesta del seed, y se responde una sola vez**: corre solo en
   el proyecto `mobile`, y para correrlo de nuevo en local, `pnpm db:seed` la reabre.
 - **Si los E2E locales fallan en masa y en CI pasan, es la `dev.db`**: `pnpm db:seed` suma sobre lo

@@ -281,3 +281,25 @@ export const Yo = Schema.Struct({
   isActive: Schema.Boolean,
   createdAt: Fecha
 });
+
+/** Una passkey, sin su clave pública: lo que la web necesita para pedir la firma (D-112). */
+export const Passkey = Schema.Struct({
+  id: Schema.String,
+  credentialId: Schema.String,
+  transports: Schema.Array(Schema.String),
+  createdAt: Fecha,
+  lastUsedAt: Schema.NullOr(Fecha)
+});
+
+/** Las opciones de WebAuthn para crear una passkey: el navegador las lee tal cual. */
+export const OpcionesDeRegistro = Schema.Record(Schema.String, Schema.Unknown);
+
+/** Lo que devuelve el navegador al crear la passkey (`RegistrationResponseJSON`). */
+export const RespuestaDeRegistro = Schema.Struct({
+  id: Schema.String,
+  rawId: Schema.String,
+  type: Schema.Literal("public-key"),
+  response: Schema.Record(Schema.String, Schema.Unknown),
+  clientExtensionResults: Schema.Record(Schema.String, Schema.Unknown),
+  authenticatorAttachment: Schema.optionalKey(Schema.String)
+});

@@ -95,6 +95,14 @@ describe("los errores del guard: `defined: false`, y `data.issues` solo en el 40
 });
 
 describe("los esquemas: los mismos patrones y mensajes que zod", () => {
+  it("la contraseña: 8 caracteres por abajo, 72 bytes por arriba (bcrypt)", () => {
+    const decodificar = Schema.decodeUnknownSync(Esquemas.Password);
+    expect(decodificar("12345678")).toBe("12345678");
+    expect(() => decodificar("1234567")).toThrow("al menos 8 caracteres");
+    expect(decodificar("ñ".repeat(36))).toBe("ñ".repeat(36));
+    expect(() => decodificar("ñ".repeat(37))).toThrow("superar los 72 bytes");
+  });
+
   it("un id, un hash y un TXID", () => {
     expect(Schema.is(Esquemas.Cuid)("a".repeat(24))).toBe(true);
     expect(Schema.is(Esquemas.Cuid)("NO-VALE")).toBe(false);
@@ -172,7 +180,11 @@ describe("el Api", () => {
       "POST /api/v1/users",
       "GET /api/v1/users/:id",
       "PATCH /api/v1/users/:id",
-      "DELETE /api/v1/users/:id"
+      "DELETE /api/v1/users/:id",
+      "GET /api/v1/passkeys",
+      "POST /api/v1/passkeys/registration-options",
+      "POST /api/v1/passkeys",
+      "DELETE /api/v1/passkeys/:id"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -183,7 +195,9 @@ describe("el Api", () => {
       "lectura",
       "libre",
       "libre",
-      ...Array(5).fill("nunca")
+      ...Array(5).fill("nunca"),
+      // Una passkey es una persona frente a su dispositivo (D-112).
+      ...Array(4).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });
