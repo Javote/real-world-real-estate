@@ -1,7 +1,6 @@
 # apps/web — el frente
 
-> Se carga solo al tocar este subárbol. **El flujo de trabajo está en el `CLAUDE.md` de la raíz**:
-> abrir la captura, abrir su fila de M2-D5, transcribir.
+> Se carga solo al tocar este subárbol. Lo transversal está en el `CLAUDE.md` de la raíz.
 
 TanStack **Router** sobre Vite — **SPA, sin SSR** (D-065) · React 19 · Tailwind v4 · Lucide ·
 Vitest+happy-dom (jsdom donde no alcanza) · Playwright. El estado vive en `specs/README.md`.
@@ -48,6 +47,40 @@ contenido (CLS de 0,27 a 0,84 en cuatro detalles, 2026-10-06; ahora ≤ 0,05 en 
 
 **Mobile-first**: la captura es un teléfono de ~380px; los strings en español son 20-30% más largos,
 nada de anchos fijos salvo FAB e íconos.
+
+
+**El diseño ya está decidido. El trabajo es transcribirlo, no inventarlo.**
+
+`docs/` tiene 70 capturas y un backlog de 53 superficies donde cada una ya trae su path, sus
+componentes, sus endpoints y sus test IDs. No hay nada que diseñar y no hay reunión que tener.
+
+## El loop
+
+```
+1. abrir la captura           docs/milestone-2-diseno/M2-D2-Screenshots-catalog/<N>-*.png
+2. abrir su fila              docs/milestone-3-implementacion/UI-implementation-plan.md  (M2-D5)
+3. transcribir                los componentes que la fila nombra, ninguno más
+4. endpoints                  los de la fila; si no existen, se crean con la forma que la fila pide
+5. test IDs                   los de la fila, literales
+6. pnpm precommit
+7. commit                     con el ID de M2-D5 entre corchetes
+```
+
+**Las capturas se leen.** Son PNG y se abren con la herramienta de lectura: no hay que adivinar
+espaciados ni colores mirando prosa.
+
+## Las cinco reglas del loop
+
+1. **Cuando la prosa y la captura difieren, gana la captura.** M2-D3 describe; M2-D2 muestra.
+   **Excepción (D-074):** el `GradientHeader` autenticado es siempre logo + campana + perfil +
+   idioma. Si la captura omite el logo o las utilidades, no se transcribe esa omisión.
+2. **Ningún componente que M2-D3 no defina.** Si hace falta uno nuevo, es una decisión nueva, no un
+   archivo nuevo.
+3. **Ningún estado que M2-D3 no liste.** *"Never invent new statuses; choose the closest semantic
+   mapping."*
+4. **Ninguna superficie sin sus test IDs.** Una pantalla sin `data-testid` no está terminada — es
+   evidencia que pide el SOM, no un lujo.
+5. **Los tokens no se eligen, se transcriben.** El hex de M2-D3 es normativo.
 
 ## Lo que la captura pide y el contrato no da
 

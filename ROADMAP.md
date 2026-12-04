@@ -1,0 +1,62 @@
+# ROADMAP — Better Auth, Effect HttpApi y MCP
+
+**El único lugar donde se anotan los avances de estos tres frentes** (dueño, 2026-12-04). Lo anterior
+(`specs/README.md` §Lo prioritario, `PLAN-2026-12-01`, `PLAN-2026-12-02`) queda como historia y no se
+actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
+
+**Cómo se usa:**
+
+- **Tomar una fila:** `git pull`; si su `Estado` dice `▶`, es de otra sesión. Si no, pasa a
+  `▶ <carril>` en un commit de solo este archivo (no corre CI) y se pushea antes de arrancar.
+- **Cerrarla:** `✅ <fecha> <sha>` en el mismo commit que la termina. Lo que deja abierto, una fila
+  nueva.
+
+## Hecho
+
+| Frente | Qué | Dónde |
+|---|---|---|
+| Better Auth | B0–B3: Better Auth detrás de `sesionDesde`, la credencial en `Account` (migración `0017`), sesión por header `bearer` | D-109 · `SPEC-801` |
+| Effect | E1a, E1b (servicios `Entorno`, `Db`, `Audit`, `CurrentUser`, `Anchor`, `Notify`; los `casos.ts` en `Effect.gen`), E2 (gate aprobado), E3 (HttpApi delante de Express) | `SPEC-802` · `PLAN-2026-12-01` §R2 |
+| Effect | E4 `dossier`: las 5 lecturas y las 3 mutaciones, en HttpApi | `SPEC-803` |
+| MCP | v1 para developer: `/mcp`, tokens `pnx_`, clases por ruta, idempotencia, cuota de anclajes, audit `canal = agente` (apagado por `MCP_HABILITADO`) | `SPEC-701` · D-107 |
+| MCP | P5: la demo de punta a punta con Claude Code, en local contra Preprod con Koios: 10 de 10 anclajes `Confirmed` | `SPEC-701` §P5 · D-111 |
+
+## Lo que sigue
+
+`Toca` es lo propio de la fila; lo común está abajo. 🟡 = revisión humana línea por línea.
+
+| ID | Qué | Toca | Depende de | Estado |
+|---|---|---|---|---|
+| E4-dossier | El PDF del dossier (no es JSON) y el link público (sin sesión: grupo sin `Autorizacion`, limitador por path) | `modules/dossier/` · `shared/src/http-api/dossier.ts` | — | libre |
+| E4-disputas | `disputas` a HttpApi | `modules/disputas/` · `shared/src/http-api/disputas.ts` | — | libre |
+| E4-encuestas | `encuestas` a HttpApi | `modules/encuestas/` · `shared/src/http-api/encuestas.ts` | — | libre |
+| E4-metricas | `metricas` a HttpApi | `modules/metricas/` · `shared/src/http-api/metricas.ts` | — | libre |
+| E4-notificaciones | `notificaciones` a HttpApi | `modules/notificaciones/` · `shared/src/http-api/notificaciones.ts` | — | libre |
+| E4-audit | `audit` a HttpApi | sus rutas · `shared/src/http-api/audit.ts` | — | libre |
+| BA3 | `profile`·`user`·`auth` en HttpApi: los paths de M2-D5 se quedan y delegan en Better Auth 🟡 | `routes/profile.routes.ts`, `platform/better-auth.ts` | — | libre |
+| BA1 | Revisar D-109 línea por línea (la sesión es 🔴) | — | — | dueño |
+| BA2 | Borrar `JWT_SECRET` del dashboard de Render en las dos APIs (en código y Blueprints ya no está) | — | — | dueño |
+| MCP-K | Preprod en Render con Koios: `CARDANO_PROVIDER=koios` en `render.yaml`. Hoy `propnexus-api` no ancla (clave de Blockfrost muerta) 🟡 | `render.yaml` | que el dueño diga sí | espera al dueño |
+| MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | dueño + agente |
+| MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | libre |
+| MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
+| MCP-ON | `/mcp` en mainnet: `MCP_HABILITADO=true` en `render.mainnet.yaml`, con decisión escrita | `render.mainnet.yaml` | MCP-LEX, MCP-BF | dueño |
+| MCP-bugs | Lo que mostró P5: `totalUnits` no cuenta las unidades creadas (¿lo pide M2-D5?) e `ISSUE_AGENT_TOKEN` queda con `canal = web` cuando lo emite el comando | `modules/project`, `db/agente-token.ts` | — | libre |
+
+**Después, en orden:** E5 (`unit`·`invitation`·`contract`·`payment`, `evidence`, `stage`, `project`),
+R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpServer` de `effect/ai`.
+
+## Archivos comunes: solo se agrega, y rebase antes del push
+
+- `packages/shared/src/http-api/index.ts` (el `.add(<Grupo>)` de `Api`) y `apps/api/src/platform/http-api.ts`
+  (el `Layer.provide` del grupo). **Un módulo nuevo pone sus handlers en `modules/<módulo>/http-api.ts`**
+  y en `platform/http-api.ts` suma una línea: así dos carriles no editan el mismo bloque.
+- `apps/web/src/api/port.ts` y `port.contract.test.ts`; `apps/api/test/http-api.test.ts` y
+  `packages/shared/src/http-api/http-api.test.ts` (las listas de rutas esperadas).
+- **Generados: no se mergean, se regeneran después del rebase**: `apps/api/api-docs/propnexus.openapi.json`
+  (`pnpm --filter @plataforma/api docs:openapi`) y `packages/shared/src/contract/contract.min.json`
+  (`pnpm --filter @plataforma/shared contract:min`).
+
+**Para sumar sesiones hoy:** la principal sigue en el checkout (E4-dossier); la segunda abre
+`bash scripts/carril.sh abrir e4 1` y toma E4-disputas, y la tercera `bash scripts/carril.sh abrir ba3 2`
+y toma BA3. Ninguna pide migración.

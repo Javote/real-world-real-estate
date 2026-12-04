@@ -10,6 +10,9 @@ estimado**: cada número de acá salió de un `grep` o de una suite, no de una i
 
 ## Lo prioritario: Effect + Better Auth, y el MCP (dueño, 2026-12-03)
 
+> **Desde el 2026-12-04 esta tabla no se actualiza: el estado de los tres frentes vive en
+> [`ROADMAP.md`](../ROADMAP.md).** Queda como historia.
+
 **Son los dos frentes que más importan.** Esta tabla tiene solo eso: lo hecho en una línea por
 frente y lo que falta paso por paso. **▶ ya** quiere decir que arranca hoy, en paralelo con los
 demás ▶: son siete y no se pisan. El detalle de cada paso está en su fuente, y la lista completa de

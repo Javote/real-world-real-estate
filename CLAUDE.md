@@ -8,23 +8,15 @@ argumento largo, en `specs/archive/`.
 
 # Estado
 
-**El estado vive en una sola tabla: [`specs/README.md`](specs/README.md).** Ahí están los 16
-criterios del SOM, lo que sigue (la Fase 1 de
-[`AUDITORIA-2026-10-01`](specs/AUDITORIA-2026-10-01-arquitectura-api-y-web.md) §9), lo que queda
-fuera de alcance de M3 y lo que hay que decidir antes de mainnet. **Ningún otro documento repite
-estado:** si uno dice "pendiente" o "cerrado" de algo, enlaza al README en vez de afirmarlo.
+**Lo que se está haciendo vive en [`ROADMAP.md`](ROADMAP.md), y solo ahí**: Better Auth, Effect
+HttpApi y MCP, con quién tiene cada fila. Ahí se anotan los avances. `specs/README.md` queda como
+historia (los 16 criterios del SOM, lo de M3 y M4, lo de antes de mainnet) y solo se toca si cambia
+algo de eso.
 
-**La evidencia para enviar vive en [`specs/evidencia-m3/`](specs/evidencia-m3/README.md), en
-inglés y solo lo exportable**, una subcarpeta por ítem de *"Evidence of milestone completion"*. Los
-documentos de trabajo en castellano de los que salen (prueba de volumen, TXIDs, security review,
-runbook, monitoreo, reporte de tests) siguen en `specs/` y son los que se mantienen: **si cambia uno,
-se actualiza su versión en inglés en el mismo commit**, y su PDF con `bash scripts/evidencia-pdf/generar.sh`
-(cada `.md` de la carpeta tiene un `.pdf` hermano generado desde él).
-
-**La evidencia de M4 vive en [`specs/evidencia-m4/`](specs/evidencia-m4/): solo los PDF que se
-envían** (los 3 entregables y los 2 sign-offs a firmar), con el estilo del Whitepaper v1.0. Sus
-fuentes, capturas y tablas están en `specs/evidencia-m4-fuentes/`, y se regeneran con
-`bash scripts/evidencia-m4/generar.sh` (`SOLO=<carpeta>` para uno).
+**La evidencia de M3** vive en [`specs/evidencia-m3/`](specs/evidencia-m3/README.md), en inglés:
+si cambia un documento de trabajo de `specs/` que tiene versión ahí, se actualiza en el mismo commit
+(y su PDF con `bash scripts/evidencia-pdf/generar.sh`). **La de M4**, solo los PDF que se envían, en
+`specs/evidencia-m4/`; sus fuentes en `specs/evidencia-m4-fuentes/` (`bash scripts/evidencia-m4/generar.sh`).
 
 ---
 
@@ -49,38 +41,9 @@ validador que afirme algo más, está mal (D-026).
 
 # Cómo se trabaja una pantalla
 
-**El diseño ya está decidido. El trabajo es transcribirlo, no inventarlo.**
-
-`docs/` tiene 70 capturas y un backlog de 53 superficies donde cada una ya trae su path, sus
-componentes, sus endpoints y sus test IDs. No hay nada que diseñar y no hay reunión que tener.
-
-## El loop, por pantalla
-
-```
-1. abrir la captura           docs/milestone-2-diseno/M2-D2-Screenshots-catalog/<N>-*.png
-2. abrir su fila              docs/milestone-3-implementacion/UI-implementation-plan.md  (M2-D5)
-3. transcribir                los componentes que la fila nombra, ninguno más
-4. endpoints                  los de la fila; si no existen, se crean con la forma que la fila pide
-5. test IDs                   los de la fila, literales
-6. pnpm verify
-7. commit                     con el ID de M2-D5 entre corchetes
-```
-
-**Las capturas se leen.** Son PNG y se abren con la herramienta de lectura: no hay que adivinar
-espaciados ni colores mirando prosa.
-
-## Las cinco reglas del loop
-
-1. **Cuando la prosa y la captura difieren, gana la captura.** M2-D3 describe; M2-D2 muestra.
-   **Excepción (D-074):** el `GradientHeader` autenticado es siempre logo + campana + perfil +
-   idioma. Si la captura omite el logo o las utilidades, no se transcribe esa omisión.
-2. **Ningún componente que M2-D3 no defina.** Si hace falta uno nuevo, es una decisión nueva, no un
-   archivo nuevo.
-3. **Ningún estado que M2-D3 no liste.** *"Never invent new statuses; choose the closest semantic
-   mapping."*
-4. **Ninguna superficie sin sus test IDs.** Una pantalla sin `data-testid` no está terminada — es
-   evidencia que pide el SOM, no un lujo.
-5. **Los tokens no se eligen, se transcriben.** El hex de M2-D3 es normativo.
+**El diseño ya está decidido: el trabajo es transcribirlo, no inventarlo.** El loop (captura → fila
+de M2-D5 → componentes → endpoints → test IDs → `pnpm precommit` → commit) y sus cinco reglas están en
+`apps/web/CLAUDE.md` §El loop, que se carga al tocar `apps/web`.
 
 ## Antes de empezar una superficie
 
@@ -187,12 +150,14 @@ contracts/        Aiken · Plutus V3       → no se hostea, toolchain aparte
 `packages/shared` es lo único que vuelve el drift **imposible** en vez de prohibido. `contracts/` no
 está en el workspace pnpm a propósito: otro toolchain, otro lockfile, otra caché.
 
-Tres `.md` en la raíz: **`README.md`** (entrada humana), **`CLAUDE.md`** (este) y **`DECISIONS.md`**
-(las restricciones). El mapa de desarrollo en `specs/README.md`; los entregables en `docs/`, mapeados
+Cuatro `.md` en la raíz: **`README.md`** (entrada humana), **`CLAUDE.md`** (este), **`ROADMAP.md`**
+(lo que se está haciendo) y **`DECISIONS.md`** (las restricciones). El registro de specs en
+`specs/README.md`; los entregables en `docs/`, mapeados
 en `specs/entregables.md`.
 
 | Qué | Dónde |
 |---|---|
+| Lo que se está haciendo y quién | `ROADMAP.md` |
 | Obligaciones, la vara de aceptación | `docs/` (inmutable) |
 | Qué archivo de `docs/` es qué entregable | `specs/entregables.md` |
 | Qué obliga una decisión | `DECISIONS.md` |
@@ -205,18 +170,11 @@ en `specs/entregables.md`.
 
 # Stack
 
-| Frente | Con qué | Decisión |
-|---|---|---|
-| **web** | TanStack Router + Vite (SPA, sin SSR) · React 19 · Tailwind v4 · shadcn/ui · Lucide · PWA (decidida, sin hacer: `SPEC-222`) | D-065, D-024 |
-| **api** | Express 5 + oRPC + Zod + Better Auth (sesión por header) + bcrypt(10) + Multer + helmet, base `/api/v1` | D-066, D-054, D-109 |
-| **shared** | Zod — el contrato único. El schema va acá **antes** que el endpoint | D-012, D-066 |
-| **db** | Kysely · SQLite en dev · Turso en prod · una sola migración | D-038, D-063 |
-| **cardano** | `AnchorPort` con adaptadores `simulated` y real (Lucid Evolution) | D-014, D-060 |
-| **contracts** | Aiken v1.1.21 · Plutus V3 · stdlib v3.0.0 · blueprint commiteado | D-019, D-058 |
-| red | **Preprod** en `render.yaml`; **Mainnet** solo en `render.mainnet.yaml` | D-013 |
-
-El inventario completo —versiones reales, qué corre y qué está solo decidido— vive en
-`specs/stack.md` y solo ahí (D-034).
+Express 5 + oRPC + Effect HttpApi + Better Auth en la API; TanStack Router + Vite (SPA) en la web;
+Zod y Effect Schema en `shared`; Kysely sobre SQLite y Turso; Lucid Evolution con Blockfrost o Koios
+(D-111); Aiken v1.1.21, Plutus V3. **Las versiones, qué corre y qué está solo decidido viven en
+`specs/stack.md` y solo ahí** (D-034). Red: **Preprod** en `render.yaml`; **Mainnet** solo en
+`render.mainnet.yaml` (D-013).
 
 ---
 
@@ -243,9 +201,12 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
   y M3 mandan sobre el SOM** (dueño, 2026-09-09). Antes de construir algo "porque lo pide el SOM",
   buscá si una captura o una fila de M2-D5 lo muestra; si el diseño lo contradice, gana el diseño y
   lo que se ajusta es cómo se reporta el criterio.
-- **Un solo agente, sin subagentes ni skills que el dueño no haya pedido.** Antes del push, el
-  e2e corre filtrado (`pnpm e2e -g "<TEST-ID>"`); la suite completa, después del push, mientras CI
-  corre (§Commits y ramas).
+- **Hasta tres sesiones en paralelo, una por carril** (§Sesiones en paralelo). Dentro de una
+  sesión, sin subagentes ni skills que el dueño no haya pedido: cada uno arranca en frío y relee.
+- **Un hecho, un lugar.** El resultado y el detalle van a la spec del tema; `ROADMAP.md` lleva
+  una línea de estado con el enlace; `DECISIONS.md` solo si obliga algo nuevo; `stack.md`, el RUNBOOK
+  o un `CLAUDE.md` solo si cambia cómo se opera o aparece una trampa. Repetir lo mismo en cinco
+  `.md` cuesta en cada commit y se desincroniza.
 - **Comentarios mínimos**: ninguno que narre historia. La historia va al commit.
 - **Coverage 100 en las cuatro partes TypeScript, sin `v8 ignore`** (dueño, 2026-10-22): una rama
   que no se alcanza se prueba o se saca. Saltear es el último recurso, y lo decide el dueño.
@@ -275,67 +236,40 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
 
 - **Tipos:** `feat` · `fix` · `refactor` · `test` · `docs` · `chore` · `perf` · `db`
 - **Scopes:** `web` · `api` · `db` · `shared` · `cardano` · `contracts` · `ci` · `repo`
-- **REF:** el ID de M2-D5 cuando aplique (`[M3-FE-18]`, `[INV-BUY-LIST-001]`) o la decisión (`[D-065]`)
+- **REF:** el ID de M2-D5 cuando aplique (`[M3-FE-18]`, `[INV-BUY-LIST-001]`), la tarea (`[E4]`) o la
+  decisión (`[D-065]`)
 
 Un commit = un cambio lógico · el cuerpo explica el *por qué* · `BREAKING CHANGE:` si rompe contrato
 de API o esquema on-chain. **`main` es la rama de integración y no hay PRs** (D-030).
 
-**El filtro es CI, y Render no despliega sin su verde** (`autoDeployTrigger: checksPass`,
-`specs/RUNBOOK-deploy.md` §2). Antes del commit corre solo lo rápido, y todo va en un solo comando
-con `&&` (con `;`, un rojo se commitea igual):
+**El ciclo, siempre igual:**
 
-```bash
-pnpm precommit && git add <archivos> && git commit … && git push
-```
-
-`pnpm precommit` (`scripts/precommit.sh`, ~1 min): Biome arregla lo mecánico, `typecheck`, los
-tests de lo que cambió (`vitest --changed`, sin coverage) y Aiken solo si se tocó `contracts/`. Va
-antes del `git add` porque Biome reescribe archivos. Coverage, build, el smoke del arranque, audit,
-Semgrep y e2e los decide CI en ~2:40.
-
-**Después de cada push, CI se sigue hasta el final**: `gh run watch` en background, y el trabajo
-no está terminado hasta el verde. Mientras corre, la suite e2e completa en local (`pnpm e2e`, 4
-workers, ~3 min); antes del push alcanzan los specs de lo que se tocó (`pnpm e2e -g "<TEST-ID>"`).
-**Si CI queda rojo, arreglarlo es lo siguiente**, antes que cualquier otra cosa: el deploy queda
-frenado, y lo que se commitee encima tampoco sale.
-
-**Y después del verde, el deploy: el trabajo termina cuando producción corre el commit, no cuando
-CI pasa.** Que Render no despliegue sin el verde no implica que con el verde despliegue: a veces el
-deploy ni se crea y a veces se cuelga (`specs/RUNBOOK-deploy.md` §4). Si el push tocó el
-`buildFilter` de un servicio (`render.yaml`):
-
-1. **Apenas termina CI, `curl -s https://propnexus-api.onrender.com/health`.** El deploy arranca
-   ahí, y si la API lleva 13-15 min sin requests, el free tier la duerme en medio y lo cuelga
-   (RUNBOOK §2). Mirar sin este paso puede causar lo que se busca: el 2026-10-07 lo causó el
-   chequeo mismo.
-2. **Seguir cada servicio tocado hasta `live` con el commit del push**: `live` solo no alcanza
-   (el comando, en RUNBOOK §2).
-3. **Si a los ~5 min no hay deploy de ese commit, no se creó**: `render deploys create <srv-id>
-   --commit <sha> --wait`, la API antes que la web. **Si el push que arregla un rojo toca solo
-   `ignoredPaths`** (tests, `vitest.config.mts`), Render no despliega lo que quedó atrás: hace falta
-   un commit que toque un path incluido (RUNBOOK §2). **Si está `update_in_progress` sin un `API
-   listening` nuevo en los logs**, otro `curl` a `/health`. Disparar un deploy lo hace el dueño:
-   el modo automático del agente no lo deja.
+1. **`pnpm precommit && git add <archivos> && git commit … && git push`**, en un solo comando, con
+   `&&` y **sin pipes ni `;`**: un `| tail` se come el código de salida y ya dejó commitear un rojo.
+   `precommit` (Biome, typecheck, los tests de lo que cambió y Aiken si se tocó `contracts/`) imprime
+   una línea por paso y, si falla, solo los errores. Va antes del `git add` porque Biome reescribe.
+2. **Cada prueba corre una vez.** Mientras trabajás, solo el archivo de test que tocás
+   (`pnpm --filter <paquete> exec vitest run <archivo>`). La corrida amplia la hace `precommit`, una
+   vez: no se repite a mano. **Coverage, build, audit, Semgrep y el e2e completo son de CI**; en local
+   solo para reproducir un rojo de CI. El e2e local, solo si el cambio toca `apps/web` o un endpoint
+   que la web usa, y filtrado: `pnpm e2e -g "<TEST-ID>"`.
+3. **CI hasta el verde** (`gh run watch <id> --exit-status`, en background). **Si queda rojo,
+   arreglarlo es lo siguiente:** Render no despliega sin su verde (`checksPass`), y lo que se
+   commitee encima tampoco sale.
+4. **El deploy hasta `live` con el commit**, si el push tocó un `buildFilter`: el checklist (el
+   `curl` a `/health` apenas termina CI, seguir cada servicio por commit, el deploy que no se creó)
+   está en `specs/RUNBOOK-deploy.md` §2. **El trabajo termina cuando producción corre el commit.**
 
 **Al arrancar una sesión, lo primero es la última corrida de `main`**
 (`gh run list --workflow ci.yml --limit 1`): si está roja, se arregla antes de empezar otra cosa.
-GitHub además le manda un mail del workflow fallido a quien pusheó.
 
-No se junta trabajo local "para pushear al final". **`pnpm verify:all` sigue existiendo** —CI sin
-e2e, audit, smoke ni Semgrep— para antes de una demo o si CI no responde.
+**Un commit que no toca código no corre CI ni despliega, y no necesita `precommit`**: todo archivo
+staged es `.md`, imagen, `.pdf`, `.csv`, `.log`, `.txt`, video o subtítulo, salvo lo que cae en
+`docs/` (`paths` en `ci.yml`). Sale con el próximo commit de código.
 
-**Un commit que no toca código no corre CI ni despliega, y no necesita `pnpm precommit`.** CI lo
-saltea por `paths` en `ci.yml`: todo archivo staged es `.md`, imagen, `.pdf`, `.csv`, `.log`,
-`.txt`, video o subtítulo, en cualquier carpeta, salvo lo que cae en `docs/` (re-incluido al final:
-`pnpm testids` lee un `.md` de ahí). Sin checks, Render no lo despliega; sale con el próximo commit
-de código. Un solo archivo con otra extensión, y corre todo.
-
-**La documentación viaja con el código que la causa, en el mismo commit.** Un cambio que altera cómo
-se opera, se configura o se despliega algo llega con su documentación adentro — no en un `docs(...)`
-posterior. Un `docs(...)` suelto es legítimo solo cuando el cambio **es** documentación: sanear algo
-desactualizado, cerrar una decisión, escribir una trampa recién aprendida.
-
-El porqué —el commit de R2 que dejó a `DECISIONS.md` mintiendo durante tres commits— está en
+**La documentación viaja con el código que la causa, en el mismo commit.** Un `docs(...)` suelto es
+legítimo solo cuando el cambio **es** documentación. No se junta trabajo local "para pushear al
+final". El porqué de estas reglas, en
 [`specs/archive/CLAUDE-argumentos-de-las-reglas-2026-09-20.md`](specs/archive/CLAUDE-argumentos-de-las-reglas-2026-09-20.md).
 
 # Comandos
@@ -367,39 +301,28 @@ Los comandos por frente (`db:migrate`, `db:seed`, `e2e`) están en el `CLAUDE.md
 
 ---
 
-# Worktrees
+# Sesiones en paralelo
 
-Usar `git worktree` para aislar trabajo en paralelo está bien — pero cada uno es un checkout
-completo con su propio `pnpm install`: **~750MB por worktree**, y el disco ya llegó al 99% por
-worktrees mergeados sin borrar.
+**Hasta tres sesiones a la vez, una por carril** (dueño, 2026-12-04). Qué fila tiene cada una y
+qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
 
-- **Todo va a `main`.** Si la herramienta obliga a un worktree, el ciclo se cierra en el mismo turno:
-  commit, `git push origin HEAD:main`, `git pull --ff-only` en el checkout principal y borrar
-  worktree y rama. Ramas: en local solo `main`; en `origin`, `main` y `spec-222-pwa`.
-- **Después de todo push a `main`, revisar worktrees y ramas locales mergeadas — sin que lo pidan.**
-  `git worktree list` contra `git branch --merged main`: todo lo que aparece en las dos se borra,
-  `git worktree remove --force <path>` y después `git branch -d <rama>` (falla sola si no era
-  fast-forward, así que es segura por default). No tocar `.claude/worktrees/` con rama sin mergear
-  ni ramas que no reconocés armar (ver abajo) — pueden ser trabajo en curso de otra sesión.
-- **Borrar el worktree apenas su rama está mergeada y pusheada.**
-  `git worktree remove --force .claude/worktrees/<nombre>`. No hay razón para dejarlo "por las
-  dudas": el commit ya vive en `main`, el worktree no agrega nada.
-- **Antes de crear uno nuevo, `git worktree list`** y borrar los que ya se mergearon. Un worktree
-  con una rama que sigue sin mergear puede ser trabajo en curso de otra sesión — no lo toques ni
-  asumas que es tuyo para borrar.
-- **No tocar un worktree que no reconocés** (ramas `agent-*` u otro nombre que no arrancaste vos):
-  puede ser una sesión concurrente con trabajo sin commitear.
-- **El disco se llena en silencio.** No hay alerta hasta que algo falla con `ENOSPC`. Si vas a
-  instalar dependencias, levantar `compose.dev.yml` o crear un worktree, chequeá `df -h /` antes si
-  hace un tiempo que no se limpia nada.
-- **Cachés reconstruibles no cuestan nada limpiar:** `~/.npm`, `~/Library/pnpm/store`,
-  `~/.cache/uv`, `~/.cache/puppeteer`, `~/.cache/huggingface` se vuelven a poblar solos en el
-  próximo `pnpm install` o uso. Limpialos sin preguntar si el disco aprieta.
-- **Las imágenes de Docker con nombre no son cachés: son infraestructura del repo.** `yaci-cli`,
-  `yaci-devkit`, `minio` y `postgres` son las que usan `compose.dev.yml` y `pnpm --filter
-  @plataforma/api test:s3` / `test:yaci` (§Comandos) — bajarlas de nuevo son minutos y varios GB.
-  `docker container prune` y `docker image prune` (sin `-a`, que solo se llevan contenedores
-  parados e imágenes dangling) son seguros; borrar esas cuatro imágenes con nombre no.
+- **El checkout principal es de una sola sesión.** Las demás, en su worktree:
+  `bash scripts/carril.sh abrir <nombre> <n>` (n = 1, 2 o 3) lo crea desde `origin/main`, instala,
+  copia `apps/api/.env`, corre los puertos `n×100` (API en `8787+n×100`, web en `3000+n×100`) y
+  siembra su propia base. Dos sesiones en un mismo árbol se pisan: Biome reescribe todo y el
+  typecheck ve lo que la otra tiene a medio hacer.
+- **Tomar una fila de `ROADMAP.md` es un commit de solo ese archivo** (no corre CI): su `Estado`
+  pasa a `▶ <carril>`. Antes, `git pull`: si ya dice `▶`, es de otra sesión.
+- **Push:** `git pull --rebase origin main` justo antes; si trajo algo, `precommit` otra vez. Desde un
+  worktree, `git push origin HEAD:main`. Dos pushes seguidos cancelan el CI del primero
+  (`cancel-in-progress`): sale con el segundo, que lo incluye.
+- **`git add` con nombres, nunca `-A` ni `.`**: en el árbol puede haber cambios de otra sesión.
+- **Cerrar:** `bash scripts/carril.sh cerrar <nombre>` borra worktree y rama si todo está en
+  `origin/main`, y se niega si queda algo sin commitear o sin pushear. En local queda solo `main`.
+- **No tocar un worktree ni una rama que no abriste vos**: puede ser trabajo en curso de otra sesión.
+- **Disco:** ~750 MB por worktree; el script no abre uno con menos de 5 GB libres. Las cachés
+  (`~/.npm`, el store de pnpm, `~/.cache/*`) se limpian sin preguntar; las imágenes de Docker con
+  nombre (`yaci-cli`, `yaci-devkit`, `minio`, `postgres`) no: son de `compose.dev.yml` y los tests.
 
 ---
 
@@ -429,7 +352,7 @@ que la arregló (las anteriores al 2026-10-01, en
 - **CI corre lo que `verify:all` no** (e2e, audit, el smoke del `startCommand`, Semgrep, el diff de
   `plutus.json`): un verde local no es el verde de CI.
 - **Las capturas del developer no coinciden en el header**: gana D-074, no la captura.
-- **Un worktree no trae `apps/api/.env`** (está ignorado): sin copiarlo del checkout principal, el
-  e2e falla en el login con *"No se pudo conectar con la API"*.
+- **Un worktree hecho a mano no trae `apps/api/.env`** (está ignorado) y el e2e falla en el login con
+  *"No se pudo conectar con la API"*: `scripts/carril.sh` lo copia.
 - **Un workflow manual o programado publica su check en el commit donde corre** (`evidencia-e2e.yml`,
   `reconcile.yml`): si ese commit todavía espera su deploy y el workflow falla, Render no lo despliega.

@@ -292,6 +292,18 @@ En Preprod un bloque tarda ~20 s, así que reconciliar inmediatamente después d
 
 ## 2 · Deploy de todos los días
 
+**El checklist después de cada push que toca un `buildFilter`** (el porqué de cada paso, abajo):
+
+1. **Apenas termina CI, `curl -s https://propnexus-api.onrender.com/health`.** El deploy arranca ahí,
+   y si la API lleva 13-15 min sin requests el free tier la duerme en medio y lo cuelga. Mirar sin
+   este paso puede causar lo que se busca: el 2026-10-07 lo causó el chequeo mismo.
+2. **Seguir cada servicio tocado hasta `live` con el commit del push**: `live` solo no alcanza
+   (`render deploys list <srv-id>`, abajo).
+3. **Si a los ~5 min no hay deploy de ese commit, no se creó**: `render deploys create <srv-id>
+   --commit <sha> --wait`, la API antes que la web. Si el push que arregla un rojo toca solo
+   `ignoredPaths`, hace falta un commit que toque un path incluido. Si está `update_in_progress` sin
+   un `API listening` nuevo en los logs, otro `curl` a `/health`. Disparar un deploy lo hace el dueño.
+
 Push a `main`. **Render despliega solo si pasan todos los checks de GitHub del commit**
 (`autoDeployTrigger: checksPass` en los dos servicios, desde el 2026-10-07; lo fija
 `apps/api/test/render-config.test.ts`). Según la doc de Render, un check pasa si termina en

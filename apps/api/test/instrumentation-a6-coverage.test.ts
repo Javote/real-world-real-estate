@@ -93,5 +93,6 @@ describe("initOpenTelemetry — el catch del shutdown en SIGTERM", () => {
 
     expect(shutdown).toHaveBeenCalledTimes(1);
     await expect(shutdown.mock.results[0]?.value).rejects.toThrow("shutdown roto");
-  });
+    // El import de arriba carga OTel y Sentry de cero: con la suite entera en paralelo pasa los 5 s.
+  }, 30_000);
 });
