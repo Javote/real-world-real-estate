@@ -1701,3 +1701,28 @@ nivel público sin cuenta, y Lucid trae su provider.
 
 **Verificado:** P5 de `SPEC-701` con `CARDANO_PROVIDER=koios`, 10 de 10 anclajes `Confirmed` en
 Preprod, con plata del faucet ya cargada en la wallet de servicio.
+
+## D-112 — El revisor de M4 no aceptó tres lecturas del SOM: se construyen
+
+**Dueño, 2026-12-04**, ante la devolución de M4: firmantes y porcentajes configurables, timeouts y
+ramas de respaldo en el contrato, y una firma verificada en la evidencia. El cómo, en `SPEC-901`.
+
+**Qué obliga:**
+
+- **Un validador v2** con una `StagePolicy` por stage en el datum: tres conjuntos de firmantes
+  (`start`, `review`, `fallback`) con umbral M-de-N, un `deadline` y un `weight_bps`. Se fija al
+  acuñar y no cambia. **El `admin` sigue firmando todo** (D-058 se mantiene como piso, no como techo).
+- **El timeout es un cambio de firmantes, no un estado nuevo**: vencido el plazo, alcanza
+  `fallback`. La FSM de D-020 no cambia.
+- **En el piloto, los tres conjuntos son `[admin]`** (*"contrato listo, piloto con admin"*): no hay
+  CIP-30 todavía.
+- **El avance es ponderado**: `Σ weight_bps de las Completed / 10000`. Reemplaza el `completadas/total`
+  de D-091.
+- **La API verifica una firma sobre cada evidencia** y rechaza con 400 `EVIDENCE_UNSIGNED`. La
+  regla de D-028 (`EVIDENCE_UNATTRIBUTED`) sigue: son dos chequeos.
+- **v2 para los proyectos nuevos; los hilos del piloto quedan en v1**, que se sigue pudiendo
+  verificar. `packages/cardano` habla las dos versiones. Revierte *"el validador no se recompila"*
+  de D-105.
+
+**Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
+tabla de arriba se borran en el commit que cierra cada rebanada.

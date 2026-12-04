@@ -1,0 +1,92 @@
+# SPEC-901 — Firmantes, pesos y plazos en el validador, y evidencia firmada
+
+> Corrige las tres observaciones del revisor de M4 (2026-12-04) sobre criterios del SOM de M3 que
+> habíamos releído en vez de construir. La decisión es D-112; esta spec dice cómo, en cinco
+> rebanadas.
+
+## Propósito
+
+El revisor rechazó tres lecturas de `specs/evidencia-m3/reading-of-the-som.md`:
+
+1. *"The milestone asks for configurable signers and percentages for the construction stages. The
+   contract uses one operator key, the roles are fixed, and there are no percentages."*
+2. *"The milestone lists timeouts and fallback branches in the smart contracts. Your document says
+   the validator has neither."*
+3. *"The milestone asks the API to reject unsigned evidence. It rejects evidence that names no
+   issuing authority, but it does not check a signature."*
+
+Las tres se construyen. Las lecturas de D-089, D-092 y D-090/D-091 (el avance) dejan de valer.
+
+## Alcance / NO-alcance
+
+- **Cubre:** un validador v2 con política de firmantes, peso y plazo por stage; `packages/cardano`
+  con v1 y v2 a la vez; la política en el modelo de datos y en el alta del proyecto; el avance
+  ponderado; la verificación de una firma sobre cada evidencia en la API; Preprod y después mainnet.
+- **NO cubre:** CIP-30 ni wallets de usuario (el dueño eligió *"contrato listo, piloto con admin"*):
+  en el piloto, los tres conjuntos de firmantes de cada stage son `[admin]` con umbral 1. Tampoco
+  re-anclar el piloto: sus hilos siguen en v1.
+
+## Interfaz — el datum v2 (`contracts/lib/propnexus/fsm.ak`)
+
+```
+SignerSet   { keys: List<VerificationKeyHash>, threshold: Int }
+StagePolicy { start: SignerSet, review: SignerSet, fallback: SignerSet,
+              deadline: Int,      -- POSIX ms; 0 = sin plazo
+              weight_bps: Int }   -- 1..10000; 10000 = 100 %
+StageDatum  { …los siete campos de v1…, policy: StagePolicy }
+```
+
+| Transición | Firman | Después del `deadline` |
+|---|---|---|
+| `→ InProgress` (arrancar, retomar) | `admin` + `threshold` de `start` | o bien `threshold` de `fallback` |
+| `→ Observed`, `→ Completed` (revisar) | `admin` + `threshold` de `review` | o bien `threshold` de `fallback` |
+
+**El plazo se prueba con la ventana de validez:** venció si `deadline > 0` y la cota inferior de
+`validity_range` es finita y mayor que `deadline`. El ledger rechaza la tx antes de esa cota, así
+que el operador no puede usar la rama de respaldo antes de tiempo. **El `admin` sigue firmando
+todo**: lo que se agrega son firmas, no se reemplaza la del operador.
+
+## Invariantes
+
+1. La `policy` se fija al acuñar y no cambia nunca (`identity_preserved`).
+2. Un `SignerSet` válido tiene al menos una clave, claves de 28 bytes **sin repetir** (una clave
+   repetida inflaría el umbral) y `1 ≤ threshold ≤ len(keys)`.
+3. `1 ≤ weight_bps ≤ 10000` y `deadline ≥ 0`, en el nacimiento del hilo.
+4. **Que los pesos de un proyecto sumen 10000 no lo puede ver el validador** (cada hilo es un UTxO
+   aparte): lo exige el schema Zod del alta en `packages/shared`, y se dice así en la evidencia.
+5. La FSM de D-020 no cambia: el plazo habilita otro conjunto de firmantes, no otro estado.
+6. Un hilo v1 se avanza con el script v1 y un hilo v2 con el v2. `Stage.threadVersion` dice cuál.
+7. El avance del proyecto es `Σ weight_bps de las Completed / 10000`.
+8. Una evidencia sin firma, o con una firma que no verifica contra la clave registrada de quien la
+   sube, se rechaza con 400 `EVIDENCE_UNSIGNED`, sin fila ni archivo huérfano (regla 10).
+
+## Rebanadas
+
+| ID | Qué | 🟡/🔴 |
+|---|---|---|
+| F1 | `fsm.ak` + `stage.ak` v2, con sus tests y los dos scripts de rechazos en verde. `contracts/plutus-v1.json` congela el blueprint de hoy, y `packages/cardano` lo sigue usando: ningún servicio cambia de comportamiento | 🟡 |
+| F2 | `packages/cardano`: codec del datum v2, `stageScriptRefs` por versión, el armado de la tx con los firmantes de la política y la cota inferior cuando se usa el respaldo, y `test:yaci` | 🟡 |
+| F3 | Migración `0020` (`weightBps`, `deadlineAt`, `signerPolicy`, `threadVersion` = 1 para lo existente), la política en el alta del proyecto (default: pesos del catálogo, `[admin]` en los tres conjuntos), el avance ponderado | 🟡 |
+| F4 | La evidencia firmada: la clave registrada, la verificación y `EVIDENCE_UNSIGNED` | 🔴 |
+| F5 | Preprod y después mainnet (backup antes, `specs/stack.md` §8b); reescribir `reading-of-the-som.md` §2–5, el whitepaper v1.1 y los PDF de M4 | 🟡 |
+
+## Casos borde (definen los tests)
+
+- Política con umbral 0, con umbral mayor que la cantidad de claves, con una clave repetida o con una
+  clave de 27 bytes: el mint falla.
+- `weight_bps` en 0 o en 10001, o `deadline` negativo: el mint falla.
+- Una transición que cambia cualquier campo de `policy`: el spend falla.
+- `start` = {A, B} con umbral 2 y solo A firma: falla; con A y B: pasa. Una firma de `review` no
+  sirve para arrancar, y una de `start` no sirve para revisar.
+- Con el plazo vencido, `fallback` sin `start` alcanza. Con el plazo sin vencer, o con la cota
+  inferior infinita, `fallback` solo no alcanza. Con `deadline = 0`, `fallback` nunca alcanza.
+- Sin la firma del `admin`, nada pasa, aunque firmen todos los demás.
+
+## Preguntas abiertas
+
+- **F4: quién firma la evidencia en el piloto.** *"Piloto con admin"* no aplica acá: que el servidor
+  firme lo que él mismo verifica no prueba nada. Recomendada: una clave Ed25519 por usuario, generada
+  en el navegador con WebCrypto (no extraíble, en IndexedDB), cuya clave pública el usuario registra
+  una vez. El agente MCP firma con la suya. Es del dueño.
+- **F3: dónde se configuran pesos, plazos y firmantes.** Ninguna captura de M2-D2 lo muestra. Por
+  la API y el MCP alcanza para el criterio; un formulario en la web sería una superficie nueva.

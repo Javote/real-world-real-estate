@@ -502,6 +502,7 @@ hechos el mismo día.
 | [`SPEC-801`](SPEC-801-b0-el-spike-de-better-auth.md) | B0 (y el ítem 7 del R0): Better Auth 1.7.29 sobre una copia de la base, con `User` mapeada, bcrypt propio, `admin` con los cinco roles, `bearer` y `apiKey` contra D5. Con el script en un anexo | **hecha 2026-12-02** · D5 = `apiKey`; lo que B2 y P4 llevan, en su §Lo que B2 y P4 llevan de acá |
 | [`SPEC-802`](SPEC-802-e3-el-httpapi-delante-de-express.md) | E3: el HttpApi de Effect montado delante de Express, el contrato en `@plataforma/shared/http-api`, el middleware de seguridad sobre la regla de D-088 y el primer endpoint real (`GET /notary/dossiers/:id`) | **hecha 2026-12-04** · `maxFileSize` espera a E5 |
 | [`SPEC-803`](SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) | E4: los módulos sin estado al HttpApi, de a un corte por commit (las lecturas, las mutaciones con cuerpo, lo que no es JSON o va sin sesión) | **en curso** · las lecturas de `dossier`, hechas |
+| [`SPEC-901`](SPEC-901-firmantes-pesos-y-plazos-en-el-validador.md) | La devolución de M4: un validador v2 con firmantes M-de-N, peso y plazo por stage (el respaldo firma después del plazo), v1 y v2 conviviendo, el avance ponderado y la evidencia con firma verificada (`EVIDENCE_UNSIGNED`) | **abierta 2026-12-04** · D-112 · 🟡 (F4 🔴). Serie `9xx`: la devolución de M4 |
 
 **El orden de la serie `6xx` lo reemplaza [`AUDITORIA-2026-10-01-arquitectura-api-y-web.md`](AUDITORIA-2026-10-01-arquitectura-api-y-web.md)
 §9** (dueño, 2026-10-01): una Fase 1 que emprolija la app como está (`601` con armazón en el layout,

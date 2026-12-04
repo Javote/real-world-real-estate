@@ -41,6 +41,11 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | libre |
 | MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
 | MCP-ON | `/mcp` en mainnet: `MCP_HABILITADO=true` en `render.mainnet.yaml`, con decisión escrita | `render.mainnet.yaml` | MCP-LEX, MCP-BF | dueño |
+| M4-F1 | Validador v2: `StagePolicy` (firmantes M-de-N, `deadline`, `weight_bps`) en `fsm.ak` y `stage.ak`; `plutus-v1.json` congelado y `cardano` todavía en v1 🟡 | `contracts/`, `packages/cardano/src/blueprint.ts` | — | ▶ principal |
+| M4-F2 | `cardano` habla v1 y v2: codec del datum v2, firmantes y cota inferior en la tx, `test:yaci` 🟡 | `packages/cardano` | M4-F1 | libre |
+| M4-F3 | Migración `0020`, la política en el alta del proyecto, el avance ponderado 🟡 | `apps/api/migrations`, `modules/project`, `shared/src/stage*.ts`, `apps/web/src/lib/stageProgress.ts` | M4-F2 | libre |
+| M4-F4 | Evidencia firmada: clave registrada, verificación, `EVIDENCE_UNSIGNED` 🔴 | `modules/evidence`, `shared/src/evidence-rules.ts` | que el dueño elija quién firma (`SPEC-901` §Preguntas) | espera al dueño |
+| M4-F5 | Preprod, después mainnet con backup; reescribir `reading-of-the-som.md` §2–5, el whitepaper v1.1 y los PDF de M4 🟡 | `render*.yaml`, `specs/evidencia-m3`, `specs/evidencia-m4*` | M4-F1…F4 | dueño + agente |
 | MCP-bugs | Lo que mostró P5: `totalUnits` no cuenta las unidades creadas (¿lo pide M2-D5?) e `ISSUE_AGENT_TOKEN` queda con `canal = web` cuando lo emite el comando | `modules/project`, `db/agente-token.ts` | — | libre |
 
 **Después, en orden:** E5 (`unit`·`invitation`·`contract`·`payment`, `evidence`, `stage`, `project`),
