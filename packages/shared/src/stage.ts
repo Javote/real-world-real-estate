@@ -24,7 +24,8 @@ export const STAGE_TRANSITION_ERRORS = {
   evidenceRequired: "STAGE_EVIDENCE_REQUIRED",
   evidenceUnattributed: "STAGE_EVIDENCE_UNATTRIBUTED",
   forbidden: "STAGE_TRANSITION_FORBIDDEN",
-  threadBehind: "STAGE_THREAD_BEHIND"
+  threadBehind: "STAGE_THREAD_BEHIND",
+  deadlineNotReached: "STAGE_POLICY_DEADLINE_NOT_REACHED"
 } as const;
 
 export const stageTransitionSchema = z.strictObject({

@@ -175,6 +175,8 @@ export const esAR = {
   'certifier.stage.error': 'No se pudo certificar. Revisá el estado de la etapa.',
   'stage.error.STAGE_THREAD_BEHIND':
     'La cadena todavía está registrando el paso anterior de esta etapa. Probá de nuevo en un minuto.',
+  'stage.error.STAGE_POLICY_DEADLINE_NOT_REACHED':
+    'Hasta su plazo, este paso lo tienen que firmar las personas que fijó la etapa. Vencido el plazo, alcanza la firma de respaldo.',
   'certifier.observe.title': 'Observar etapa',
   'certifier.observe.helper': 'Detallá qué falta para que el desarrollador lo corrija.',
   'certifier.observe.noteLabel': 'Observaciones',

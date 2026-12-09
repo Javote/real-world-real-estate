@@ -155,6 +155,12 @@ function lanzarFalloDeTransicion(
       message: "The on-chain thread is behind the registry; retry in a moment"
     });
   }
+  if (resultado.code === "STAGE_POLICY_DEADLINE_NOT_REACHED") {
+    throw new ORPCError("STAGE_POLICY_DEADLINE_NOT_REACHED", {
+      status: 409,
+      message: "The stage policy needs other signers until its deadline"
+    });
+  }
   throw new ORPCError("CONFLICT", { message: resultado.code, data: resultado });
 }
 

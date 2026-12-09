@@ -1,4 +1,4 @@
-import type { StageDatum } from "@plataforma/shared";
+import type { StageDatum, StagePolicy, StageState } from "@plataforma/shared";
 
 export const ANCHOR_MODES = ["simulated", "real"] as const;
 export type AnchorMode = (typeof ANCHOR_MODES)[number];
@@ -60,6 +60,12 @@ export interface AnchorPort {
    * un stage del piloto (D-112); `null` si el anclaje está inhabilitado.
    */
   readonly operatorKeyHash: string | null;
+  /**
+   * Si el operador puede firmar solo, ahora, el paso a `hacia` de un hilo con esta política: con la
+   * misma cota inferior que pondría la tx. La API lo pregunta antes de escribir la transición, para
+   * no dejar el registro adelante de la cadena (D-112).
+   */
+  firmaElOperador(policy: StagePolicy, hacia: StageState): Promise<boolean>;
   openThread(input: OpenThreadInput): Promise<AnchorReceipt>;
   advanceThread(input: AdvanceThreadInput): Promise<AnchorReceipt>;
   findLiveThread(stageRef: string): Promise<LiveThread | null>;

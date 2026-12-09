@@ -13,6 +13,7 @@ describe("DisabledAnchorAdapter", () => {
   });
 
   const llamadas: [string, () => Promise<unknown>][] = [
+    ["firmaElOperador", () => puerto.firmaElOperador({} as never, "InProgress")],
     ["openThread", () => puerto.openThread({} as never)],
     ["advanceThread", () => puerto.advanceThread({} as never)],
     ["anchorCommitment", () => puerto.anchorCommitment({ sha256: TXID, reference: "r" })],

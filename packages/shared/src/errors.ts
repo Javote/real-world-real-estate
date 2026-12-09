@@ -41,6 +41,10 @@ export const ERROR_CODES = {
   PASSKEY_REGISTRATION_FAILED: { status: 400, clave: "developer.upload.signature.registerFailed" },
   STAGE_IDENTITY_IMMUTABLE: { status: 409, clave: "error.generic" },
   STAGE_POLICY_INVALID: { status: 400, clave: "error.generic" },
+  STAGE_POLICY_DEADLINE_NOT_REACHED: {
+    status: 409,
+    clave: "stage.error.STAGE_POLICY_DEADLINE_NOT_REACHED"
+  },
   STAGE_NOT_CERTIFIED: { status: 409, clave: "error.generic" },
   STAGE_TRANSITION_FORBIDDEN: { status: 403, clave: "error.forbidden" },
   STAGE_THREAD_BEHIND: { status: 409, clave: "stage.error.STAGE_THREAD_BEHIND" },

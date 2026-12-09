@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { StageDatum } from "@plataforma/shared";
+import type { StageDatum, StagePolicy, StageState } from "@plataforma/shared";
 import {
   canCompleteWithEvidence,
   canTransition,
@@ -75,6 +75,15 @@ export class SimulatedAnchorAdapter implements AnchorPort {
     this.now = options.now ?? (() => Date.now());
   }
 
+  async firmaElOperador(policy: StagePolicy, hacia: StageState): Promise<boolean> {
+    return firmasSuficientes(
+      policy,
+      hacia,
+      [this.operatorKeyHash],
+      plazoVencido(policy.deadline, this.now())
+    );
+  }
+
   async openThread({ datum }: OpenThreadInput): Promise<AnchorReceipt> {
     const vivo = await this.store.findLive(datum.stageRef);
     if (vivo) {
@@ -111,15 +120,7 @@ export class SimulatedAnchorAdapter implements AnchorPort {
     ) {
       reject("EVIDENCE_REQUIRED", "Un stage validation-critical no se completa sin commitment");
     }
-    if (
-      previous.policy &&
-      !firmasSuficientes(
-        previous.policy,
-        next.state,
-        [this.operatorKeyHash],
-        plazoVencido(previous.policy.deadline, this.now())
-      )
-    ) {
+    if (previous.policy && !(await this.firmaElOperador(previous.policy, next.state))) {
       reject(
         "POLICY_SIGNERS_MISSING",
         "La política del stage pide firmas que el operador no tiene (D-112)"

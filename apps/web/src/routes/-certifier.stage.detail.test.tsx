@@ -128,6 +128,21 @@ describe('/certifier/stage/$stageId', () => {
     await screen.findByText(/Probá de nuevo en un minuto/)
   })
 
+  it('antes del plazo de la etapa, le dice que faltan las firmas que fijó', async () => {
+    autenticarComo(CERTIFIER_USER)
+    vi.spyOn(api, 'getCertifierStage').mockResolvedValue(unStage())
+    vi.spyOn(api, 'certifyStage').mockRejectedValue(
+      new ApiError(409, 'plazo', { code: 'STAGE_POLICY_DEADLINE_NOT_REACHED' })
+    )
+
+    montarStage()
+
+    await screen.findByText('plano.pdf')
+    await userEvent.click(screen.getByTestId('CER-CERTIFY-001'))
+
+    await screen.findByText(/alcanza la firma de respaldo/)
+  })
+
   it('CER-OBSERVE-001: observar abre el modal y manda la nota a api.observeStage', async () => {
     autenticarComo(CERTIFIER_USER)
     vi.spyOn(api, 'getCertifierStage').mockResolvedValue(unStage())

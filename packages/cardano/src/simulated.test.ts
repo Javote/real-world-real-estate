@@ -465,6 +465,18 @@ describe("la política del stage (D-112): el simulador rechaza lo mismo que v2",
     expect((await intentar(politica, {}, 6000)).status).toBe("Pending");
   });
 
+  it("firmaElOperador dice antes de armar la tx lo mismo que el avance: el respaldo, solo vencido el plazo", async () => {
+    const politica = {
+      ...politicaDeUnaClave(SIMULATED_OPERATOR_KEY_HASH, { weightBps: 1, deadline: 5000 }),
+      start: { keys: [otra], threshold: 1 }
+    };
+    const a = (ahora: number) =>
+      new SimulatedAnchorAdapter({ store: new InMemoryLedgerStore(), now: () => ahora });
+    expect(await a(4000).firmaElOperador(politica, "InProgress")).toBe(false);
+    expect(await a(6000).firmaElOperador(politica, "InProgress")).toBe(true);
+    expect(await a(4000).firmaElOperador(politica, "Completed")).toBe(true);
+  });
+
   it("reescribir la política es reescribir la identidad", async () => {
     const piloto = politicaDeUnaClave(SIMULATED_OPERATOR_KEY_HASH, { weightBps: 1 });
     await expect(intentar(piloto, { policy: { ...piloto, weightBps: 2 } })).rejects.toMatchObject({

@@ -175,6 +175,8 @@ export const enUS = {
   'certifier.stage.error': 'Could not certify. Check the stage state.',
   'stage.error.STAGE_THREAD_BEHIND':
     "The chain is still recording this stage's previous step. Try again in a minute.",
+  'stage.error.STAGE_POLICY_DEADLINE_NOT_REACHED':
+    'Until its deadline, this step must be signed by the signers set for the stage. After the deadline, the fallback signature is enough.',
   'certifier.observe.title': 'Observe stage',
   'certifier.observe.helper': 'Provide details for the developer.',
   'certifier.observe.noteLabel': 'Observations',

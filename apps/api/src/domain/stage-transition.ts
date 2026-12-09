@@ -13,6 +13,7 @@ import {
   STAGE_TRANSITION_ERRORS,
   type StageDatum,
   type StageDatumSource,
+  type StagePolicy,
   type StageState
 } from "@plataforma/shared";
 import { createId } from "../db/id.js";
@@ -88,20 +89,34 @@ async function datumDe(
   fuente: StageDatumSource,
   operador: string | null
 ): Promise<StageDatum> {
+  const policy = await politicaDe(stage, operador);
+  return buildStageDatum(policy ? { ...fuente, policy } : fuente);
+}
+
+/** La política del hilo v2 de la etapa, o `null` si su hilo es v1 (sin fila en `StagePolicy`). */
+async function politicaDe(stage: StageRow, operador: string | null): Promise<StagePolicy | null> {
   const politica = await db
     .selectFrom("StagePolicy")
     .select(["signers", "deadline"])
     .where("stageId", "=", stage.id)
     .executeTakeFirst();
-  if (!politica) return buildStageDatum(fuente);
-  return buildStageDatum({
-    ...fuente,
-    policy: politicaDeLaEtapa(
-      firmantesDeLaEtapaSchema.parse(JSON.parse(politica.signers)),
-      operador ?? "",
-      { weightBps: stage.weightBps, deadline: politica.deadline }
-    )
-  });
+  if (!politica) return null;
+  return politicaDeLaEtapa(
+    firmantesDeLaEtapaSchema.parse(JSON.parse(politica.signers)),
+    operador ?? "",
+    { weightBps: stage.weightBps, deadline: politica.deadline }
+  );
+}
+
+/**
+ * Si el hilo puede dar hoy el paso a `hacia`: el operador firma solo, o por el respaldo con el plazo
+ * vencido (D-112). Sin anclaje no hay hilo que proteger, y la transición sigue como siempre.
+ */
+async function elHiloPuedeAvanzar(stage: StageRow, hacia: StageState): Promise<boolean> {
+  const puerto = await anchorPortListo();
+  if (puerto.operatorKeyHash === null) return true;
+  const politica = await politicaDe(stage, puerto.operatorKeyHash);
+  return politica === null || (await puerto.firmaElOperador(politica, hacia));
 }
 
 const sha256Pair = (a: string, b: string) =>
@@ -415,7 +430,8 @@ export type TransitionFailure =
   | { ok: false; status: 409; code: "STAGE_TRANSITION_INVALID"; from: StageState; to: StageState }
   | { ok: false; status: 409; code: "STAGE_EVIDENCE_REQUIRED" }
   | { ok: false; status: 409; code: "STAGE_EVIDENCE_UNATTRIBUTED" }
-  | { ok: false; status: 409; code: "STAGE_THREAD_BEHIND" };
+  | { ok: false; status: 409; code: "STAGE_THREAD_BEHIND" }
+  | { ok: false; status: 409; code: "STAGE_POLICY_DEADLINE_NOT_REACHED" };
 
 export type TransitionResult =
   | { ok: true; stage: StageRow; anchor: OnChainEventRow }
@@ -460,6 +476,12 @@ export async function transitionStage(input: {
     if (evidencias.some(evidenciaSinAtribuir)) {
       return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.evidenceUnattributed };
     }
+  }
+
+  // Antes de escribir: si la política pide firmas que el operador todavía no puede poner, la
+  // transición no entra. Escribirla dejaría el registro adelante de la cadena hasta el plazo.
+  if (!(await elHiloPuedeAvanzar(existing, input.to))) {
+    return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.deadlineNotReached };
   }
 
   // El hilo va como mucho un evento atrás del registro, y ese evento existe: si quedó más atrás (un

@@ -3,6 +3,7 @@ import { DEFAULT_STAGE_CATALOG, refToHex } from "@plataforma/shared";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
+import { sembrarMembresias } from "../src/db/fixtures.js";
 import { agregadosDeProyectos } from "../src/domain/project-aggregates.js";
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
@@ -189,6 +190,112 @@ describe("POST /developer/projects · la política del hilo (D-112)", () => {
       const res = await alta(configuradas(Array(10).fill(1000), { start: otra }));
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("STAGE_POLICY_INVALID");
+    } finally {
+      puerto.operatorKeyHash = antes;
+    }
+  });
+});
+
+describe("la transición de una etapa v2 antes de su plazo (D-112)", () => {
+  const transiciones = (stageId: string) =>
+    db
+      .selectFrom("OnChainEvent")
+      .select("id")
+      .where("stageId", "=", stageId)
+      .where("eventType", "=", "STAGE_TRANSITION")
+      .execute();
+
+  const mover = (stageId: string, state: string, conToken = token) =>
+    request(app)
+      .patch(`/api/v1/stages/${stageId}/state`)
+      .set("Authorization", `Bearer ${conToken}`)
+      .send({ state });
+
+  it("si arrancar lo firma otra clave y el plazo no venció: 409, sin escribir nada", async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const res = await alta(
+      configuradas(Array(10).fill(1000), { start: otra, deadline: "2099-01-01T00:00:00.000Z" })
+    );
+    const stageId = res.body.stages[0].id as string;
+
+    const avance = await mover(stageId, "InProgress");
+
+    expect(avance.status).toBe(409);
+    expect(avance.body.code).toBe("STAGE_POLICY_DEADLINE_NOT_REACHED");
+    const stage = await db
+      .selectFrom("Stage")
+      .select("state")
+      .where("id", "=", stageId)
+      .executeTakeFirstOrThrow();
+    expect(stage.state).toBe("Pending");
+    expect(await transiciones(stageId)).toEqual([]);
+    expect((await anchorPort().findLiveThread(refToHex(stageId)))?.datum.state).toBe("Pending");
+  });
+
+  it("vencido el plazo, el respaldo es el operador y la transición entra y se ancla", async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const res = await alta(
+      configuradas(Array(10).fill(1000), { start: otra, deadline: "2020-01-01T00:00:00.000Z" })
+    );
+    const stageId = res.body.stages[0].id as string;
+
+    const avance = await mover(stageId, "InProgress");
+
+    expect(avance.status).toBe(200);
+    expect(avance.body.anchor.txid).not.toBeNull();
+    expect((await anchorPort().findLiveThread(refToHex(stageId)))?.datum.state).toBe("InProgress");
+  });
+
+  it("si juzgar lo firma otra clave, certificar antes del plazo es 409 para el certifier", async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const res = await alta(
+      configuradas(Array(10).fill(1000), { review: otra, deadline: "2099-01-01T00:00:00.000Z" })
+    );
+    const stageId = res.body.stages[0].id as string;
+    expect((await mover(stageId, "InProgress")).status).toBe(200);
+
+    const certificador = await db
+      .selectFrom("User")
+      .select("id")
+      .where("email", "=", FIXTURES.certificador.email)
+      .executeTakeFirstOrThrow();
+    await sembrarMembresias(db, res.body.id, [
+      { userId: certificador.id, membershipRole: "verifier" }
+    ]);
+    // Sin evidencia, una etapa crítica frena antes en STAGE_EVIDENCE_REQUIRED: acá importa la firma.
+    await db
+      .updateTable("Stage")
+      .set({ validationCritical: false })
+      .where("id", "=", stageId)
+      .execute();
+    const tokenCertificador = (
+      await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email: FIXTURES.certificador.email, password: FIXTURES.certificador.password })
+    ).body.token;
+
+    const certificar = await request(app)
+      .post(`/api/v1/certifier/stages/${stageId}/certify`)
+      .set("Authorization", `Bearer ${tokenCertificador}`);
+
+    expect(certificar.status).toBe(409);
+    expect(certificar.body.code).toBe("STAGE_POLICY_DEADLINE_NOT_REACHED");
+    expect(await transiciones(stageId)).toHaveLength(1);
+  });
+
+  it("sin operador (anclaje inhabilitado) no hay hilo que proteger: la transición sigue", async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const res = await alta(
+      configuradas(Array(10).fill(1000), { start: otra, deadline: "2099-01-01T00:00:00.000Z" })
+    );
+    const stageId = res.body.stages[0].id as string;
+    const puerto = anchorPort() as { operatorKeyHash: string | null };
+    const antes = puerto.operatorKeyHash;
+    puerto.operatorKeyHash = null;
+    try {
+      const avance = await mover(stageId, "InProgress");
+      expect(avance.status).toBe(200);
+      expect(avance.body.anchor.status).toBe("Failed");
     } finally {
       puerto.operatorKeyHash = antes;
     }

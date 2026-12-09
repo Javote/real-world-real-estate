@@ -312,6 +312,16 @@ export class LucidAnchorAdapter implements AnchorPort {
     }
   }
 
+  async firmaElOperador(politica: StagePolicy, hacia: StageState): Promise<boolean> {
+    const desde = Math.max(this.lucid.slotToUnixTime(0), this.now() - this.tipLagMarginMs);
+    return firmasSuficientes(
+      politica,
+      hacia,
+      [this.adminKeyHash()],
+      plazoVencido(politica.deadline, desde - SLOT_MS)
+    );
+  }
+
   async anchorCommitment({
     sha256,
     reference

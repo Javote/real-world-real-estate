@@ -28,7 +28,8 @@ script (`refsDe`): con qué se acuña, con qué se avanza y en qué dirección s
 la tx. **La clave que firma es solo la del operador** (`operatorKeyHash`): antes de armar la tx,
 `exigirFirmas` rechaza con `POLICY_SIGNERS_MISSING` si la política pide otra, y con
 `POLICY_DEADLINE_NOT_REACHED` si solo alcanza el respaldo y la cota inferior no pasó el plazo con un
-slot de margen.
+slot de margen. **`firmaElOperador(política, hacia)` responde lo mismo sin armar nada**, con la cota
+que pondría la tx (`ahora − TIP_LAG_MARGIN_MS`): la API lo pregunta antes de escribir la transición.
 
 **Txid no es confirmación.** Los dos adaptadores devuelven `Pending` con txid; la promoción a
 `Confirmed` la hace `confirmedAt()` (D-077, D-087). El simulador solo contesta por lo que él ancló

@@ -1,3 +1,4 @@
+import type { StagePolicy, StageState } from "@plataforma/shared";
 import {
   type AdvanceThreadInput,
   type AnchorPort,
@@ -21,6 +22,10 @@ export class DisabledAnchorAdapter implements AnchorPort {
 
   private rechazar(): never {
     throw new AnchorRejectedError(`El anclaje está inhabilitado: ${this.reason}`, ANCHOR_DISABLED);
+  }
+
+  async firmaElOperador(_policy: StagePolicy, _hacia: StageState): Promise<boolean> {
+    this.rechazar();
   }
 
   async openThread(_input: OpenThreadInput): Promise<AnchorReceipt> {

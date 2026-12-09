@@ -142,7 +142,10 @@ function CertifyStage() {
         <p className="text-body-sm text-danger">
           {t(
             claveDeError(certificar.error, {
-              porCodigo: { STAGE_THREAD_BEHIND: 'stage.error.STAGE_THREAD_BEHIND' },
+              porCodigo: {
+                STAGE_THREAD_BEHIND: 'stage.error.STAGE_THREAD_BEHIND',
+                STAGE_POLICY_DEADLINE_NOT_REACHED: 'stage.error.STAGE_POLICY_DEADLINE_NOT_REACHED'
+              },
               generica: 'certifier.stage.error'
             })
           )}

@@ -100,6 +100,9 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   nace en el lote del alta solo con `HILOS_V2`, y todo datum de la etapa sale de `datumDe`
   (`domain/stage-transition.ts`), que le pone la política con el operador donde no se configuró
   otro. Un `buildStageDatum` suelto sobre una etapa v2 arma un datum v1 y el hilo lo rechaza.
+  **Antes de escribir una transición, `elHiloPuedeAvanzar` le pregunta al puerto
+  (`firmaElOperador`)**: si solo alcanza el respaldo y el plazo no venció, 409
+  `STAGE_POLICY_DEADLINE_NOT_REACHED` y nada se escribe (dueño, 2026-12-09).
 - **Toda subida de evidencia va firmada con una passkey** (D-112, `SPEC-901` F4): sin el campo
   `signature` que verifique, 400 `EVIDENCE_UNSIGNED`. Un test que sube evidencia firma con
   `firmaPara(token, stageId, archivos)` (`test/helpers/passkey.ts`, un autenticador P-256 de

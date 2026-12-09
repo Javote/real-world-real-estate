@@ -160,6 +160,10 @@ const transitionStageProcedure = orpc
     STAGE_THREAD_BEHIND: {
       status: 409,
       message: "The on-chain thread is behind the registry; retry in a moment"
+    },
+    STAGE_POLICY_DEADLINE_NOT_REACHED: {
+      status: 409,
+      message: "The stage policy needs other signers until its deadline"
     }
   })
   .route({ method: "PATCH", path: "/{id}/state" })
@@ -194,6 +198,11 @@ const transitionStageProcedure = orpc
       if (resultado.code === "STAGE_THREAD_BEHIND") {
         throw errors.STAGE_THREAD_BEHIND({
           message: "The on-chain thread is behind the registry; retry in a moment"
+        });
+      }
+      if (resultado.code === "STAGE_POLICY_DEADLINE_NOT_REACHED") {
+        throw errors.STAGE_POLICY_DEADLINE_NOT_REACHED({
+          message: "The stage policy needs other signers until its deadline"
         });
       }
       throw errors.STAGE_EVIDENCE_UNATTRIBUTED({

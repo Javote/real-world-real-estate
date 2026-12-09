@@ -570,6 +570,28 @@ describe("v2: el hilo con política (D-112)", () => {
     ).rejects.toMatchObject({ code: "POLICY_DEADLINE_NOT_REACHED" });
   });
 
+  it("firmaElOperador mira la misma cota que la tx: el plazo más el margen del tip", async () => {
+    const conPlazo = (deadline: number) => ({
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline
+    });
+    const origen = emulator.now();
+    desfase = 10 * 60 * 1000;
+    // La cota inferior es ahora − TIP_LAG_MARGIN_MS (2 min): con el reloj en +10 min, un plazo en
+    // +9 min ya pasó pero la tx todavía no lo puede probar; uno en +7 min, sí.
+    expect(await adapter.firmaElOperador(conPlazo(origen + 9 * 60 * 1000), "InProgress")).toBe(
+      false
+    );
+    expect(await adapter.firmaElOperador(conPlazo(origen + 7 * 60 * 1000), "InProgress")).toBe(
+      true
+    );
+    // Juzgar lo firma `review`, que es el operador: el plazo no importa.
+    expect(await adapter.firmaElOperador(conPlazo(origen + 60 * 60 * 1000), "Completed")).toBe(
+      true
+    );
+  });
+
   it("vencido el plazo, el respaldo firma solo y el validador v2 lo acepta", async () => {
     const politica = {
       ...delPiloto(),

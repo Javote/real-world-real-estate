@@ -1731,6 +1731,11 @@ ramas de respaldo en el contrato, y una firma verificada en la evidencia. El có
   nosotros. **Un agente no sube evidencia.**
 - **Un hilo v2 bloquea el mínimo del ledger para su datum completo** (2,10759 ADA con la política
   del piloto), no los 2 ADA de D-105.
+- **El registro no se adelanta a la política** (dueño, 2026-12-09): una transición que el operador
+  todavía no puede firmar (solo alcanza el respaldo y el plazo no venció) se rechaza con 409
+  `STAGE_POLICY_DEADLINE_NOT_REACHED` antes de escribir nada.
+- **Mainnet nace v2 desde el 2026-12-09** (`HILOS_V2=true`), sin proyecto de prueba: la evidencia
+  cita los TXID de Preprod.
 
 **Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
 tabla de arriba se borran en el commit que cierra cada rebanada.

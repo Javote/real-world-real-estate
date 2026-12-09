@@ -112,8 +112,8 @@ se corrió.
   proyecto, el resto a la última etapa) y la tabla `StagePolicy` (`signers` en JSON, `deadline` en ms,
   0 = sin plazo). **Una etapa con fila en `StagePolicy` tiene hilo v2; sin fila, v1**: no hay
   `threadVersion` aparte, y ninguna etapa de antes tiene fila.
-- **`HILOS_V2`** (env, default `false`) decide si un proyecto nuevo nace v2: `true` en Preprod,
-  `false` en mainnet hasta F5.
+- **`HILOS_V2`** (env, default `false`) decide si un proyecto nuevo nace v2: `true` en Preprod, y en
+  mainnet desde F5 (2026-12-09).
 - **El alta acepta `stages`**: diez entradas con `weightBps` (suman 10000) y, opcionales, `start`,
   `review`, `fallback` y `deadline` (ISO). Lo que no se configura es el operador, resuelto al armar el
   datum (`politicaDeLaEtapa`), así que la fila no guarda la clave del operador. 400
@@ -171,10 +171,19 @@ y la base quedaron en `apps/api/.data/f5/` (ignorado: solo en la máquina donde 
   ningún hilo sospechoso), y Preprod y mainnet corren el arreglo desde el 2026-12-09.
 - **El respaldo se abre al plazo más el margen del tip** (`TIP_LAG_MARGIN_MS`, 2 min): la cota
   inferior de la tx es `ahora − 2 min`, y es ella la que tiene que pasar el plazo.
-- **Antes del plazo, el registro se adelanta a la cadena**: la transición entra (200) y su anclaje
-  queda `Failed` hasta que el respaldo puede firmar; la reconciliación lo repara sola. Con la
-  política del piloto no pasa (el operador está en los tres conjuntos). Si conviene rechazarla con
-  un 409 antes de escribir, lo decide el dueño.
+- **Antes del plazo, el registro se adelantaba a la cadena**: la transición entraba (200) y su
+  anclaje quedaba `Failed` hasta que el respaldo podía firmar. **Dueño, 2026-12-09: 409 antes de
+  escribir.** `transitionStage` le pregunta al puerto `firmaElOperador(política, hacia)` —la misma
+  cota inferior que pondría la tx, `ahora − TIP_LAG_MARGIN_MS`— y si no, responde 409
+  `STAGE_POLICY_DEADLINE_NOT_REACHED` sin escribir nada. Sin operador (anclaje inhabilitado) no
+  pregunta. La subida de evidencia a una etapa `Pending` no la arranca hasta el plazo.
+
+## F5, mainnet — 2026-12-09
+
+Backup verificado antes (`~/Backups/propnexus/2026-12-09_f5`: `propnexus-mainnet` y
+`propnexus-west`, `.db` + `.sql`, integridad y conteos contra el `.sql` restaurado). `HILOS_V2=true`
+en `render.mainnet.yaml`: los proyectos nuevos nacen v2. Los del piloto quedan en v1 y no se tocan.
+**Sin proyecto v2 de prueba en mainnet** (dueño): la evidencia de M4 cita los TXID de Preprod.
 
 ## Casos borde (definen los tests)
 
