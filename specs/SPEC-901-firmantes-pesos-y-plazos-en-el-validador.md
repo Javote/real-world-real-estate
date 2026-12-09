@@ -153,7 +153,8 @@ se corrió.
 
 En local contra Preprod, como P5 de `SPEC-701` (base nueva sembrada, `ANCHOR_MODE=real`,
 `CARDANO_PROVIDER=koios`, `HILOS_V2=true`), por la API en proceso: el alta, la subida firmada con
-un autenticador de software (`test/helpers/passkey.ts`) y las transiciones por sus rutas.
+un autenticador de software (`test/helpers/passkey.ts`) y las transiciones por sus rutas. El script
+y la base quedaron en `apps/api/.data/f5/` (ignorado: solo en la máquina donde se corrió).
 
 | Qué | Resultado |
 |---|---|
