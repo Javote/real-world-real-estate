@@ -19,6 +19,12 @@ ledger on **October 31, 2026**, and every transaction was checked against an ind
 > Construcciones S.A., was anchored end to end on mainnet the same day: 48 confirmed transactions, every one of them verified on a public
 > explorer, and 0 server errors in the operational dashboards.
 
+> **Revised on December 9, 2026, after the Milestone 4 review.** Mainnet now also runs the second
+> version of the validator (v2), with a signer policy, a deadline and a weight per stage: every
+> project created from December 9, 2026 opens its stages on v2. The pilot's threads stay on v1 and
+> remain verifiable. The v2 addresses are in §1 and the on-chain rules in §7. Every other value in
+> this document is the one read on October 31, 2026.
+
 ## At a glance
 
 | | |
@@ -26,7 +32,7 @@ ledger on **October 31, 2026**, and every transaction was checked against an ind
 | Web application | https://propnexus-web-mainnet.onrender.com |
 | API | https://propnexus-api-mainnet.onrender.com (base path `/api/v1`) |
 | Network | Cardano **mainnet** |
-| Smart contract | One stage-thread validator, Aiken v1.1.21, **Plutus V3** |
+| Smart contract | Stage-thread validator, Aiken v1.1.21, **Plutus V3**: v1 (the pilot's threads) and, from December 9, 2026, v2 (signer policy, deadline and weight per stage) |
 | Code running in production | commit `fe06df0` of https://github.com/Javote/real-world-real-estate (deploy live October 31, 2026, 20:55 UTC) |
 | On-chain events of the pilot | **48**, all `Confirmed`, between blocks 14,140,863 and 14,141,386 |
 | Document hashes committed on-chain | **63** SHA-256 hashes, in 15 Merkle-rooted evidence bundles |
@@ -38,16 +44,20 @@ ledger on **October 31, 2026**, and every transaction was checked against an ind
 |---|---|
 | Web application | https://propnexus-web-mainnet.onrender.com |
 | API | https://propnexus-api-mainnet.onrender.com |
-| Script hash / minting policy ID | `6207ff3c19443974ee81fbf92419f20b3f45a259ea8808fe4227e6ad` |
-| Script address | `addr1w93q0leur9zrja8ws8aljfqe7g9n73dzt84gsz87ggn7dtg3axnw0` |
-| Reference script UTxO | `3edf75f533132835612c2d4b03e4268ad20afe0367ffb256a43c2384f3db1ed9#0` |
+| Script hash / minting policy ID (v1) | `6207ff3c19443974ee81fbf92419f20b3f45a259ea8808fe4227e6ad` |
+| Script address (v1) | `addr1w93q0leur9zrja8ws8aljfqe7g9n73dzt84gsz87ggn7dtg3axnw0` |
+| Reference script UTxO (v1) | `3edf75f533132835612c2d4b03e4268ad20afe0367ffb256a43c2384f3db1ed9#0` |
+| Script hash / minting policy ID (v2) | `ee8c845bda67d1afdefa9874f56c5cb26503c25eb2f51a01455b0782` |
+| Script address (v2) | `addr1w8hgepzmmfnart77l2v8fatvtjex2q7zt6e02xspg4ds0qs68eqvd` — the script travels inside each transaction; there is no reference script |
 | Service wallet (signs every platform transaction) | `addr1vytx9747v5eq4xn740r6uy00mk3q9uk855smup9g23hun6qhk5qxw` |
 | Admin key hash (the validator's only parameter) | `1662fabe65320a9a7eabc7ae11efdda202f2c7a521be04a8546fc9e8` |
-| Compiled blueprint | `contracts/plutus.json` in the repository |
+| Compiled blueprints | `contracts/plutus-v1.json` (v1, frozen) and `contracts/plutus.json` (v2) in the repository |
 
 **How these addresses were verified.** None of them is typed by hand in the code: they are derived
-from the compiled blueprint. For this document they were derived again from `contracts/plutus.json`
-by applying the admin key hash of the mainnet wallet, and the result matched the published values.
+from the compiled blueprint. For this document they were derived again from the v1 blueprint (then
+`contracts/plutus.json`, now `contracts/plutus-v1.json`) by applying the admin key hash of the
+mainnet wallet, and the result matched the published values. On December 9, 2026 both were derived
+again the same way: v1 still matches, and v2 gives the address above.
 The reference script output was checked on the public ledger (Koios): it holds a Plutus V3 script
 whose hash is exactly `6207ff3c…e6ad`, and it is unspent.
 
@@ -120,7 +130,8 @@ confirmed transactions across 3 projects and 30 stages on Preprod in Milestone 3
 
 The platform **never holds, transfers or releases funds**: no validator custodies value, and the
 only ADA locked on-chain is the protocol minimum that accompanies each stage's thread token (2 ADA per
-stage, 20 ADA for the pilot), paid by the platform's own service wallet. The escrow is therefore
+stage, 20 ADA for the pilot; 2.10759 ADA per stage on v2, whose datum carries the policy), paid by
+the platform's own service wallet. The escrow is therefore
 *simulated*: the platform tracks the amount a buyer's contract commits, and records each payment
 made outside the platform, stage by stage, as a hashed and anchored attestation.
 
@@ -202,6 +213,16 @@ writes an append-only audit-log entry with actor, entity, action and time.
 On-chain, the stage state machine is the same one the backend enforces —
 `Pending → InProgress → {Observed ⇄ InProgress, Completed}` — and the validator only accepts a
 transition signed by the admin key, carrying a bounded validity window.
+
+**The stage policy (v2, from December 9, 2026).** Each v2 stage carries in its datum three M-of-N
+signer sets — *start*, *review* and *fallback* —, a deadline and a weight, fixed when the stage is
+created. Starting or resuming a stage needs the threshold of *start*; observing or completing it,
+that of *review*; once the deadline has passed, *fallback* is enough for either, proven by the
+transaction's validity interval. The admin key signs every transition on top of that. In the
+current configuration the three sets are the operator alone, threshold 1; a project can be created
+with other signers, weights and deadlines through the API, and the API refuses a transition its
+policy does not allow yet. Evidence is signed by the uploader with a passkey and verified by the
+API before it is stored.
 
 ## Custody of the service-wallet key
 

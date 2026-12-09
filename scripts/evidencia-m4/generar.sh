@@ -16,24 +16,24 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$salida"
 
-# fuente.md | PDF de salida | con portada | etiqueta | título | bajada
+# fuente.md | PDF de salida | con portada | etiqueta | título | bajada | fecha de la portada
 docs=(
-  "1-pilot/pilot-report.md|M4-1-Pilot-Report.pdf|si|MILESTONE 4 · EVIDENCE 1|Pilot Report|Pilot execution on Cardano mainnet: metrics, successes, incidents and the notary's attestation on data integrity"
-  "2-mainnet/mainnet-deployment.md|M4-2-Mainnet-Deployment.pdf|si|MILESTONE 4 · EVIDENCE 2|Mainnet Deployment|Mainnet URL and contract addresses, the mainnet transaction list, operational dashboards, and governance and operations playbooks"
-  "3-docs/documentation-package.md|M4-3-Documentation-Package.pdf|si|MILESTONE 4 · EVIDENCE 3|Updated Documentation Package|Whitepaper v1.1, user manual, API, runbooks, and the notary-verified dossier of one unit"
+  "1-pilot/pilot-report.md|M4-1-Pilot-Report.pdf|si|MILESTONE 4 · EVIDENCE 1|Pilot Report|Pilot execution on Cardano mainnet: metrics, successes, incidents and the notary's attestation on data integrity|October 31, 2026"
+  "2-mainnet/mainnet-deployment.md|M4-2-Mainnet-Deployment.pdf|si|MILESTONE 4 · EVIDENCE 2|Mainnet Deployment|Mainnet URL and contract addresses, the mainnet transaction list, operational dashboards, and governance and operations playbooks|October 31, 2026 · revised December 9, 2026"
+  "3-docs/documentation-package.md|M4-3-Documentation-Package.pdf|si|MILESTONE 4 · EVIDENCE 3|Updated Documentation Package|Whitepaper v1.1, user manual, API, runbooks, and the notary-verified dossier of one unit|October 31, 2026 · revised December 9, 2026"
   "sign-offs/legal-greenlight-mainnet.md|M4-Sign-off-Legal-Greenlight-Mainnet.pdf|no|||"
   "sign-offs/notary-data-integrity.md|M4-Sign-off-Notary-Data-Integrity.pdf|no|||"
 )
 
 for d in "${docs[@]}"; do
-  IFS='|' read -r md pdf portada etiqueta titulo bajada <<<"$d"
+  IFS='|' read -r md pdf portada etiqueta titulo bajada fecha <<<"$d"
   if [ -n "${SOLO:-}" ] && [[ "$md" != *"$SOLO"* ]]; then continue; fi
   dir="$fuentes/$(dirname "$md")"
   html="$dir/.$(basename "$md" .md).html"
   args=(--metadata pagetitle="${titulo:-$(grep -m1 '^# ' "$fuentes/$md" | sed 's/^# //')}")
   if [ "$portada" = si ]; then
     args+=(--metadata portada=true --metadata etiqueta="$etiqueta" --metadata titulo="$titulo"
-      --metadata bajada="$bajada" --metadata fecha="October 31, 2026")
+      --metadata bajada="$bajada" --metadata fecha="$fecha")
   else
     args+=(--metadata sinsalto=true)
   fi

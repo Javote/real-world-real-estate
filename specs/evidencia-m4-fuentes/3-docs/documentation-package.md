@@ -10,7 +10,7 @@ signatures.
 |---|---|---|
 | A | **Whitepaper v1.1** — the v1.0 whitepaper revised with what was built and what the pilot showed | Output 3, Evidence 3 |
 | B | **User manual** — one section per role, with screens of the mainnet deployment | Output 3 (user guides), Evidence 3 |
-| C | **API** — how to authenticate, the 101 operations by area, and the proof object | Output 3, Evidence 3 |
+| C | **API** — how to authenticate, the 105 operations by area, and the proof object | Output 3, Evidence 3 |
 | D | **Runbooks** — deploy, rollback, incident response, mainnet cutover | Evidence 3 |
 | E | **Notary-verified dossier** of unit UF 12 · 5°A — evidence index, hashes and signatures | Output 3, Criterion 3, Evidence 3 |
 
@@ -19,6 +19,14 @@ signatures.
 > workflow: they align the documentation with what was built and verified on mainnet, and make
 > explicit the boundaries the pilot relied on — what a release is, what anchoring proves, and what
 > the platform never does.
+
+> **Revised on December 9, 2026, after the Milestone 4 review.** The review asked for three things
+> this package had described as out of scope: **configurable signers and weights per stage**,
+> **timeouts with a fallback branch in the smart contract**, and **a verified signature on every
+> piece of evidence**. All three are now built, tested and deployed. The changes are in *What changed
+> from v1.0*, *Stakeholders, roles and governance*, *Identity and signatures*, *Workflow and state
+> model*, *Releases and the simulated escrow* and part C (API). What the pilot recorded on
+> October 31, 2026 is unchanged: its stages remain on the first validator.
 
 # A · Whitepaper v1.1
 
@@ -29,8 +37,12 @@ signatures.
 | Name of a construction step | *Milestone* | **Stage** — to keep it apart from the funding milestones of the project. A stage is what v1.0 called a milestone |
 | Final state | *Certified* | **Completed** — still shown to buyers as *certified* |
 | Roles | Developer, buyer/investor, admin (certifier and notary mentioned) | Five roles with their own screens and permissions: **developer, buyer, certifier, notary, admin** |
-| Smart contract | A state machine (no version stated) | One **Aiken** validator compiled to **Plutus V3**, one on-chain thread per stage, admin-signed transitions with a bounded validity window |
+| Smart contract | A state machine (no version stated) | An **Aiken** validator compiled to **Plutus V3**, one on-chain thread per stage, admin-signed transitions with a bounded validity window. Since December 2026, a **second version (v2)** carries a **signer policy per stage** in its datum; the pilot's threads stay on v1 |
+| Signers per stage | The operator | Three **M-of-N signer sets** per stage — *start*, *review* and *fallback* — fixed when the stage is created. The admin key still signs every transition: the sets add signatures, they do not replace the operator's |
+| Timeouts | Not defined | A **deadline per stage**. Once it has passed, the *fallback* set is enough to start or review the stage. The validator proves it with the transaction's validity interval, so nobody can use the fallback early. The deadline changes who may sign, not the state machine |
+| Progress | Completed stages over total stages | **Weighted**: each stage has a weight (in basis points; the weights of a project add up to 100 %), and progress is the sum of the weights of the completed stages |
 | Authority-first evidence | Required before upload | Implemented as a **declaration**: authoritative evidence must name its issuing authority, or it is rejected; the platform records the declaration and does not verify it |
+| Signed evidence | Identity-bound accounts | Every upload is **signed by the person who uploads it, with a passkey** (WebAuthn), over the stage and the hashes of the files. The API verifies the signature and rejects unsigned evidence; the signature is stored so anyone can verify it again without the platform |
 | "Release" | Not defined | A **record of a payment made outside the platform**, hashed and anchored. The platform never holds or moves funds; the escrow is simulated |
 | What the platform asserts | Integrity, time ordering, auditability | The same, stated as **four statements** and nothing more (§ *What anchoring proves*) |
 | Pilot | A plan | **Results** of the pilot on Cardano mainnet |
@@ -103,7 +115,13 @@ record; unit dossier; dispute; audit log.
 Governance works through two mechanisms. **Off-chain authorization:** every request is checked
 against the user's role *and* their membership of the project; a buyer is bound to their unit.
 **On-chain state governance:** the validator only accepts the transitions of the state machine,
-signed by the platform's admin key and within a bounded validity window. Every relevant change is
+signed by the platform's admin key and within a bounded validity window. On a v2 thread it also
+requires the threshold of the stage's signer set: *start* to start or resume the stage, *review*
+to observe or complete it, or — once the stage's deadline has passed — *fallback* for either. The
+policy is fixed when the stage is created and no transition can change it. In the pilot
+configuration the three sets are the operator alone, threshold 1; collecting signatures from other
+wallets (CIP-30) is the next step. A project can be created with its own weights, signer sets and
+deadlines through the API. Every relevant change is
 written to an append-only audit log with actor, action and time. Approvals of the project's
 deliverables go through the **Council of Experts** (below).
 
@@ -118,6 +136,17 @@ must declare its **issuing authority**. Authoritative evidence without an issuin
 rejected on upload and on edit, and blocks the completion of its stage. The platform records the
 declaration; it does not validate the authority's decision. Non-authoritative evidence (site
 photographs, progress logs) can be uploaded freely and is labelled as such.
+
+**Signed evidence.** Every upload is signed by the person making it, with a passkey registered to
+their account (WebAuthn, user verification required). The signed challenge is the SHA-256 of a
+fixed prefix, the stage and the hash of every file in the upload, in order, so a signature cannot be
+reused for another stage or another set of files. The API verifies the signature against the
+uploader's registered key before storing anything, and rejects an upload without a valid signature
+(`400 EVIDENCE_UNSIGNED`). The assertion and the public key are kept, so the signature can be
+verified again with any standard WebAuthn library, without the platform. A person who loses their
+device signs in with their password and registers a new passkey; a synchronized passkey is not lost
+with a device. Automated agents cannot upload evidence: a signature belongs to a person. Evidence
+uploaded before December 2026 has no signature.
 
 **Certification and signatures.** Every stage is validation-critical: it cannot be completed without
 its evidence. Completion is performed by the certifier. The notary's review of a unit is recorded by
@@ -147,6 +176,11 @@ transitions, and the audit log.
 `Pending → In Progress → {Observed ⇄ In Progress, Completed}`. The same state machine is enforced by
 the backend and by the on-chain validator: a failed inspection becomes an `Observed` cycle,
 recorded and attributed, instead of an informal resolution off the system.
+
+**Deadlines.** A stage whose signer policy names someone other than the operator can be moved by the
+operator only through the fallback, after its deadline. Before that, the API refuses the transition
+(`409 STAGE_POLICY_DEADLINE_NOT_REACHED`) and writes nothing, so the record never moves ahead of
+what the chain can accept.
 
 ## Evidence model and verification
 
@@ -195,8 +229,9 @@ The *Release* of the project's name is the release of each stage's payment as th
 the platform a release is **a record that a payment agreed in the contract took place outside the
 platform**: its amount and stage are hashed and anchored, the buyer sees it with its transaction,
 and the first one triggers the buyer's satisfaction survey. **No validator holds, transfers or
-releases funds**; the only ADA locked on-chain is the protocol minimum (2 ADA) that accompanies
-each stage's thread token, paid by the platform. The escrow is simulated: the platform reports the
+releases funds**; the only ADA locked on-chain is the protocol minimum that accompanies each
+stage's thread token, paid by the platform: 2 ADA on a v1 thread, and 2.10759 ADA on a v2 thread,
+whose datum carries the signer policy. The escrow is simulated: the platform reports the
 value under contract and how much of it has been recorded as released.
 
 ## Privacy and data handling
@@ -296,7 +331,9 @@ opens on Cardanoscan.
 - **Manage units** — reference, floor, surface, price and status of each unit.
 - **Upload evidence** to a stage: PDF, JPEG or PNG, up to 10 files and 200 MB per file per upload.
   The type is checked from the file's content. Mark official documents as *authoritative* and name
-  their issuing authority. Each upload becomes a bundle whose fingerprint is anchored; a file that
+  their issuing authority. **The upload is signed with your passkey**: the device asks you to confirm
+  (fingerprint, face or PIN). The first time, or on a new device, register a passkey when the
+  screen offers it. Each upload becomes a bundle whose fingerprint is anchored; a file that
   fails validation is rejected on its own and the rest go through.
 - **Invite** a buyer to a unit, and a certifier to the project.
 - **Contracts** — see the contracts of the project and their anchoring.
@@ -375,7 +412,7 @@ object. Equal values mean the file is exactly what was recorded.
 | Validation | Every request body is validated against a shared schema before it reaches a handler |
 | Errors | JSON with a stable machine-readable code and an HTTP status; messages are translation keys, never user copy |
 
-**101 operations**, by area:
+**105 operations**, by area:
 
 | Area | Operations | What it covers |
 |---|---|---|
@@ -386,6 +423,7 @@ object. Equal values mean the file is exactly what was recorded.
 | `evidence` | 8 | Files, download, proof object, anchoring, reconciliation |
 | `notary` | 6 | Dossier queue, review, sign, reject, signatures |
 | `users`, `profile`, `notifications` | 10 | Accounts and preferences |
+| `passkeys` | 4 | Register, list and revoke the passkeys that sign evidence |
 | `stages`, `disputes`, `admin`, `audit-logs` | 11 | State changes, disputes, pilot metrics, audit log |
 | `auth`, `public`, `contracts` | 5 | Login, session, public dossier and cover, releases of a contract |
 
@@ -397,6 +435,14 @@ verification blueprint needs.
 **Rejecting unattributed evidence.** Authoritative evidence without an issuing authority is rejected
 with `400 EVIDENCE_UNATTRIBUTED` on upload and edit, and stage completion returns `409` while such
 evidence is pending.
+
+**Rejecting unsigned evidence.** An upload must carry the uploader's passkey signature over the
+stage and the files' hashes; without it, or if it does not verify, the API answers
+`400 EVIDENCE_UNSIGNED` and stores nothing.
+
+**Stage policy.** `POST /developer/projects` accepts, for each of the ten stages, a weight (the ten
+add up to 10,000 basis points) and, optionally, its *start*, *review* and *fallback* signer sets and a
+deadline. A policy the operator could never move on its own is rejected (`400 STAGE_POLICY_INVALID`).
 
 # D · Runbooks
 

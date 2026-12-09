@@ -184,6 +184,15 @@ Backup verificado antes (`~/Backups/propnexus/2026-12-09_f5`: `propnexus-mainnet
 `propnexus-west`, `.db` + `.sql`, integridad y conteos contra el `.sql` restaurado). `HILOS_V2=true`
 en `render.mainnet.yaml`: los proyectos nuevos nacen v2. Los del piloto quedan en v1 y no se tocan.
 **Sin proyecto v2 de prueba en mainnet** (dueño): la evidencia de M4 cita los TXID de Preprod.
+`0da4479` live en las cuatro piezas. La dirección v2 de mainnet, derivada del blueprint con el admin
+de mainnet: `addr1w8hgepzmmfnart77l2v8fatvtjex2q7zt6e02xspg4ds0qs68eqvd` (policy `ee8c845b…0782`);
+la v1 derivada igual coincide con la publicada.
+
+**La evidencia de M4** (`specs/evidencia-m4-fuentes/`): el whitepaper v1.1 (parte A de
+`documentation-package.md`) cuenta firmantes, plazos, pesos y la evidencia firmada, y la API pasa a
+105 operaciones; `mainnet-deployment.md` suma las direcciones v2 y la política. Los dos llevan un
+aviso de revisión y en la portada *"revised December 9, 2026"*; el informe del piloto y las dos
+firmas no cambian (lo que se registró el 2026-10-31 sigue en v1).
 
 ## Casos borde (definen los tests)
 

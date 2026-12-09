@@ -327,6 +327,10 @@ Lo que cambia en la práctica:
   aunque el `buildFilter` lo incluya (una imagen de `apps/web/public/`): sale con el próximo commit
   de código.
 - **El rollback de §3 y el Manual Deploy del dashboard no esperan a CI**: son a mano, a propósito.
+- **El sync del Blueprint tampoco espera a CI**: un push que cambia `render.yaml` o
+  `render.mainnet.yaml` despliega su commit con `trigger = blueprint_sync` apenas llega
+  (2026-12-09: `0da4479` quedó `live` en la API de mainnet a los 3 min del push, con CI corriendo).
+  Un cambio de Blueprint sale aunque CI quede rojo: va con el código ya verificado en local.
 - **Cómo verificar que sigue activo:** `render services list -o json` muestra
   `"autoDeployTrigger": "checksPass"` en los dos. El Blueprint no siempre retira o aplica un campo
   solo (pasó con `NODE_ENV`, ver `render.yaml`).
