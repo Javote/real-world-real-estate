@@ -149,6 +149,32 @@ se corrió.
   (`evidencia-firmada.test.ts` lo hace con `@simplewebauthn/server` puro).
 - **e2e**: autenticador virtual por CDP (`conAutenticadorVirtual`, `anclarFirmando`).
 
+## F5, Preprod — corrida 2026-12-09
+
+En local contra Preprod, como P5 de `SPEC-701` (base nueva sembrada, `ANCHOR_MODE=real`,
+`CARDANO_PROVIDER=koios`, `HILOS_V2=true`), por la API en proceso: el alta, la subida firmada con
+un autenticador de software (`test/helpers/passkey.ts`) y las transiciones por sus rutas.
+
+| Qué | Resultado |
+|---|---|
+| Alta con pesos `500, 2500, 1000×6, 500, 500` y la etapa 1 con `start` = una clave de 28 bytes que nadie tiene, `fallback` = el operador y plazo a 12 min | 201; los 10 hilos v2 `Confirmed` (etapa 1: `3fae6c5b…b27c`) |
+| Etapa 2 (política del piloto): evidencia firmada con passkey, `InProgress`, `Completed` | `bd395646…a4f0` (evidencia), `df0d87c2…ded6`, `5ecb3344…8725`, todas `Confirmed` |
+| Etapa 1 → `InProgress` **antes** del plazo | la API responde 200 y el anclaje queda `Failed` con `POLICY_DEADLINE_NOT_REACHED`: ninguna tx sale |
+| La misma, **después** del plazo (la reconciliación la repara) | **`c8e43376…2b1e` `Confirmed`**: firmó solo el operador, por el respaldo |
+| En la cadena (Koios `tx_info`, no nuestra base) | `invalid_before` = slot 141104408, 91 s después del plazo; el datum lleva `start = [2c685eda…]`, `review` y `fallback` = el operador, `deadline = 1796787517164`, `weight_bps = 500`; el script `2033dcb1…` validó el gasto |
+
+**Lo que mostró:**
+
+- **Sobre Koios ninguna transición salía** (`7070b2b`): el `utxosByOutRef` de Lucid no decodifica el
+  `tx_info` de una tx del validador. Mainnet no llegó a sufrirlo (la reconciliación diaria no vio
+  ningún hilo sospechoso), y Preprod y mainnet corren el arreglo desde el 2026-12-09.
+- **El respaldo se abre al plazo más el margen del tip** (`TIP_LAG_MARGIN_MS`, 2 min): la cota
+  inferior de la tx es `ahora − 2 min`, y es ella la que tiene que pasar el plazo.
+- **Antes del plazo, el registro se adelanta a la cadena**: la transición entra (200) y su anclaje
+  queda `Failed` hasta que el respaldo puede firmar; la reconciliación lo repara sola. Con la
+  política del piloto no pasa (el operador está en los tres conjuntos). Si conviene rechazarla con
+  un 409 antes de escribir, lo decide el dueño.
+
 ## Casos borde (definen los tests)
 
 - Política con umbral 0, con umbral mayor que la cantidad de claves, con una clave repetida o con una
