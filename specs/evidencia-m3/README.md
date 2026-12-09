@@ -17,9 +17,11 @@
 
 ## How we read the SOM
 
-Six phrases of the SOM are implemented with a different shape than their words suggest: the
+Six phrases of the SOM were first implemented with a different shape than their words suggest: the
 Plutus version, roles and configurable signers, configurable percentages, timeouts and fallback
-branches, *"rejects unsigned evidence"*, and error budgets. Each one, with its code and tests, in
+branches, *"rejects unsigned evidence"*, and error budgets. After the Milestone 4 review, configurable
+signers, percentages, timeouts with a fallback branch and signed evidence are built in the contract
+and the API. Each one, with its code, tests and Preprod transaction IDs, in
 [`reading-of-the-som.pdf`](reading-of-the-som.pdf).
 
 ## 1 · Repository, CI and tests
