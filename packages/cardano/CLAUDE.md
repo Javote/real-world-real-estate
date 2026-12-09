@@ -81,6 +81,10 @@ slot de margen.
 - **Koios reparte `submittx` entre nodos**: dos anclajes encadenados pueden dar *"All inputs are
   spent"* aunque nada esté gastado (el nodo no vio a la madre). `enviarReintentando()` reenvía la
   misma tx; sacarlo deja etapas `Failed` sueltas en cada alta (D-111).
+- **El `utxosByOutRef` de Koios en Lucid 0.6.2 no decodifica una tx del validador**: Koios manda el
+  `asset_list` del `collateral_output` como el string `"[]"` y sale un `ParseError`. Toda transición
+  fallaba sobre Koios (el alta no, porque no lo usa). La cabeza del hilo se busca con `utxosAt` en la
+  dirección del script, y nada de este paquete llama a `utxosByOutRef`.
 
 ## Comandos
 

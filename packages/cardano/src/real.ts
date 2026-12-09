@@ -252,7 +252,7 @@ export class LucidAnchorAdapter implements AnchorPort {
 
   private async avanzar({ outputRef, previous, next }: AdvanceThreadInput): Promise<AnchorReceipt> {
     const refs = this.refsDe(previous);
-    const utxo = await this.utxoAt(outputRef);
+    const utxo = await this.utxoAt(outputRef, refs.address);
     const now = this.now();
 
     const completion =
@@ -488,7 +488,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     return `${this.refsDe(datum).policyId}${datum.stageRef}`;
   }
 
-  private async utxoAt(outputRef: OutputRef): Promise<UTxO> {
+  private async utxoAt(outputRef: OutputRef, direccion: string): Promise<UTxO> {
     const forma = /^([0-9a-f]{64})#(\d+)$/.exec(outputRef);
     if (!forma) {
       throw new AnchorRejectedError(`outputRef mal formado: ${outputRef}`, "BAD_OUTPUT_REF");
@@ -500,9 +500,12 @@ export class LucidAnchorAdapter implements AnchorPort {
     const local = this.salidasPendientes.get(outputRef);
     if (local) return local;
 
-    const [utxo] = await this.lucid.utxosByOutRef([
-      { txHash, outputIndex: Number.parseInt(index, 10) }
-    ]);
+    // En la dirección del script y no con `utxosByOutRef`: el de Koios no decodifica el `tx_info` de
+    // una tx con `collateral_output`, y toda tx del validador lo tiene.
+    const outputIndex = Number.parseInt(index, 10);
+    const utxo = (await this.lucid.utxosAt(direccion)).find(
+      (u) => u.txHash === txHash && u.outputIndex === outputIndex
+    );
 
     if (!utxo) {
       throw new AnchorRejectedError(`No existe el UTxO ${outputRef}`, "UNKNOWN_THREAD");

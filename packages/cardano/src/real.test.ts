@@ -100,6 +100,30 @@ describe("advanceThread contra el validador real", () => {
     expect(avance.outputRef).not.toBe(abierto.outputRef);
   });
 
+  it("busca la cabeza del hilo en la dirección del script, sin utxosByOutRef (el de Koios no decodifica)", async () => {
+    const abierto = await abrirHilo();
+    // Otro proceso, sin la vista local del que acuñó: la cabeza sale del proveedor.
+    const otro = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now()
+    });
+    vi.spyOn(lucid, "utxosByOutRef").mockRejectedValue(
+      new Error(
+        'ParseError: ["collateral_output"]["asset_list"] Expected ReadonlyArray, actual "[]"'
+      )
+    );
+
+    const avance = await otro.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: buildStageDatum(fuente),
+      next: buildStageDatum({ ...fuente, state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+
+    expect((await otro.verify(avance.txid))?.datum.state).toBe("InProgress");
+  });
+
   it("el script rechaza una transición fuera de la tabla", async () => {
     const abierto = await abrirHilo();
 
