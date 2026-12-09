@@ -74,8 +74,10 @@ todo**: lo que se agrega son firmas, no se reemplaza la del operador.
 
 `fsm.ak` (79 tests, antes 48) y `stage.ak` (67, antes 54), los 146 en verde. `rechazos-mutantes.mjs`:
 **74 mutantes, 74 muertos**, ninguno inválido; `rechazos-trazas.mjs`: **18 `expect`, 18 con test**. v2 compila a 3122 bytes (v1: 2289), hash `5380a681…`. `plutus-v1.json` es el
-`plutus.json` de `ffe80ce`, hash `0a2571c1…`; `blueprint.test.ts` lo fija. Falta la revisión del
-dueño línea por línea (🟡).
+`plutus.json` de `ffe80ce`, hash `0a2571c1…`; `blueprint.test.ts` lo fija. **Aceptada por el
+dueño, 2026-12-09, condicionada a los tests** (*"si los tests pasan, mergea"*): ese día, sobre
+`12f9587`, los 146 tests, 74 de 74 mutantes y 18 de 18 `expect` en verde, y `plutus.json` sin cambios
+al recompilar.
 
 ## F2 — hecha 2026-12-04
 
@@ -83,8 +85,10 @@ dueño línea por línea (🟡).
 `politicaDeUnaClave`) y el datum la lleva opcional: sin ella es v1. `cardano` habla las dos
 versiones (ver su `CLAUDE.md`), y el puerto expone `operatorKeyHash`. Probado contra el validador
 v2 real en el `Emulator`: la FSM entera, la convivencia con v1, la política reescrita, el respaldo
-después del plazo y los dos rechazos previos. Coverage 100 en `cardano` y `shared`. `test:yaci` no
-se corrió.
+después del plazo y los dos rechazos previos. Coverage 100 en `cardano` y `shared`. **Aceptada por
+el dueño con F1, 2026-12-09**: 194 tests con coverage 100 y `test:yaci` 6 de 6 contra el devnet. Los
+casos de `yaci.test.ts` acuñan hilos v1; un hilo v2 contra un nodo real es la corrida de Preprod
+(§F5).
 
 **Costo:** un hilo v2 bloquea **2,10759 ADA** (v1: 2), unos 21,1 ADA por proyecto de 10 etapas.
 
