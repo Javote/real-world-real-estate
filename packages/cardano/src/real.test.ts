@@ -645,7 +645,7 @@ describe("v2: el hilo con política (D-112)", () => {
   });
 
   it("con el reference script de v1 publicado, un hilo v2 lleva su script adentro", async () => {
-    await adapter.publishReferenceScript();
+    await adapter.publishReferenceScript("v1");
     emulator.awaitBlock(1);
 
     const d = conPolitica(delPiloto());
@@ -1055,15 +1055,15 @@ async function feeDeAbrirHilo(a: LucidAnchorAdapter, emu: Emulator): Promise<big
 
 describe("el reference script", () => {
   it("referenceScriptOutputRef es null antes de publicar nada", () => {
-    expect(adapter.referenceScriptOutputRef).toBeNull();
+    expect(adapter.referenceScriptOutputRef("v1")).toBeNull();
   });
 
   it("se publica, se descubre solo y no se publica dos veces", async () => {
-    const publicacion = await adapter.publishReferenceScript();
+    const publicacion = await adapter.publishReferenceScript("v1");
     emulator.awaitBlock(1);
 
     expect(publicacion.txid).toMatch(/^[0-9a-f]{64}$/);
-    expect(publicacion.outputRef).toBe(adapter.referenceScriptOutputRef);
+    expect(publicacion.outputRef).toBe(adapter.referenceScriptOutputRef("v1"));
     expect(publicacion.lovelace).toBeGreaterThan(0n);
 
     const otro = await LucidAnchorAdapter.create({
@@ -1071,9 +1071,9 @@ describe("el reference script", () => {
       network: "Custom",
       now: () => emulator.now()
     });
-    expect(otro.referenceScriptOutputRef).toBe(publicacion.outputRef);
+    expect(otro.referenceScriptOutputRef("v1")).toBe(publicacion.outputRef);
 
-    const otraVez = await otro.publishReferenceScript();
+    const otraVez = await otro.publishReferenceScript("v1");
     expect(otraVez.txid).toBeNull();
     expect(otraVez.outputRef).toBe(publicacion.outputRef);
   });
@@ -1087,7 +1087,7 @@ describe("el reference script", () => {
       });
 
     try {
-      await expect(adapter.publishReferenceScript()).rejects.toThrow(
+      await expect(adapter.publishReferenceScript("v1")).rejects.toThrow(
         /no dejó ninguna salida con el validador adentro/
       );
     } finally {
@@ -1096,7 +1096,7 @@ describe("el reference script", () => {
   });
 
   it("el validador se sigue ejecutando, referenciado en vez de adjunto", async () => {
-    await adapter.publishReferenceScript();
+    await adapter.publishReferenceScript("v1");
     emulator.awaitBlock(1);
 
     const abierto = await adapter.openThread({ datum: buildStageDatum(fuente) });
@@ -1125,7 +1125,7 @@ describe("el reference script", () => {
       now: () => pobre.now()
     });
 
-    await suAdapter.publishReferenceScript();
+    await suAdapter.publishReferenceScript("v1");
     pobre.awaitBlock(1);
 
     await expect(
@@ -1148,11 +1148,70 @@ describe("el reference script", () => {
       network: "Custom",
       now: () => otroEmulator.now()
     });
-    await conRef.publishReferenceScript();
+    await conRef.publishReferenceScript("v1");
     otroEmulator.awaitBlock(1);
 
     const feeConRef = await feeDeAbrirHilo(conRef, otroEmulator);
 
     expect(feeConRef).toBeLessThan(conAttach - 30_000n);
+  });
+});
+
+describe("el reference script de v2", () => {
+  function datumV2(id: string, cambios: { state?: "InProgress" } = {}) {
+    return buildStageDatum({
+      ...fuente,
+      id,
+      ...cambios,
+      policy: politicaDeUnaClave(adapter.operatorKeyHash, { weightBps: 1000 })
+    });
+  }
+
+  async function gastoDeAbrir(datum: ReturnType<typeof datumV2>) {
+    const antes = await saldo(adapter.walletAddress, emulator);
+    const recibo = await adapter.openThread({ datum });
+    emulator.awaitBlock(1);
+    return { recibo, gasto: antes - (await saldo(adapter.walletAddress, emulator)) };
+  }
+
+  it("se publica aparte del de v1, se descubre solo y no se publica dos veces", async () => {
+    const publicacion = await adapter.publishReferenceScript("v2");
+    emulator.awaitBlock(1);
+
+    expect(publicacion.version).toBe("v2");
+    expect(publicacion.txid).toMatch(/^[0-9a-f]{64}$/);
+    expect(adapter.referenceScriptOutputRef("v2")).toBe(publicacion.outputRef);
+    expect(adapter.referenceScriptOutputRef("v1")).toBeNull();
+
+    const otro = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now()
+    });
+    expect(otro.referenceScriptOutputRef("v2")).toBe(publicacion.outputRef);
+    expect(otro.referenceScriptOutputRef("v1")).toBeNull();
+    expect((await otro.publishReferenceScript("v2")).txid).toBeNull();
+  });
+
+  it("un hilo v2 lo referencia: el validador se sigue ejecutando y la tx sale más barata", async () => {
+    const sinRef = await gastoDeAbrir(datumV2("clh3k9x0000008l3fstage01"));
+
+    await adapter.publishReferenceScript("v2");
+    emulator.awaitBlock(1);
+
+    const conRef = await gastoDeAbrir(datumV2("clh3k9x0000008l3fstage02"));
+    expect(conRef.gasto).toBeLessThan(sinRef.gasto - 30_000n);
+
+    const avance = await adapter.advanceThread({
+      outputRef: conRef.recibo.outputRef,
+      previous: datumV2("clh3k9x0000008l3fstage02"),
+      next: datumV2("clh3k9x0000008l3fstage02", { state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(avance.txid))?.datum.state).toBe("InProgress");
+
+    await expect(
+      adapter.openThread({ datum: datumV2("clh3k9x0000008l3fstage03", { state: "InProgress" }) })
+    ).rejects.toThrow(/failed script execution/);
   });
 });

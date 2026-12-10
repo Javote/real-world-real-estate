@@ -82,7 +82,11 @@ export async function enviarReintentando(
   }
 }
 
+/** v1, el script de los hilos del piloto; v2, el de los hilos con política (D-112). */
+export type ScriptVersion = "v1" | "v2";
+
 export interface ReferenceScriptPublication {
+  version: ScriptVersion;
   outputRef: OutputRef;
   txid: string | null;
   lovelace: bigint;
@@ -127,7 +131,7 @@ export class LucidAnchorAdapter implements AnchorPort {
 
   private venceLaVistaLocal: number | null = null;
 
-  private referenceUtxo: UTxO | null;
+  private readonly referenceUtxos: Record<ScriptVersion, UTxO | null>;
 
   private constructor(config: {
     lucid: LucidEvolution;
@@ -141,7 +145,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     pendingUtxoTtlMs: number;
     blockfrost: { url: string; apiKey: string } | undefined;
     koios: { url: string } | undefined;
-    referenceUtxo: UTxO | null;
+    referenceUtxos: Record<ScriptVersion, UTxO | null>;
   }) {
     this.lucid = config.lucid;
     this.network = config.network;
@@ -154,7 +158,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     this.pendingUtxoTtlMs = config.pendingUtxoTtlMs;
     this.blockfrost = config.blockfrost;
     this.koios = config.koios;
-    this.referenceUtxo = config.referenceUtxo;
+    this.referenceUtxos = config.referenceUtxos;
   }
 
   get address(): string {
@@ -187,7 +191,10 @@ export class LucidAnchorAdapter implements AnchorPort {
       options.blueprintV2 ?? loadBlueprint(findBlueprintPath(undefined, "plutus.json"))
     );
 
-    const referenceUtxo = await buscarReferenceScript(options.lucid, walletAddress, refs.policyId);
+    const referenceUtxos = await buscarReferenceScripts(options.lucid, walletAddress, {
+      v1: refs.policyId,
+      v2: refsV2.policyId
+    });
 
     return new LucidAnchorAdapter({
       lucid: options.lucid,
@@ -201,7 +208,7 @@ export class LucidAnchorAdapter implements AnchorPort {
       pendingUtxoTtlMs: options.pendingUtxoTtlMs ?? PENDING_UTXO_TTL_MS,
       blockfrost: options.blockfrost,
       koios: options.koios,
-      referenceUtxo
+      referenceUtxos
     });
   }
 
@@ -341,16 +348,19 @@ export class LucidAnchorAdapter implements AnchorPort {
     return { txid, status: "Pending" };
   }
 
-  async publishReferenceScript(): Promise<ReferenceScriptPublication> {
+  async publishReferenceScript(version: ScriptVersion): Promise<ReferenceScriptPublication> {
     return this.enCola(async () => {
-      const yaEsta = await buscarReferenceScript(
-        this.lucid,
-        this.walletAddress,
-        this.refs.policyId
-      );
+      const refs = version === "v2" ? this.refsV2 : this.refs;
+      const yaEsta = (
+        await buscarReferenceScripts(this.lucid, this.walletAddress, {
+          v1: this.refs.policyId,
+          v2: this.refsV2.policyId
+        })
+      )[version];
       if (yaEsta) {
-        this.referenceUtxo = yaEsta;
+        this.referenceUtxos[version] = yaEsta;
         return {
+          version,
           outputRef: `${yaEsta.txHash}#${yaEsta.outputIndex}`,
           txid: null,
           // `Assets` (@lucid-evolution/core-types) trae `lovelace` siempre: no es opcional.
@@ -360,12 +370,12 @@ export class LucidAnchorAdapter implements AnchorPort {
 
       const { salidas, txid } = await this.enviar(
         this.lucid.newTx().pay.ToAddressWithData(this.walletAddress, undefined, undefined, {
-          ...this.refs.script
+          ...refs.script
         })
       );
 
       const publicado = salidas.find(
-        (salida) => salida.scriptRef && mintingPolicyToId(salida.scriptRef) === this.refs.policyId
+        (salida) => salida.scriptRef && mintingPolicyToId(salida.scriptRef) === refs.policyId
       );
       if (!publicado) {
         throw new Error(
@@ -373,8 +383,9 @@ export class LucidAnchorAdapter implements AnchorPort {
         );
       }
 
-      this.referenceUtxo = publicado;
+      this.referenceUtxos[version] = publicado;
       return {
+        version,
         outputRef: `${publicado.txHash}#${publicado.outputIndex}`,
         txid,
         lovelace: publicado.assets.lovelace!
@@ -382,10 +393,9 @@ export class LucidAnchorAdapter implements AnchorPort {
     });
   }
 
-  get referenceScriptOutputRef(): OutputRef | null {
-    return this.referenceUtxo
-      ? `${this.referenceUtxo.txHash}#${this.referenceUtxo.outputIndex}`
-      : null;
+  referenceScriptOutputRef(version: ScriptVersion): OutputRef | null {
+    const utxo = this.referenceUtxos[version];
+    return utxo ? `${utxo.txHash}#${utxo.outputIndex}` : null;
   }
 
   async verify(txid: string): Promise<AnchorProof | null> {
@@ -568,11 +578,10 @@ export class LucidAnchorAdapter implements AnchorPort {
     return { txid, outputRef: `${hilo.txHash}#${hilo.outputIndex}`, status: "Pending" };
   }
 
-  // El reference script publicado es el de v1: v2 viaja adentro de la transacción.
+  // Sin el reference script de su versión publicado, el validador viaja adentro de la transacción.
   private conElValidador(refs: StageScriptRefs, tx: TxBuilder): TxBuilder {
-    return this.referenceUtxo && refs === this.refs
-      ? tx.readFrom([this.referenceUtxo])
-      : tx.attach.Script(refs.script);
+    const referencia = this.referenceUtxos[refs === this.refsV2 ? "v2" : "v1"];
+    return referencia ? tx.readFrom([referencia]) : tx.attach.Script(refs.script);
   }
 
   private async entradasDeLaWallet(): Promise<UTxO[]> {
@@ -628,13 +637,13 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 }
 
-async function buscarReferenceScript(
+async function buscarReferenceScripts(
   lucid: LucidEvolution,
   walletAddress: string,
-  scriptHash: string
-): Promise<UTxO | null> {
+  scriptHashes: Record<ScriptVersion, string>
+): Promise<Record<ScriptVersion, UTxO | null>> {
   const utxos = await lucid.utxosAt(walletAddress);
-  return (
-    utxos.find((utxo) => utxo.scriptRef && mintingPolicyToId(utxo.scriptRef) === scriptHash) ?? null
-  );
+  const conElScript = (hash: string) =>
+    utxos.find((utxo) => utxo.scriptRef && mintingPolicyToId(utxo.scriptRef) === hash) ?? null;
+  return { v1: conElScript(scriptHashes.v1), v2: conElScript(scriptHashes.v2) };
 }

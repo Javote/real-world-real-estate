@@ -24,8 +24,9 @@ rojos a propósito. Los índices de constructor salen del orden de declaración 
 
 **v1 y v2 conviven** (D-112). Un datum sin `policy` es v1 y uno con `policy` es v2, y eso elige el
 script (`refsDe`): con qué se acuña, con qué se avanza y en qué dirección se busca. `findLiveThread` y
-`verify` miran las dos direcciones. El reference script publicado es el de v1, y v2 viaja adentro de
-la tx. **La clave que firma es solo la del operador** (`operatorKeyHash`): antes de armar la tx,
+`verify` miran las dos direcciones. Cada versión tiene su reference script (`ref:publish` publica el
+que falte) y cada hilo referencia el suyo; sin el suyo publicado, el validador viaja adentro de la
+tx. **La clave que firma es solo la del operador** (`operatorKeyHash`): antes de armar la tx,
 `exigirFirmas` rechaza con `POLICY_SIGNERS_MISSING` si la política pide otra, y con
 `POLICY_DEADLINE_NOT_REACHED` si solo alcanza el respaldo y la cota inferior no pasó el plazo con un
 slot de margen. **`firmaElOperador(política, hacia)` responde lo mismo sin armar nada**, con la cota
@@ -91,7 +92,7 @@ que pondría la tx (`ahora − TIP_LAG_MARGIN_MS`): la API lo pregunta antes de 
 
 ```bash
 pnpm --filter @plataforma/cardano test        # códec, blueprint, simulador y Emulator
-pnpm --filter @plataforma/cardano ref:publish # publica el validador como reference script (🟡), una vez por red
+pnpm --filter @plataforma/cardano ref:publish # publica v1 y v2 como reference scripts (🟡), una vez por red; el que ya está no gasta
 pnpm --filter @plataforma/cardano test:yaci   # el flujo completo contra el devnet; levanta y baja compose solo
 ```
 

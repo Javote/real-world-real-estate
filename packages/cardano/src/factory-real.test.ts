@@ -18,11 +18,13 @@ vi.mock("@lucid-evolution/lucid", () => ({ Lucid, Blockfrost: BlockfrostMock, Ko
 const create = vi.fn().mockResolvedValue({
   walletAddress: "addr_test1vwallet",
   address: "addr_test1vscript",
-  publishReferenceScript: vi.fn().mockResolvedValue({
-    outputRef: `${"a".repeat(64)}#0`,
+  addressV2: "addr_test1vscriptv2",
+  publishReferenceScript: vi.fn(async (version: "v1" | "v2") => ({
+    version,
+    outputRef: `${version === "v1" ? "a".repeat(64) : "b".repeat(64)}#0`,
     txid: null,
     lovelace: 2_000_000n
-  })
+  }))
 });
 
 vi.mock("./real.js", () => ({ LucidAnchorAdapter: { create } }));
@@ -122,7 +124,7 @@ describe("crearAdaptadorReal — el cableado, con Lucid mockeado", () => {
     ).rejects.toThrow(/No hay URL de Koios/);
   });
 
-  it("publicarReferenceScript devuelve datos planos, no la instancia de Lucid", async () => {
+  it("publicarReferenceScript publica v1 y v2, y devuelve datos planos, no la instancia de Lucid", async () => {
     const resultado = await publicarReferenceScript({
       mode: "real",
       blockfrostApiKey: "k",
@@ -130,11 +132,23 @@ describe("crearAdaptadorReal — el cableado, con Lucid mockeado", () => {
     });
 
     expect(resultado).toEqual({
-      outputRef: expect.any(String),
-      txid: null,
-      lovelace: 2_000_000n,
       walletAddress: "addr_test1vwallet",
-      scriptAddress: "addr_test1vscript"
+      publicaciones: [
+        {
+          version: "v1",
+          outputRef: `${"a".repeat(64)}#0`,
+          txid: null,
+          lovelace: 2_000_000n,
+          scriptAddress: "addr_test1vscript"
+        },
+        {
+          version: "v2",
+          outputRef: `${"b".repeat(64)}#0`,
+          txid: null,
+          lovelace: 2_000_000n,
+          scriptAddress: "addr_test1vscriptv2"
+        }
+      ]
     });
   });
 });

@@ -81,10 +81,11 @@ hace el dueño**. El estado de cada paso vive en [`README.md`](README.md) §Ante
    vez por red (D-083):
 
    ```bash
-   CARDANO_NETWORK=Mainnet BLOCKFROST_API_KEY='<key mainnet>'    SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-mainnet.key)"      pnpm --filter @plataforma/cardano ref:publish
+   CARDANO_NETWORK=Mainnet CARDANO_PROVIDER=koios SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-mainnet.key)" pnpm --filter @plataforma/cardano ref:publish
    ```
 
-   Inmoviliza ~11 ADA. **Después, reiniciar la API**: el reference script se descubre al arrancar.
+   Publica v1 y v2, el que falte (D-112); inmovilizan ~11 y ~14,5 ADA. **Después, reiniciar la API**:
+   los reference scripts se descubren al arrancar.
 
 ## 2 · Los 7 ítems de "antes de mainnet", en el orden que importa
 

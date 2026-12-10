@@ -201,14 +201,14 @@ describe.skipIf(!corre)("AnchorPort contra un nodo Cardano local (yaci-devkit)",
   }, 180_000);
 
   it("publica el reference script, lo descubre solo y el nodo evalúa el validador referenciado", async () => {
-    const publicacion = await adapter.publishReferenceScript();
+    const publicacion = await adapter.publishReferenceScript("v1");
     await esperarBloques();
     expect(publicacion.txid).toMatch(/^[0-9a-f]{64}$/);
 
     const conRef = await LucidAnchorAdapter.create({ lucid, network: "Custom" });
-    expect(conRef.referenceScriptOutputRef).toBe(publicacion.outputRef);
+    expect(conRef.referenceScriptOutputRef("v1")).toBe(publicacion.outputRef);
 
-    expect((await conRef.publishReferenceScript()).txid).toBeNull();
+    expect((await conRef.publishReferenceScript("v1")).txid).toBeNull();
 
     const suyo = { ...fuente, id: "clh3k9x0000008l3fyaciref" };
     const pendiente = buildStageDatum(suyo);

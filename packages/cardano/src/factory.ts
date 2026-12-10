@@ -124,15 +124,20 @@ async function crearAdaptadorReal(options: AnchorPortOptions): Promise<LucidAnch
   return LucidAnchorAdapter.create({ lucid, network: network as Network, ...fuente });
 }
 
-export async function publicarReferenceScript(
-  options: AnchorPortOptions
-): Promise<ReferenceScriptPublication & { walletAddress: string; scriptAddress: string }> {
+/** Publica el validador de cada versión que falte; la que ya está no gasta nada (D-083, D-112). */
+export async function publicarReferenceScript(options: AnchorPortOptions): Promise<{
+  walletAddress: string;
+  publicaciones: Array<ReferenceScriptPublication & { scriptAddress: string }>;
+}> {
   const adaptador = await crearAdaptadorReal(options);
-  const publicacion = await adaptador.publishReferenceScript();
+  const v1 = await adaptador.publishReferenceScript("v1");
+  const v2 = await adaptador.publishReferenceScript("v2");
 
   return {
-    ...publicacion,
     walletAddress: adaptador.walletAddress,
-    scriptAddress: adaptador.address
+    publicaciones: [
+      { ...v1, scriptAddress: adaptador.address },
+      { ...v2, scriptAddress: adaptador.addressV2 }
+    ]
   };
 }

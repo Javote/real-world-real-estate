@@ -234,8 +234,8 @@ reinicia, y se anota en §6.
 igual, SPEC-013 §Invariante 2) y sus errores en Sentry; o una corrida roja de `reconcile.yml`, si
 una transición sin TXID quedó atrás de otra.
 
-**El umbral.** El saldo útil es el de `address_info` **menos los ~10,92 ADA del reference script**,
-que la selección de monedas no toca (D-083). Medido en Preprod: ~0,221 ADA de fee por transacción,
+**El umbral.** El saldo útil es el de `address_info` **menos lo que inmovilizan los reference
+scripts** (v1 y v2, en `stack.md` §8b), que la selección de monedas no toca (D-083). Medido en Preprod: ~0,221 ADA de fee por transacción,
 2 ADA bloqueadas por cada stage que se acuña y **~33 ADA por proyecto de 10 etapas** con el tour
 completo de la FSM (plan §7). Por debajo de lo que pide el próximo proyecto, se fondea. El número
 exacto lo fija el dueño: la regla del plan es **fondear con poco**, por tramos, porque lo que queda

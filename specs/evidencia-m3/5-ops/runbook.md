@@ -204,8 +204,8 @@ for real on Cardano Preprod.
    already-anchored threads unreachable, with no visible error.
 3. **Fund the address the generator printed** from the
    [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) — **Preprod**, not Preview. An
-   anchor costs ~0.17 tADA and the reference script of step 6 locks ~11 tADA, so it is more than
-   enough.
+   anchor costs ~0.17 tADA and the reference scripts of step 6 lock ~11 tADA (v1) and ~14.5 tADA
+   (v2), so it is more than enough.
 
    **The faucet asks for an address, not a key.** It must be exactly the one the service uses; the
    API prints it again at startup (`Wallet de servicio: addr_test1…`) so it can be compared without
@@ -238,20 +238,21 @@ for real on Cardano Preprod.
    says so — `AnchorPort listo en modo "disabled"`, with the reason on the line above — and every
    anchor is rejected, so it never writes a TXID that does not exist. It is the safe state, not the
    good state: until they are loaded, the platform records but does not prove.
-6. **Publish the validator as a reference script.** Done **once per network**, as soon as the
-   wallet is funded, independent of the previous steps:
+6. **Publish the validators as reference scripts**, v1 and v2. Done **once per network**, as soon
+   as the wallet is funded, independent of the previous steps:
 
    ```bash
-   BLOCKFROST_API_KEY='<key>' \
+   CARDANO_PROVIDER=koios \
    SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-preprod.key)" \
    pnpm --filter @plataforma/cardano ref:publish
    ```
 
-   It leaves a UTxO holding the validator at the wallet's address. From then on, every thread
-   transaction **references** it instead of carrying it: from 2,890 to 599 bytes, from 0.2976 to
-   0.2317 tADA. **It is idempotent**: running it twice does not publish twice or spend again.
+   It leaves one UTxO per version at the wallet's address, each holding its validator. From then
+   on, every thread transaction **references** the one for its version instead of carrying it: for
+   v1, from 2,890 to 599 bytes and from 0.2976 to 0.2317 tADA. **It is idempotent, per version**: a
+   version already published is not published again and spends nothing.
 
-   It locks ~11 tADA — the minimum Cardano requires for a UTxO holding a script, not value.
+   It locks ~11 tADA (v1) and ~14.5 tADA (v2) — the minimum Cardano requires for a UTxO holding a script, not value.
    It stays in the wallet and can be recovered with a deliberate transaction.
 
    ⚠ **Restart the API afterwards.** The reference script is discovered when the process starts: an
