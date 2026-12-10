@@ -22,7 +22,8 @@ ledger on **October 31, 2026**, and every transaction was checked against an ind
 > **Revised on December 9, 2026, after the Milestone 4 review.** Mainnet now also runs the second
 > version of the validator (v2), with a signer policy, a deadline and a weight per stage: every
 > project created from December 9, 2026 opens its stages on v2. The pilot's threads stay on v1 and
-> remain verifiable. The v2 addresses are in §1 and the on-chain rules in §7. Every other value in
+> remain verifiable. The v2 addresses are in §1 and the on-chain rules in §7. On December 10, 2026
+> the v2 validator was also published on mainnet as a reference script (§1). Every other value in
 > this document is the one read on October 31, 2026.
 
 ## At a glance
@@ -48,7 +49,8 @@ ledger on **October 31, 2026**, and every transaction was checked against an ind
 | Script address (v1) | `addr1w93q0leur9zrja8ws8aljfqe7g9n73dzt84gsz87ggn7dtg3axnw0` |
 | Reference script UTxO (v1) | `3edf75f533132835612c2d4b03e4268ad20afe0367ffb256a43c2384f3db1ed9#0` |
 | Script hash / minting policy ID (v2) | `ee8c845bda67d1afdefa9874f56c5cb26503c25eb2f51a01455b0782` |
-| Script address (v2) | `addr1w8hgepzmmfnart77l2v8fatvtjex2q7zt6e02xspg4ds0qs68eqvd` — the script travels inside each transaction; there is no reference script |
+| Script address (v2) | `addr1w8hgepzmmfnart77l2v8fatvtjex2q7zt6e02xspg4ds0qs68eqvd` |
+| Reference script UTxO (v2) | `a1148b8ad4f0d4e3e5935f902ef874441144fddd0af512da13c2ceabce0121da#0`, published December 10, 2026 |
 | Service wallet (signs every platform transaction) | `addr1vytx9747v5eq4xn740r6uy00mk3q9uk855smup9g23hun6qhk5qxw` |
 | Admin key hash (the validator's only parameter) | `1662fabe65320a9a7eabc7ae11efdda202f2c7a521be04a8546fc9e8` |
 | Compiled blueprints | `contracts/plutus-v1.json` (v1, frozen) and `contracts/plutus.json` (v2) in the repository |
@@ -58,8 +60,9 @@ from the compiled blueprint. For this document they were derived again from the 
 `contracts/plutus.json`, now `contracts/plutus-v1.json`) by applying the admin key hash of the
 mainnet wallet, and the result matched the published values. On December 9, 2026 both were derived
 again the same way: v1 still matches, and v2 gives the address above.
-The reference script output was checked on the public ledger (Koios): it holds a Plutus V3 script
-whose hash is exactly `6207ff3c…e6ad`, and it is unspent.
+The reference script outputs were checked on the public ledger (Koios): v1 holds a Plutus V3 script
+whose hash is exactly `6207ff3c…e6ad`, v2 one whose hash is exactly `ee8c845b…0782`, and both are
+unspent. Each thread transaction references the script of its version instead of carrying it.
 
 The validator compiled for mainnet is **the same Aiken code that anchored the 180 Preprod events of
 Milestone 3**; only its parameter (the admin key hash) changes between networks, which is why the
