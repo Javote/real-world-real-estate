@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { register } from "node:module";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { context } from "@opentelemetry/api";
 import { createAddHookMessageChannel } from "import-in-the-middle";
 import { entorno } from "./platform/config.js";
@@ -165,6 +166,11 @@ export function initOpenTelemetry(deps: DependenciasOtel | undefined): void {
     console.log("[instrumentation] OTEL_EXPORTER_OTLP_ENDPOINT ausente — OpenTelemetry apagado");
   }
 }
+
+// Render no sale por IPv6: de un host con las dos familias, solo conecta el intento IPv4, y con los
+// 250 ms por intento de Node vencía mientras el arranque ocupa el proceso (el primer envío a Grafana).
+export const PLAZO_POR_INTENTO_DE_CONEXION_MS = 2000;
+setDefaultAutoSelectFamilyAttemptTimeout(PLAZO_POR_INTENTO_DE_CONEXION_MS);
 
 const alArrancar = entorno();
 const hookListo =

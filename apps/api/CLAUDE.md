@@ -313,6 +313,10 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   error**: el SDK lo convierte en ``new Error(`… (error ${error})`)``. El detalle (código, dirección y
   puerto de cada intento de un `AggregateError`) lo escribe `conDetalleDeFallas` como
   `[otel] falló el envío de …`.
+- **Render no sale por IPv6, y Node le da 250 ms a cada intento de conexión**: a un host con las dos
+  familias (Grafana) solo conecta el IPv4, y durante el arranque ese plazo vencía (`ETIMEDOUT` +
+  `ENETUNREACH`). `instrumentation.ts` lo sube a 2 s para todo el proceso
+  (`PLAZO_POR_INTENTO_DE_CONEXION_MS`).
 - **El wizard OTLP de Grafana da el header sin `Authorization=Basic%20`**: hay que anteponérselo.
 - **Detrás de Render, `TRUST_PROXY_HOPS=1`**: con 0 todos comparten balde, con `true` se falsifica
   (D-045).

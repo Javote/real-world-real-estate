@@ -230,3 +230,13 @@ describe("el detalle de un envío de OTel que falla", () => {
     expect(alTerminar).toHaveBeenCalledWith({ code: 0 });
   });
 });
+
+describe("las conexiones salientes", () => {
+  it("cada intento tiene 2 s, no los 250 ms de Node: Render no sale por IPv6 y el IPv4 vencía al arrancar", async () => {
+    const { getDefaultAutoSelectFamilyAttemptTimeout } = await import("node:net");
+    const { PLAZO_POR_INTENTO_DE_CONEXION_MS } = await import("../src/instrumentation.js");
+
+    expect(PLAZO_POR_INTENTO_DE_CONEXION_MS).toBe(2000);
+    expect(getDefaultAutoSelectFamilyAttemptTimeout()).toBe(2000);
+  });
+});
