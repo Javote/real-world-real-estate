@@ -256,7 +256,8 @@ anclar de verdad en Cardano Preprod.
 
    ⚠ **Después hay que reiniciar la API.** El reference script se descubre al arrancar el proceso:
    una instancia ya levantada sigue adjuntando el validador hasta el próximo deploy o restart. No
-   rompe nada, paga de más.
+   rompe nada, paga de más. El arranque escribe qué encontró: `Reference scripts: v1 <txid>#0 · v2
+   <txid>#0`, o `sin publicar`.
 
 **Verificar un anclaje contra la cadena**, sin la key, con el TXID que devuelve el endpoint:
 

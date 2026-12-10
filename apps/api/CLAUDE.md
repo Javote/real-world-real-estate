@@ -309,7 +309,10 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   de `close` (`MaxListenersExceededWarning`, 11 por request autenticado; sin `router`, 8). `express`
   es la que pone `http.route` en el span raíz. Un middleware sin nombre sale `<anonymous>` en Tempo:
   `test/nombres-de-middleware.test.ts`.
-- **Sin `diag.setLogger` un exporter OTLP que falla no dice nada**.
+- **Sin `diag.setLogger` un exporter OTLP que falla no dice nada, y con él dice solo el nombre del
+  error**: el SDK lo convierte en ``new Error(`… (error ${error})`)``. El detalle (código, dirección y
+  puerto de cada intento de un `AggregateError`) lo escribe `conDetalleDeFallas` como
+  `[otel] falló el envío de …`.
 - **El wizard OTLP de Grafana da el header sin `Authorization=Basic%20`**: hay que anteponérselo.
 - **Detrás de Render, `TRUST_PROXY_HOPS=1`**: con 0 todos comparten balde, con `true` se falsifica
   (D-045).

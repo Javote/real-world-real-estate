@@ -256,8 +256,9 @@ for real on Cardano Preprod.
    It stays in the wallet and can be recovered with a deliberate transaction.
 
    ⚠ **Restart the API afterwards.** The reference script is discovered when the process starts: an
-   instance already running keeps attaching the validator until the next deploy or restart. It
-   breaks nothing; it just overpays.
+   instance already running keeps attaching the validator until the next deploy or restart. At
+   start-up the API logs what it found: `Reference scripts: v1 <txid>#0 · v2 <txid>#0`, or
+   `sin publicar` (not published). It breaks nothing; it just overpays.
 
 **Verify an anchor against the chain**, without the key, with the TXID the endpoint returns:
 

@@ -25,6 +25,16 @@ initAnchorPort()
     if ("walletAddress" in puerto) {
       console.log(`Wallet de servicio: ${(puerto as { walletAddress: string }).walletAddress}`);
     }
+
+    // Lo que el adaptador descubrió al arrancar: cada hilo referencia el de su versión (D-083, D-112).
+    if ("referenceScriptOutputRef" in puerto) {
+      const conScripts = puerto as unknown as {
+        referenceScriptOutputRef(version: "v1" | "v2"): string | null;
+      };
+      const de = (version: "v1" | "v2") =>
+        conScripts.referenceScriptOutputRef(version) ?? "sin publicar";
+      console.log(`Reference scripts: v1 ${de("v1")} · v2 ${de("v2")}`);
+    }
   })
   .catch((error) => {
     console.error("[arranque] el AnchorPort no pudo inicializarse", error);

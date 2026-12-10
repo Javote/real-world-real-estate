@@ -26,11 +26,48 @@ export function initSentry(): void {
   }
 }
 
+interface Exportador {
+  export: (
+    datos: unknown,
+    alTerminar: (resultado: { code: number; error?: unknown }) => void
+  ) => void;
+}
+
+/** El error de un envío, con lo que trae adentro: un `AggregateError` dice solo su nombre. */
+export function detalleDelError(error: unknown): string {
+  if (error instanceof AggregateError) {
+    return `AggregateError [${error.errors.map(detalleDelError).join(" | ")}]`;
+  }
+  if (!(error instanceof Error)) return String(error);
+  const { code, address, port } = error as Error & {
+    code?: unknown;
+    address?: unknown;
+    port?: unknown;
+  };
+  return [`${error.name}:`, error.message, code, address, port]
+    .filter((parte) => parte !== undefined)
+    .join(" ");
+}
+
+// El SDK convierte el error de un envío en `new Error(\`… (error ${error})\`)` y se pierde todo
+// menos el nombre: el detalle se escribe acá, antes de pasárselo.
+export function conDetalleDeFallas<T extends Exportador>(exportador: T, que: string): T {
+  const exportar = exportador.export.bind(exportador);
+  exportador.export = (datos, alTerminar) =>
+    exportar(datos, (resultado) => {
+      if (resultado.error !== undefined) {
+        console.error(`[otel] falló el envío de ${que}: ${detalleDelError(resultado.error)}`);
+      }
+      alTerminar(resultado);
+    });
+  return exportador;
+}
+
 interface DependenciasOtel {
   NodeSDK: new (config: unknown) => { start: () => void; shutdown: () => Promise<void> };
   getNodeAutoInstrumentations: (config: unknown) => unknown;
-  OTLPTraceExporter: new () => unknown;
-  OTLPMetricExporter: new () => unknown;
+  OTLPTraceExporter: new () => Exportador;
+  OTLPMetricExporter: new () => Exportador;
   PeriodicExportingMetricReader: new (config: unknown) => unknown;
   defaultResource: () => { merge: (r: unknown) => unknown };
   resourceFromAttributes: (attrs: unknown) => unknown;
@@ -64,8 +101,8 @@ async function cargarDependenciasOtel(): Promise<DependenciasOtel> {
     NodeSDK: sdkNode.NodeSDK as DependenciasOtel["NodeSDK"],
     getNodeAutoInstrumentations:
       auto.getNodeAutoInstrumentations as DependenciasOtel["getNodeAutoInstrumentations"],
-    OTLPTraceExporter: trazas.OTLPTraceExporter,
-    OTLPMetricExporter: metricas.OTLPMetricExporter,
+    OTLPTraceExporter: trazas.OTLPTraceExporter as DependenciasOtel["OTLPTraceExporter"],
+    OTLPMetricExporter: metricas.OTLPMetricExporter as DependenciasOtel["OTLPMetricExporter"],
     PeriodicExportingMetricReader:
       sdkMetricas.PeriodicExportingMetricReader as DependenciasOtel["PeriodicExportingMetricReader"],
     defaultResource: recursos.defaultResource as DependenciasOtel["defaultResource"],
@@ -100,8 +137,12 @@ export function initOpenTelemetry(deps: DependenciasOtel | undefined): void {
       resource: defaultResource().merge(
         resourceFromAttributes({ [ATTR_SERVICE_NAME]: "propnexus-api" })
       ),
-      traceExporter: new OTLPTraceExporter(),
-      metricReaders: [new PeriodicExportingMetricReader({ exporter: new OTLPMetricExporter() })],
+      traceExporter: conDetalleDeFallas(new OTLPTraceExporter(), "trazas"),
+      metricReaders: [
+        new PeriodicExportingMetricReader({
+          exporter: conDetalleDeFallas(new OTLPMetricExporter(), "métricas")
+        })
+      ],
       instrumentations: [
         getNodeAutoInstrumentations({
           "@opentelemetry/instrumentation-fs": { enabled: false },

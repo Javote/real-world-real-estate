@@ -96,8 +96,12 @@ describe("initOpenTelemetry", () => {
       deps: {
         NodeSDK,
         getNodeAutoInstrumentations: vi.fn().mockReturnValue([]),
-        OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {}),
-        OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {}),
+        OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {
+          return { export: vi.fn() };
+        }),
+        OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {
+          return { export: vi.fn() };
+        }),
         PeriodicExportingMetricReader: vi
           .fn()
           .mockImplementation(function PeriodicExportingMetricReader() {}),
@@ -157,5 +161,72 @@ describe("initOpenTelemetry", () => {
 
     expect(NodeSDK).not.toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe("el detalle de un envío de OTel que falla", () => {
+  function deConexion(address: string) {
+    return Object.assign(new Error(`connect ETIMEDOUT ${address}:443`), {
+      code: "ETIMEDOUT",
+      address,
+      port: 443
+    });
+  }
+
+  it("abre un AggregateError: código, dirección y puerto de cada intento", async () => {
+    const { detalleDelError } = await import("../src/instrumentation.js");
+
+    const error = new AggregateError([deConexion("10.0.0.1"), deConexion("2001:db8::1")]);
+
+    expect(detalleDelError(error)).toBe(
+      "AggregateError [Error: connect ETIMEDOUT 10.0.0.1:443 ETIMEDOUT 10.0.0.1 443 | " +
+        "Error: connect ETIMEDOUT 2001:db8::1:443 ETIMEDOUT 2001:db8::1 443]"
+    );
+  });
+
+  it("un Error sin código dice nombre y mensaje, y lo que no es Error sale como texto", async () => {
+    const { detalleDelError } = await import("../src/instrumentation.js");
+
+    expect(detalleDelError(new TypeError("fetch failed"))).toBe("TypeError: fetch failed");
+    expect(detalleDelError("Timeout")).toBe("Timeout");
+  });
+
+  it("el exportador escribe el detalle de la falla y le pasa el resultado intacto al SDK", async () => {
+    const { conDetalleDeFallas } = await import("../src/instrumentation.js");
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {});
+    const resultado = { code: 1, error: new AggregateError([deConexion("10.0.0.1")]) };
+    const exportador = conDetalleDeFallas(
+      {
+        export: (_datos: unknown, alTerminar: (r: typeof resultado) => void) =>
+          alTerminar(resultado)
+      },
+      "métricas"
+    );
+
+    const alTerminar = vi.fn();
+    exportador.export({}, alTerminar);
+
+    expect(consola).toHaveBeenCalledWith(
+      "[otel] falló el envío de métricas: AggregateError [Error: connect ETIMEDOUT 10.0.0.1:443 ETIMEDOUT 10.0.0.1 443]"
+    );
+    expect(alTerminar).toHaveBeenCalledWith(resultado);
+  });
+
+  it("un envío que sale bien no escribe nada", async () => {
+    const { conDetalleDeFallas } = await import("../src/instrumentation.js");
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {});
+    const exportador = conDetalleDeFallas(
+      {
+        export: (_datos: unknown, alTerminar: (r: { code: number }) => void) =>
+          alTerminar({ code: 0 })
+      },
+      "trazas"
+    );
+
+    const alTerminar = vi.fn();
+    exportador.export({}, alTerminar);
+
+    expect(consola).not.toHaveBeenCalled();
+    expect(alTerminar).toHaveBeenCalledWith({ code: 0 });
   });
 });

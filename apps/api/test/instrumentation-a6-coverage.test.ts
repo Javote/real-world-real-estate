@@ -71,8 +71,12 @@ describe("initOpenTelemetry — el catch del shutdown en SIGTERM", () => {
     initOpenTelemetry({
       NodeSDK,
       getNodeAutoInstrumentations: vi.fn().mockReturnValue([]),
-      OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {}),
-      OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {}),
+      OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {
+        return { export: vi.fn() };
+      }),
+      OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {
+        return { export: vi.fn() };
+      }),
       PeriodicExportingMetricReader: vi
         .fn()
         .mockImplementation(function PeriodicExportingMetricReader() {}),
