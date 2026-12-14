@@ -1,9 +1,22 @@
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import viteReact from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 
 import { API_ORIGIN, WEB_PORT } from './ports.ts'
+
+/** La conexión con la API se abre con el HTML, no recién con el primer `fetch`, que espera al JS. */
+const preconectarApi = (): Plugin => {
+  let origen: string | undefined
+  return {
+    name: 'preconectar-api',
+    configResolved: ({ env }) => {
+      origen = env.VITE_API_ORIGIN
+    },
+    transformIndexHtml: () =>
+      origen ? [{ tag: 'link', attrs: { rel: 'preconnect', href: origen, crossorigin: '' } }] : []
+  }
+}
 
 export default defineConfig({
   server: {
@@ -24,6 +37,7 @@ export default defineConfig({
         defaultBehavior: [['component', 'pendingComponent', 'errorComponent', 'notFoundComponent']]
       }
     }),
+    preconectarApi(),
     tailwindcss(),
     viteReact()
   ],
