@@ -297,7 +297,7 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
     for (const d of res.body) expect(d.txid).toBeNull();
   });
 
-  it("una evidencia con dos OnChainEvent (el leftJoin la duplica) cuenta igual con y sin status", async () => {
+  it("una evidencia con dos OnChainEvent sale una vez, con el que tiene txid, y cuenta igual con y sin status", async () => {
     const evidenceId = await crearEvidenciaConAnclaje({
       txid: "f".repeat(64),
       extraEventoSinTxid: true
@@ -307,7 +307,8 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
       .get("/api/v1/developer/documents")
       .set("Authorization", `Bearer ${tokenDev}`);
     const filasSinFiltro = sinFiltro.body.filter((d: { id: string }) => d.id === evidenceId);
-    expect(filasSinFiltro).toHaveLength(2);
+    expect(filasSinFiltro).toHaveLength(1);
+    expect(filasSinFiltro[0].txid).toBe("f".repeat(64));
 
     const anchored = await request(app)
       .get("/api/v1/developer/documents")
@@ -321,6 +322,6 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
       .query({ status: "pending" })
       .set("Authorization", `Bearer ${tokenDev}`);
     const filasPending = pending.body.filter((d: { id: string }) => d.id === evidenceId);
-    expect(filasPending).toHaveLength(1);
+    expect(filasPending).toHaveLength(0);
   });
 });
