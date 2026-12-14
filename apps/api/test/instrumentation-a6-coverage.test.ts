@@ -1,3 +1,4 @@
+import type { MessagePort } from "node:worker_threads";
 import { context } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,17 @@ class SentryContextManager {
     return this;
   }
 }
-vi.mock("@sentry/node", () => ({ init: sentryInit, SentryContextManager }));
+vi.mock("@sentry/node", () => ({
+  init: sentryInit,
+  SentryContextManager,
+  getDefaultIntegrationsWithoutPerformance: () => [],
+  expressIntegration: () => ({ name: "Express" })
+}));
+// El hook se registra una vez por proceso, y acá el módulo se evalúa en cada test: este solo confirma.
+vi.mock("import-in-the-middle/register-hooks.mjs", () => ({
+  register: ({ addHookMessagePort: puerto }: { addHookMessagePort: MessagePort }) =>
+    puerto.on("message", () => puerto.postMessage("ack")).unref()
+}));
 
 let previoSentryDsn: string | undefined;
 let previoNodeEnv: string | undefined;
