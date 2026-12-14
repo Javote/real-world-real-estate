@@ -1,3 +1,5 @@
+import { OpenAPIGenerator } from "@orpc/openapi";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import {
   cuidParamSchema,
   EVIDENCE_MAX_FILES,
@@ -15,23 +17,20 @@ import { OpenApi } from "effect/http-api";
 import { type ZodType, z } from "zod";
 import { createDocument } from "zod-openapi";
 import { en } from "../lib/arrays.js";
-import { OpenAPIGenerator, os, ZodToJsonSchemaConverter } from "../lib/orpc.js";
+import { orpc } from "../lib/orpc.js";
 import { describeGuardEn, leerMontaje } from "../lib/route-inventory.js";
 import { auditOrpcRouter } from "../routes/audit.routes.js";
 import { capitalOrpcRouter } from "../routes/capital.routes.js";
-import { type CertifierContext, certifierOrpcRouter } from "../routes/certifier.routes.js";
+import { certifierOrpcRouter } from "../routes/certifier.routes.js";
 import { contractsOrpcRouter } from "../routes/contracts.routes.js";
-import { type DeveloperContext, developerOrpcRouter } from "../routes/developer.routes.js";
+import { developerOrpcRouter } from "../routes/developer.routes.js";
 import { developerComercialOrpcRouter } from "../routes/developer-comercial.routes.js";
-import { type EvidenceContext, evidenceOrpcRouter } from "../routes/evidence.routes.js";
-import { type InvestorContext, investorOrpcRouter } from "../routes/investor.routes.js";
-import { type ProjectsContext, projectsOrpcRouter } from "../routes/projects.routes.js";
-import {
-  type ProjectsObraContext,
-  projectsObraOrpcRouter
-} from "../routes/projects-obra.routes.js";
+import { evidenceOrpcRouter } from "../routes/evidence.routes.js";
+import { investorOrpcRouter } from "../routes/investor.routes.js";
+import { projectsOrpcRouter } from "../routes/projects.routes.js";
+import { projectsObraOrpcRouter } from "../routes/projects-obra.routes.js";
 import { publicOrpcRouter } from "../routes/public.routes.js";
-import { type StagesContext, stagesOrpcRouter } from "../routes/stages.routes.js";
+import { stagesOrpcRouter } from "../routes/stages.routes.js";
 import { PREFIJO_API } from "./router.js";
 
 type SchemaEntry = { body: ZodType; bodyContentType: string };
@@ -224,112 +223,29 @@ export async function buildOpenApiDocument() {
     schemaConverters: [new ZodToJsonSchemaConverter()]
   });
 
-  const documentoPublic = await generadorOrpc.generate(
-    os.prefix("/api/v1/public").router(publicOrpcRouter),
-    {
-      info: { title: "PropNexus API — public (oRPC)", version: "1.0.0" }
+  const sumar = async (router: Parameters<typeof generadorOrpc.generate>[0], prefijo = "") => {
+    const documento = await generadorOrpc.generate(router, {
+      info: { title: "PropNexus API", version: "1.0.0" }
+    });
+    for (const [ruta, operaciones] of Object.entries(documento.paths!)) {
+      paths[`${prefijo}${ruta}`] = operaciones as Record<string, unknown>;
     }
-  );
-  Object.assign(paths, documentoPublic.paths);
+  };
 
-  const documentoAudit = await generadorOrpc.generate(
-    os.prefix("/api/v1/audit-logs").router(auditOrpcRouter),
-    {
-      info: { title: "PropNexus API — audit (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoAudit.paths);
-
-  const documentoContracts = await generadorOrpc.generate(
-    os.prefix("/api/v1/contracts").router(contractsOrpcRouter),
-    {
-      info: { title: "PropNexus API — contracts (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoContracts.paths);
-
-  const documentoStages = await generadorOrpc.generate(
-    os.$context<StagesContext>().prefix("/api/v1/stages").router(stagesOrpcRouter),
-    {
-      info: { title: "PropNexus API — stages (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoStages.paths);
-
-  const documentoProjects = await generadorOrpc.generate(
-    os.$context<ProjectsContext>().prefix("/api/v1/projects").router(projectsOrpcRouter),
-    {
-      info: { title: "PropNexus API — projects (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoProjects.paths);
-
-  const documentoProjectsObra = await generadorOrpc.generate(
-    os.$context<ProjectsObraContext>().prefix("/api/v1/projects").router(projectsObraOrpcRouter),
-    {
-      info: { title: "PropNexus API — projects-obra (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoProjectsObra.paths);
-
-  const documentoEvidence = await generadorOrpc.generate(
-    os.$context<EvidenceContext>().prefix("/api/v1/evidence").router(evidenceOrpcRouter),
-    {
-      info: { title: "PropNexus API — evidence (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoEvidence.paths);
-
+  await sumar(orpc.prefix("/api/v1/public").router(publicOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/audit-logs").router(auditOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/contracts").router(contractsOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/stages").router(stagesOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/projects").router(projectsOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/projects").router(projectsObraOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/evidence").router(evidenceOrpcRouter));
   // Los módulos que ya implementan el contrato de `shared` (SPEC-607): el documento sale del contrato.
-  const documentoContrato = await generadorOrpc.generate(contrato, {
-    info: { title: "PropNexus API — contrato", version: "1.0.0" }
-  });
-  for (const [ruta, operaciones] of Object.entries(documentoContrato.paths!)) {
-    paths[`${PREFIJO_API}${ruta}`] = operaciones as Record<string, unknown>;
-  }
-
-  const documentoCertifier = await generadorOrpc.generate(
-    os.$context<CertifierContext>().prefix("/api/v1/certifier").router(certifierOrpcRouter),
-    {
-      info: { title: "PropNexus API — certifier (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoCertifier.paths);
-
-  const documentoInvestor = await generadorOrpc.generate(
-    os.$context<InvestorContext>().prefix("/api/v1/investor").router(investorOrpcRouter),
-    {
-      info: { title: "PropNexus API — investor (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoInvestor.paths);
-
-  const documentoDeveloper = await generadorOrpc.generate(
-    os.$context<DeveloperContext>().prefix("/api/v1/developer").router(developerOrpcRouter),
-    {
-      info: { title: "PropNexus API — developer (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoDeveloper.paths);
-
-  const documentoDeveloperComercial = await generadorOrpc.generate(
-    os
-      .$context<DeveloperContext>()
-      .prefix("/api/v1/developer")
-      .router(developerComercialOrpcRouter),
-    {
-      info: { title: "PropNexus API — developer comercial (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoDeveloperComercial.paths);
-
-  const documentoCapital = await generadorOrpc.generate(
-    os.$context<DeveloperContext>().prefix("/api/v1/developer").router(capitalOrpcRouter),
-    {
-      info: { title: "PropNexus API — capital (oRPC)", version: "1.0.0" }
-    }
-  );
-  Object.assign(paths, documentoCapital.paths);
+  await sumar(contrato, PREFIJO_API);
+  await sumar(orpc.prefix("/api/v1/certifier").router(certifierOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/investor").router(investorOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/developer").router(developerOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/developer").router(developerComercialOrpcRouter));
+  await sumar(orpc.prefix("/api/v1/developer").router(capitalOrpcRouter));
 
   // Los endpoints del HttpApi (E3): el documento sale del mismo `Api` que los sirve, y sus errores
   // son componentes con nombre (`#/components/schemas/…`).

@@ -414,8 +414,8 @@ declarada no entra.
 
 #### P3: `/mcp`, hecho el 2026-12-04
 
-`rutaMcp()` (`apps/api/src/platform/mcp.ts`, el único archivo que importa el SDK) se monta en
-`app.ts` **antes que CORS y que `express.json()`**: no le contesta a un navegador y el SDK lee su
+`routerDeMcp` (`apps/api/src/platform/mcp.ts`, el único archivo que importa el SDK; se carga en el
+primer pedido con `MCP_HABILITADO`) se monta en `app.ts` **antes que CORS y que `express.json()`**: no le contesta a un navegador y el SDK lee su
 propio body (4 MiB de techo). El pipeline, en orden:
 
 1. **`MCP_HABILITADO`** (default `false`, `"false"` en los dos Blueprints): apagado, el pedido sale

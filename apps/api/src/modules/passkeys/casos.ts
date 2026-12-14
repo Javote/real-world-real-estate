@@ -1,10 +1,5 @@
 import type { Esquemas } from "@plataforma/shared/http-api";
-import {
-  generateRegistrationOptions,
-  type RegistrationResponseJSON,
-  verifyRegistrationResponse
-} from "@simplewebauthn/server";
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
+import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import { Audit } from "../../platform/servicios/audit.js";
@@ -17,6 +12,9 @@ type OpcionesDeRegistro = typeof Esquemas.OpcionesDeRegistro.Type;
 
 /** Cuánto vive el challenge de un registro: lo que tarda una persona en tocar el sensor. */
 export const VIDA_DEL_CHALLENGE_MS = 5 * 60 * 1000;
+
+// Al registrar y no al arrancar: son 260 módulos que el resto de la API no usa.
+const webauthn = Effect.promise(() => import("@simplewebauthn/server"));
 
 const transportesDe = (json: string | null): string[] =>
   json ? (JSON.parse(json) as string[]) : [];
@@ -62,6 +60,7 @@ export const opcionesDeRegistro = Effect.fnUntraced(function* (usuario: {
   );
   const vigentes = yield* listar(usuario.id);
   const { rpID } = relyingParty();
+  const { generateRegistrationOptions } = yield* webauthn;
   const opciones = yield* Effect.promise(() =>
     generateRegistrationOptions({
       rpName: "PropNexus",
@@ -94,7 +93,9 @@ const challengeDeLaRespuesta = (respuesta: unknown) =>
   Effect.try({
     try: () => {
       const { clientDataJSON } = (respuesta as { response: { clientDataJSON: string } }).response;
-      return String(JSON.parse(isoBase64URL.toUTF8String(clientDataJSON)).challenge);
+      return String(
+        JSON.parse(Buffer.from(clientDataJSON, "base64url").toString("utf8")).challenge
+      );
     },
     catch: () => new ERRORES.PASSKEY_REGISTRATION_FAILED()
   });
@@ -123,6 +124,7 @@ export const registrar = Effect.fnUntraced(function* (entrada: {
   if (!guardado) return yield* new ERRORES.PASSKEY_REGISTRATION_FAILED();
 
   const { rpID, origenes } = relyingParty();
+  const { verifyRegistrationResponse } = yield* webauthn;
   const info = yield* Effect.tryPromise({
     try: () =>
       verifyRegistrationResponse({
@@ -144,7 +146,7 @@ export const registrar = Effect.fnUntraced(function* (entrada: {
       id,
       userId: entrada.userId,
       credentialId: credential.id,
-      publicKey: isoBase64URL.fromBuffer(credential.publicKey),
+      publicKey: Buffer.from(credential.publicKey).toString("base64url"),
       counter: credential.counter,
       transports: credential.transports ? JSON.stringify(credential.transports) : null,
       createdAt: ahora

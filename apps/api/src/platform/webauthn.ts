@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
 import { mensajeDelLote } from "@plataforma/shared";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
-import { verifyAuthenticationResponse } from "@simplewebauthn/server";
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { createId } from "../db/id.js";
 import type { EvidenceSignatureTable } from "../db/types.js";
 import { db } from "../lib/db.js";
@@ -19,9 +17,7 @@ export function relyingParty(): { rpID: string; origenes: string[] } {
 
 /** El challenge de un lote: SHA-256 del mensaje, en base64url, como lo pone el navegador. */
 export function challengeDelLote(stageId: string, hashes: readonly string[]): string {
-  return isoBase64URL.fromBuffer(
-    new Uint8Array(createHash("sha256").update(mensajeDelLote(stageId, hashes), "utf8").digest())
-  );
+  return createHash("sha256").update(mensajeDelLote(stageId, hashes), "utf8").digest("base64url");
 }
 
 type FirmaVerificada = {
@@ -60,6 +56,8 @@ export async function verificarFirmaDelLote(entrada: {
 
   const challenge = challengeDelLote(entrada.stageId, entrada.hashes);
   const { rpID, origenes } = relyingParty();
+  // Al firmar y no al arrancar: son 260 módulos que el resto de la API no usa.
+  const { verifyAuthenticationResponse } = await import("@simplewebauthn/server");
   try {
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({
       response: respuesta,
@@ -68,7 +66,7 @@ export async function verificarFirmaDelLote(entrada: {
       expectedRPID: rpID,
       credential: {
         id: passkey.credentialId,
-        publicKey: isoBase64URL.toBuffer(passkey.publicKey),
+        publicKey: new Uint8Array(Buffer.from(passkey.publicKey, "base64url")),
         counter: passkey.counter
       },
       requireUserVerification: true

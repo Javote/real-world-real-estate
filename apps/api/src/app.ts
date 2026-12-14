@@ -10,7 +10,6 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
 import { entorno } from "./platform/config.js";
 import { montarHttpApi } from "./platform/http-api.js";
-import { rutaMcp } from "./platform/mcp.js";
 import { montarRouter, routerRaiz } from "./platform/router.js";
 import auditRoutes from "./routes/audit.routes.js";
 import capitalRoutes from "./routes/capital.routes.js";
@@ -36,7 +35,13 @@ app.use(helmet());
 app.disable("x-powered-by");
 
 // Antes que CORS y que `express.json()`: `/mcp` no le responde a un navegador y el SDK lee su body.
-app.use("/mcp", rutaMcp());
+// Apagado sigue al 404, y el SDK de MCP con el generador del OpenAPI no se carga hasta el primer pedido.
+const mcp: RequestHandler = async (req, res, next) => {
+  if (!entorno().MCP_HABILITADO) return next();
+  const { routerDeMcp } = await import("./platform/mcp.js");
+  return routerDeMcp(req, res, next);
+};
+app.use("/mcp", mcp);
 
 const origenesPermitidos = entorno().WEB_ORIGIN;
 
