@@ -1,6 +1,7 @@
 export type {
   ColumnType,
   Compilable,
+  CompiledQuery,
   Expression,
   ExpressionBuilder,
   ExpressionWrapper,
@@ -13,6 +14,7 @@ export type {
   QueryResult,
   RootOperationNode,
   Selectable,
+  SelectQueryBuilder,
   SqlBool,
   UnknownRow,
   Updateable,

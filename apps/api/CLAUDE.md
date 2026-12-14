@@ -217,6 +217,10 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 - **El `LibsqlDialect` es el de `lib/libsql-dialect.ts`, no el del paquete**: el original usa el
   `SqliteAdapter` de Kysely, que pone un mutex global y vuelve serie todo `Promise.all` y toda request
   concurrente (`SPEC-610`; lo fija `test/viajes-por-request.test.ts`).
+- **Las lecturas que salen juntas van en un solo viaje** (`LecturasJuntas`, en ese mismo dialecto): los
+  `SELECT` de un `Promise.all` son un `batch` de lectura, y el span del pedido a la base queda en la
+  traza de uno solo. Dos `await` seguidos que no dependen entre sí son dos viajes: van en un
+  `Promise.all`. Sobre Turso, cada viaje de más son 2–3 ms de CPU, y el free tier tiene 0,1.
 - **Ninguna escritura usa `db.transaction()` sin `// transacción: <por qué>` en la línea de arriba**
   (`test/sin-transacciones-interactivas.test.ts`, SPEC-618). Sobre libSQL local, la que pierde una
   carrera tira `SQLITE_BUSY` y deja su cliente con una transacción abierta que se traga las escrituras
