@@ -32,6 +32,8 @@ export const auth = betterAuth({
   database: { db: db as never, type: "sqlite" },
   secret: requireBetterAuthSecret(),
   telemetry: { enabled: false },
+  // Cinco spans por request para una lectura que ya se ve en `authenticate` y en el pedido a la base.
+  experimental: { instrumentation: { enabled: false } },
   logger: { level: "error" },
   user: {
     modelName: "User",
