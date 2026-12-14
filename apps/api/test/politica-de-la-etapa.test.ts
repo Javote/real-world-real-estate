@@ -78,7 +78,10 @@ describe("POST /developer/projects · el peso de cada etapa (D-112)", () => {
       .set({ state: "Completed", certifiedAt: new Date() })
       .where("id", "=", res.body.stages[0].id)
       .execute();
-    expect((await agregadosDeProyectos([res.body.id])).get(res.body.id)?.progress).toBe(30);
+    const agregadoDe = await agregadosDeProyectos(
+      db.selectFrom("Project").select("id").where("id", "=", res.body.id)
+    );
+    expect(agregadoDe(res.body.id).progress).toBe(30);
   });
 
   it.each([

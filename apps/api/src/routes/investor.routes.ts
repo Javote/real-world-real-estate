@@ -1,6 +1,7 @@
 import type { InvitationStatus, UnitStatus } from "@plataforma/shared";
 import {
   acceptInvitationResultSchema,
+  avanceDeEtapas,
   cuidParamSchema,
   investorContractSchema,
   investorInvitationDetailSchema,
@@ -14,25 +15,22 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { UserRole } from "../db/types.js";
 import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { ultimoBundlePorStage } from "../domain/stage-transition.js";
+import { agrupar } from "../lib/arrays.js";
 import { db, enLote } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { auditDonde } from "../platform/audit.js";
 import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
-import { avancePorProyecto, conStages } from "./_shared.js";
+import { conStages } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/investor";
-
-export type InvestorContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<InvestorContext>();
 
 const router = Router();
 
@@ -45,17 +43,16 @@ router.use(authenticate);
 const favoritesProcedure = orpc
   .route({ method: "GET", path: "/favorites" })
   .output(z.array(projectListItemSchema))
-  .handler(async ({ context }) =>
-    conStages(
-      await db
-        .selectFrom("Favorite")
+  .handler(({ context }) => {
+    const favoritos = db.selectFrom("Favorite").where("Favorite.userId", "=", context.user.id);
+    return conStages(
+      favoritos
         .innerJoin("Project", "Project.id", "Favorite.projectId")
         .select(columnasDeProyecto())
-        .where("Favorite.userId", "=", context.user.id)
-        .orderBy("Favorite.createdAt", "desc")
-        .execute()
-    )
-  );
+        .orderBy("Favorite.createdAt", "desc"),
+      favoritos.select("Favorite.projectId")
+    );
+  });
 const favoritesHandler = new OpenAPIHandler({ favoritesProcedure });
 
 router.get(
@@ -114,31 +111,35 @@ const unitsProcedure = orpc
   .route({ method: "GET", path: "/units" })
   .output(z.array(investorUnitListItemSchema))
   .handler(async ({ context }) => {
-    const unidades = await db
-      .selectFrom("Unit")
-      .innerJoin("Project", "Project.id", "Unit.projectId")
-      .select([
-        "Unit.id as id",
-        "Unit.unitReference as unitReference",
-        "Unit.status as status",
-        "Unit.sizeM2 as sizeM2",
-        "Unit.priceMinorUnits as priceMinorUnits",
-        "Unit.currency as currency",
-        "Project.id as projectId",
-        "Project.name as projectName",
-        "Project.city as city",
-        "Project.coverUpdatedAt as coverUpdatedAt"
-      ])
-      .where("Unit.investorId", "=", context.user.id)
-      .execute();
-
-    const avance = await avancePorProyecto([...new Set(unidades.map((u) => u.projectId))]);
+    const mias = db.selectFrom("Unit").where("Unit.investorId", "=", context.user.id);
+    const [unidades, stages] = await Promise.all([
+      mias
+        .innerJoin("Project", "Project.id", "Unit.projectId")
+        .select([
+          "Unit.id as id",
+          "Unit.unitReference as unitReference",
+          "Unit.status as status",
+          "Unit.sizeM2 as sizeM2",
+          "Unit.priceMinorUnits as priceMinorUnits",
+          "Unit.currency as currency",
+          "Project.id as projectId",
+          "Project.name as projectName",
+          "Project.city as city",
+          "Project.coverUpdatedAt as coverUpdatedAt"
+        ])
+        .execute(),
+      db
+        .selectFrom("Stage")
+        .select(["projectId", "state", "weightBps"])
+        .where("projectId", "in", mias.select("Unit.projectId"))
+        .execute()
+    ]);
+    const stagesDe = agrupar(stages, (s) => s.projectId);
 
     return unidades.map((u) => ({
       ...u,
       status: u.status as UnitStatus,
-      // avancePorProyecto devuelve un valor por cada id que recibe.
-      progress: avance.get(u.projectId)!
+      progress: avanceDeEtapas(stagesDe.get(u.projectId) ?? [])
     }));
   });
 const unitsHandler = new OpenAPIHandler({ unitsProcedure });
@@ -154,48 +155,48 @@ const unitDetailProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(investorUnitDetailSchema)
   .handler(async ({ input }) => {
-    const unidad = await db
-      .selectFrom("Unit")
-      .innerJoin("Project", "Project.id", "Unit.projectId")
-      .select([
-        "Unit.id as id",
-        "Unit.unitReference as unitReference",
-        "Unit.status as status",
-        "Unit.sizeM2 as sizeM2",
-        "Unit.floor as floor",
-        "Unit.priceMinorUnits as priceMinorUnits",
-        "Unit.currency as currency",
-        "Unit.investorId as investorId",
-        "Project.id as projectId",
-        "Project.name as projectName",
-        "Project.city as city",
-        "Project.country as country"
-      ])
-      .where("Unit.id", "=", input.id)
-      .executeTakeFirstOrThrow();
-
-    const stages = await db
-      .selectFrom("Stage")
-      .leftJoin(ultimoBundlePorStage, "EvidenceBundle.stageId", "Stage.id")
-      // El anclaje del paquete de evidencia, no el de la etapa: M2-D4 P9 marca anclada la etapa cuya
-      // evidencia tiene TXID, y su chip abre ese paquete. Que esté terminada lo dice el timeline.
-      .leftJoin("OnChainEvent", (join) =>
-        join
-          .onRef("OnChainEvent.referenceId", "=", "EvidenceBundle.id")
-          .on("OnChainEvent.eventType", "=", "EVIDENCE_ANCHOR")
-      )
-      .select([
-        "Stage.id as stageId",
-        "Stage.name as name",
-        "Stage.sequenceOrder as sequenceOrder",
-        "Stage.state as state",
-        "Stage.weightBps as weightBps",
-        "EvidenceBundle.id as bundleId",
-        "OnChainEvent.txid as txid"
-      ])
-      .where("Stage.projectId", "=", unidad.projectId)
-      .orderBy("Stage.sequenceOrder", "asc")
-      .execute();
+    const laUnidad = db.selectFrom("Unit").where("Unit.id", "=", input.id);
+    const [unidad, stages] = await Promise.all([
+      laUnidad
+        .innerJoin("Project", "Project.id", "Unit.projectId")
+        .select([
+          "Unit.id as id",
+          "Unit.unitReference as unitReference",
+          "Unit.status as status",
+          "Unit.sizeM2 as sizeM2",
+          "Unit.floor as floor",
+          "Unit.priceMinorUnits as priceMinorUnits",
+          "Unit.currency as currency",
+          "Unit.investorId as investorId",
+          "Project.id as projectId",
+          "Project.name as projectName",
+          "Project.city as city",
+          "Project.country as country"
+        ])
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Stage")
+        .leftJoin(ultimoBundlePorStage, "EvidenceBundle.stageId", "Stage.id")
+        // El anclaje del paquete de evidencia, no el de la etapa: M2-D4 P9 marca anclada la etapa cuya
+        // evidencia tiene TXID, y su chip abre ese paquete. Que esté terminada lo dice el timeline.
+        .leftJoin("OnChainEvent", (join) =>
+          join
+            .onRef("OnChainEvent.referenceId", "=", "EvidenceBundle.id")
+            .on("OnChainEvent.eventType", "=", "EVIDENCE_ANCHOR")
+        )
+        .select([
+          "Stage.id as stageId",
+          "Stage.name as name",
+          "Stage.sequenceOrder as sequenceOrder",
+          "Stage.state as state",
+          "Stage.weightBps as weightBps",
+          "EvidenceBundle.id as bundleId",
+          "OnChainEvent.txid as txid"
+        ])
+        .where("Stage.projectId", "in", laUnidad.select("Unit.projectId"))
+        .orderBy("Stage.sequenceOrder", "asc")
+        .execute()
+    ]);
 
     return { ...unidad, status: unidad.status as UnitStatus, stages };
   });
@@ -212,13 +213,9 @@ const unitNewsProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.array(unitNewsEventSchema))
   .handler(async ({ input }) => {
-    const unidad = await db
-      .selectFrom("Unit")
-      .select(["id", "projectId", "investorId"])
-      .where("id", "=", input.id)
-      .executeTakeFirstOrThrow();
+    const suProyecto = db.selectFrom("Unit").select("Unit.projectId").where("id", "=", input.id);
 
-    await reconciliarParaLectura({ projectId: unidad.projectId });
+    await reconciliarParaLectura({ projectIds: suProyecto });
 
     return db
       .selectFrom("OnChainEvent")
@@ -232,7 +229,7 @@ const unitNewsProcedure = os
         "OnChainEvent.createdAt as createdAt",
         "Stage.name as stageName"
       ])
-      .where("OnChainEvent.projectId", "=", unidad.projectId)
+      .where("OnChainEvent.projectId", "in", suProyecto)
       .orderBy("OnChainEvent.createdAt", "desc")
       .limit(50)
       .execute();

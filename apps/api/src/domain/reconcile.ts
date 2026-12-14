@@ -1,6 +1,7 @@
 import { MAQUINA_ANCLAJE, type StageState } from "@plataforma/shared";
+import type { OnChainEventRow } from "../db/types.js";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
-import { db } from "../lib/db.js";
+import { db, type IdsDeProyectos } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
 import { transicionar } from "../platform/transicion.js";
 import { RECLAMO_DEL_HILO_MS, sincronizarHilo } from "./stage-transition.js";
@@ -12,7 +13,8 @@ export interface ResultadoReconciliacion {
 
 export interface AlcanceReconciliacion {
   projectId?: string;
-  projectIds?: string[];
+  /** Una subconsulta: el alcance se resuelve en el mismo viaje que lee los pendientes. */
+  projectIds?: IdsDeProyectos;
   stageId?: string;
   evidenceId?: string;
   referenceId?: string;
@@ -82,9 +84,9 @@ export interface HiloSospechoso {
   projectId: string;
   stageId: string;
   eventIndex: number;
-  fromState: string | null;
-  toState: string;
-  status: string;
+  fromState: StageState | null;
+  toState: StageState;
+  status: OnChainEventRow["status"];
   createdAt: Date;
 }
 

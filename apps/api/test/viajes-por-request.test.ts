@@ -101,7 +101,7 @@ const CASOS: Caso[] = [
   },
   {
     ruta: "GET /projects",
-    enSerie: 3,
+    enSerie: 2,
     pedir: () => request(app).get("/api/v1/projects").set("Authorization", `Bearer ${developer}`)
   },
   {
@@ -135,13 +135,13 @@ const CASOS: Caso[] = [
   },
   {
     ruta: "GET /investor/units",
-    enSerie: 3,
+    enSerie: 2,
     pedir: () =>
       request(app).get("/api/v1/investor/units").set("Authorization", `Bearer ${investor}`)
   },
   {
     ruta: "GET /contracts/:id/releases (regla `alguna`)",
-    enSerie: 5,
+    enSerie: 4,
     pedir: () =>
       request(app)
         .get(`/api/v1/contracts/${contrato}/releases`)

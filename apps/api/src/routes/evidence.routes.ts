@@ -17,7 +17,6 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import type { UserRole } from "../db/types.js";
 import {
   anclajeDeLaEvidencia,
   anclarEvidenciaUnaVez,
@@ -31,7 +30,7 @@ import {
 } from "../domain/reconcile.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { storage } from "../lib/storage.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
@@ -47,9 +46,6 @@ const evidenceDetailSchema = evidenceSchema.extend({
 
 const PREFIJO_ABSOLUTO = "/api/v1/evidence";
 
-export type EvidenceContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<EvidenceContext>();
-
 const router = Router();
 
 router.param("id", paramValidator(cuidParamSchema));
@@ -63,29 +59,27 @@ const evidenceDetailProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(evidenceDetailSchema)
   .handler(async ({ input }) => {
-    const evidence = await db
-      .selectFrom("Evidence")
-      .select(EVIDENCE_SAFE_COLUMNS)
-      .where("id", "=", input.id)
-      .executeTakeFirstOrThrow();
-
-    const [project, stage, uploadedBy] = await Promise.all([
+    const suya = db.selectFrom("Evidence").where("Evidence.id", "=", input.id);
+    const [evidence, project, stage, uploadedBy] = await Promise.all([
+      suya.select(EVIDENCE_SAFE_COLUMNS).executeTakeFirstOrThrow(),
       db
         .selectFrom("Project")
         .select(columnasDeProyecto())
-        .where("id", "=", evidence.projectId)
+        .where("id", "in", suya.select("Evidence.projectId"))
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Stage")
+        .selectAll()
+        .where("id", "in", suya.select("Evidence.stageId"))
         .executeTakeFirst(),
-      evidence.stageId
-        ? db.selectFrom("Stage").selectAll().where("id", "=", evidence.stageId).executeTakeFirst()
-        : Promise.resolve(null),
       db
         .selectFrom("User")
         .select(["id", "email", "fullName"])
-        .where("id", "=", evidence.uploadedById)
-        .executeTakeFirst()
+        .where("id", "in", suya.select("Evidence.uploadedById"))
+        .executeTakeFirstOrThrow()
     ]);
 
-    return evidenceDetailSchema.parse({ ...evidence, project, stage, uploadedBy });
+    return { ...evidence, project, stage: stage ?? null, uploadedBy };
   });
 const evidenceDetailHandler = new OpenAPIHandler({ evidenceDetailProcedure });
 
@@ -177,17 +171,12 @@ const updateEvidenceProcedure = orpc
       }
     }
 
-    await db
+    const evidence = await db
       .updateTable("Evidence")
       .set({ ...body, updatedAt: new Date() })
       .where("id", "=", id)
-      .execute();
-
-    const evidence = await db
-      .selectFrom("Evidence")
-      .select(EVIDENCE_SAFE_COLUMNS)
-      .where("id", "=", id)
-      .executeTakeFirst();
+      .returning(EVIDENCE_SAFE_COLUMNS)
+      .executeTakeFirstOrThrow();
 
     await writeAuditLog({
       actorUserId: context.user.id,
@@ -196,7 +185,7 @@ const updateEvidenceProcedure = orpc
       entityId: id
     });
 
-    return evidenceSchema.parse(evidence);
+    return evidence;
   });
 const updateEvidenceHandler = new OpenAPIHandler({ updateEvidenceProcedure });
 
@@ -217,7 +206,7 @@ const reconcileEvidenceProcedure = os
     const reanclados = await reanclarVencidos();
     const resultado = await reconciliarAnclajes();
     const sospechosos = await hilosSospechosos();
-    return reconciliationResultSchema.parse({ ...resultado, sospechosos, reparados, reanclados });
+    return { ...resultado, sospechosos, reparados, reanclados };
   });
 const reconcileEvidenceHandler = new OpenAPIHandler({ reconcileEvidenceProcedure });
 
@@ -259,7 +248,7 @@ const anchorEvidenceProcedure = orpc
       reference: evidencia.id
     });
 
-    if (!nuevo) return { status: 200 as const, body: onChainEventSchema.parse(anclado) };
+    if (!nuevo) return { status: 200 as const, body: anclado };
 
     await writeAuditLog({
       actorUserId: context.user.id,
@@ -269,7 +258,7 @@ const anchorEvidenceProcedure = orpc
       metadata: { txid: anclado.txid, status: anclado.status }
     });
 
-    return { status: 201 as const, body: onChainEventSchema.parse(anclado) };
+    return { status: 201 as const, body: anclado };
   });
 const anchorEvidenceHandler = new OpenAPIHandler({ anchorEvidenceProcedure });
 
@@ -290,25 +279,21 @@ const deleteEvidenceProcedure = orpc
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.void())
   .handler(async ({ input, context, errors }) => {
-    const existing = await db
-      .selectFrom("Evidence")
-      .selectAll()
-      .where("id", "=", input.id)
-      .executeTakeFirst();
+    const [existing, anclaje, enBundle] = await Promise.all([
+      db.selectFrom("Evidence").select("storagePath").where("id", "=", input.id).executeTakeFirst(),
+      db
+        .selectFrom("OnChainEvent")
+        .select("id")
+        .where("evidenceId", "=", input.id)
+        .executeTakeFirst(),
+      db
+        .selectFrom("EvidenceBundleItem")
+        .select("bundleId")
+        .where("evidenceId", "=", input.id)
+        .executeTakeFirst()
+    ]);
 
     if (!existing) throw new ORPCError("NOT_FOUND", { message: "Evidence not found" });
-
-    const anclaje = await db
-      .selectFrom("OnChainEvent")
-      .select("id")
-      .where("evidenceId", "=", existing.id)
-      .executeTakeFirst();
-
-    const enBundle = await db
-      .selectFrom("EvidenceBundleItem")
-      .select("bundleId")
-      .where("evidenceId", "=", existing.id)
-      .executeTakeFirst();
 
     if (anclaje || enBundle) {
       throw errors.EVIDENCE_ANCHORED({ message: "Evidence is anchored and cannot be deleted" });
@@ -338,19 +323,20 @@ const bundleProofProcedure = os
   .input(z.strictObject({ bundleId: cuidParamSchema, fileHash: hex64ParamSchema }))
   .output(evidenceProofSchema)
   .handler(async ({ input }) => {
-    const items = await db
-      .selectFrom("EvidenceBundleItem")
-      .select(["sha256Hash", "evidenceId"])
-      .where("bundleId", "=", input.bundleId)
-      .execute();
+    const [items, bundle] = await Promise.all([
+      db
+        .selectFrom("EvidenceBundleItem")
+        .select(["sha256Hash", "evidenceId"])
+        .where("bundleId", "=", input.bundleId)
+        .execute(),
+      db
+        .selectFrom("EvidenceBundle")
+        .select(["commitmentHash", "projectId"])
+        .where("id", "=", input.bundleId)
+        .executeTakeFirstOrThrow()
+    ]);
 
     if (items.length === 0) throw new ORPCError("NOT_FOUND", { message: "Bundle not found" });
-
-    const bundle = await db
-      .selectFrom("EvidenceBundle")
-      .select(["commitmentHash", "projectId"])
-      .where("id", "=", input.bundleId)
-      .executeTakeFirstOrThrow();
 
     const item = items.find((i) => i.sha256Hash === input.fileHash);
     if (!item) {
@@ -421,28 +407,25 @@ const bundleFilesProcedure = os
   .input(z.strictObject({ bundleId: cuidParamSchema }))
   .output(bundleFilesSchema)
   .handler(async ({ input }) => {
-    const bundle = await db
-      .selectFrom("EvidenceBundle")
-      .selectAll()
-      .where("id", "=", input.bundleId)
-      .executeTakeFirstOrThrow();
+    const [bundle, files] = await Promise.all([
+      db
+        .selectFrom("EvidenceBundle")
+        .select(["id", "commitmentHash"])
+        .where("id", "=", input.bundleId)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("EvidenceBundleItem")
+        .leftJoin("Evidence", "Evidence.id", "EvidenceBundleItem.evidenceId")
+        .select([
+          "EvidenceBundleItem.evidenceId as evidenceId",
+          "EvidenceBundleItem.sha256Hash as sha256Hash",
+          "Evidence.originalFilename as filename"
+        ])
+        .where("EvidenceBundleItem.bundleId", "=", input.bundleId)
+        .execute()
+    ]);
 
-    const items = await db
-      .selectFrom("EvidenceBundleItem")
-      .leftJoin("Evidence", "Evidence.id", "EvidenceBundleItem.evidenceId")
-      .select([
-        "EvidenceBundleItem.evidenceId as evidenceId",
-        "EvidenceBundleItem.sha256Hash as sha256Hash",
-        "Evidence.originalFilename as filename"
-      ])
-      .where("EvidenceBundleItem.bundleId", "=", bundle.id)
-      .execute();
-
-    return bundleFilesSchema.parse({
-      bundleId: bundle.id,
-      merkleRoot: bundle.commitmentHash,
-      files: items
-    });
+    return { bundleId: bundle.id, merkleRoot: bundle.commitmentHash, files };
   });
 const bundleFilesHandler = new OpenAPIHandler({ bundleFilesProcedure });
 

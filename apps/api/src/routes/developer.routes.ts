@@ -26,7 +26,7 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { Database, OnChainEventRow, ProjectRow, StageRow, UserRole } from "../db/types.js";
+import type { Database, OnChainEventRow, ProjectRow, StageRow } from "../db/types.js";
 import { anclarEvidenciaUnaVez } from "../domain/anchoring.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
@@ -35,20 +35,17 @@ import { anchorPortListo } from "../lib/anchor.js";
 import { db, enLote } from "../lib/db.js";
 import { geocodificador } from "../lib/geocode.js";
 import type { ExpressionBuilder } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, os } from "../lib/orpc.js";
-import { auditScope, authenticate, authorize, projectScope } from "../middlewares/auth.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, orpc, os } from "../lib/orpc.js";
+import { auditScope, authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { entorno } from "../platform/config.js";
 import { entraEnLaCuota } from "../platform/cuota-de-anclajes.js";
 import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { idempotente } from "../platform/idempotencia.js";
 import { writeAuditLog } from "../utils/audit.js";
-import { proyectosVisibles, relanzarRestriccionComoOrpc } from "./_shared.js";
+import { proyectosDe, relanzarRestriccionComoOrpc } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/developer";
-
-export type DeveloperContext = { user: { id: string; role: UserRole } };
-const orpc = os.$context<DeveloperContext>();
 
 const router = Router();
 
@@ -56,29 +53,18 @@ router.param("id", paramValidator(cuidParamSchema));
 
 router.use(authenticate);
 
-function misProyectos(userId: string, role: "admin" | "developer") {
-  return db
-    .selectFrom("Project")
-    .select(columnasDeProyecto())
-    .where((eb) => projectScope(eb, role, userId, ["developer"]));
-}
-
 const projectsProcedure = orpc
   .route({ method: "GET", path: "/projects" })
   .output(z.array(developerProjectListItemSchema))
   .handler(async ({ context }) => {
-    const proyectos = await misProyectos(
-      context.user.id,
-      context.user.role as "admin" | "developer"
-    )
-      .orderBy("createdAt", "desc")
-      .execute();
-
-    const ids = proyectos.map((p) => p.id);
-    const agregados = await agregadosDeProyectos(ids);
+    const mios = proyectosDe(context.user, ["developer"]);
+    const [proyectos, agregadoDe] = await Promise.all([
+      mios.clearSelect().select(columnasDeProyecto()).orderBy("createdAt", "desc").execute(),
+      agregadosDeProyectos(mios)
+    ]);
 
     return proyectos.map((proyecto) => {
-      const { sizeMinM2: _min, sizeMaxM2: _max, ...resto } = agregados.get(proyecto.id)!;
+      const { sizeMinM2: _min, sizeMaxM2: _max, ...resto } = agregadoDe(proyecto.id);
       return { ...proyecto, ...resto };
     });
   });
@@ -95,24 +81,24 @@ const projectByIdProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(developerProjectDetailSchema)
   .handler(async ({ input }) => {
-    const proyecto = await db
-      .selectFrom("Project")
-      .select(columnasDeProyecto())
-      .where("id", "=", input.id)
-      .executeTakeFirstOrThrow();
-
-    const stages = await db
-      .selectFrom("Stage")
-      .selectAll()
-      .where("projectId", "=", proyecto.id)
-      .orderBy("sequenceOrder", "asc")
-      .execute();
-
-    const evidencia = await db
-      .selectFrom("Evidence")
-      .select((eb) => eb.fn.countAll<number>().as("total"))
-      .where("projectId", "=", proyecto.id)
-      .executeTakeFirstOrThrow();
+    const [proyecto, stages, evidencia] = await Promise.all([
+      db
+        .selectFrom("Project")
+        .select(columnasDeProyecto())
+        .where("id", "=", input.id)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Stage")
+        .selectAll()
+        .where("projectId", "=", input.id)
+        .orderBy("sequenceOrder", "asc")
+        .execute(),
+      db
+        .selectFrom("Evidence")
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .where("projectId", "=", input.id)
+        .executeTakeFirstOrThrow()
+    ]);
 
     return {
       ...proyecto,
@@ -339,14 +325,8 @@ router.post(
 const progressProcedure = orpc
   .route({ method: "GET", path: "/progress" })
   .output(z.array(developerProgressItemSchema))
-  .handler(async ({ context }) => {
-    const ids = (
-      await misProyectos(context.user.id, context.user.role as "admin" | "developer").execute()
-    ).map((p) => p.id);
-
-    if (ids.length === 0) return [];
-
-    return db
+  .handler(({ context }) =>
+    db
       .selectFrom("Stage")
       .innerJoin("Project", "Project.id", "Stage.projectId")
       .select([
@@ -360,11 +340,11 @@ const progressProcedure = orpc
         "Project.name as projectName",
         "Project.estimatedDelivery as estimatedDelivery"
       ])
-      .where("Stage.projectId", "in", ids)
+      .where("Stage.projectId", "in", proyectosDe(context.user, ["developer"]))
       .orderBy("Project.name", "asc")
       .orderBy("Stage.sequenceOrder", "asc")
-      .execute();
-  });
+      .execute()
+  );
 const progressHandler = new OpenAPIHandler({ progressProcedure });
 
 router.get(
@@ -378,12 +358,6 @@ const documentsProcedure = orpc
   .input(developerDocumentListQuerySchema)
   .output(z.array(developerDocumentSchema))
   .handler(async ({ input, context }) => {
-    const ids = (
-      await misProyectos(context.user.id, context.user.role as "admin" | "developer").execute()
-    ).map((p) => p.id);
-
-    if (ids.length === 0) return [];
-
     let query = db
       .selectFrom("Evidence")
       .leftJoin("OnChainEvent", "OnChainEvent.evidenceId", "Evidence.id")
@@ -397,7 +371,7 @@ const documentsProcedure = orpc
         "OnChainEvent.txid as txid",
         "OnChainEvent.status as anchorStatus"
       ])
-      .where("Evidence.projectId", "in", ids);
+      .where("Evidence.projectId", "in", proyectosDe(context.user, ["developer"]));
 
     if (input.status === "anchored") {
       query = query.where("OnChainEvent.txid", "is not", null);
@@ -560,27 +534,24 @@ const kpisProcedure = orpc
   .route({ method: "GET", path: "/kpis" })
   .output(developerKpisSchema)
   .handler(async ({ context }) => {
-    const ids = (await proyectosVisibles(context.user.id, context.user.role).execute()).map(
-      (p) => p.id
-    );
+    const ids = proyectosDe(context.user);
 
-    if (ids.length === 0) {
-      return {
-        activeProjects: 0,
-        totalUnits: 0,
-        capitalRaisedMinorUnits: 0,
-        averageProgress: 0,
-        verifiedDocuments: 0
-      };
-    }
-
-    const stages = await db
-      .selectFrom("Stage")
-      .select(["state", "weightBps"])
-      .where("projectId", "in", ids)
-      .execute();
-
-    await reconciliarParaLectura({ projectIds: ids });
+    const [proyectos, stages, unidades, contratos] = await Promise.all([
+      ids.execute(),
+      db.selectFrom("Stage").select(["state", "weightBps"]).where("projectId", "in", ids).execute(),
+      db
+        .selectFrom("Unit")
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .where("projectId", "in", ids)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Contract")
+        .innerJoin("Unit", "Unit.id", "Contract.unitId")
+        .select((eb) => eb.fn.sum<number | null>("Contract.totalMinorUnits").as("total"))
+        .where("Unit.projectId", "in", ids)
+        .executeTakeFirstOrThrow(),
+      reconciliarParaLectura({ projectIds: ids })
+    ]);
 
     const anclados = await db
       .selectFrom("OnChainEvent")
@@ -590,23 +561,10 @@ const kpisProcedure = orpc
       .where("status", "=", "Confirmed")
       .executeTakeFirstOrThrow();
 
-    const unidades = await db
-      .selectFrom("Unit")
-      .select((eb) => eb.fn.countAll<number>().as("total"))
-      .where("projectId", "in", ids)
-      .executeTakeFirstOrThrow();
-
-    const contratos = await db
-      .selectFrom("Contract")
-      .innerJoin("Unit", "Unit.id", "Contract.unitId")
-      .select((eb) => eb.fn.sum<number>("Contract.totalMinorUnits").as("total"))
-      .where("Unit.projectId", "in", ids)
-      .executeTakeFirst();
-
     return {
-      activeProjects: ids.length,
+      activeProjects: proyectos.length,
       totalUnits: Number(unidades.total),
-      capitalRaisedMinorUnits: Number(contratos?.total ?? 0),
+      capitalRaisedMinorUnits: Number(contratos.total),
       averageProgress: avanceDeEtapas(stages),
       verifiedDocuments: Number(anclados.total)
     };

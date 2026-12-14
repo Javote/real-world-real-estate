@@ -13,20 +13,20 @@ import {
   projectMemberSchema,
   projectMemberWithUserSchema,
   projectSchema,
+  type UnitStatus,
   updateProjectSchema
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { UserRole } from "../db/types.js";
 import { anclajeDeLaEvidencia } from "../domain/anchoring.js";
 import { listarInvitacionesACertificar } from "../domain/certifier-invitation.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
-import { en, porReferencia } from "../lib/arrays.js";
+import { agrupar, en, porReferencia } from "../lib/arrays.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import {
   ANY_MEMBERSHIP,
   authenticate,
@@ -40,9 +40,6 @@ import { writeAuditLog } from "../utils/audit.js";
 import { conStages, relanzarRestriccionComoOrpc } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/projects";
-
-export type ProjectsContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<ProjectsContext>();
 
 const router = Router();
 
@@ -87,21 +84,21 @@ const projectListProcedure = orpc
         .where("latitude", "<=", maxLat);
     }
 
-    const projectRows = await query
-      .where((eb) => projectScope(eb, context.user.role, context.user.id, ANY_MEMBERSHIP))
-      .$call((qb) => {
+    query = query.where((eb) =>
+      projectScope(eb, context.user.role, context.user.id, ANY_MEMBERSHIP)
+    );
+
+    return conStages(
+      query.$call((qb) => {
         if (sort === "name") return qb.orderBy("name", "asc");
         if (sort === "delivery")
           return qb
             .orderBy(sql`case when estimatedDelivery is null then 1 else 0 end`)
             .orderBy("estimatedDelivery", "asc");
         return qb.orderBy("createdAt", "desc");
-      })
-      .execute();
-
-    const projectList = await conStages(projectRows);
-
-    return z.array(projectListItemSchema).parse(projectList);
+      }),
+      query.clearSelect().select("Project.id")
+    );
   });
 const projectListHandler = new OpenAPIHandler({ projectListProcedure });
 
@@ -152,7 +149,7 @@ const createProjectProcedure = orpc
       entityId: project.id
     });
 
-    return projectSchema.parse(project);
+    return project;
   });
 const createProjectHandler = new OpenAPIHandler({ createProjectProcedure });
 
@@ -162,12 +159,35 @@ router.post(
   delegarAOrpc(createProjectHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
+async function miembrosDe(projectId: string) {
+  const filas = await db
+    .selectFrom("ProjectMember")
+    .innerJoin("User", "User.id", "ProjectMember.userId")
+    .select([
+      "ProjectMember.id",
+      "ProjectMember.userId",
+      "ProjectMember.projectId",
+      "ProjectMember.membershipRole",
+      "ProjectMember.createdAt",
+      "User.email",
+      "User.fullName",
+      "User.role"
+    ])
+    .where("ProjectMember.projectId", "=", projectId)
+    .execute();
+
+  return filas.map(({ email, fullName, role, ...miembro }) => ({
+    ...miembro,
+    user: { id: miembro.userId, email, fullName, role }
+  }));
+}
+
 const projectByIdProcedure = os
   .route({ method: "GET", path: "/{id}" })
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(projectDetailSchema)
   .handler(async ({ input }) => {
-    const [project, stageRows, memberRows] = await Promise.all([
+    const [project, stages, members] = await Promise.all([
       db
         .selectFrom("Project")
         .select(columnasDeProyecto())
@@ -179,39 +199,10 @@ const projectByIdProcedure = os
         .where("projectId", "=", input.id)
         .orderBy("sequenceOrder", "asc")
         .execute(),
-      db
-        .selectFrom("ProjectMember")
-        .innerJoin("User", "User.id", "ProjectMember.userId")
-        .select([
-          "ProjectMember.id",
-          "ProjectMember.userId",
-          "ProjectMember.projectId",
-          "ProjectMember.membershipRole",
-          "ProjectMember.createdAt",
-          "User.id as user_id",
-          "User.email as user_email",
-          "User.fullName as user_fullName",
-          "User.role as user_role"
-        ])
-        .where("ProjectMember.projectId", "=", input.id)
-        .execute()
+      miembrosDe(input.id)
     ]);
 
-    const members = memberRows.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      projectId: row.projectId,
-      membershipRole: row.membershipRole,
-      createdAt: row.createdAt,
-      user: {
-        id: row.user_id,
-        email: row.user_email,
-        fullName: row.user_fullName,
-        role: row.user_role
-      }
-    }));
-
-    return projectDetailSchema.parse({ ...project, stages: stageRows, members });
+    return { ...project, stages, members };
   });
 const projectByIdHandler = new OpenAPIHandler({ projectByIdProcedure });
 
@@ -235,13 +226,6 @@ const updateProjectProcedure = orpc
   .handler(async ({ input, context, errors }) => {
     const { id, ...body } = input;
 
-    const existe = await db
-      .selectFrom("Project")
-      .select("id")
-      .where("id", "=", id)
-      .executeTakeFirst();
-    if (!existe) throw new ORPCError("NOT_FOUND", { message: "Project not found" });
-
     const project = await db
       .updateTable("Project")
       .set({
@@ -251,8 +235,9 @@ const updateProjectProcedure = orpc
       })
       .where("id", "=", id)
       .returning(columnasDeProyecto())
-      .executeTakeFirstOrThrow()
+      .executeTakeFirst()
       .catch((err) => relanzarRestriccionComoOrpc(err, errors));
+    if (!project) throw new ORPCError("NOT_FOUND", { message: "Project not found" });
 
     await writeAuditLog({
       actorUserId: context.user.id,
@@ -261,7 +246,7 @@ const updateProjectProcedure = orpc
       entityId: project.id
     });
 
-    return projectSchema.parse(project);
+    return project;
   });
 const updateProjectHandler = new OpenAPIHandler({ updateProjectProcedure });
 
@@ -297,40 +282,7 @@ const projectMembersProcedure = os
   .route({ method: "GET", path: "/{id}/members" })
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.array(projectMemberWithUserSchema))
-  .handler(async ({ input }) => {
-    const memberRows = await db
-      .selectFrom("ProjectMember")
-      .innerJoin("User", "User.id", "ProjectMember.userId")
-      .select([
-        "ProjectMember.id",
-        "ProjectMember.userId",
-        "ProjectMember.projectId",
-        "ProjectMember.membershipRole",
-        "ProjectMember.createdAt",
-        "User.id as user_id",
-        "User.email as user_email",
-        "User.fullName as user_fullName",
-        "User.role as user_role"
-      ])
-      .where("ProjectMember.projectId", "=", input.id)
-      .execute();
-
-    const members = memberRows.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      projectId: row.projectId,
-      membershipRole: row.membershipRole,
-      createdAt: row.createdAt,
-      user: {
-        id: row.user_id,
-        email: row.user_email,
-        fullName: row.user_fullName,
-        role: row.user_role
-      }
-    }));
-
-    return z.array(projectMemberWithUserSchema).parse(members);
-  });
+  .handler(({ input }) => miembrosDe(input.id));
 const projectMembersHandler = new OpenAPIHandler({ projectMembersProcedure });
 
 router.get(
@@ -371,7 +323,7 @@ const addProjectMemberProcedure = orpc
       entityId: member.id
     });
 
-    return projectMemberSchema.parse(member);
+    return member;
   });
 const addProjectMemberHandler = new OpenAPIHandler({ addProjectMemberProcedure });
 
@@ -391,29 +343,25 @@ const inviteCertifierProcedure = orpc
   .input(inviteCertifierSchema.extend({ id: cuidParamSchema }))
   .output(certifierInvitationSchema)
   .handler(async ({ input, context, errors }) => {
-    const proyecto = await db
-      .selectFrom("Project")
-      .select("id")
-      .where("id", "=", input.id)
-      .executeTakeFirst();
+    const [proyecto, certifier, yaMiembro] = await Promise.all([
+      db.selectFrom("Project").select("id").where("id", "=", input.id).executeTakeFirst(),
+      db
+        .selectFrom("User")
+        .select(["role", "isActive"])
+        .where("id", "=", input.certifierId)
+        .executeTakeFirst(),
+      db
+        .selectFrom("ProjectMember")
+        .select("id")
+        .where("projectId", "=", input.id)
+        .where("userId", "=", input.certifierId)
+        .where("membershipRole", "=", "verifier")
+        .executeTakeFirst()
+    ]);
     if (!proyecto) throw new ORPCError("NOT_FOUND", { message: "Project not found" });
-
-    const certifier = await db
-      .selectFrom("User")
-      .select(["role", "isActive"])
-      .where("id", "=", input.certifierId)
-      .executeTakeFirst();
     if (certifier?.role !== "verifier" || !certifier.isActive) {
       throw errors.CERTIFIER_NOT_ELIGIBLE({ message: "User is not an active certifier" });
     }
-
-    const yaMiembro = await db
-      .selectFrom("ProjectMember")
-      .select("id")
-      .where("projectId", "=", input.id)
-      .where("userId", "=", input.certifierId)
-      .where("membershipRole", "=", "verifier")
-      .executeTakeFirst();
     if (yaMiembro) {
       throw errors.ALREADY_MEMBER({ message: "Certifier is already a member of this project" });
     }
@@ -505,13 +453,11 @@ const projectDocumentsProcedure = os
       .orderBy("Evidence.uploadedAt", "desc")
       .execute();
 
-    return z.array(projectDocumentSchema).parse(
-      filas.map((f) => ({
-        ...f,
-        // OnChainEvent.status es NOT NULL: si el LEFT JOIN trajo txid, trajo status.
-        anchorStatus: f.txid ? f.anchorStatus! : "Pending"
-      }))
-    );
+    return filas.map((f) => ({
+      ...f,
+      // OnChainEvent.status es NOT NULL: si el LEFT JOIN trajo txid, trajo status.
+      anchorStatus: f.txid ? f.anchorStatus! : ("Pending" as const)
+    }));
   });
 const projectDocumentsHandler = new OpenAPIHandler({ projectDocumentsProcedure });
 
@@ -536,18 +482,10 @@ const buildingSchematicProcedure = os
       .orderBy("floor", "desc")
       .execute();
 
-    const pisos = new Map<number | null, typeof unidades>();
-    for (const unidad of unidades) {
-      const actual = pisos.get(unidad.floor) ?? [];
-      actual.push(unidad);
-      pisos.set(unidad.floor, actual);
-    }
-
-    return z
-      .array(buildingSchematicFloorSchema)
-      .parse(
-        [...pisos.entries()].map(([floor, units]) => ({ floor, units: units.sort(porReferencia) }))
-      );
+    return [...agrupar(unidades, (u) => u.floor)].map(([floor, units]) => ({
+      floor,
+      units: units.sort(porReferencia).map((u) => ({ ...u, status: u.status as UnitStatus }))
+    }));
   });
 const buildingSchematicHandler = new OpenAPIHandler({ buildingSchematicProcedure });
 
@@ -565,60 +503,62 @@ const projectDeveloperProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(developerProfileSchema)
   .handler(async ({ input }) => {
-    const proyecto = await db
+    const ids = db
       .selectFrom("Project")
-      .select("organizationId")
-      .where("id", "=", input.id)
-      .executeTakeFirstOrThrow();
+      .select("Project.id")
+      .where("organizationId", "in", (eb) =>
+        eb
+          .selectFrom("Project as este")
+          .select("este.organizationId")
+          .where("este.id", "=", input.id)
+      );
 
-    if (!proyecto.organizationId) {
+    const [organizacion, proyectos, agregadoDe, ventas] = await Promise.all([
+      db
+        .selectFrom("Organization")
+        .innerJoin("Project", "Project.organizationId", "Organization.id")
+        .select([
+          "Organization.id",
+          "Organization.name",
+          "Organization.slug",
+          "Organization.bio",
+          "Organization.foundedYear"
+        ])
+        .where("Project.id", "=", input.id)
+        .executeTakeFirst(),
+      ids.clearSelect().select(columnasDeProyecto()).orderBy("createdAt", "desc").execute(),
+      agregadosDeProyectos(ids),
+      db
+        .selectFrom("Unit")
+        .select((eb) => [
+          eb.fn.countAll<number>().as("unidades"),
+          eb.fn.count<number>("investorId").distinct().as("inversores")
+        ])
+        .where("projectId", "in", ids)
+        .where("status", "=", "sold")
+        .executeTakeFirstOrThrow()
+    ]);
+
+    if (!organizacion) {
       throw new ORPCError("NOT_FOUND", { message: "Project has no developer organization" });
     }
 
-    const organizacion = await db
-      .selectFrom("Organization")
-      .select(["id", "name", "slug", "bio", "foundedYear"])
-      .where("id", "=", proyecto.organizationId)
-      .executeTakeFirstOrThrow();
+    const conAgregados = proyectos.map((p) => ({ ...p, ...agregadoDe(p.id) }));
+    const previousProjects = conAgregados.filter((p) => p.status === "completed");
 
-    const proyectos = await db
-      .selectFrom("Project")
-      .select(columnasDeProyecto())
-      .where("organizationId", "=", proyecto.organizationId)
-      .orderBy("createdAt", "desc")
-      .execute();
-
-    const ids = proyectos.map((p) => p.id);
-    const agregados = await agregadosDeProyectos(ids);
-
-    // `ids` nunca está vacío: incluye al proyecto que se está mirando.
-    const unidades = await db
-      .selectFrom("Unit")
-      .select(["status", "investorId"])
-      .where("projectId", "in", ids)
-      .execute();
-
-    const vendidas = unidades.filter((u) => u.status === "sold");
-    const inversores = new Set(
-      vendidas.map((u) => u.investorId).filter((id): id is string => id !== null)
-    );
-
-    const conAgregados = proyectos.map((p) => ({ ...p, ...agregados.get(p.id)! }));
-    const anioActual = new Date().getUTCFullYear();
-
-    return developerProfileSchema.parse({
+    return {
       organization: organizacion,
       stats: {
-        projectsDelivered: proyectos.filter((p) => p.status === "completed").length,
-        unitsSold: vendidas.length,
-        investors: inversores.size,
+        projectsDelivered: previousProjects.length,
+        unitsSold: Number(ventas.unidades),
+        investors: Number(ventas.inversores),
         yearsInBusiness: organizacion.foundedYear
-          ? Math.max(0, anioActual - organizacion.foundedYear)
+          ? Math.max(0, new Date().getUTCFullYear() - organizacion.foundedYear)
           : null
       },
-      previousProjects: conAgregados.filter((p) => p.status === "completed"),
+      previousProjects,
       activeProjects: conAgregados.filter((p) => p.status !== "completed")
-    });
+    };
   });
 const projectDeveloperHandler = new OpenAPIHandler({ projectDeveloperProcedure });
 

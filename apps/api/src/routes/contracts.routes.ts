@@ -20,16 +20,16 @@ const releasesProcedure = os
   .input(z.strictObject({ contractId: cuidParamSchema }))
   .output(z.array(contractReleaseSchema))
   .handler(async ({ input }) => {
-    const contrato = await db
-      .selectFrom("Contract")
-      .innerJoin("Unit", "Unit.id", "Contract.unitId")
-      .select(["Contract.id as id", "Unit.projectId as projectId"])
-      .where("Contract.id", "=", input.contractId)
-      .executeTakeFirstOrThrow();
+    await reconciliarParaLectura({
+      projectIds: db
+        .selectFrom("Unit")
+        .select("Unit.projectId")
+        .where("id", "in", (eb) =>
+          eb.selectFrom("Contract").select("unitId").where("Contract.id", "=", input.contractId)
+        )
+    });
 
-    await reconciliarParaLectura({ projectId: contrato.projectId });
-
-    const releases = await db
+    return db
       .selectFrom("PaymentAttestation")
       .leftJoin("OnChainEvent", (join) =>
         join
@@ -45,11 +45,9 @@ const releasesProcedure = os
         "OnChainEvent.txid as txid",
         "OnChainEvent.status as anchorStatus"
       ])
-      .where("PaymentAttestation.contractId", "=", contrato.id)
+      .where("PaymentAttestation.contractId", "=", input.contractId)
       .orderBy("PaymentAttestation.stageNumber", "asc")
       .execute();
-
-    return z.array(contractReleaseSchema).parse(releases);
   });
 const releasesHandler = new OpenAPIHandler({ releasesProcedure });
 

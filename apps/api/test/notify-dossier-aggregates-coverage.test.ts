@@ -139,10 +139,19 @@ describe("el dossier de una unidad que no lo tiene", () => {
   });
 });
 
-describe("agregadosDeProyectos con una lista vacía", () => {
-  it("devuelve un Map vacío, sin consultar la base", async () => {
-    const salida = await agregadosDeProyectos([]);
-    expect(salida.size).toBe(0);
+describe("agregadosDeProyectos de un proyecto sin etapas ni unidades", () => {
+  it("da cero etapas, avance 0 y sin precio ni medidas", async () => {
+    const agregadoDe = await agregadosDeProyectos(
+      db.selectFrom("Project").select("id").where("id", "=", createId())
+    );
+    expect(agregadoDe("vacio")).toEqual({
+      stageCount: 0,
+      progress: 0,
+      priceFromMinorUnits: null,
+      priceCurrency: null,
+      sizeMinM2: null,
+      sizeMaxM2: null
+    });
   });
 });
 
@@ -161,10 +170,12 @@ describe("agregadosDeProyectos — una sola moneda entre las unidades con precio
       .where("id", "=", cara)
       .execute();
 
-    const salida = await agregadosDeProyectos([proyecto]);
-    const agregado = salida.get(proyecto);
+    const agregadoDe = await agregadosDeProyectos(
+      db.selectFrom("Project").select("id").where("id", "=", proyecto)
+    );
+    const agregado = agregadoDe(proyecto);
 
-    expect(agregado?.priceCurrency).toBe("USD");
-    expect(agregado?.priceFromMinorUnits).toBeLessThanOrEqual(3_000_000);
+    expect(agregado.priceCurrency).toBe("USD");
+    expect(agregado.priceFromMinorUnits).toBeLessThanOrEqual(3_000_000);
   });
 });

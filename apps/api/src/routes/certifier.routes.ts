@@ -15,23 +15,19 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { UserRole } from "../db/types.js";
 import { listarInvitacionesACertificar } from "../domain/certifier-invitation.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { transitionStage, ultimoBundlePorStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
 import { type SqlBool, sql } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { auditDonde } from "../platform/audit.js";
 import { transicionar } from "../platform/transicion.js";
-import { proyectosVisibles } from "./_shared.js";
+import { proyectosDe } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/certifier";
-
-export type CertifierContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<CertifierContext>();
 
 const router = Router();
 
@@ -43,13 +39,11 @@ const kpisProcedure = orpc
   .route({ method: "GET", path: "/kpis" })
   .output(certifierKpisSchema)
   .handler(async ({ context }) => {
-    const ids = (await proyectosVisibles(context.user.id, context.user.role).execute()).map(
-      (p) => p.id
-    );
-
-    const stages = ids.length
-      ? await db.selectFrom("Stage").select(["state"]).where("projectId", "in", ids).execute()
-      : [];
+    const stages = await db
+      .selectFrom("Stage")
+      .select("state")
+      .where("projectId", "in", proyectosDe(context.user))
+      .execute();
 
     return {
       assigned: stages.filter((s) => s.state === "InProgress").length,
@@ -72,14 +66,8 @@ router.get(
 const assignmentsProcedure = orpc
   .route({ method: "GET", path: "/assignments" })
   .output(z.array(certifierAssignmentSchema))
-  .handler(async ({ context }) => {
-    const ids = (await proyectosVisibles(context.user.id, context.user.role).execute()).map(
-      (p) => p.id
-    );
-
-    if (ids.length === 0) return [];
-
-    return db
+  .handler(({ context }) =>
+    db
       .selectFrom("Stage")
       .innerJoin("Project", "Project.id", "Stage.projectId")
       .select([
@@ -88,11 +76,11 @@ const assignmentsProcedure = orpc
         "Stage.sequenceOrder as sequenceOrder",
         "Project.name as projectName"
       ])
-      .where("Stage.projectId", "in", ids)
+      .where("Stage.projectId", "in", proyectosDe(context.user))
       .where("Stage.state", "in", ["InProgress", "Observed"])
       .orderBy("Stage.sequenceOrder", "asc")
-      .execute();
-  });
+      .execute()
+  );
 const assignmentsHandler = new OpenAPIHandler({ assignmentsProcedure });
 
 router.get(
@@ -109,29 +97,30 @@ const stageViewProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(certifierStageViewSchema)
   .handler(async ({ input }) => {
-    const stage = await db
-      .selectFrom("Stage")
-      .innerJoin("Project", "Project.id", "Stage.projectId")
-      .select([
-        "Stage.id as id",
-        "Stage.name as name",
-        "Stage.sequenceOrder as sequenceOrder",
-        "Stage.state as state",
-        "Stage.validationCritical as validationCritical",
-        "Project.id as projectId",
-        "Project.name as projectName"
-      ])
-      .where("Stage.id", "=", input.id)
-      .executeTakeFirstOrThrow();
+    const [stage, evidence] = await Promise.all([
+      db
+        .selectFrom("Stage")
+        .innerJoin("Project", "Project.id", "Stage.projectId")
+        .select([
+          "Stage.id as id",
+          "Stage.name as name",
+          "Stage.sequenceOrder as sequenceOrder",
+          "Stage.state as state",
+          "Stage.validationCritical as validationCritical",
+          "Project.id as projectId",
+          "Project.name as projectName"
+        ])
+        .where("Stage.id", "=", input.id)
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Evidence")
+        .select(["id", "originalFilename", "category", "authoritative", "sha256Hash", "uploadedAt"])
+        .where("stageId", "=", input.id)
+        .orderBy("uploadedAt", "desc")
+        .execute()
+    ]);
 
-    const evidencia = await db
-      .selectFrom("Evidence")
-      .select(["id", "originalFilename", "category", "authoritative", "sha256Hash", "uploadedAt"])
-      .where("stageId", "=", stage.id)
-      .orderBy("uploadedAt", "desc")
-      .execute();
-
-    return { ...stage, evidence: evidencia };
+    return { ...stage, evidence };
   });
 const stageViewHandler = new OpenAPIHandler({ stageViewProcedure });
 
@@ -224,10 +213,7 @@ const certificatesProcedure = orpc
   .input(cursorPaginationSchema)
   .output(paginatedResponseSchema(certifierCertificateSchema))
   .handler(async ({ input, context }) => {
-    const visibles = (await proyectosVisibles(context.user.id, context.user.role).execute()).map(
-      (p) => p.id
-    );
-    if (visibles.length) await reconciliarParaLectura({ projectIds: visibles });
+    await reconciliarParaLectura({ projectIds: proyectosDe(context.user) });
 
     let query = db
       .selectFrom("Stage")

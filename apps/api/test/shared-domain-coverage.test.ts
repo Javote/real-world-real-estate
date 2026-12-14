@@ -1,24 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createId } from "../src/db/id.js";
-import { db } from "../src/lib/db.js";
-import { avancePorProyecto, relanzarRestriccionComoOrpc } from "../src/routes/_shared.js";
-import { FIXTURES } from "./global-setup.js";
-
-let proyecto: string;
-
-beforeAll(async () => {
-  proyecto = (
-    await db
-      .selectFrom("Project")
-      .select("id")
-      .where("slug", "=", FIXTURES.proyecto.slug)
-      .executeTakeFirstOrThrow()
-  ).id;
-});
-
-afterAll(async () => {
-  await db.destroy();
-});
+import { describe, expect, it } from "vitest";
+import { relanzarRestriccionComoOrpc } from "../src/routes/_shared.js";
 
 describe("relanzarRestriccionComoOrpc con un error que no es de restricción", () => {
   it("lo relanza tal cual, sin envolverlo", () => {
@@ -29,33 +10,5 @@ describe("relanzarRestriccionComoOrpc con un error que no es de restricción", (
     };
 
     expect(() => relanzarRestriccionComoOrpc(original, errors)).toThrow(original);
-  });
-});
-
-describe("avancePorProyecto", () => {
-  it("con una lista vacía, devuelve un Map vacío sin consultar la base", async () => {
-    const mapa = await avancePorProyecto([]);
-    expect(mapa.size).toBe(0);
-  });
-
-  it("un proyecto sin stages da 0, no NaN", async () => {
-    const ahora = new Date();
-    const proyectoVacio = createId();
-    await db
-      .insertInto("Project")
-      .values({
-        id: proyectoVacio,
-        slug: `spec-018-a5-sin-stages-${proyectoVacio}`,
-        name: "SPEC-018 A5 — proyecto sin stages",
-        city: "Buenos Aires",
-        totalUnits: 0,
-        estimatedDelivery: ahora,
-        createdAt: ahora,
-        updatedAt: ahora
-      })
-      .execute();
-
-    const mapa = await avancePorProyecto([proyecto, proyectoVacio]);
-    expect(mapa.get(proyectoVacio)).toBe(0);
   });
 });

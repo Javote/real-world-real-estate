@@ -1,6 +1,6 @@
-import { avanceDeEtapas } from "@plataforma/shared";
-import type { UserRole } from "../db/types.js";
-import { db } from "../lib/db.js";
+import type { MembershipRole, UserRole } from "../db/types.js";
+import { agrupar } from "../lib/arrays.js";
+import { db, type IdsDeProyectos } from "../lib/db.js";
 import { projectScope } from "../middlewares/auth.js";
 import { codigoDeRestriccion } from "../middlewares/errorHandler.js";
 
@@ -25,51 +25,33 @@ export function relanzarRestriccionComoOrpc(err: unknown, errors: ManejadoresDeR
   throw err;
 }
 
-export async function avancePorProyecto(projectIds: string[]): Promise<Map<string, number>> {
-  const mapa = new Map<string, number>();
-  if (projectIds.length === 0) return mapa;
-
-  const stages = await db
-    .selectFrom("Stage")
-    .select(["projectId", "state", "weightBps"])
-    .where("projectId", "in", projectIds)
-    .execute();
-
-  for (const id of projectIds) {
-    mapa.set(id, avanceDeEtapas(stages.filter((s) => s.projectId === id)));
-  }
-  return mapa;
+/** Los proyectos con sus etapas, las dos lecturas en el mismo viaje. `ids` son los mismos proyectos. */
+export async function conStages<P extends { id: string }>(
+  proyectos: { execute(): Promise<P[]> },
+  ids: IdsDeProyectos
+) {
+  const [filas, stages] = await Promise.all([
+    proyectos.execute(),
+    db
+      .selectFrom("Stage")
+      .selectAll()
+      .where("projectId", "in", ids)
+      .orderBy("sequenceOrder", "asc")
+      .execute()
+  ]);
+  const stagesDe = agrupar(stages, (s) => s.projectId);
+  return filas.map((p) => ({ ...p, stages: stagesDe.get(p.id) ?? [] }));
 }
 
-export async function conStages<P extends { id: string }>(projectRows: P[]) {
-  const projectIds = projectRows.map((p) => p.id);
-  const stageRows = projectIds.length
-    ? await db
-        .selectFrom("Stage")
-        .selectAll()
-        .where("projectId", "in", projectIds)
-        .orderBy("sequenceOrder", "asc")
-        .execute()
-    : [];
-
-  const stagesByProject = new Map<string, typeof stageRows>();
-  for (const stage of stageRows) {
-    const list = stagesByProject.get(stage.projectId) ?? [];
-    list.push(stage);
-    stagesByProject.set(stage.projectId, list);
-  }
-
-  return projectRows.map((project) => ({
-    ...project,
-    stages: stagesByProject.get(project.id) ?? []
-  }));
-}
-
-export function proyectosVisibles(userId: string, role: UserRole) {
+/** Los ids de los proyectos del usuario, para usar como subconsulta: la lista no va y vuelve. */
+export function proyectosDe(
+  user: { id: string; role: UserRole },
+  membresias: MembershipRole[] = ["developer", "buyer", "verifier"]
+) {
   return db
     .selectFrom("Project")
     .select("Project.id")
-    .where((eb) => projectScope(eb, role, userId, ["developer", "buyer", "verifier"]));
+    .where((eb) => projectScope(eb, user.role, user.id, membresias));
 }
 
 export const EVIDENCE_SAFE_COLUMNS = [

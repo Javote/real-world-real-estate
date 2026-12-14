@@ -20,14 +20,13 @@ import {
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
-import type { UserRole } from "../db/types.js";
 import { anchorCommitmentEvent, commitmentOf, reanclarDe } from "../domain/anchoring.js";
 import { notify } from "../domain/notify.js";
 import { porProyecto, porReferencia } from "../lib/arrays.js";
 import { db, enLote } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
-import { authenticate, authorize, projectScope } from "../middlewares/auth.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
+import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import * as encuestas from "../modules/encuestas/casos.js";
 import { auditSiGano } from "../platform/audit.js";
@@ -35,12 +34,9 @@ import { idempotente } from "../platform/idempotencia.js";
 import { correr } from "../platform/servicios/correr.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
-import { relanzarRestriccionComoOrpc } from "./_shared.js";
+import { proyectosDe, relanzarRestriccionComoOrpc } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/developer";
-
-type DeveloperContext = { user: { id: string; role: UserRole } };
-const orpc = os.$context<DeveloperContext>();
 
 const router = Router();
 
@@ -130,16 +126,10 @@ const updateUnitProcedure = orpc
   .handler(async ({ input, context }) => {
     const { id, ...cambios } = input;
 
-    const unidad = await db
-      .selectFrom("Unit")
-      .selectAll()
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-
     const actualizada = await db
       .updateTable("Unit")
       .set({ ...cambios, updatedAt: new Date() })
-      .where("id", "=", unidad.id)
+      .where("id", "=", id)
       .returningAll()
       .executeTakeFirstOrThrow();
 
@@ -147,7 +137,7 @@ const updateUnitProcedure = orpc
       actorUserId: context.user.id,
       action: "UPDATE_UNIT",
       entityType: "Unit",
-      entityId: unidad.id
+      entityId: id
     });
 
     return { ...actualizada, status: actualizada.status as UnitStatus };
@@ -167,15 +157,6 @@ const unitsProcedure = orpc
   .route({ method: "GET", path: "/units" })
   .output(z.array(developerUnitDirectoryEntrySchema))
   .handler(async ({ context }) => {
-    const proyectos = await db
-      .selectFrom("Project")
-      .select("id")
-      .where((eb) => projectScope(eb, context.user.role, context.user.id, ["developer"]))
-      .execute();
-
-    const ids = proyectos.map((p) => p.id);
-    if (ids.length === 0) return [];
-
     const unidades = await db
       .selectFrom("Unit")
       .innerJoin("Project", "Project.id", "Unit.projectId")
@@ -189,7 +170,7 @@ const unitsProcedure = orpc
         "Project.id as projectId",
         "Project.name as projectName"
       ])
-      .where("Unit.projectId", "in", ids)
+      .where("Unit.projectId", "in", proyectosDe(context.user, ["developer"]))
       .execute();
 
     // Dos pasadas estables: el orden por referencia sobrevive dentro de cada proyecto.
