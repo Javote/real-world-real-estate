@@ -4,21 +4,21 @@ import { FileText, Images } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, api } from '#/api/port'
 import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
-import type { MerkleProof } from '#/api/types'
 import { DocumentCard } from '#/components/domain/DocumentCard'
 import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
 import { HashChip } from '#/components/domain/HashChip'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
-import { MerkleRootProof } from '#/components/domain/MerkleRootProof'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { TxidModal } from '#/components/domain/TxidModal'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
+import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { useObjectUrls } from '#/lib/blobUrls'
+import { etiquetasDeDocumento, etiquetasDeGaleria, etiquetasDeTxid } from '#/lib/etiquetas'
 import {
   anclajeVigenteDelStage,
   esFoto,
@@ -45,7 +45,6 @@ function InvestorStageDetail() {
   const [fotoInicial, setFotoInicial] = useState(0)
   const [docId, setDocId] = useState<string | null>(null)
   const [hito, setHito] = useState(false)
-  const [prueba, setPrueba] = useState<MerkleProof | null>(null)
   const [txidModal, setTxidModal] = useState<{ txid: string; at: string; label: string } | null>(
     null
   )
@@ -119,15 +118,7 @@ function InvestorStageDetail() {
   const total = stages?.length ?? 0
   const visibles = fotos.slice(0, 5)
 
-  const etiquetasDoc = {
-    verified: t('status.verified'),
-    pending: t('status.pending'),
-    view: t('document.view'),
-    download: t('document.download'),
-    copy: t('hash.copy'),
-    copied: t('hash.copied'),
-    hashLabel: t('hash.label')
-  }
+  const etiquetasDoc = etiquetasDeDocumento(t)
 
   const imagenes = fotos.flatMap((f) => {
     const url = urls?.[f.id]
@@ -267,14 +258,7 @@ function InvestorStageDetail() {
         onClose={() => setGaleria(false)}
         images={imagenes}
         initialIndex={fotoInicial}
-        labels={{
-          title: t('investor.stage.photos'),
-          close: t('investor.gallery.close'),
-          previous: t('investor.gallery.prev'),
-          next: t('investor.gallery.next'),
-          counter: (a, totalN) =>
-            t('investor.unit.galleryCounter', { actual: String(a), total: String(totalN) })
-        }}
+        labels={etiquetasDeGaleria(t, 'investor.stage.photos')}
       />
 
       <DocumentViewerModal
@@ -303,13 +287,7 @@ function InvestorStageDetail() {
       />
 
       {hitoDelStage ? (
-        <Dialog
-          open={hito}
-          onOpenChange={() => {
-            setHito(false)
-            setPrueba(null)
-          }}
-        >
+        <Dialog open={hito} onOpenChange={() => setHito(false)}>
           <DialogContent data-testid="INV-STAGE-MILESTONE-001">
             <DialogTitle className="text-h2 font-bold text-text-primary">
               {hitoDelStage.name}
@@ -335,15 +313,10 @@ function InvestorStageDetail() {
                 />
               </div>
             ))}
-            <MerkleRootProof
-              testId="INV-MERKLE-PROOF-002"
-              merkleRoot={bundleFiles?.merkleRoot ?? hitoDelStage.raiz}
+            <PruebaDelPaquete
+              paquete={bundleFiles}
+              raiz={hitoDelStage.raiz}
               txid={txidDelBundle}
-              archivos={(bundleFiles?.files ?? []).map((f) => ({
-                id: f.sha256Hash,
-                nombre: f.filename ?? f.sha256Hash,
-                sha256: f.sha256Hash
-              }))}
               onOpenTxid={
                 txidDelBundle && anclajeDelBundle
                   ? () =>
@@ -354,34 +327,7 @@ function InvestorStageDetail() {
                       })
                   : undefined
               }
-              onOpenArchivo={(archivo) => {
-                void api.getMerkleProof(hitoDelStage.bundleId, archivo.sha256).then(setPrueba)
-              }}
-              labels={{
-                rootLabel: t('merkle.root'),
-                txidLabel: t('hash.txidLabel'),
-                filesLabel: t('merkle.files'),
-                pending: t('status.pending'),
-                pendingRoot: t('merkle.pendingRoot'),
-                copy: t('hash.copy'),
-                copied: t('hash.copied')
-              }}
             />
-            {prueba?.proof.length ? (
-              <div className="flex flex-col gap-s2">
-                <span className="text-label font-bold uppercase text-text-muted">
-                  {t('merkle.proofPath')}
-                </span>
-                {prueba.proof.map((paso, i) => (
-                  <HashChip
-                    key={`${paso.sibling}-${i}`}
-                    hash={paso.sibling}
-                    copyLabel={t('hash.copy')}
-                    copiedLabel={t('hash.copied')}
-                  />
-                ))}
-              </div>
-            ) : null}
           </DialogContent>
         </Dialog>
       ) : null}
@@ -394,14 +340,7 @@ function InvestorStageDetail() {
           anchoredAt={txidModal.at}
           txid={txidModal.txid}
           formatDateTime={(iso) => formatDateTime(iso, locale)}
-          labels={{
-            title: t('txidModal.title'),
-            anchoredAtLabel: t('txidModal.anchoredAt'),
-            txidLabel: t('hash.txidLabel'),
-            openExplorer: t('txidModal.openExplorer'),
-            copy: t('hash.copy'),
-            copied: t('hash.copied')
-          }}
+          labels={etiquetasDeTxid(t)}
         />
       ) : null}
     </PanelLayout>

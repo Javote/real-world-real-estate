@@ -15,6 +15,7 @@ import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { etiquetasDeDocumento } from '#/lib/etiquetas'
 
 export const Route = createFileRoute('/certifier/stage/$stageId')({
   loader: ({ context: { queryClient }, params: { stageId } }) => {
@@ -97,15 +98,7 @@ function CertifyStage() {
                       sha256={e.sha256Hash}
                       txid={null}
                       showHash
-                      labels={{
-                        verified: t('status.verified'),
-                        pending: t('status.pending'),
-                        view: t('document.view'),
-                        download: t('document.download'),
-                        copy: t('hash.copy'),
-                        copied: t('hash.copied'),
-                        hashLabel: t('hash.label')
-                      }}
+                      labels={etiquetasDeDocumento(t)}
                     />
                   </li>
                 ))}

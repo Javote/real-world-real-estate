@@ -11,6 +11,7 @@ import { PanelLayout } from '#/components/PanelLayout'
 import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
+import { etiquetasDeDocumento } from '#/lib/etiquetas'
 
 export const Route = createFileRoute('/developer/documentation')({
   loader: ({ context: { queryClient } }) => {
@@ -34,15 +35,7 @@ function DeveloperDocumentation() {
   const verificados = documentos?.filter((d) => d.txid !== null) ?? []
   const pendientes = documentos?.filter((d) => d.txid === null) ?? []
 
-  const etiquetas = {
-    verified: t('status.verified'),
-    pending: t('status.pending'),
-    view: t('document.view'),
-    download: t('document.download'),
-    copy: t('hash.copy'),
-    copied: t('hash.copied'),
-    hashLabel: t('hash.label')
-  }
+  const etiquetas = etiquetasDeDocumento(t)
 
   return (
     <PanelLayout

@@ -2,7 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Building2, ChevronRight, FileText, Images, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, api, projectCoverUrl } from '#/api/port'
+import { ApiError, projectCoverUrl } from '#/api/port'
 import {
   archivoQueries,
   contratoQueries,
@@ -10,17 +10,15 @@ import {
   proyectoQueries,
   unidadQueries
 } from '#/api/queries'
-import type { MerkleProof } from '#/api/types'
 import { BuildingSchematic } from '#/components/domain/BuildingSchematic'
-import { HashChip } from '#/components/domain/HashChip'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
-import { MerkleRootProof } from '#/components/domain/MerkleRootProof'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
-import { ProgressTimeline } from '#/components/domain/ProgressTimeline'
 import { StageChips } from '#/components/domain/StageChips'
 import { PanelLayout } from '#/components/PanelLayout'
+import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
+import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { formatCurrency, formatMonthYear, formatRelative } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
@@ -28,6 +26,7 @@ import { useAnnounce } from '#/lib/announce'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { etiquetasDeGaleria } from '#/lib/etiquetas'
 import {
   claveEstadoStage,
   claveNovedad,
@@ -56,7 +55,6 @@ function InvestorUnitDetail() {
   const [mapa, setMapa] = useState(false)
   const [edificio, setEdificio] = useState(false)
   const [bundleId, setBundleId] = useState<string | null>(null)
-  const [prueba, setPrueba] = useState<MerkleProof | null>(null)
   const objectUrl = useObjectUrls()
 
   const { data: unidad, error } = useQuery({
@@ -316,17 +314,7 @@ function InvestorUnitDetail() {
                   })}
                 </p>
               ) : null}
-              <ProgressTimeline
-                stages={timeline}
-                ariaLabel={t('investor.project.timelineAria')}
-                finalizationLabel={
-                  proyecto?.estimatedDelivery
-                    ? t('investor.project.delivery', {
-                        date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                      })
-                    : undefined
-                }
-              />
+              <TimelineDelProyecto stages={timeline} entrega={proyecto?.estimatedDelivery} />
             </article>
 
             <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
@@ -404,10 +392,7 @@ function InvestorUnitDetail() {
                   anchored: Boolean(s.txid),
                   bundleId: s.bundleId ?? undefined
                 }))}
-                onOpenStage={(bundle) => {
-                  setPrueba(null)
-                  setBundleId(bundle)
-                }}
+                onOpenStage={setBundleId}
               />
             </article>
 
@@ -432,14 +417,7 @@ function InvestorUnitDetail() {
         onClose={() => setGaleria(false)}
         images={imagenes}
         testId="INV-UNIT-GALLERY-001"
-        labels={{
-          title: t('investor.unit.gallery'),
-          close: t('investor.gallery.close'),
-          previous: t('investor.gallery.prev'),
-          next: t('investor.gallery.next'),
-          counter: (a, totalN) =>
-            t('investor.unit.galleryCounter', { actual: String(a), total: String(totalN) })
-        }}
+        labels={etiquetasDeGaleria(t, 'investor.unit.gallery')}
       />
 
       {proyecto?.latitude != null && proyecto.longitude != null ? (
@@ -491,58 +469,12 @@ function InvestorUnitDetail() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(bundleId)}
-        onOpenChange={() => {
-          setBundleId(null)
-          setPrueba(null)
-        }}
-      >
+      <Dialog open={Boolean(bundleId)} onOpenChange={() => setBundleId(null)}>
         <DialogContent data-testid="INV-STAGE-MILESTONE-001">
           <DialogTitle className="text-h2 font-bold text-text-primary">
             {stageDelBundle?.name ?? t('investor.stage.milestone')}
           </DialogTitle>
-          <MerkleRootProof
-            testId="INV-MERKLE-PROOF-002"
-            merkleRoot={bundleFiles?.merkleRoot ?? ''}
-            txid={stageDelBundle?.txid ?? null}
-            archivos={(bundleFiles?.files ?? []).map((f) => ({
-              id: f.sha256Hash,
-              nombre: f.filename ?? f.sha256Hash,
-              sha256: f.sha256Hash
-            }))}
-            {...(bundleFiles
-              ? {
-                  onOpenArchivo: (archivo) => {
-                    void api.getMerkleProof(bundleFiles.bundleId, archivo.sha256).then(setPrueba)
-                  }
-                }
-              : {})}
-            labels={{
-              rootLabel: t('merkle.root'),
-              txidLabel: t('hash.txidLabel'),
-              filesLabel: t('merkle.files'),
-              pending: t('status.pending'),
-              pendingRoot: t('merkle.pendingRoot'),
-              copy: t('hash.copy'),
-              copied: t('hash.copied')
-            }}
-          />
-          {prueba?.proof.length ? (
-            <div className="flex flex-col gap-s2">
-              <span className="text-label font-bold uppercase text-text-muted">
-                {t('merkle.proofPath')}
-              </span>
-              {prueba.proof.map((paso, i) => (
-                <HashChip
-                  key={`${paso.sibling}-${i}`}
-                  hash={paso.sibling}
-                  copyLabel={t('hash.copy')}
-                  copiedLabel={t('hash.copied')}
-                />
-              ))}
-            </div>
-          ) : null}
+          <PruebaDelPaquete paquete={bundleFiles} txid={stageDelBundle?.txid ?? null} />
         </DialogContent>
       </Dialog>
     </PanelLayout>

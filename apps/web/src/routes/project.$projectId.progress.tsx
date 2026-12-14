@@ -4,10 +4,9 @@ import { FileText, Images } from 'lucide-react'
 import { ApiError } from '#/api/port'
 import { proyectoQueries } from '#/api/queries'
 import { Loading } from '#/components/domain/Loading'
-import { ProgressTimeline } from '#/components/domain/ProgressTimeline'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
-import { formatMonthYear } from '#/i18n/format'
+import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
@@ -25,7 +24,7 @@ export const Route = createFileRoute('/project/$projectId/progress')({
 
 function InvestorProjectProgress() {
   const { projectId } = Route.useParams()
-  const { t, locale } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   const { data: proyecto, error: errorProyecto } = useQuery({
@@ -63,7 +62,6 @@ function InvestorProjectProgress() {
   const idPorOrden: Record<number, string> = Object.fromEntries(
     lista.map((s) => [s.sequenceOrder, s.id])
   )
-  const actual = timeline.find((s) => s.state === 'current')
   const total = lista.length
 
   const fotosPorStage = new Map<string, number>()
@@ -85,25 +83,10 @@ function InvestorProjectProgress() {
       <section className="flex flex-col gap-s4" data-testid="INV-PROJECT-STAGES-001">
         <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
           <h2 className="text-h2 font-bold text-text-primary">{t('investor.project.progress')}</h2>
-          <ProgressTimeline
+          <TimelineDelProyecto
             stages={timeline}
-            ariaLabel={t('investor.project.timelineAria')}
-            currentLabel={
-              actual ? t('investor.project.currentStage', { name: actual.name }) : undefined
-            }
-            finalizationLabel={
-              proyecto?.estimatedDelivery
-                ? t('investor.project.delivery', {
-                    date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                  })
-                : undefined
-            }
-            onSelectStage={(s) => {
-              void navigate({
-                to: '/project/$projectId/stage/$stageId',
-                params: { projectId, stageId: idPorOrden[s.sequenceOrder] }
-              })
-            }}
+            entrega={proyecto?.estimatedDelivery}
+            navegable={{ projectId, idPorOrden }}
           />
         </article>
 

@@ -2,21 +2,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { MapPin, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { projectCoverUrl } from '#/api/port'
 import { favoritoQueries, proyectoQueries } from '#/api/queries'
 import type { Project } from '#/api/types'
 import { FilterPill } from '#/components/domain/Chips'
 import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
-import { ProjectCard } from '#/components/domain/ProjectCard'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
 import { TextInput } from '#/components/domain/TextInput'
 import { PanelLayout } from '#/components/PanelLayout'
+import { TarjetaDeProyecto } from '#/components/TarjetaDeProyecto'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { useTranslation } from '#/i18n/useTranslation'
 import { useFavoritos } from '#/lib/favoritos'
-import { useAbrirConPrecarga } from '#/lib/intencion'
-import { avanceDeStages, TONO_PROYECTO } from '#/lib/stageProgress'
 
 export type BuyView = 'map' | 'search' | 'filter'
 
@@ -70,7 +67,6 @@ export const Route = createFileRoute('/investor/buy')({
 function InvestorBuy() {
   const { t } = useTranslation()
   const navigate = useNavigate({ from: '/investor/buy' })
-  const abrir = useAbrirConPrecarga()
   const search = Route.useSearch()
   const [qLocal, setQLocal] = useState(search.q ?? '')
   const [bbox, setBbox] = useState<string | undefined>()
@@ -119,31 +115,14 @@ function InvestorBuy() {
 
   const seleccionado = proyectos?.find((p) => p.id === pinSeleccionado)
 
-  const etiquetasCard = { from: t('project.from') }
-
-  const cardDe = (proyecto: Project) => {
-    const ubicacion = [proyecto.city, proyecto.country].filter(Boolean).join(', ')
-    return (
-      <ProjectCard
-        key={proyecto.id}
-        name={proyecto.name}
-        imageUrl={projectCoverUrl(proyecto.id, proyecto.coverUpdatedAt)}
-        location={ubicacion || null}
-        status={{
-          label: t(`project.status.${proyecto.status}`),
-          tone: TONO_PROYECTO[proyecto.status]
-        }}
-        progress={avanceDeStages(proyecto.stages)}
-        {...abrir({ to: '/project/$projectId', params: { projectId: proyecto.id } })}
-        labels={etiquetasCard}
-        favorited={esFavorito(proyecto.id)}
-        onToggleFavorite={() => alternar(proyecto)}
-        favoriteAriaLabel={
-          esFavorito(proyecto.id) ? t('investor.favorites.unsave') : t('investor.favorites.save')
-        }
-      />
-    )
-  }
+  const cardDe = (proyecto: Project) => (
+    <TarjetaDeProyecto
+      key={proyecto.id}
+      proyecto={proyecto}
+      favorito={esFavorito(proyecto.id)}
+      onAlternar={alternar}
+    />
+  )
 
   const toolbar = (
     <div className="flex gap-s2">

@@ -36,7 +36,6 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   RegistrationResponseJSON
 } from '@simplewebauthn/browser'
-import { clearSession, getSession } from '../auth/session'
 import { API_BASE, ApiError, fetchConSesion } from './transporte'
 import type {
   AuditEvent,
@@ -86,12 +85,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 async function requestBlob(path: string): Promise<Blob> {
-  const session = getSession()
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: session ? { Authorization: `Bearer ${session.token}` } : {}
-  })
-  if (res.status === 401) clearSession()
-  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  const res = await fetchConSesion(`${API_BASE}${path}`)
   return res.blob()
 }
 

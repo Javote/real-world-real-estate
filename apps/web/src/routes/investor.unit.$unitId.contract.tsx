@@ -12,6 +12,7 @@ import { formatCurrency, formatDate, formatDateTime } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { etiquetasDeTxid } from '#/lib/etiquetas'
 import { reintentarSiNoEsAusencia } from '#/lib/investor'
 
 export const Route = createFileRoute('/investor/unit/$unitId/contract')({
@@ -145,14 +146,7 @@ function InvestorContract() {
           anchoredAt={txid.releasedAt}
           txid={txid.txid}
           formatDateTime={(iso) => formatDateTime(iso, locale)}
-          labels={{
-            title: t('txidModal.title'),
-            anchoredAtLabel: t('txidModal.anchoredAt'),
-            txidLabel: t('hash.txidLabel'),
-            openExplorer: t('txidModal.openExplorer'),
-            copy: t('hash.copy'),
-            copied: t('hash.copied')
-          }}
+          labels={etiquetasDeTxid(t)}
         />
       ) : null}
     </PanelLayout>

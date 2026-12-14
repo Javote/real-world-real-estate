@@ -8,12 +8,12 @@ import { DossierArtifacts } from '#/components/DossierArtifacts'
 import { HashChip } from '#/components/domain/HashChip'
 import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
 import { ProgressBar } from '#/components/domain/ProgressBar'
-import { ProgressTimeline } from '#/components/domain/ProgressTimeline'
 import { ShareDossierModal } from '#/components/domain/ShareDossierModal'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { RutaCargando, RutaConError, RutaNoEncontrada } from '#/components/EstadosDeRuta'
 import { PanelLayout } from '#/components/PanelLayout'
-import { formatDate, formatMonthYear } from '#/i18n/format'
+import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
+import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { oNoEncontrado, PENDING_MS } from '#/lib/cargaDeRuta'
@@ -123,17 +123,7 @@ function InvestorDossier() {
         {timeline.length > 0 ? (
           <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
             <h2 className="text-body font-bold text-text-primary">{t('investor.unit.progress')}</h2>
-            <ProgressTimeline
-              stages={timeline}
-              ariaLabel={t('investor.project.timelineAria')}
-              finalizationLabel={
-                proyecto.estimatedDelivery
-                  ? t('investor.project.delivery', {
-                      date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                    })
-                  : undefined
-              }
-            />
+            <TimelineDelProyecto stages={timeline} entrega={proyecto.estimatedDelivery} />
           </article>
         ) : null}
 

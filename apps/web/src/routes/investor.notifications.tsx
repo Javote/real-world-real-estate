@@ -1,53 +1,35 @@
 import { useMutation, useQueries, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import type { LucideIcon } from 'lucide-react'
-import { FileCheck2, FileText, ShieldCheck, Signature } from 'lucide-react'
 import { type ReactNode, useDeferredValue, useState } from 'react'
 import { api } from '#/api/port'
 import { invalidaciones, invalidar, invitacionQueries, notificacionQueries } from '#/api/queries'
 import type { InvestorInvitation } from '#/api/types'
-import type { AuditCategory } from '#/components/domain/AuditEventCard'
-import { CategoryChip } from '#/components/domain/Chips'
 import { InvitationAcceptModal } from '#/components/domain/InvitationAcceptModal'
 import { InvitationCard } from '#/components/domain/InvitationCard'
 import { NotificationCard } from '#/components/domain/NotificationCard'
 import { RutaCargando, RutaConError } from '#/components/EstadosDeRuta'
+import {
+  BORDE_DE_CATEGORIA,
+  FiltroDeNotificaciones,
+  ICONO_DE_CATEGORIA
+} from '#/components/FiltroDeNotificaciones'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatCurrency, formatRelative } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { PENDING_MS } from '#/lib/cargaDeRuta'
+import { categoriaDeLaUrl, type NotifCategory } from '#/lib/categoriaDeNotificacion'
 import { useAbrirNotificacion, useMarcarLeida } from '#/lib/notificaciones'
 
 const INVITACION_RECIBIDA = 'notifications.invitation.received'
 
-const CATEGORIAS = ['stage', 'document', 'release', 'signature', 'certificate'] as const
-type NotifCategory = (typeof CATEGORIAS)[number]
-
-const ICONO: Record<NotifCategory, LucideIcon> = {
-  stage: ShieldCheck,
-  document: FileText,
-  release: FileCheck2,
-  signature: Signature,
-  certificate: ShieldCheck
-}
-
-const BORDE: Record<NotifCategory, AuditCategory> = {
-  stage: 'etapa',
-  document: 'documento',
-  release: 'liberacion',
-  signature: 'firma',
-  certificate: 'certificador'
-}
-
 type NotifSearch = { invitation?: string; category?: NotifCategory }
 
 function parseSearch(raw: Record<string, unknown>): NotifSearch {
-  const categoria = CATEGORIAS.find((c) => c === raw.category)
   return {
     invitation:
       typeof raw.invitation === 'string' && raw.invitation.length > 0 ? raw.invitation : undefined,
-    ...(categoria ? { category: categoria } : {})
+    ...categoriaDeLaUrl(raw)
   }
 }
 
@@ -177,16 +159,7 @@ function InvestorNotifications() {
 
   return (
     <Marco>
-      <div className="-mx-s4 flex gap-s2 overflow-x-auto px-s4 pb-s1">
-        <CategoryChip selected={filtro === null} onSelect={() => filtrar(null)}>
-          {t('developer.audit.all')}
-        </CategoryChip>
-        {CATEGORIAS.map((c) => (
-          <CategoryChip key={c} selected={filtro === c} onSelect={() => filtrar(c)}>
-            {t(`audit.category.${BORDE[c]}`)}
-          </CategoryChip>
-        ))}
-      </div>
+      <FiltroDeNotificaciones filtro={filtro} onFiltrar={filtrar} />
 
       <section
         className="flex flex-col gap-s3"
@@ -205,12 +178,12 @@ function InvestorNotifications() {
             return (
               <NotificationCard
                 key={n.id}
-                icon={ICONO[categoria]}
+                icon={ICONO_DE_CATEGORIA[categoria]}
                 title={tDinamico(n.titleKey, n.titleKey)}
                 timestampLabel={formatRelative(n.createdAt, locale)}
                 read={n.readAt !== null}
                 readLabel={t('investor.notifications.read')}
-                {...(mostrado ? { category: BORDE[categoria] } : {})}
+                {...(mostrado ? { category: BORDE_DE_CATEGORIA[categoria] } : {})}
                 onOpen={abrirNotificacion(n)}
               />
             )

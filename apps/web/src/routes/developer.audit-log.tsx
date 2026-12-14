@@ -14,6 +14,7 @@ import { PanelLayout } from '#/components/PanelLayout'
 import { formatDateTime } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
+import { etiquetasDeTxid } from '#/lib/etiquetas'
 
 const CATEGORIAS: readonly AuditCategory[] = [
   'etapa',
@@ -131,14 +132,7 @@ function AuditLog() {
           anchoredAt={verTxid.at}
           txid={verTxid.txid}
           formatDateTime={(iso) => formatDateTime(iso, locale)}
-          labels={{
-            title: t('txidModal.title'),
-            anchoredAtLabel: t('txidModal.anchoredAt'),
-            txidLabel: t('hash.txidLabel'),
-            openExplorer: t('txidModal.openExplorer'),
-            copy: t('hash.copy'),
-            copied: t('hash.copied')
-          }}
+          labels={etiquetasDeTxid(t)}
         />
       ) : null}
     </PanelLayout>

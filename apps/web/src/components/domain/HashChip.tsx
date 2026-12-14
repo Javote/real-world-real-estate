@@ -25,36 +25,27 @@ export function HashChip({ hash, label, onOpenDetail, copyLabel, copiedLabel }: 
     setTimeout(() => setCopiado(false), 1500)
   }
 
-  const contenido = (
+  const texto = (
     <>
       {label ? <span className="text-text-muted">{label}</span> : null}
       <span className="font-mono text-mono-sm">{truncateHash(hash)}</span>
-      <button
-        type="button"
-        onClick={copiar}
-        aria-label={copiado ? copiedLabel : copyLabel}
-        className="relative text-text-muted before:absolute before:-inset-[5px] before:content-[''] hover:text-text-primary"
-      >
-        {copiado ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      </button>
     </>
   )
 
-  const clases = cn(
-    'inline-flex items-center gap-s2 rounded-md bg-surface-alt px-s2 py-s1',
-    onOpenDetail && 'hover:bg-border'
-  )
-
-  if (!onOpenDetail) {
-    return <span className={clases}>{contenido}</span>
-  }
-
   return (
-    <span className={clases}>
-      <button type="button" onClick={onOpenDetail} className="inline-flex items-center gap-s2">
-        {label ? <span className="text-text-muted">{label}</span> : null}
-        <span className="font-mono text-mono-sm">{truncateHash(hash)}</span>
-      </button>
+    <span
+      className={cn(
+        'inline-flex items-center gap-s2 rounded-md bg-surface-alt px-s2 py-s1',
+        onOpenDetail && 'hover:bg-border'
+      )}
+    >
+      {onOpenDetail ? (
+        <button type="button" onClick={onOpenDetail} className="inline-flex items-center gap-s2">
+          {texto}
+        </button>
+      ) : (
+        texto
+      )}
       <button
         type="button"
         onClick={copiar}

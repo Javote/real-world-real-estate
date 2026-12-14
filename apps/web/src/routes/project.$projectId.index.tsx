@@ -19,14 +19,15 @@ import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
 import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
-import { ProgressTimeline } from '#/components/domain/ProgressTimeline'
 import { type StatusTone, TONOS } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
+import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
 import { formatDate, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { etiquetasDeDocumento, etiquetasDeGaleria } from '#/lib/etiquetas'
 import { useFavoritos } from '#/lib/favoritos'
 import { esFoto, formatoArchivo, reintentarSiNoEsAusencia } from '#/lib/investor'
 import { avanceDeStages, bajarBlob, TONO_PROYECTO, timelineDeStages } from '#/lib/stageProgress'
@@ -122,15 +123,7 @@ function InvestorProjectDetail() {
   )
   const actual = timeline.find((s) => s.state === 'current')
 
-  const etiquetasDoc = {
-    verified: t('status.verified'),
-    pending: t('status.pending'),
-    view: t('document.view'),
-    download: t('document.download'),
-    copy: t('hash.copy'),
-    copied: t('hash.copied'),
-    hashLabel: t('hash.label')
-  }
+  const etiquetasDoc = etiquetasDeDocumento(t)
 
   return (
     <PanelLayout
@@ -284,25 +277,10 @@ function InvestorProjectDetail() {
               <h2 className="text-h2 font-bold text-text-primary">
                 {t('investor.project.progress')}
               </h2>
-              <ProgressTimeline
+              <TimelineDelProyecto
                 stages={timeline}
-                ariaLabel={t('investor.project.timelineAria')}
-                currentLabel={
-                  actual ? t('investor.project.currentStage', { name: actual.name }) : undefined
-                }
-                finalizationLabel={
-                  proyecto?.estimatedDelivery
-                    ? t('investor.project.delivery', {
-                        date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                      })
-                    : undefined
-                }
-                onSelectStage={(s) => {
-                  void navigate({
-                    to: '/project/$projectId/stage/$stageId',
-                    params: { projectId, stageId: idPorOrden[s.sequenceOrder] }
-                  })
-                }}
+                entrega={proyecto?.estimatedDelivery}
+                navegable={{ projectId, idPorOrden }}
               />
               {actual ? (
                 <p className="flex items-center justify-between gap-s2 text-body-sm">
@@ -327,17 +305,7 @@ function InvestorProjectDetail() {
         open={galeria}
         onClose={() => setGaleria(false)}
         images={imagenes}
-        labels={{
-          title: t('investor.unit.gallery'),
-          close: t('investor.gallery.close'),
-          previous: t('investor.gallery.prev'),
-          next: t('investor.gallery.next'),
-          counter: (actualN, total) =>
-            t('investor.unit.galleryCounter', {
-              actual: String(actualN),
-              total: String(total)
-            })
-        }}
+        labels={etiquetasDeGaleria(t, 'investor.unit.gallery')}
       />
 
       {proyecto?.latitude != null && proyecto.longitude != null ? (

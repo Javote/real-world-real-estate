@@ -27,7 +27,6 @@ import type {
   ProjectDetail as ProjectDetailShared,
   ProjectDocument as ProjectDocumentShared,
   ProjectListItem,
-  ProjectMemberWithUser,
   ProjectStatus as ProjectStatusShared,
   Serialized,
   StageEventSummary,
@@ -54,8 +53,6 @@ export type Project = Serialized<ProjectListItem>
 export type ProjectCreated = Serialized<DeveloperProjectCreateResult>
 
 export type ProjectCover = Serialized<ProjectCoverResult>
-
-export type ProjectMemberUser = Serialized<ProjectMemberWithUser>['user']
 
 export type ProjectDetail = Serialized<ProjectDetailShared>
 
