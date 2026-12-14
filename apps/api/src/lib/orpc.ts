@@ -1,8 +1,6 @@
 import { toORPCError } from "@orpc/client";
-import { OpenAPIGenerator } from "@orpc/openapi";
 import { OpenAPIHandler as OpenAPIHandlerBase } from "@orpc/openapi/node";
 import { type Context as ContextType, call, ORPCError, os } from "@orpc/server";
-import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import type { Request, RequestHandler } from "express";
 import { Sentry } from "../instrumentation.js";
 
@@ -59,14 +57,7 @@ function delegarAOrpc<T extends ContextType>(
 
 const conUsuario = (req: Request) => ({ user: req.user! });
 
-export {
-  call,
-  conUsuario,
-  delegarAOrpc,
-  OpenAPIGenerator,
-  OpenAPIHandler,
-  ORPCError,
-  os,
-  toORPCError,
-  ZodToJsonSchemaConverter
-};
+/** `os` para un procedimiento que usa al usuario: se delega con `conUsuario`. */
+const orpc = os.$context<ReturnType<typeof conUsuario>>();
+
+export { call, conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os, toORPCError };

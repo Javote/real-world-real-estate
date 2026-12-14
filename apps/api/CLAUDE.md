@@ -303,6 +303,8 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   `instrumentation.ts` lo mockea.
 - **Sentry arranca sin sus integraciones de rendimiento** (`defaultIntegrations`): los spans son de
   OTel. Una librería que haya que instrumentar se suma en OTel, no ahí.
+- **`@simplewebauthn/server` y `platform/mcp.ts` se importan al usarlos**: un `import` estático de
+  cualquiera de los dos los devuelve al arranque.
 - **`envVars` de Render es un solo balde para build y start**: `NODE_ENV` va inline en el comando
   (`test/render-config.test.ts`).
 - **Sentry v10 registra sus propios globals de OTel**: `skipOpenTelemetrySetup: true`, o los traces

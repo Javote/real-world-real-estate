@@ -180,33 +180,27 @@ function servirMcp(req: Request, res: Response) {
   return manejador(req, res);
 }
 
-/**
- * `/mcp` (SPEC-701 R7): Streamable HTTP sin estado, solo con `MCP_HABILITADO`. Va antes que CORS y que
- * `express.json()`: no responde a un navegador y el SDK lee su propio body.
- */
-export function rutaMcp(): Router {
-  const limitador = rateLimit({
-    windowMs: VENTANA_MS,
-    limit: () => entorno().MCP_RATE_LIMIT_MAX,
-    keyGenerator: (req) => (req.sesion as NonNullable<Request["sesion"]>).usuario.id,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { message: "Too many requests" }
-  });
+const limitador = rateLimit({
+  windowMs: VENTANA_MS,
+  limit: () => entorno().MCP_RATE_LIMIT_MAX,
+  keyGenerator: (req) => (req.sesion as NonNullable<Request["sesion"]>).usuario.id,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { message: "Too many requests" }
+});
 
-  function mcpHabilitado(_req: Request, _res: Response, next: NextFunction) {
-    return next(entorno().MCP_HABILITADO ? undefined : "router");
-  }
-  function limitePorUsuario(req: Request, res: Response, next: NextFunction) {
-    return limitador(req, res, next);
-  }
-
-  // Apagado, sale del router y sigue al 404 de la app.
-  return Router().use(
-    mcpHabilitado,
-    rechazarNavegador,
-    autenticarAgente,
-    limitePorUsuario,
-    servirMcp
-  );
+function limitePorUsuario(req: Request, res: Response, next: NextFunction) {
+  return limitador(req, res, next);
 }
+
+/**
+ * `/mcp` (SPEC-701 R7): Streamable HTTP sin estado. `app.ts` lo carga en el primer pedido, solo con
+ * `MCP_HABILITADO`, y antes que CORS y que `express.json()`: no responde a un navegador y el SDK lee su
+ * propio body.
+ */
+export const routerDeMcp = Router().use(
+  rechazarNavegador,
+  autenticarAgente,
+  limitePorUsuario,
+  servirMcp
+);
