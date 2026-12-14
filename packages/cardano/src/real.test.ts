@@ -363,6 +363,26 @@ describe("verify: un UTxO en el script no es un hilo hasta que lleva el thread t
     expect(await adapter.verify(txid)).toBeNull();
   });
 
+  it("avanzar sobre un UTxO del script sin el token del stage no llega a armar la transacción", async () => {
+    const txid = await enviarDirecto(
+      lucid
+        .newTx()
+        .pay.ToContract(
+          adapter.address,
+          { kind: "inline", value: encodeStageDatum(datum) },
+          { lovelace: THREAD_MIN_LOVELACE }
+        )
+    );
+
+    await expect(
+      adapter.advanceThread({
+        outputRef: `${txid}#0`,
+        previous: datum,
+        next: buildStageDatum({ ...fuente, state: "InProgress" })
+      })
+    ).rejects.toMatchObject({ code: "UNKNOWN_THREAD" });
+  });
+
   it("con un token de otra policy y el mismo nombre de asset, da null", async () => {
     const otraPolicy = scriptFromNative({
       type: "sig",
@@ -424,6 +444,19 @@ describe("findLiveThread — Capa 1, contra el proveedor de verdad", () => {
     const encontrado = await adapter.findLiveThread(datum.stageRef);
 
     expect(encontrado).toEqual({ outputRef: abierto.outputRef, datum });
+  });
+
+  it("le pide al proveedor el token del stage, no todos los UTxOs del script", async () => {
+    const datum = buildStageDatum(fuente);
+    const abierto = await abrirHilo(datum);
+    const todos = vi.spyOn(lucid, "utxosAt");
+
+    try {
+      expect((await adapter.findLiveThread(datum.stageRef))?.outputRef).toBe(abierto.outputRef);
+      expect(todos).not.toHaveBeenCalled();
+    } finally {
+      todos.mockRestore();
+    }
   });
 
   it("sigue al hilo después de un advanceThread", async () => {
