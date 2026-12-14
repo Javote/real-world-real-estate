@@ -243,10 +243,12 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 
   async findLiveThread(stageRef: string): Promise<LiveThread | null> {
-    for (const refs of [this.refsV2, this.refs]) {
-      const unit = `${refs.policyId}${stageRef}`;
-      const utxos = await this.lucid.utxosAt(refs.address);
-      const vivo = utxos.find((u) => (u.assets[unit] ?? 0n) > 0n);
+    const porVersion = await Promise.all(
+      [this.refsV2, this.refs].map((refs) =>
+        this.lucid.utxosAtWithUnit(refs.address, `${refs.policyId}${stageRef}`)
+      )
+    );
+    for (const [vivo] of porVersion) {
       if (vivo?.datum) {
         return {
           outputRef: `${vivo.txHash}#${vivo.outputIndex}`,
@@ -259,7 +261,7 @@ export class LucidAnchorAdapter implements AnchorPort {
 
   private async avanzar({ outputRef, previous, next }: AdvanceThreadInput): Promise<AnchorReceipt> {
     const refs = this.refsDe(previous);
-    const utxo = await this.utxoAt(outputRef, refs.address);
+    const utxo = await this.utxoAt(outputRef, refs.address, this.unitOf(previous));
     const now = this.now();
 
     const completion =
@@ -508,7 +510,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     return `${this.refsDe(datum).policyId}${datum.stageRef}`;
   }
 
-  private async utxoAt(outputRef: OutputRef, direccion: string): Promise<UTxO> {
+  private async utxoAt(outputRef: OutputRef, direccion: string, unit: string): Promise<UTxO> {
     const forma = /^([0-9a-f]{64})#(\d+)$/.exec(outputRef);
     if (!forma) {
       throw new AnchorRejectedError(`outputRef mal formado: ${outputRef}`, "BAD_OUTPUT_REF");
@@ -520,10 +522,10 @@ export class LucidAnchorAdapter implements AnchorPort {
     const local = this.salidasPendientes.get(outputRef);
     if (local) return local;
 
-    // En la dirección del script y no con `utxosByOutRef`: el de Koios no decodifica el `tx_info` de
+    // Por el token en la dirección del script y no con `utxosByOutRef`: el de Koios no decodifica el `tx_info` de
     // una tx con `collateral_output`, y toda tx del validador lo tiene.
     const outputIndex = Number.parseInt(index, 10);
-    const utxo = (await this.lucid.utxosAt(direccion)).find(
+    const utxo = (await this.lucid.utxosAtWithUnit(direccion, unit)).find(
       (u) => u.txHash === txHash && u.outputIndex === outputIndex
     );
 

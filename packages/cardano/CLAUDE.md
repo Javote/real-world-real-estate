@@ -85,8 +85,10 @@ que pondría la tx (`ahora − TIP_LAG_MARGIN_MS`): la API lo pregunta antes de 
   misma tx; sacarlo deja etapas `Failed` sueltas en cada alta (D-111).
 - **El `utxosByOutRef` de Koios en Lucid 0.6.2 no decodifica una tx del validador**: Koios manda el
   `asset_list` del `collateral_output` como el string `"[]"` y sale un `ParseError`. Toda transición
-  fallaba sobre Koios (el alta no, porque no lo usa). La cabeza del hilo se busca con `utxosAt` en la
-  dirección del script, y nada de este paquete llama a `utxosByOutRef`.
+  fallaba sobre Koios (el alta no, porque no lo usa). La cabeza del hilo se busca por su token
+  (`utxosAtWithUnit`) en la dirección del script, y nada de este paquete llama a `utxosByOutRef`. En
+  Koios, Lucid trae la dirección entera y filtra acá: pesa ~1 KB por hilo (11 KB con los 10 de
+  mainnet, 2026-12-14, lo mismo que tarda `asset_utxos`).
 
 ## Comandos
 
