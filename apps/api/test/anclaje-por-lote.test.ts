@@ -92,6 +92,27 @@ describe("un lote se ancla una vez y el anclaje cubre a todos sus archivos", () 
     }
   });
 
+  it("la lista del developer también lo muestra en cada archivo, y lo filtra como anclado", async () => {
+    const lote = await subirLote(await stageNuevo(), 3);
+    const listar = async (filtro: string) => {
+      const res = await request(app)
+        .get(`/api/v1/developer/documents${filtro}`)
+        .set("Authorization", `Bearer ${dev}`);
+      expect(res.status).toBe(200);
+      const ids = new Set(lote.evidences.map((e) => e.id));
+      return res.body.filter((d: { id: string }) => ids.has(d.id)) as {
+        txid: string;
+        anchorStatus: string;
+      }[];
+    };
+
+    const todos = await listar("");
+    expect(todos.map((d) => d.txid)).toEqual(Array(3).fill(lote.anchor.txid));
+    expect(todos.map((d) => d.anchorStatus)).not.toContain(null);
+    expect(await listar("?status=anchored")).toHaveLength(3);
+    expect(await listar("?status=pending")).toHaveLength(0);
+  });
+
   it("con dos lotes en un stage, un archivo del primero conserva el TXID que lo registró", async () => {
     const stageId = await stageNuevo();
     const primero = await subirLote(stageId, 2);

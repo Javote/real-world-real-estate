@@ -197,6 +197,18 @@ describe("toda lectura con anchorStatus reconcilia su alcance", () => {
     expect(await estado(id)).toBe("Confirmed");
   });
 
+  it("GET /developer/documents", async () => {
+    const id = await anclajePendiente();
+    expect(await estado(id)).toBe("Pending");
+
+    const res = await request(app)
+      .get("/api/v1/developer/documents")
+      .set("Authorization", `Bearer ${tokenDev}`);
+    expect(res.status).toBe(200);
+
+    expect(await estado(id)).toBe("Confirmed");
+  });
+
   it("GET /contracts/:contractId/releases", async () => {
     const id = await anclajePendiente();
     expect(await estado(id)).toBe("Pending");

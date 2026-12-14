@@ -27,14 +27,14 @@ import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
 import type { Database, OnChainEventRow, ProjectRow, StageRow } from "../db/types.js";
-import { anclarEvidenciaUnaVez } from "../domain/anchoring.js";
+import { anclajeDeLaEvidencia, anclarEvidenciaUnaVez } from "../domain/anchoring.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { anchorEvent } from "../domain/stage-transition.js";
 import { anchorPortListo } from "../lib/anchor.js";
 import { db, enLote } from "../lib/db.js";
 import { geocodificador } from "../lib/geocode.js";
-import type { ExpressionBuilder } from "../lib/kysely.js";
+import { type ExpressionBuilder, sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, orpc, os } from "../lib/orpc.js";
 import { auditScope, authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
@@ -358,9 +358,14 @@ const documentsProcedure = orpc
   .input(developerDocumentListQuerySchema)
   .output(z.array(developerDocumentSchema))
   .handler(async ({ input, context }) => {
+    const suyos = proyectosDe(context.user, ["developer"]);
+    await reconciliarParaLectura({ projectIds: suyos });
+
     let query = db
       .selectFrom("Evidence")
-      .leftJoin("OnChainEvent", "OnChainEvent.evidenceId", "Evidence.id")
+      .leftJoin("OnChainEvent", (join) =>
+        join.on("OnChainEvent.id", "=", anclajeDeLaEvidencia(sql.ref("Evidence.id")))
+      )
       .select([
         "Evidence.id as id",
         "Evidence.originalFilename as filename",
@@ -371,7 +376,7 @@ const documentsProcedure = orpc
         "OnChainEvent.txid as txid",
         "OnChainEvent.status as anchorStatus"
       ])
-      .where("Evidence.projectId", "in", proyectosDe(context.user, ["developer"]));
+      .where("Evidence.projectId", "in", suyos);
 
     if (input.status === "anchored") {
       query = query.where("OnChainEvent.txid", "is not", null);
