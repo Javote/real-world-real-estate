@@ -297,7 +297,12 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   `render deploys list` antes de dar el deploy por bueno.
 - **Un solo hook de `import-in-the-middle`, registrado antes de cargar OTel y Sentry**: Sentry va con
   `registerEsmLoaderHooks: false` y se importa después de que el loader confirmó qué envolver. Si se
-  carga antes, su `node:http` queda sin instrumentar (sin `http.client.request.duration`).
+  carga antes, su `node:http` queda sin instrumentar (sin `http.client.request.duration`). Es el de
+  `register-hooks.mjs`, en el mismo hilo: el de `module.register` corre en un worker y el arranque
+  gasta cerca del doble de CPU. Se registra una vez por proceso: un test que reevalúa
+  `instrumentation.ts` lo mockea.
+- **Sentry arranca sin sus integraciones de rendimiento** (`defaultIntegrations`): los spans son de
+  OTel. Una librería que haya que instrumentar se suma en OTel, no ahí.
 - **`envVars` de Render es un solo balde para build y start**: `NODE_ENV` va inline en el comando
   (`test/render-config.test.ts`).
 - **Sentry v10 registra sus propios globals de OTel**: `skipOpenTelemetrySetup: true`, o los traces

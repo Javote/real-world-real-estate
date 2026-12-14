@@ -1,9 +1,9 @@
 import "dotenv/config";
 
-import { register } from "node:module";
 import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { context } from "@opentelemetry/api";
 import { createAddHookMessageChannel } from "import-in-the-middle";
+import { register } from "import-in-the-middle/register-hooks.mjs";
 import { entorno } from "./platform/config.js";
 
 export function initSentry(): void {
@@ -15,7 +15,13 @@ export function initSentry(): void {
       tracesSampleRate: 0,
       sendDefaultPii: false,
       skipOpenTelemetrySetup: true,
-      registerEsmLoaderHooks: false
+      registerEsmLoaderHooks: false,
+      // Sin las de rendimiento, que son de librerías que no usamos. La de Express queda solo para la
+      // ruta del error (`transaction`): los spans de middleware ya los pone OTel.
+      defaultIntegrations: [
+        ...Sentry.getDefaultIntegrationsWithoutPerformance(),
+        Sentry.expressIntegration({ ignoreLayersType: ["middleware", "router"] })
+      ]
     });
     // Con `skipOpenTelemetrySetup` nadie instala el context manager de Sentry, y sin él todas las
     // requests comparten un isolation scope: cada error salía con la request de la primera.
@@ -80,10 +86,11 @@ interface DependenciasOtel {
 
 // En ESM, `--import` no alcanza: lo que importa el grafo ESM solo se instrumenta si el hook de
 // `import-in-the-middle` está registrado antes de cargarlo. Uno solo, para OTel y para Sentry, que por
-// eso arranca con `registerEsmLoaderHooks: false`.
+// eso arranca con `registerEsmLoaderHooks: false`. Va en este hilo: el de `module.register` corre en un
+// worker y cada módulo del arranque paga una ida y vuelta.
 function registrarHookEsm(): () => Promise<void> {
   const { registerOptions, waitForAllMessagesAcknowledged } = createAddHookMessageChannel();
-  register("import-in-the-middle/hook.mjs", import.meta.url, registerOptions);
+  register(registerOptions.data);
   return waitForAllMessagesAcknowledged;
 }
 
