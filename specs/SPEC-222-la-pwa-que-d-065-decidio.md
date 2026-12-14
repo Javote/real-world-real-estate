@@ -14,7 +14,7 @@
 | `logo192.png` / `logo512.png` | Los del boilerplate, no la marca de PropNexus |
 | `index.html` | Tiene `theme-color` `#6D4AFF`, pero **no linkea el manifest** ni tiene `apple-touch-icon` |
 | Service worker | No hay: `/sw.js` da `404` en producción y nada lo registra |
-| Cabeceras de Render | Los estáticos salen con `Cache-Control: public, max-age=0, s-maxage=300`. Sirve para un `sw.js`: el navegador siempre lo revalida |
+| Cabeceras de Render | Los estáticos salen con `Cache-Control: public, max-age=0, s-maxage=300`, salvo `/assets/*`, que se cachea un año (`headers` de los Blueprints). Sirve para un `sw.js`: el navegador siempre lo revalida |
 | `specs/stack.md` | Ya lo lista como ○ (decidido, no corre). Lo que no cuadraba era `CLAUDE.md` |
 
 ## Alcance

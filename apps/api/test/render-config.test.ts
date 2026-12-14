@@ -24,6 +24,7 @@ interface Servicio {
   buildCommand?: string;
   autoDeployTrigger?: string;
   buildFilter?: { paths?: string[]; ignoredPaths?: string[] };
+  headers?: { path: string; name: string; value: string }[];
 }
 
 const PREPROD = "render.yaml";
@@ -180,6 +181,17 @@ describe("render.mainnet.yaml es render.yaml con otra red, no otra receta", () =
     for (const [clave, variable] of preprod) {
       if (variable.sync === false) expect(mainnet.get(clave), clave).toMatchObject({ sync: false });
     }
+  });
+
+  it("la web: solo `/assets/`, que lleva hash en el nombre, se cachea para siempre", () => {
+    expect(servicioWeb().headers).toEqual([
+      {
+        path: "/assets/*",
+        name: "Cache-Control",
+        value: "public, max-age=31536000, immutable"
+      }
+    ]);
+    expect(servicioWebMainnet().headers).toEqual(servicioWeb().headers);
   });
 
   it("la web: las mismas variables, más el explorador", () => {
