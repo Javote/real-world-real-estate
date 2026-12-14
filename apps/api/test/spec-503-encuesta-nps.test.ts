@@ -294,10 +294,10 @@ describe("las reglas del NPS", () => {
   });
 
   it("% promotores − % detractores, con la advertencia de muestra chica hasta el mínimo", () => {
-    const pocas = resumen([10, 9, 8, 3], 10);
+    const pocas = resumen([10, 9, 8, 3, ...Array(6).fill(null)].map((score) => ({ score })));
     expect(pocas).toMatchObject({ score: 25, belowMinimum: true, sentCount: 10 });
 
-    const suficientes = resumen(Array(NPS_MINIMUM_RESPONSES).fill(10), NPS_MINIMUM_RESPONSES);
+    const suficientes = resumen(Array(NPS_MINIMUM_RESPONSES).fill({ score: 10 }));
     expect(suficientes).toMatchObject({ score: 100, belowMinimum: false });
   });
 });

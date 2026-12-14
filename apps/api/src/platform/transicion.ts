@@ -3,7 +3,7 @@ import type { Database } from "../db/types.js";
 import type { Updateable, UpdateQueryBuilder, UpdateResult } from "../lib/kysely.js";
 import type { Ejecutor } from "./audit.js";
 
-type TablaConStatus = {
+export type TablaConStatus = {
   [T in keyof Database]: Database[T] extends { status: unknown } ? T : never;
 }[keyof Database];
 

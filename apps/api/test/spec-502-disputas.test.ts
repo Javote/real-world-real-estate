@@ -11,6 +11,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import * as casos from "../src/modules/disputas/casos.js";
 import * as q from "../src/modules/disputas/queries.js";
+import { tasaDeDisputas } from "../src/modules/disputas/rules.js";
 import { FIXTURES } from "./global-setup.js";
 import { correrCaso, errorDelCaso } from "./helpers/caso.js";
 
@@ -296,8 +297,11 @@ describe("GET /disputes", () => {
 });
 
 describe("disputeRate: disputas sobre liberaciones", () => {
+  const tasaDe = async (projectIds: string[] | undefined) =>
+    tasaDeDisputas(await correrCaso(casos.conteosDeDisputas(projectIds)));
+
   it("cuenta toda disputa del proyecto sobre sus liberaciones", async () => {
-    const { disputes, releases, rate } = await correrCaso(casos.tasaDeDisputas([projectId]));
+    const { disputes, releases, rate } = await tasaDe([projectId]);
 
     expect(releases).toBe(1);
     expect(disputes).toBeGreaterThan(1);
@@ -311,7 +315,7 @@ describe("disputeRate: disputas sobre liberaciones", () => {
       totalUnits: 1
     });
 
-    expect(await correrCaso(casos.tasaDeDisputas([vacio]))).toEqual({
+    expect(await tasaDe([vacio])).toEqual({
       disputes: 0,
       releases: 0,
       rate: null
@@ -319,8 +323,8 @@ describe("disputeRate: disputas sobre liberaciones", () => {
   });
 
   it("sin filtro agrega todos los proyectos", async () => {
-    const global = await correrCaso(casos.tasaDeDisputas(undefined));
-    const propio = await correrCaso(casos.tasaDeDisputas([projectId]));
+    const global = await tasaDe(undefined);
+    const propio = await tasaDe([projectId]);
 
     expect(global.disputes).toBeGreaterThanOrEqual(propio.disputes);
     expect(global.releases).toBeGreaterThanOrEqual(propio.releases);

@@ -8,16 +8,16 @@ export function categoria(score: number): "promoter" | "passive" | "detractor" {
 }
 
 /** `% promotores − % detractores`. Sin respuestas es `null`: 0 sería "tantos promotores como detractores". */
-export function resumen(scores: readonly number[], enviadas: number): NpsSummary {
+export function resumen(encuestas: readonly { score: number | null }[]): NpsSummary {
   const cuenta = { promoter: 0, passive: 0, detractor: 0 };
-  for (const s of scores) cuenta[categoria(s)]++;
-  const n = scores.length;
+  for (const { score } of encuestas) if (score !== null) cuenta[categoria(score)]++;
+  const n = cuenta.promoter + cuenta.passive + cuenta.detractor;
   return {
     promoters: cuenta.promoter,
     passives: cuenta.passive,
     detractors: cuenta.detractor,
     responseCount: n,
-    sentCount: enviadas,
+    sentCount: encuestas.length,
     score: n === 0 ? null : ((cuenta.promoter - cuenta.detractor) / n) * 100,
     minimumResponses: NPS_MINIMUM_RESPONSES,
     belowMinimum: n < NPS_MINIMUM_RESPONSES

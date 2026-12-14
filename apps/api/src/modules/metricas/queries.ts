@@ -14,6 +14,7 @@ export async function criticosPorUnidadVendida(e: Ejecutor, projectIds: Proyecto
     )
     .select((eb) => [
       "Unit.id as unitId",
+      "Unit.projectId as projectId",
       eb.fn.count<number>("Stage.id").as("totalRequired"),
       eb.fn
         .count<number>(eb.case().when("Stage.state", "=", "Completed").then(1).end())
@@ -28,6 +29,7 @@ export async function criticosPorUnidadVendida(e: Ejecutor, projectIds: Proyecto
   const filas = await consulta.execute();
   return filas.map((f) => ({
     unitId: f.unitId,
+    projectId: f.projectId,
     totalRequired: Number(f.totalRequired),
     completedRequired: Number(f.completedRequired)
   }));
@@ -39,36 +41,35 @@ export function proyectos(e: Ejecutor, projectIds: Proyectos) {
   return consulta.execute();
 }
 
-export async function contratosFirmados(e: Ejecutor, projectIds: Proyectos) {
+/** Por proyecto y moneda, cuántos contratos están firmados y cuánto suman, sin convertir. */
+export async function contratos(e: Ejecutor, projectIds: Proyectos) {
   let consulta = e
     .selectFrom("Contract")
     .innerJoin("Unit", "Unit.id", "Contract.unitId")
-    .select((eb) => eb.fn.countAll<number>().as("cantidad"))
-    .where("Contract.signedAt", "is not", null);
+    .select((eb) => [
+      "Unit.projectId as projectId",
+      "Contract.currency as currency",
+      eb.fn.count<number>("Contract.signedAt").as("firmados"),
+      eb.fn.sum<number>("Contract.totalMinorUnits").as("totalMinorUnits")
+    ])
+    .groupBy(["Unit.projectId", "Contract.currency"])
+    .orderBy("Contract.currency");
   if (projectIds) consulta = consulta.where("Unit.projectId", "in", projectIds);
-  return Number((await consulta.executeTakeFirstOrThrow()).cantidad);
+  const filas = await consulta.execute();
+  return filas.map((f) => ({
+    projectId: f.projectId,
+    currency: f.currency,
+    firmados: Number(f.firmados),
+    totalMinorUnits: Number(f.totalMinorUnits)
+  }));
 }
 
 export async function bundles(e: Ejecutor, projectIds: Proyectos) {
   let consulta = e
     .selectFrom("EvidenceBundle")
-    .select((eb) => eb.fn.countAll<number>().as("cantidad"));
+    .select((eb) => ["projectId", eb.fn.countAll<number>().as("cantidad")])
+    .groupBy("projectId");
   if (projectIds) consulta = consulta.where("projectId", "in", projectIds);
-  return Number((await consulta.executeTakeFirstOrThrow()).cantidad);
-}
-
-/** La suma de los contratos, por moneda y sin convertir. */
-export async function valorDeclarado(e: Ejecutor, projectIds: Proyectos) {
-  let consulta = e
-    .selectFrom("Contract")
-    .innerJoin("Unit", "Unit.id", "Contract.unitId")
-    .select((eb) => [
-      "Contract.currency as currency",
-      eb.fn.sum<number>("Contract.totalMinorUnits").as("totalMinorUnits")
-    ])
-    .groupBy("Contract.currency")
-    .orderBy("Contract.currency");
-  if (projectIds) consulta = consulta.where("Unit.projectId", "in", projectIds);
   const filas = await consulta.execute();
-  return filas.map((f) => ({ currency: f.currency, totalMinorUnits: Number(f.totalMinorUnits) }));
+  return filas.map((f) => ({ projectId: f.projectId, cantidad: Number(f.cantidad) }));
 }

@@ -173,7 +173,7 @@ const propioDelNotary = CurrentUser.use((u) => Effect.succeed(u.role === "admin"
 const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
   handlers
     .handle("kpis", () => Effect.flatMap(propioDelNotary, dossier.kpis))
-    .handle("pendientes", () => dossier.cola)
+    .handle("pendientes", () => dossier.cola())
     .handle("porId", ({ params }) => dossier.leerPorId(params.id))
     .handle("firmas", ({ query }) =>
       Effect.flatMap(propioDelNotary, (signedById) =>

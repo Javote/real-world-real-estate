@@ -9,11 +9,9 @@ import type {
 } from "@plataforma/shared";
 import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
-import type { Database } from "../../db/types.js";
-import type { Kysely } from "../../lib/kysely.js";
 import { Anchor } from "../../platform/servicios/anchor.js";
 import { Audit } from "../../platform/servicios/audit.js";
-import { Db } from "../../platform/servicios/db.js";
+import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import { Notify } from "../../platform/servicios/notify.js";
 import { renderTextPdf } from "../../utils/pdf.js";
@@ -30,8 +28,6 @@ import {
 } from "./rules.js";
 
 const COLA_MAXIMA = 50;
-
-const consulta = <A>(f: (kysely: Kysely<Database>) => Promise<A>) => Db.use((db) => db.consulta(f));
 
 const reconciliar = (referenceId: string) =>
   Anchor.use((anchor) => anchor.reconciliar(referenceId));
@@ -101,30 +97,36 @@ export const leerPublico = (shareToken: string) =>
     )
   );
 
-/** Los que esperan al notary, con el hash vigente de cada uno calculado en lote: sin N+1. */
+/**
+ * Los que esperan al notary. Un `compiled` espera siempre: el hash vigente solo hace falta para los
+ * `rejected`, que vuelven si cambió, y se calcula en lote para todos.
+ */
 const esperandoAlNotary = (filas: q.FilaDeDossier[]) =>
-  consulta((k) => q.insumosDe(k, filas)).pipe(
+  consulta((k) =>
+    q.insumosDe(
+      k,
+      filas.filter((f) => f.status === "rejected")
+    )
+  ).pipe(
     Effect.map((insumos) =>
-      filas.flatMap((fila) => {
-        const artefactos = artefactosDe(insumos.get(fila.unitId)!);
-        return esperaAlNotary(fila, masterHashDe(artefactos))
-          ? [{ fila, completeness: completitud(artefactos) }]
-          : [];
+      filas.filter((f) => {
+        const suyos = insumos.get(f.unitId);
+        return !suyos || esperaAlNotary(f, masterHashDe(artefactosDe(suyos)));
       })
     )
   );
 
-export const cola: Effect.Effect<PendingDossier[], never, Db> = consulta(q.candidatosALaCola).pipe(
-  Effect.flatMap(esperandoAlNotary),
-  Effect.map((pendientes) =>
-    pendientes.slice(0, COLA_MAXIMA).map(({ fila, completeness }) => ({
-      dossierId: fila.id,
-      unitLabel: fila.unitReference,
-      investorName: fila.investorName ?? fila.unitReference,
-      completeness
-    }))
-  )
-);
+export const cola = Effect.fnUntraced(function* (): Effect.fn.Return<PendingDossier[], never, Db> {
+  const candidatos = yield* consulta(q.candidatosALaCola);
+  const pendientes = (yield* esperandoAlNotary(candidatos)).slice(0, COLA_MAXIMA);
+  const insumos = yield* consulta((k) => q.insumosDe(k, pendientes));
+  return pendientes.map((fila) => ({
+    dossierId: fila.id,
+    unitLabel: fila.unitReference,
+    investorName: fila.investorName ?? fila.unitReference,
+    completeness: completitud(artefactosDe(insumos.get(fila.unitId)!))
+  }));
+});
 
 export const kpis = Effect.fnUntraced(function* (
   notaryId: string | null

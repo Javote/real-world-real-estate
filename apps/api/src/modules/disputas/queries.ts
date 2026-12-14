@@ -90,15 +90,18 @@ export const reclamarResolucion = (
     resolvedAt: resolucion.resolvedAt
   }).returning(COLUMNAS);
 
-/** Cuántas disputas se abrieron, sea cual sea su desenlace, en los proyectos dados o en todos. */
-export async function cantidadDeDisputas(e: Ejecutor, projectIds: readonly string[] | undefined) {
-  let consulta = e.selectFrom("Dispute").select((eb) => eb.fn.countAll<number>().as("cantidad"));
+/** Cuántas disputas se abrieron por proyecto, sea cual sea su desenlace. */
+export async function disputasPorProyecto(e: Ejecutor, projectIds: readonly string[] | undefined) {
+  let consulta = e
+    .selectFrom("Dispute")
+    .select((eb) => ["projectId", eb.fn.countAll<number>().as("cantidad")])
+    .groupBy("projectId");
   if (projectIds) consulta = consulta.where("projectId", "in", projectIds);
-  return Number((await consulta.executeTakeFirstOrThrow()).cantidad);
+  return (await consulta.execute()).map((f) => ({ ...f, cantidad: Number(f.cantidad) }));
 }
 
-/** Cuántas liberaciones (`PaymentAttestation`) hubo: el denominador de `disputeRate`. */
-export async function cantidadDeLiberaciones(
+/** Cuántas liberaciones (`PaymentAttestation`) hubo por proyecto: el denominador de `disputeRate`. */
+export async function liberacionesPorProyecto(
   e: Ejecutor,
   projectIds: readonly string[] | undefined
 ) {
@@ -106,7 +109,8 @@ export async function cantidadDeLiberaciones(
     .selectFrom("PaymentAttestation")
     .innerJoin("Contract", "Contract.id", "PaymentAttestation.contractId")
     .innerJoin("Unit", "Unit.id", "Contract.unitId")
-    .select((eb) => eb.fn.countAll<number>().as("cantidad"));
+    .select((eb) => ["Unit.projectId as projectId", eb.fn.countAll<number>().as("cantidad")])
+    .groupBy("Unit.projectId");
   if (projectIds) consulta = consulta.where("Unit.projectId", "in", projectIds);
-  return Number((await consulta.executeTakeFirstOrThrow()).cantidad);
+  return (await consulta.execute()).map((f) => ({ ...f, cantidad: Number(f.cantidad) }));
 }

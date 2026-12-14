@@ -6,6 +6,17 @@ export function en<T>(arr: readonly T[], i: number): T {
   return valor;
 }
 
+export function agrupar<T, K>(filas: readonly T[], clave: (fila: T) => K): Map<K, T[]> {
+  const grupos = new Map<K, T[]>();
+  for (const fila of filas) {
+    const k = clave(fila);
+    const grupo = grupos.get(k);
+    if (grupo) grupo.push(fila);
+    else grupos.set(k, [fila]);
+  }
+  return grupos;
+}
+
 const comoLoLeeUnaPersona = new Intl.Collator("es", { numeric: true });
 
 /** "UF 2" antes que "UF 10": la base ordena texto, y una referencia de unidad se lee por su número. */
