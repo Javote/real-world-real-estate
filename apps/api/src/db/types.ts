@@ -9,7 +9,7 @@ import type {
   ProjectStatus,
   StageState
 } from "@plataforma/shared";
-import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "../lib/kysely.js";
+import type { ColumnType, Generated, Selectable } from "../lib/kysely.js";
 
 export const USER_ROLES = ["admin", "developer", "buyer", "verifier", "notary"] as const;
 export {
@@ -463,32 +463,6 @@ export interface Database {
   EvidenceBundleItem: EvidenceBundleItemTable;
 }
 
-export type UserRow = Selectable<UserTable>;
-export type NewUser = Insertable<UserTable>;
-export type UserUpdate = Updateable<UserTable>;
-
 export type ProjectRow = Selectable<ProjectTable>;
-export type NewProject = Insertable<ProjectTable>;
-export type ProjectUpdate = Updateable<ProjectTable>;
-
-export type ProjectMemberRow = Selectable<ProjectMemberTable>;
-export type NewProjectMember = Insertable<ProjectMemberTable>;
-
 export type StageRow = Selectable<StageTable>;
-export type StagePolicyRow = Selectable<StagePolicyTable>;
-export type NewStage = Insertable<StageTable>;
-export type StageUpdate = Updateable<StageTable>;
-
-export type EvidenceRow = Selectable<EvidenceTable>;
-export type NewEvidence = Insertable<EvidenceTable>;
-export type EvidenceUpdate = Updateable<EvidenceTable>;
-
-export type AuditLogRow = Selectable<AuditLogTable>;
-export type NewAuditLog = Insertable<AuditLogTable>;
-
 export type OnChainEventRow = Selectable<OnChainEventTable>;
-export type NewOnChainEvent = Insertable<OnChainEventTable>;
-export type OnChainEventUpdate = Updateable<OnChainEventTable>;
-
-export type EvidenceBundleRow = Selectable<EvidenceBundleTable>;
-export type NewEvidenceBundle = Insertable<EvidenceBundleTable>;
