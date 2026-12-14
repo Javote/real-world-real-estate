@@ -102,6 +102,8 @@ unidad.
 
 - **Leaflet da `z-index` 400–1000 a sus capas**: todo contenedor de mapa lleva `isolate` o tapa los
   diálogos.
+- **Un token nuevo de texto, espaciado o sombra va también a `lib/cn.ts`**: `tailwind-merge` no lee el
+  CSS, y sin él `text-caption` pasa por un color y `cn()` lo borra en silencio. `cn.test.ts` lo exige.
 - **`dialog.tsx` trae `sm:max-w-lg` y `twMerge` no lo pisa con un `max-w-*` sin variante**: un
   diálogo más ancho lo pide en `sm:`.
 - **El ícono por defecto de Leaflet sale roto en producción** (Vite no publica su carpeta): las
