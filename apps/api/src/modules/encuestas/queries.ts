@@ -44,13 +44,9 @@ export const crearSiNoHay = (
     .values({ ...fila, score: null, comment: null, respondedAt: null })
     .onConflict((oc) => oc.columns(["investorId", "projectId", "triggerEventType"]).doNothing());
 
-/** Los puntajes respondidos y cuántas se mandaron, en los proyectos dados o en todos. */
-export async function puntajes(e: Ejecutor, projectIds: readonly string[] | undefined) {
-  let consulta = e.selectFrom("NpsSurvey").select(["score", "respondedAt"]);
+/** Una fila por encuesta mandada, con su puntaje si se respondió, en los proyectos dados o en todos. */
+export function puntajes(e: Ejecutor, projectIds: readonly string[] | undefined) {
+  let consulta = e.selectFrom("NpsSurvey").select(["projectId", "score"]);
   if (projectIds) consulta = consulta.where("projectId", "in", projectIds);
-  const filas = await consulta.execute();
-  return {
-    enviadas: filas.length,
-    scores: filas.flatMap((f) => (f.respondedAt !== null && f.score !== null ? [f.score] : []))
-  };
+  return consulta.execute();
 }

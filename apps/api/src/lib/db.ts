@@ -2,7 +2,7 @@ import { asegurarDirectorioLocal, urlDeLaBase } from "../db/local-db.js";
 import { coerceRow, SqliteTypeCoercionPlugin } from "../db/sqlite-type-plugin.js";
 import type { Database } from "../db/types.js";
 import { entorno } from "../platform/config.js";
-import { type Compilable, Kysely } from "./kysely.js";
+import { type Compilable, Kysely, type SelectQueryBuilder } from "./kysely.js";
 import { LibsqlDialect } from "./libsql-dialect.js";
 
 const databaseUrl = urlDeLaBase();
@@ -20,7 +20,13 @@ export const db = new Kysely<Database>({
   plugins: [new SqliteTypeCoercionPlugin()]
 });
 
-type FilasDe<T> = { [K in keyof T]: T[K] extends Compilable<infer O> ? O[] : never };
+/** Una subconsulta de una columna con ids de proyecto, para un `where … in`. */
+export type IdsDeProyectos =
+  | SelectQueryBuilder<Database, "Project", { id: string }>
+  | SelectQueryBuilder<Database, "Unit", { projectId: string }>
+  | SelectQueryBuilder<Database, "Favorite", { projectId: string }>;
+
+export type FilasDe<T> = { [K in keyof T]: T[K] extends Compilable<infer O> ? O[] : never };
 
 // Varias escrituras en un solo viaje y en una sola transacción (`batch` de libSQL en modo `write`):
 // entran todas o ninguna. Una transacción interactiva cuesta un viaje por sentencia más el COMMIT.

@@ -1,7 +1,7 @@
 import type { Evento } from "@plataforma/shared";
 import { Cause, Context, Effect, Exit, Layer } from "effect";
 import type { Database, OnChainEventRow } from "../../db/types.js";
-import { db, enLote } from "../../lib/db.js";
+import { db, enLote, type FilasDe } from "../../lib/db.js";
 import type {
   Compilable,
   Kysely,
@@ -10,14 +10,7 @@ import type {
   UpdateResult
 } from "../../lib/kysely.js";
 import { anclarConReclamo } from "../anclaje.js";
-import { transicionar } from "../transicion.js";
-
-type TablaConStatus = {
-  [T in keyof Database]: Database[T] extends { status: unknown } ? T : never;
-}[keyof Database];
-
-// La misma de `lib/db.ts`, que no la exporta.
-type FilasDe<T> = { [K in keyof T]: T[K] extends Compilable<infer O> ? O[] : never };
+import { type TablaConStatus, transicionar } from "../transicion.js";
 
 type PasosDelAnclaje<R, E1, R1, E2, R2> = {
   reclamar: Effect.Effect<R | undefined, E1, R1>;
@@ -91,3 +84,8 @@ export class Db extends Context.Service<Db, ServicioDb>()("@plataforma/api/Db") 
   static readonly layerTest = (kysely: Kysely<Database>) =>
     Layer.succeed(Db, servicioSobre(kysely));
 }
+
+/** `Db.consulta` sin abrir el servicio: la forma de un caso que solo lee. */
+export const consulta = <A>(
+  f: (kysely: Kysely<Database>) => Promise<A>
+): Effect.Effect<A, never, Db> => Db.use((db) => db.consulta(f));

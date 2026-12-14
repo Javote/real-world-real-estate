@@ -3,7 +3,7 @@ import type { NpsSummary, NpsSurveyResponse } from "@plataforma/shared";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import { Audit } from "../../platform/servicios/audit.js";
-import { Db } from "../../platform/servicios/db.js";
+import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import { Notify } from "../../platform/servicios/notify.js";
 import * as q from "./queries.js";
@@ -78,6 +78,4 @@ export const responder = Effect.fnUntraced(function* (input: {
 export const resumen = (
   projectIds: readonly string[] | undefined
 ): Effect.Effect<NpsSummary, never, Db> =>
-  Db.use((db) => db.consulta((k) => q.puntajes(k, projectIds))).pipe(
-    Effect.map(({ scores, enviadas }) => resumir(scores, enviadas))
-  );
+  consulta((k) => q.puntajes(k, projectIds)).pipe(Effect.map(resumir));

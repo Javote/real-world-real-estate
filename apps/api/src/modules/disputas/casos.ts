@@ -2,9 +2,10 @@ import type { Dispute, DisputeOutcome, DisputeStatus } from "@plataforma/shared"
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import { Audit } from "../../platform/servicios/audit.js";
-import { Db } from "../../platform/servicios/db.js";
+import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import * as q from "./queries.js";
+import type { ConteoDeDisputas } from "./rules.js";
 
 type Proyectos = readonly string[] | undefined;
 
@@ -43,7 +44,7 @@ export const abrir = Effect.fnUntraced(function* (input: {
 });
 
 export const listar = (filtro: { projectId: string; status: DisputeStatus | undefined }) =>
-  Db.use((db) => db.consulta((k) => q.delProyecto(k, filtro.projectId, filtro.status))).pipe(
+  consulta((k) => q.delProyecto(k, filtro.projectId, filtro.status)).pipe(
     Effect.map((filas) => filas.map(aDisputa))
   );
 
@@ -92,24 +93,21 @@ export const resolver = Effect.fnUntraced(function* (input: {
   return aDisputa(reclamada);
 });
 
-/**
- * `disputeRate` (SPEC-502): disputas abiertas sobre liberaciones, decidido por el dueño el 2026-10-21.
- * Cuenta toda disputa, también la desestimada: el criterio mide cuánto se reclama. Sin liberaciones
- * no hay tasa (`null`), y puede pasar de 1 si se disputa más de lo que se liberó.
- */
-export const tasaDeDisputas = (projectIds: Proyectos) =>
+/** Cuántas disputas y cuántas liberaciones tiene cada proyecto: una fila por cuenta. */
+export const conteosDeDisputas = (
+  projectIds: Proyectos
+): Effect.Effect<ConteoDeDisputas[], never, Db> =>
   Db.use((db) =>
     Effect.all(
       [
-        db.consulta((k) => q.cantidadDeDisputas(k, projectIds)),
-        db.consulta((k) => q.cantidadDeLiberaciones(k, projectIds))
+        db.consulta((k) => q.disputasPorProyecto(k, projectIds)),
+        db.consulta((k) => q.liberacionesPorProyecto(k, projectIds))
       ],
       { concurrency: "unbounded" }
     )
   ).pipe(
-    Effect.map(([disputes, releases]) => ({
-      disputes,
-      releases,
-      rate: releases === 0 ? null : disputes / releases
-    }))
+    Effect.map(([disputas, liberaciones]) => [
+      ...disputas.map((f) => ({ projectId: f.projectId, disputes: f.cantidad, releases: 0 })),
+      ...liberaciones.map((f) => ({ projectId: f.projectId, disputes: 0, releases: f.cantidad }))
+    ])
   );

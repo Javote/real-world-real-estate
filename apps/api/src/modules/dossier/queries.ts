@@ -8,6 +8,7 @@ import {
 import type { Database } from "../../db/types.js";
 import { anclajeDeLaEvidencia } from "../../domain/anchoring.js";
 import { ultimoBundlePorStage } from "../../domain/stage-transition.js";
+import { agrupar } from "../../lib/arrays.js";
 import { type ExpressionBuilder, sql } from "../../lib/kysely.js";
 import type { Ejecutor } from "../../platform/audit.js";
 import type { Insumos } from "./rules.js";
@@ -130,13 +131,17 @@ export async function insumosDe(
       .execute()
   ]);
 
+  const stagesDe = agrupar(stages, (s) => s.projectId);
+  const evidenciaDe = agrupar(evidencia, (ev) => ev.projectId);
+  const releasesDe = agrupar(releases, (r) => r.unitId);
+
   return new Map(
     unidades.map(({ unitId, projectId }) => [
       unitId,
       {
-        stages: stages.filter((s) => s.projectId === projectId),
-        evidencia: evidencia.filter((ev) => ev.projectId === projectId),
-        releases: releases.filter((r) => r.unitId === unitId)
+        stages: stagesDe.get(projectId) ?? [],
+        evidencia: evidenciaDe.get(projectId) ?? [],
+        releases: releasesDe.get(unitId) ?? []
       }
     ])
   );
