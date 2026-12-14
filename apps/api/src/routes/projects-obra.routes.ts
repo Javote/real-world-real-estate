@@ -9,11 +9,10 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import type { UserRole } from "../db/types.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { retryStageMint } from "../domain/stage-transition.js";
 import { db } from "../lib/db.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { writeAuditLog } from "../utils/audit.js";
@@ -26,9 +25,6 @@ const stageDetailNestedSchema = stageSchema.extend({
 });
 
 const PREFIJO_ABSOLUTO = "/api/v1/projects";
-
-export type ProjectsObraContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<ProjectsObraContext>();
 
 const router = Router();
 
@@ -62,9 +58,7 @@ const stagesOfProjectProcedure = os
 
     const conHilo = new Set(hilos.map((r) => r.stageId));
 
-    return z
-      .array(stageWithThreadSchema)
-      .parse(result.map((stage) => ({ ...stage, hasOnChainThread: conHilo.has(stage.id) })));
+    return result.map((stage) => ({ ...stage, hasOnChainThread: conHilo.has(stage.id) }));
   });
 const stagesOfProjectHandler = new OpenAPIHandler({ stagesOfProjectProcedure });
 
@@ -125,10 +119,7 @@ const retryStageAnchorProcedure = orpc
       entityId: result.stage.id
     });
 
-    return stageSchema.extend({ anchor: onChainEventSchema }).parse({
-      ...result.stage,
-      anchor: result.anchor
-    });
+    return { ...result.stage, anchor: result.anchor };
   });
 const retryStageAnchorHandler = new OpenAPIHandler({ retryStageAnchorProcedure });
 
@@ -146,16 +137,17 @@ const nestedStageDetailProcedure = os
   .input(z.strictObject({ id: cuidParamSchema, stageId: cuidParamSchema }))
   .output(stageDetailNestedSchema)
   .handler(async ({ input }) => {
-    const stage = await db
-      .selectFrom("Stage")
-      .selectAll()
-      .where("id", "=", input.stageId)
-      .where("projectId", "=", input.id)
-      .executeTakeFirst();
+    const [stage] = await Promise.all([
+      db
+        .selectFrom("Stage")
+        .selectAll()
+        .where("id", "=", input.stageId)
+        .where("projectId", "=", input.id)
+        .executeTakeFirst(),
+      reconciliarParaLectura({ projectId: input.id, stageId: input.stageId })
+    ]);
 
     if (!stage) throw new ORPCError("NOT_FOUND", { message: "Stage not found" });
-
-    await reconciliarParaLectura({ stageId: stage.id });
 
     const [evidences, bundle, eventos] = await Promise.all([
       db
@@ -189,13 +181,13 @@ const nestedStageDetailProcedure = os
         .execute()
     ]);
 
-    return stageDetailNestedSchema.parse({
+    return {
       ...stage,
       evidences,
       bundle: bundle ?? null,
       hasOnChainThread: eventos.some((e) => e.outputRef !== null),
       events: eventos
-    });
+    };
   });
 const nestedStageDetailHandler = new OpenAPIHandler({ nestedStageDetailProcedure });
 

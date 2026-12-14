@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
+import { sembrarProyecto } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
@@ -17,12 +18,13 @@ const MES_DE_LA_LIBERACION = "2025-01";
 
 let tokenDev: string;
 let tokenAjeno: string;
+let tokenAdmin: string;
 let tokenDevSinContratos: string;
 
 beforeAll(async () => {
   tokenDev = (await login(FIXTURES.activo)).body.token;
   tokenAjeno = (await login(FIXTURES.ajeno)).body.token;
-  const tokenAdmin = (await login(FIXTURES.admin)).body.token;
+  tokenAdmin = (await login(FIXTURES.admin)).body.token;
   const tokenInvestor = (await login(FIXTURES.investor)).body.token;
 
   const proyecto = (
@@ -187,6 +189,28 @@ describe("GET /developer/capital/by-project", () => {
       releasedMinorUnits: LIBERADO,
       unitsSold: 2,
       investors: 1
+    });
+  });
+
+  it("un proyecto sin unidades ni contratos va en cero y sin moneda", async () => {
+    const projectId = await sembrarProyecto(db, {
+      slug: `sin-unidades-${createId()}`,
+      name: "Sin unidades",
+      totalUnits: 0
+    });
+    const res = await request(app)
+      .get("/api/v1/developer/capital/by-project")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    expect(res.body.find((p: { projectId: string }) => p.projectId === projectId)).toEqual({
+      projectId,
+      projectName: "Sin unidades",
+      raisedMinorUnits: 0,
+      releasedMinorUnits: 0,
+      unitsSold: 0,
+      totalUnits: 0,
+      investors: 0,
+      currency: null
     });
   });
 

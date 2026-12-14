@@ -1,5 +1,6 @@
 import { avanceDeEtapas } from "@plataforma/shared";
-import { db } from "../lib/db.js";
+import { agrupar } from "../lib/arrays.js";
+import { db, type IdsDeProyectos } from "../lib/db.js";
 
 export interface AgregadoDeProyecto {
   stageCount: number;
@@ -10,12 +11,10 @@ export interface AgregadoDeProyecto {
   sizeMaxM2: number | null;
 }
 
+/** Lee etapas y unidades de todos una vez y devuelve cómo sacar el agregado de cada uno. */
 export async function agregadosDeProyectos(
-  ids: readonly string[]
-): Promise<Map<string, AgregadoDeProyecto>> {
-  const salida = new Map<string, AgregadoDeProyecto>();
-  if (ids.length === 0) return salida;
-
+  ids: IdsDeProyectos
+): Promise<(id: string) => AgregadoDeProyecto> {
   const [stages, unidades] = await Promise.all([
     db
       .selectFrom("Stage")
@@ -28,10 +27,12 @@ export async function agregadosDeProyectos(
       .where("projectId", "in", ids)
       .execute()
   ]);
+  const stagesDe = agrupar(stages, (s) => s.projectId);
+  const unidadesDe = agrupar(unidades, (u) => u.projectId);
 
-  for (const id of ids) {
-    const suyos = stages.filter((s) => s.projectId === id);
-    const suyas = unidades.filter((u) => u.projectId === id);
+  return (id) => {
+    const suyos = stagesDe.get(id) ?? [];
+    const suyas = unidadesDe.get(id) ?? [];
     const conPrecio = suyas.filter((u) => u.priceMinorUnits !== null);
     const monedas = new Set(conPrecio.map((u) => u.currency));
 
@@ -42,15 +43,13 @@ export async function agregadosDeProyectos(
 
     const medidas = suyas.map((u) => u.sizeM2).filter((m): m is number => m !== null);
 
-    salida.set(id, {
+    return {
       stageCount: suyos.length,
       progress: avanceDeEtapas(suyos),
       priceFromMinorUnits: barata?.priceMinorUnits ?? null,
       priceCurrency: barata?.currency ?? null,
       sizeMinM2: medidas.length ? Math.min(...medidas) : null,
       sizeMaxM2: medidas.length ? Math.max(...medidas) : null
-    });
-  }
-
-  return salida;
+    };
+  };
 }

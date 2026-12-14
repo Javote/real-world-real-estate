@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
+import { sembrarProyecto, sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
@@ -353,6 +354,34 @@ describe("inventario de unidades", () => {
     expect(res.body.length).toBeGreaterThanOrEqual(1);
     const referencias = res.body.map((u: { unitReference: string }) => u.unitReference);
     expect(referencias).toContain("7C");
+  });
+
+  it("una unidad de un proyecto sin etapas va con avance 0", async () => {
+    const proyecto = await sembrarProyecto(db, {
+      slug: `sin-etapas-${createId()}`,
+      name: "Sin etapas",
+      totalUnits: 1
+    });
+    const { id: investorId } = await db
+      .selectFrom("User")
+      .select("id")
+      .where("email", "=", FIXTURES.investor.email)
+      .executeTakeFirstOrThrow();
+    const { unitId: sinEtapas } = await sembrarUnidadVendida(db, {
+      projectId: proyecto,
+      investorId,
+      unitReference: "SIN-ETAPAS",
+      floor: 1,
+      sizeM2: 50,
+      priceMinorUnits: 1_000_000,
+      currency: "USD"
+    });
+
+    const res = await request(app)
+      .get("/api/v1/investor/units")
+      .set("Authorization", `Bearer ${tokenInvestor}`);
+
+    expect(res.body.find((u: { id: string }) => u.id === sinEtapas).progress).toBe(0);
   });
 
   it("cada unidad trae la versión de la portada de su proyecto, como fecha ISO (D-099)", async () => {

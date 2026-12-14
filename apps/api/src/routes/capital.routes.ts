@@ -7,70 +7,52 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import type { UserRole } from "../db/types.js";
-import { en } from "../lib/arrays.js";
-import { db } from "../lib/db.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, os } from "../lib/orpc.js";
-import { authenticate, authorize, projectScope } from "../middlewares/auth.js";
+import { agrupar, en } from "../lib/arrays.js";
+import { db, type IdsDeProyectos } from "../lib/db.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, orpc } from "../lib/orpc.js";
+import { authenticate, authorize } from "../middlewares/auth.js";
+import { proyectosDe } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/developer";
-
-type DeveloperContext = { user: { id: string; role: UserRole } };
-const orpc = os.$context<DeveloperContext>();
 
 const router = Router();
 
 router.use(authenticate);
-
-async function misProyectoIds(userId: string, role: UserRole): Promise<string[]> {
-  const filas = await db
-    .selectFrom("Project")
-    .select("id")
-    .where((eb) => projectScope(eb, role, userId, ["developer"]))
-    .execute();
-  return filas.map((f) => f.id);
-}
 
 function monedaUnica(valores: (string | null)[]): string | null {
   const distintas = new Set(valores.filter((v): v is string => v !== null));
   return distintas.size === 1 ? en([...distintas], 0) : null;
 }
 
-async function movimientos(projectIds: string[]) {
-  if (projectIds.length === 0) return { contratos: [], releases: [] };
-
-  const contratos = await db
+const contratosDe = (ids: IdsDeProyectos) =>
+  db
     .selectFrom("Contract")
     .innerJoin("Unit", "Unit.id", "Contract.unitId")
     .select([
-      "Contract.id as id",
       "Contract.totalMinorUnits as totalMinorUnits",
       "Contract.currency as currency",
       "Contract.investorId as investorId",
       "Contract.createdAt as createdAt",
-      "Unit.id as unitId",
       "Unit.projectId as projectId"
     ])
-    .where("Unit.projectId", "in", projectIds)
+    .where("Unit.projectId", "in", ids)
     .execute();
 
-  const releases =
-    contratos.length === 0
-      ? []
-      : await db
-          .selectFrom("PaymentAttestation")
-          .innerJoin("Contract", "Contract.id", "PaymentAttestation.contractId")
-          .innerJoin("Unit", "Unit.id", "Contract.unitId")
-          .select([
-            "PaymentAttestation.amountMinorUnits as amountMinorUnits",
-            "PaymentAttestation.releasedAt as releasedAt",
-            "Unit.projectId as projectId"
-          ])
-          .where("Unit.projectId", "in", projectIds)
-          .execute();
+const liberacionesDe = (ids: IdsDeProyectos) =>
+  db
+    .selectFrom("PaymentAttestation")
+    .innerJoin("Contract", "Contract.id", "PaymentAttestation.contractId")
+    .innerJoin("Unit", "Unit.id", "Contract.unitId")
+    .select([
+      "PaymentAttestation.amountMinorUnits as amountMinorUnits",
+      "PaymentAttestation.releasedAt as releasedAt",
+      "Unit.projectId as projectId"
+    ])
+    .where("Unit.projectId", "in", ids)
+    .execute();
 
-  return { contratos, releases };
-}
+const total = <T>(filas: readonly T[], monto: (fila: T) => number) =>
+  filas.reduce((acc, fila) => acc + monto(fila), 0);
 
 function mesUtc(fecha: Date | number): string {
   const d = new Date(fecha);
@@ -81,11 +63,11 @@ const summaryProcedure = orpc
   .route({ method: "GET", path: "/capital/summary" })
   .output(capitalSummarySchema)
   .handler(async ({ context }) => {
-    const ids = await misProyectoIds(context.user.id, context.user.role);
-    const { contratos, releases } = await movimientos(ids);
+    const ids = proyectosDe(context.user, ["developer"]);
+    const [contratos, releases] = await Promise.all([contratosDe(ids), liberacionesDe(ids)]);
 
-    const raised = contratos.reduce((acc, c) => acc + c.totalMinorUnits, 0);
-    const released = releases.reduce((acc, r) => acc + r.amountMinorUnits, 0);
+    const raised = total(contratos, (c) => c.totalMinorUnits);
+    const released = total(releases, (r) => r.amountMinorUnits);
 
     return {
       raisedMinorUnits: raised,
@@ -107,8 +89,8 @@ const monthlyProcedure = orpc
   .route({ method: "GET", path: "/capital/monthly" })
   .output(z.array(capitalMonthlyPointSchema))
   .handler(async ({ context }) => {
-    const ids = await misProyectoIds(context.user.id, context.user.role);
-    const { contratos, releases } = await movimientos(ids);
+    const ids = proyectosDe(context.user, ["developer"]);
+    const [contratos, releases] = await Promise.all([contratosDe(ids), liberacionesDe(ids)]);
 
     const porMes = new Map<string, z.infer<typeof capitalMonthlyPointSchema>>();
     const acumular = (mes: string) =>
@@ -141,34 +123,39 @@ const byProjectProcedure = orpc
   .route({ method: "GET", path: "/capital/by-project" })
   .output(z.array(capitalByProjectSchema))
   .handler(async ({ context }) => {
-    const ids = await misProyectoIds(context.user.id, context.user.role);
-    if (ids.length === 0) return [];
-
-    const [proyectos, unidades, { contratos, releases }] = await Promise.all([
-      db.selectFrom("Project").select(["id", "name"]).where("id", "in", ids).execute(),
+    const ids = proyectosDe(context.user, ["developer"]);
+    const [proyectos, unidades, contratos, releases] = await Promise.all([
+      db
+        .selectFrom("Project")
+        .select(["id", "name"])
+        .where("id", "in", ids)
+        .orderBy("id")
+        .execute(),
       db
         .selectFrom("Unit")
-        .select(["id", "projectId", "investorId"])
+        .select(["projectId", "investorId"])
         .where("projectId", "in", ids)
         .execute(),
-      movimientos(ids)
+      contratosDe(ids),
+      liberacionesDe(ids)
     ]);
+    const unidadesDe = agrupar(unidades, (u) => u.projectId);
+    const contratosDelProyecto = agrupar(contratos, (c) => c.projectId);
+    const releasesDe = agrupar(releases, (r) => r.projectId);
 
     return proyectos.map((p) => {
-      const delProyecto = contratos.filter((c) => c.projectId === p.id);
-      const unidadesDel = unidades.filter((u) => u.projectId === p.id);
+      const suyos = contratosDelProyecto.get(p.id) ?? [];
+      const suyas = unidadesDe.get(p.id) ?? [];
 
       return {
         projectId: p.id,
         projectName: p.name,
-        raisedMinorUnits: delProyecto.reduce((acc, c) => acc + c.totalMinorUnits, 0),
-        releasedMinorUnits: releases
-          .filter((r) => r.projectId === p.id)
-          .reduce((acc, r) => acc + r.amountMinorUnits, 0),
-        unitsSold: unidadesDel.filter((u) => u.investorId !== null).length,
-        totalUnits: unidadesDel.length,
-        investors: new Set(delProyecto.map((c) => c.investorId)).size,
-        currency: monedaUnica(delProyecto.map((c) => c.currency))
+        raisedMinorUnits: total(suyos, (c) => c.totalMinorUnits),
+        releasedMinorUnits: total(releasesDe.get(p.id) ?? [], (r) => r.amountMinorUnits),
+        unitsSold: suyas.filter((u) => u.investorId !== null).length,
+        totalUnits: suyas.length,
+        investors: new Set(suyos.map((c) => c.investorId)).size,
+        currency: monedaUnica(suyos.map((c) => c.currency))
       };
     });
   });
@@ -184,9 +171,6 @@ const investorsProcedure = orpc
   .route({ method: "GET", path: "/investors" })
   .output(z.array(investorDirectoryEntrySchema))
   .handler(async ({ context }) => {
-    const ids = await misProyectoIds(context.user.id, context.user.role);
-    if (ids.length === 0) return [];
-
     const filas = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
@@ -200,7 +184,7 @@ const investorsProcedure = orpc
         "Contract.currency as currency",
         "Project.name as projectName"
       ])
-      .where("Unit.projectId", "in", ids)
+      .where("Unit.projectId", "in", proyectosDe(context.user, ["developer"]))
       .execute();
 
     const porInvestor = new Map<string, InvestorDirectoryEntry & { monedas: (string | null)[] }>();

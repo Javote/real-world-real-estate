@@ -16,8 +16,8 @@ router.use(authenticate);
 const auditLogsProcedure = os
   .route({ method: "GET", path: "/" })
   .output(z.array(auditLogRowSchema))
-  .handler(async () => {
-    const logs = await db
+  .handler(() =>
+    db
       .selectFrom("AuditLog")
       .select([
         "id",
@@ -30,10 +30,8 @@ const auditLogsProcedure = os
       ])
       .orderBy("createdAt", "desc")
       .limit(200)
-      .execute();
-
-    return z.array(auditLogRowSchema).parse(logs);
-  });
+      .execute()
+  );
 const auditLogsHandler = new OpenAPIHandler({ auditLogsProcedure });
 
 router.get(
@@ -84,12 +82,12 @@ const reservationToEscrowProcedure = os
 
     minutos.sort((a, b) => a - b);
 
-    return reservationToEscrowTelemetrySchema.parse({
+    return {
       sampleSize: minutos.length,
       medianMinutes: mediana(minutos),
-      maxMinutes: minutos.length > 0 ? minutos[minutos.length - 1] : null,
+      maxMinutes: minutos.at(-1) ?? null,
       withBlockTimestampCount: minutos.length
-    });
+    };
   });
 const reservationToEscrowHandler = new OpenAPIHandler({ reservationToEscrowProcedure });
 

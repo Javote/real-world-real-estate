@@ -9,10 +9,9 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import type { UserRole } from "../db/types.js";
 import { cabezaDelHilo, transitionStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { auditSiGano } from "../platform/audit.js";
@@ -26,9 +25,6 @@ const stageDetailSchema = stageSchema.extend({
 });
 
 const PREFIJO_ABSOLUTO = "/api/v1/stages";
-
-export type StagesContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<StagesContext>();
 
 const router = Router();
 
@@ -53,16 +49,11 @@ const stageDetailProcedure = os
         .innerJoin("Stage", "Stage.projectId", "Project.id")
         .select(columnasDeProyecto())
         .where("Stage.id", "=", input.id)
-        .executeTakeFirst(),
+        .executeTakeFirstOrThrow(),
       cabezaDelHilo(input.id)
     ]);
 
-    return stageDetailSchema.parse({
-      ...stage,
-      evidences,
-      project,
-      hasOnChainThread: hilo !== null
-    });
+    return { ...stage, evidences, project, hasOnChainThread: hilo !== null };
   });
 const stageDetailHandler = new OpenAPIHandler({ stageDetailProcedure });
 
@@ -129,7 +120,7 @@ const updateStageProcedure = orpc
       });
     }
 
-    return stageSchema.parse(stage);
+    return stage;
   });
 const updateStageHandler = new OpenAPIHandler({ updateStageProcedure });
 
@@ -210,10 +201,7 @@ const transitionStageProcedure = orpc
       });
     }
 
-    return stageSchema.extend({ anchor: onChainEventSchema }).parse({
-      ...resultado.stage,
-      anchor: resultado.anchor
-    });
+    return { ...resultado.stage, anchor: resultado.anchor };
   });
 const transitionStageHandler = new OpenAPIHandler({ transitionStageProcedure });
 

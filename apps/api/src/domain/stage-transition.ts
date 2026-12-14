@@ -200,7 +200,7 @@ export function ultimoBundlePorStage(eb: ExpressionBuilder<Database, keyof Datab
 export async function cabezaDelHilo(stageId: string): Promise<string | null> {
   const ultimo = await db
     .selectFrom("OnChainEvent")
-    .selectAll()
+    .select("outputRef")
     .where("stageId", "=", stageId)
     // El índice es compartido con los anclajes por metadata: el hilo son solo los eventos con outputRef.
     .where("outputRef", "is not", null)
