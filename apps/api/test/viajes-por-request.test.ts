@@ -158,7 +158,7 @@ const CASOS: Caso[] = [
 ];
 
 describe("consultas lanzadas juntas", () => {
-  it("van en paralelo: sin el mutex de conexión del `SqliteAdapter` de Kysely", async () => {
+  it("van en un solo viaje", async () => {
     const medida = await medirViajes(() =>
       Promise.all([
         db.selectFrom("User").select("id").execute(),
@@ -167,8 +167,7 @@ describe("consultas lanzadas juntas", () => {
       ])
     );
 
-    expect(medida.consultas).toBe(3);
-    expect(medida.enSerie).toBe(1);
+    expect(medida.consultas).toBe(1);
   });
 
   it("dos requests simultáneas no se turnan: cada una paga solo sus viajes", async () => {
