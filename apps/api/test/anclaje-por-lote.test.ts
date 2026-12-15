@@ -22,6 +22,9 @@ type Lote = {
   anchor: { txid: string };
 };
 
+// Cada archivo tiene su base: un contador no choca, y seis etapas al azar entre 1000 órdenes, sí.
+let siguienteOrden = 999_700;
+
 async function stageNuevo(): Promise<string> {
   const actorUserId = (
     await db
@@ -33,7 +36,7 @@ async function stageNuevo(): Promise<string> {
   const stage = await crearStageMinteado({
     projectId,
     name: "Stage de anclaje por lote",
-    sequenceOrder: 999_700 + Math.floor(Math.random() * 1000),
+    sequenceOrder: siguienteOrden++,
     actorUserId
   });
   return stage.id;
