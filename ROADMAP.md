@@ -23,7 +23,8 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 
 ## Lo que sigue
 
-`Toca` es lo propio de la fila; lo común está abajo. 🟡 = revisión humana línea por línea.
+`Toca` es lo propio de la fila; lo común está abajo. 🟡 = revisión humana línea por línea,
+sobre el commit ya pusheado (`CLAUDE.md` §Niveles de autonomía).
 
 | ID | Qué | Toca | Depende de | Estado |
 |---|---|---|---|---|

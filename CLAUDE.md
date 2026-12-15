@@ -183,10 +183,15 @@ Zod y Effect Schema en `shared`; Kysely sobre SQLite y Turso; Lucid Evolution co
 | Nivel | Qué cubre | Cómo se trabaja |
 |---|---|---|
 | 🟢 Verde | Componentes según M2-D3, superficies según M2-D5, tests, docs, seeds | El LLM implementa directo |
-| 🟡 Amarillo | Migraciones, auth/permisos/guards, `packages/cardano`, archivos/S3, CI/deploy, **validadores Aiken** | El LLM propone; revisión humana línea por línea |
+| 🟡 Amarillo | Migraciones, auth/permisos/guards, `packages/cardano`, archivos/S3, CI/deploy, **validadores Aiken** | El LLM implementa y prueba de verdad; el humano revisa línea por línea sobre el commit |
 | 🔴 Rojo | Claves y firmas, `SERVICE_WALLET_PRIVATE_KEY`, hashing y construcción de commitments | El humano lidera; el revisor debe poder explicar cada línea sin mirar el chat |
 
 Si dudás del nivel, es el más alto de los dos.
+
+**Con los tests en verde y todo documentado, se pushea a `main` y se despliega sin preguntar**
+(dueño, 2026-12-15): también lo 🟡, el merge de un PR y el deploy que Render no creó. Lo que se
+prueba antes no cambia (el `precommit`, el backup de producción, los comandos literales de un
+cambio de Blueprint). Lo 🔴 lo sigue liderando el humano.
 
 # Cómo se trabaja con el dueño
 

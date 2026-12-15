@@ -304,7 +304,8 @@ En Preprod un bloque tarda ~20 s, así que reconciliar inmediatamente después d
 3. **Si a los ~5 min no hay deploy de ese commit, no se creó**: `render deploys create <srv-id>
    --commit <sha> --wait`, la API antes que la web. Si el push que arregla un rojo toca solo
    `ignoredPaths`, hace falta un commit que toque un path incluido. Si está `update_in_progress` sin
-   un `API listening` nuevo en los logs, otro `curl` a `/health`. Disparar un deploy lo hace el dueño.
+   un `API listening` nuevo en los logs, otro `curl` a `/health`. Lo dispara quien pusheó, sin
+   preguntar (dueño, 2026-12-15).
 
 Push a `main`. **Render despliega solo si pasan todos los checks de GitHub del commit**
 (`autoDeployTrigger: checksPass` en los dos servicios, desde el 2026-10-07; lo fija
