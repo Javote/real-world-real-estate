@@ -310,7 +310,11 @@ What this means in practice:
   2026-10-21, `51a26d6` (four specs) went red, the fix `95e4ea4` touched only a test and a
   `vitest.config.mts` —both in `ignoredPaths` of both services—, CI passed and neither service
   deployed. If the fix falls entirely in `ignoredPaths`, another commit touching an included path
-  unblocks the deploy (it shipped with `render.yaml`).
+  unblocks the deploy (it shipped with `render.yaml`). **With several commits in one push, there
+  is no proven rule:** on 2026-12-15, the "Rebase and merge" of PR #1 pushed 14 commits (API, web,
+  migration `0022`), the last one touched only a test, and none of the four services deployed; but
+  `9cce336` (three commits, the last one outside the filter) did deploy (§5). Step 3 of the
+  checklist covers it.
 - **A commit cancelled by `cancel-in-progress`** (two pushes in a row) does not deploy on its own:
   it ships with the next one.
 - **A commit CI skips** (only `.md`, images, `.pdf`…) has no checks and does not deploy, even if the

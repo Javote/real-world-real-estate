@@ -322,9 +322,11 @@ Lo que cambia en la práctica:
   2026-10-21, `51a26d6` (cuatro specs) quedó rojo, el arreglo `95e4ea4` tocó solo un test y una
   `vitest.config.mts` —los dos en `ignoredPaths` de los dos servicios—, CI pasó y no hubo deploy de
   ninguno. Si el arreglo cae entero en `ignoredPaths`, el deploy lo destraba otro commit que toque
-  un path incluido (salió con `render.yaml`). **Y mira el último commit del push, no el push
-  entero:** el 2026-12-15, el «Rebase and merge» del PR #1 subió 14 commits (API, web, la `0022`),
-  el último tocaba solo un test, y no hubo deploy en ninguno de los cuatro servicios.
+  un path incluido (salió con `render.yaml`). **Con varios commits en un push, no hay regla
+  probada:** el 2026-12-15, el «Rebase and merge» del PR #1 subió 14 commits (API, web, la `0022`),
+  el último tocaba solo un test, y no hubo deploy en ninguno de los cuatro servicios; pero
+  `9cce336` (tres commits, el último fuera del filtro) sí desplegó (§5). Lo cubre el paso 3 del
+  checklist.
 - **Un commit cancelado por `cancel-in-progress`** (dos pushes seguidos) no se despliega solo: sale
   con el siguiente.
 - **Un commit que CI saltea** (solo `.md`, imágenes, `.pdf`…) no tiene checks y no despliega,
