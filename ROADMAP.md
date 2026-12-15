@@ -7,7 +7,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 **Cómo se usa:**
 
 - **Tomar una fila:** `git pull`; si su `Estado` dice `▶`, es de otra sesión. Si no, pasa a
-  `▶ <carril>` en un commit de solo este archivo (no corre CI) y se pushea antes de arrancar.
+  `▶ <carril>` en un commit de solo este archivo y se pushea antes de arrancar.
 - **Cerrarla:** `✅ <fecha> <sha>` en el mismo commit que la termina. Lo que deja abierto, una fila
   nueva.
 

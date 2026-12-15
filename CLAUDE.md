@@ -247,6 +247,10 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
 Un commit = un cambio lógico · el cuerpo explica el *por qué* · `BREAKING CHANGE:` si rompe contrato
 de API o esquema on-chain. **`main` es la rama de integración y no hay PRs** (D-030).
 
+**Producción corre siempre el último commit de `origin/main`, y no quedan commits locales** (dueño,
+2026-12-15): cada commit sale en el mismo comando que lo crea, todo push a `main` corre CI y, en
+verde, despliega los cuatro servicios de Render (sin `buildFilter`).
+
 **El ciclo, siempre igual:**
 
 1. **`pnpm precommit && git add <archivos> && git commit … && git push`**, en un solo comando, con
@@ -261,16 +265,16 @@ de API o esquema on-chain. **`main` es la rama de integración y no hay PRs** (D
 3. **CI hasta el verde** (`gh run watch <id> --exit-status`, en background). **Si queda rojo,
    arreglarlo es lo siguiente:** Render no despliega sin su verde (`checksPass`), y lo que se
    commitee encima tampoco sale.
-4. **El deploy hasta `live` con el commit**, si el push tocó un `buildFilter`: el checklist (el
+4. **El deploy hasta `live` con el commit, en los cuatro servicios y en cada push**: el checklist (el
    `curl` a `/health` apenas termina CI, seguir cada servicio por commit, el deploy que no se creó)
    está en `specs/RUNBOOK-deploy.md` §2. **El trabajo termina cuando producción corre el commit.**
 
 **Al arrancar una sesión, lo primero es la última corrida de `main`**
 (`gh run list --workflow ci.yml --limit 1`): si está roja, se arregla antes de empezar otra cosa.
 
-**Un commit que no toca código no corre CI ni despliega, y no necesita `precommit`**: todo archivo
-staged es `.md`, imagen, `.pdf`, `.csv`, `.log`, `.txt`, video o subtítulo, salvo lo que cae en
-`docs/` (`paths` en `ci.yml`). Sale con el próximo commit de código.
+**Un commit que no toca código no necesita `precommit`**: todo archivo staged es `.md`, imagen,
+`.pdf`, `.csv`, `.log`, `.txt`, video o subtítulo, salvo lo que cae en `docs/`. Igual corre CI y se
+despliega, como cualquier otro.
 
 **La documentación viaja con el código que la causa, en el mismo commit.** Un `docs(...)` suelto es
 legítimo solo cuando el cambio **es** documentación. No se junta trabajo local "para pushear al
@@ -316,7 +320,7 @@ qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
   copia `apps/api/.env`, corre los puertos `n×100` (API en `8787+n×100`, web en `3000+n×100`) y
   siembra su propia base. Dos sesiones en un mismo árbol se pisan: Biome reescribe todo y el
   typecheck ve lo que la otra tiene a medio hacer.
-- **Tomar una fila de `ROADMAP.md` es un commit de solo ese archivo** (no corre CI): su `Estado`
+- **Tomar una fila de `ROADMAP.md` es un commit de solo ese archivo**: su `Estado`
   pasa a `▶ <carril>`. Antes, `git pull`: si ya dice `▶`, es de otra sesión.
 - **Push:** `git pull --rebase origin main` justo antes; si trajo algo, `precommit` otra vez. Desde un
   worktree, `git push origin HEAD:main`. Dos pushes seguidos cancelan el CI del primero

@@ -33,23 +33,8 @@ services:
     plan: free
     region: oregon
     branch: main
+    # Sin `buildFilter`: producción corre siempre el último commit (render.yaml).
     autoDeployTrigger: checksPass
-    buildFilter:
-      paths:
-        - apps/api/**
-        - packages/shared/**
-        - packages/cardano/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.mainnet.yaml
-      ignoredPaths:
-        - "**/*.md"
-        - apps/api/test/**
-        - apps/api/vitest.config.mts
-        - packages/shared/src/**/*.test.ts
-        - packages/cardano/src/**/*.test.ts
-        - packages/*/vitest.config.mts
     buildCommand: >-
       corepack enable &&
       NODE_ENV=development pnpm install --frozen-lockfile --filter "@plataforma/api..." &&
@@ -139,26 +124,8 @@ services:
     name: propnexus-web-mainnet
     runtime: static
     branch: main
+    # Sin `buildFilter`: producción corre siempre el último commit (render.yaml).
     autoDeployTrigger: checksPass
-    buildFilter:
-      paths:
-        - apps/web/**
-        - packages/shared/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.mainnet.yaml
-      ignoredPaths:
-        - "**/*.md"
-        - apps/web/e2e/**
-        - apps/web/src/**/*.test.ts
-        - apps/web/src/**/*.test.tsx
-        - apps/web/src/routes/-test-mount.tsx
-        - apps/web/src/test/**
-        - apps/web/vitest.config.ts
-        - apps/web/playwright.config.ts
-        - packages/shared/src/**/*.test.ts
-        - packages/*/vitest.config.mts
     buildCommand: >-
       corepack enable &&
       NODE_ENV=development pnpm install --frozen-lockfile --filter "@plataforma/web..." &&

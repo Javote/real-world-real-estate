@@ -294,16 +294,17 @@ En Preprod un bloque tarda ~20 s, así que reconciliar inmediatamente después d
 
 ## 2 · Deploy de todos los días
 
-**El checklist después de cada push que toca un `buildFilter`** (el porqué de cada paso, abajo):
+**Producción corre siempre el último commit de `main`** (dueño, 2026-12-15): todo push corre CI y,
+en verde, despliega los cuatro servicios. No hay `buildFilter`. **El checklist después de cada push**
+(el porqué de cada paso, abajo):
 
 1. **Apenas termina CI, `curl -s https://propnexus-api.onrender.com/health`.** El deploy arranca ahí,
    y si la API lleva 13-15 min sin requests el free tier la duerme en medio y lo cuelga. Mirar sin
    este paso puede causar lo que se busca: el 2026-10-07 lo causó el chequeo mismo.
-2. **Seguir cada servicio tocado hasta `live` con el commit del push**: `live` solo no alcanza
+2. **Seguir los cuatro servicios hasta `live` con el commit del push**: `live` solo no alcanza
    (`render deploys list <srv-id>`, abajo).
 3. **Si a los ~5 min no hay deploy de ese commit, no se creó**: `render deploys create <srv-id>
-   --commit <sha> --wait`, la API antes que la web. Si el push que arregla un rojo toca solo
-   `ignoredPaths`, hace falta un commit que toque un path incluido. Si está `update_in_progress` sin
+   --commit <sha> --wait`, la API antes que la web. Si está `update_in_progress` sin
    un `API listening` nuevo en los logs, otro `curl` a `/health`. Lo dispara quien pusheó, sin
    preguntar (dueño, 2026-12-15).
 
@@ -318,29 +319,26 @@ Lo que cambia en la práctica:
 
 - **El deploy arranca cuando termina CI**, no con el push: unos 5 minutos después, el job más lento.
 - **CI en rojo = nada se despliega.** Se arregla con un commit nuevo; el deploy sale con él, que
-  incluye a los anteriores, **pero solo si ese commit toca algo que el `buildFilter` incluye y no
-  ignora**. Render decide por los archivos de ese push, no por lo que quedó sin desplegar: el
-  2026-10-21, `51a26d6` (cuatro specs) quedó rojo, el arreglo `95e4ea4` tocó solo un test y una
-  `vitest.config.mts` —los dos en `ignoredPaths` de los dos servicios—, CI pasó y no hubo deploy de
-  ninguno. Si el arreglo cae entero en `ignoredPaths`, el deploy lo destraba otro commit que toque
-  un path incluido (salió con `render.yaml`). **Con varios commits en un push, no hay regla
-  probada:** el 2026-12-15, el «Rebase and merge» del PR #1 subió 14 commits (API, web, la `0022`),
-  el último tocaba solo un test, y no hubo deploy en ninguno de los cuatro servicios; pero
-  `9cce336` (tres commits, el último fuera del filtro) sí desplegó (§5). Lo cubre el paso 3 del
-  checklist.
+  incluye a los anteriores.
 - **Un commit cancelado por `cancel-in-progress`** (dos pushes seguidos) no se despliega solo: sale
   con el siguiente.
-- **Un commit que CI saltea** (solo `.md`, imágenes, `.pdf`…) no tiene checks y no despliega,
-  aunque el `buildFilter` lo incluya (una imagen de `apps/web/public/`): sale con el próximo commit
-  de código.
+- **Todo push a `main` corre CI, aunque sea solo `.md`** (desde el 2026-12-15; en un PR, `paths` de
+  `ci.yml` lo sigue salteando): un commit sin checks no se despliega, y producción quedaba atrás.
 - **El rollback de §3 y el Manual Deploy del dashboard no esperan a CI**: son a mano, a propósito.
 - **El sync del Blueprint tampoco espera a CI**: un push que cambia `render.yaml` o
   `render.mainnet.yaml` despliega su commit con `trigger = blueprint_sync` apenas llega
   (2026-12-09: `0da4479` quedó `live` en la API de mainnet a los 3 min del push, con CI corriendo).
   Un cambio de Blueprint sale aunque CI quede rojo: va con el código ya verificado en local.
 - **Cómo verificar que sigue activo:** `render services list -o json` muestra
-  `"autoDeployTrigger": "checksPass"` en los dos. El Blueprint no siempre retira o aplica un campo
-  solo (pasó con `NODE_ENV`, ver `render.yaml`).
+  `"autoDeployTrigger": "checksPass"` y ningún `buildFilter` en los cuatro. El Blueprint no siempre
+  retira o aplica un campo solo (pasó con `NODE_ENV`, ver `render.yaml`).
+
+**Hasta el 2026-12-15 hubo `buildFilter`** (abajo, cómo se armó) y CI salteaba los commits de solo
+`.md`. Se sacaron porque producción quedaba atrás del último commit: un commit de docs o de un test
+no desplegaba, y el 2026-10-21 (`95e4ea4`, el arreglo de un rojo, en `ignoredPaths`) y el
+2026-12-15 (el merge del PR #1: 14 commits, el último solo un test) dejaron código sin desplegar.
+Con varios commits en un push no hubo regla probada: `9cce336` (tres commits, el último fuera del
+filtro) sí desplegó (§5).
 
 Hasta el 2026-09-22, Render reconstruía **los dos servicios en cada push**, tocara lo
 que tocara.
@@ -390,7 +388,7 @@ ventana de los 13-15 minutos. De los cinco fallidos, uno era de código de la AP
 1. **Cuando termina CI, un request a la API** (`curl -s https://propnexus-api.onrender.com/health`):
    reinicia el contador de 15 minutos. Con `checksPass` el deploy (~2,5 min) arranca ahí y termina
    con margen. Antes del push no alcanza: si CI tarda más de lo normal, el deploy cae en la ventana.
-2. **Deployar menos**: el `buildFilter` de arriba.
+2. **Deployar menos**: el `buildFilter` de arriba, hasta el 2026-12-15. Hoy se despliega todo push.
 3. **Un ping periódico** (cada <15 min) que no deje dormir el servicio. También sacaría el
    arranque en frío de la primera visita. **Decisión del dueño:** el plan free da 750 horas por mes
    **por workspace**, y en el mismo workspace hay otro servicio free (`agente-chat-alumni-api`).
@@ -517,7 +515,7 @@ un token suyo, sabiendo que pierde lo escrito en Oregon después del corte.
 | La API no arranca, log dice `STORAGE_DRIVER=s3 exige …` | Falta una `S3_*` | D-042, y es a propósito. Cargar la variable en el dashboard y restart (§1.4) |
 | Servicio suspendido a mitad de mes | Se agotaron las 750 h | Alguien puso un keep-warm. Sacarlo (§Limitaciones) |
 | Un servicio quedó en un commit viejo, los dos `live` y sin errores | El push llegó con el servicio suspendido | Reanudar no lo recupera. `render deploys create <srv-id>` (§2) |
-| Push con CI verde que toca el `buildFilter` y **ningún deploy** en `render deploys list` | Render no lo creó. Sin patrón en los archivos: `dab082d` (2026-10-02) y `fb81ba9` (2026-10-07); en el mismo período, `9cce336` (tres commits, el último fuera del filtro) sí se creó | `render deploys create <srv-id> --commit <sha> --wait`, la API antes que la web (§2). Lo que lo detecta es el chequeo post-push de `CLAUDE.md` §Commits |
+| Push con CI verde y **ningún deploy** en `render deploys list` | Render no lo creó. Con `buildFilter`, y sin patrón en los archivos: `dab082d` (2026-10-02) y `fb81ba9` (2026-10-07); en el mismo período, `9cce336` (tres commits, el último fuera del filtro) sí se creó | `render deploys create <srv-id> --commit <sha> --wait`, la API antes que la web (§2). Lo que lo detecta es el chequeo post-push de `CLAUDE.md` §Commits |
 | Deploy `update_in_progress` y `SIGTERM` a la instancia vieja **y** a la nueva, ~15 min después del último request | El apagado por inactividad (§2) | Un request a `/health` (§2, abajo del patrón). Si no lo destraba, esperar el `update_failed` y redeploy |
 | Pantallas que andaban empiezan a fallar al parsear | Front y API en commits distintos | Mismo caso de arriba. Los `z.strictObject` de `packages/shared` lo vuelven duro: un campo que falta rompe el parse entero |
 | `ERR_PNPM_OUTDATED_LOCKFILE` en el build | Se tocó un `package.json` sin `pnpm install` | La puerta lo atrapa antes; si llegó acá, `pnpm install` y commitear el lockfile |

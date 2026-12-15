@@ -144,7 +144,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 
 | Pieza | Estado | Decisión |
 |---|---|---|
-| **`render.yaml`** (Blueprint: 2 servicios, `plan: free`, `rootDir`, `buildFilter`) | ● — escrito y desplegado; **el `buildFilter` no filtra**, medido el 2026-08-27 (RUNBOOK §2) | D-041 |
+| **`render.yaml`** (Blueprint: 2 servicios, `plan: free`, sin `rootDir` ni `buildFilter`) | ● — escrito y desplegado; todo push a `main` con CI verde despliega los dos, como `render.mainnet.yaml`: producción corre siempre el último commit (dueño, 2026-12-15, RUNBOOK §2) | D-041 |
 | **`render.mainnet.yaml`** (segundo Blueprint: `propnexus-api-mainnet` en `plan: free` y `propnexus-web-mainnet`; mismos comandos, filtros y variables, lo defiende `render-config.test.ts`) | ◐ — escrito, sin alta: lo da de alta el dueño (`RUNBOOK-mainnet-cutover.md` §1) | D-013 · D-105 |
 | Runtime: **nativo de Node**, sin imagen propia · `NODE_VERSION=22.23.4` (la del `.nvmrc`) | ● — declarado | D-041 |
 | `startCommand` de la API: migraciones **y después** el servidor | ● — verificado sobre el compilado | D-012 · D-040 |

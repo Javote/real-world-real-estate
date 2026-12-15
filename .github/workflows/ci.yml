@@ -1,11 +1,11 @@
 name: CI
 
-# `paths` espeja la regla de `CLAUDE.md` §Commits y ramas: CI corre si el push
-# toca código. Un push donde todo archivo es `.md`, imagen, `.pdf`, `.csv`,
-# `.log` o `.txt` no dispara nada, igual que `verify:all` no corre local. Es
-# todo-o-nada: un solo archivo fuera de esas extensiones y corre entero. Lo que
-# está bajo `docs/` corre siempre (re-incluido al final, el orden importa):
-# `pnpm testids` lee un `.md` de ahí.
+# **En `main` corre en todo push** (dueño, 2026-12-15): producción corre
+# siempre el último commit, y Render (`checksPass`) no despliega un commit sin
+# checks. En un PR, `paths` saltea lo que no es código: todo archivo `.md`,
+# imagen, `.pdf`, `.csv`, `.log` o `.txt`. Es todo-o-nada, y lo que está bajo
+# `docs/` corre siempre (re-incluido al final, el orden importa): `pnpm testids`
+# lee un `.md` de ahí.
 on:
   pull_request:
     paths:
@@ -29,25 +29,6 @@ on:
       - 'docs/**'
   push:
     branches: [main]
-    paths:
-      - '**'
-      - '!**/*.md'
-      - '!**/*.[pP][dD][fF]'
-      - '!**/*.[pP][nN][gG]'
-      - '!**/*.[jJ][pP][gG]'
-      - '!**/*.[jJ][pP][eE][gG]'
-      - '!**/*.[gG][iI][fF]'
-      - '!**/*.[wW][eE][bB][pP]'
-      - '!**/*.[iI][cC][oO]'
-      - '!**/*.[cC][sS][vV]'
-      - '!**/*.log'
-      - '!**/*.txt'
-      - '!**/*.[mM][pP]4'
-      - '!**/*.[mM][oO][vV]'
-      - '!**/*.[wW][eE][bB][mM]'
-      - '!**/*.[sS][rR][tT]'
-      - '!**/*.[vV][tT][tT]'
-      - 'docs/**'
 
 concurrency:
   group: ci-${{ github.ref }}

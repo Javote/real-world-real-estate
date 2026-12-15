@@ -162,17 +162,6 @@ describe("render.mainnet.yaml es render.yaml con otra red, no otra receta", () =
     expect(mainnet().startCommand).toBe(preprod().startCommand);
   });
 
-  it.each([
-    ["la API", servicioApi, servicioApiMainnet],
-    ["la web", servicioWeb, servicioWebMainnet]
-  ])("%s: mismo buildFilter, salvo el nombre del Blueprint", (_cual, preprod, mainnet) => {
-    const propio = (s: Servicio) =>
-      (s.buildFilter?.paths ?? []).map((p) => (p === MAINNET ? PREPROD : p));
-
-    expect(propio(mainnet())).toEqual(preprod().buildFilter?.paths);
-    expect(mainnet().buildFilter?.ignoredPaths).toEqual(preprod().buildFilter?.ignoredPaths);
-  });
-
   it("la API: las mismas variables, y los mismos secretos como secretos", () => {
     const preprod = envDe(servicioApi());
     const mainnet = envDe(servicioApiMainnet());
@@ -287,5 +276,11 @@ describe("render.yaml — buildCommand instala devDependencies pase lo que pase"
 describe("render.yaml — ningún deploy con CI en rojo", () => {
   it.each(TODOS)("%s despliega solo cuando pasan los checks", (_nombre, servicio) => {
     expect(servicio().autoDeployTrigger).toBe("checksPass");
+  });
+});
+
+describe("render.yaml — producción corre siempre el último commit (dueño, 2026-12-15)", () => {
+  it.each(TODOS)("%s despliega todo push, sin filtrar por archivos", (_nombre, servicio) => {
+    expect(servicio().buildFilter).toBeUndefined();
   });
 });

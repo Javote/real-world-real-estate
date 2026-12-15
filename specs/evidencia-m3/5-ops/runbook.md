@@ -294,6 +294,9 @@ On Preprod a block takes ~20 s, so reconciling right after anchoring usually ret
 
 ## 2 · Everyday deploy
 
+**Production always runs the latest commit on `main`** (owner, 2026-12-15): every push runs CI and,
+when green, deploys all four services. There is no `buildFilter`.
+
 Push to `main`. **Render deploys only if every GitHub check on the commit passes**
 (`autoDeployTrigger: checksPass` on both services, since 2026-10-07; pinned by
 `apps/api/test/render-config.test.ts`). Per Render's docs, a check passes if it concludes `success`,
@@ -305,25 +308,23 @@ What this means in practice:
 
 - **The deploy starts when CI finishes**, not on push: about 5 minutes later, the slowest job.
 - **Red CI = nothing deploys.** The fix is a new commit; the deploy ships with it, and it includes
-  the earlier ones, **but only if that commit touches something the `buildFilter` includes and does
-  not ignore**. Render decides from the files in that push, not from what is still undeployed: on
-  2026-10-21, `51a26d6` (four specs) went red, the fix `95e4ea4` touched only a test and a
-  `vitest.config.mts` —both in `ignoredPaths` of both services—, CI passed and neither service
-  deployed. If the fix falls entirely in `ignoredPaths`, another commit touching an included path
-  unblocks the deploy (it shipped with `render.yaml`). **With several commits in one push, there
-  is no proven rule:** on 2026-12-15, the "Rebase and merge" of PR #1 pushed 14 commits (API, web,
-  migration `0022`), the last one touched only a test, and none of the four services deployed; but
-  `9cce336` (three commits, the last one outside the filter) did deploy (§5). Step 3 of the
-  checklist covers it.
+  the earlier ones.
 - **A commit cancelled by `cancel-in-progress`** (two pushes in a row) does not deploy on its own:
   it ships with the next one.
-- **A commit CI skips** (only `.md`, images, `.pdf`…) has no checks and does not deploy, even if the
-  `buildFilter` includes it (an image under `apps/web/public/`): it ships with the next code commit.
+- **Every push to `main` runs CI, even a `.md`-only one** (since 2026-12-15; on a PR, the `paths` in
+  `ci.yml` still skip it): a commit without checks does not deploy, and production fell behind.
 - **The rollback in §3 and the dashboard's Manual Deploy do not wait for CI**: they are manual, on
   purpose.
 - **How to check it is still on:** `render services list -o json` shows
-  `"autoDeployTrigger": "checksPass"` on both. The Blueprint does not always apply or remove a field
-  on its own (it happened with `NODE_ENV`, see `render.yaml`).
+  `"autoDeployTrigger": "checksPass"` and no `buildFilter` on all four. The Blueprint does not always
+  apply or remove a field on its own (it happened with `NODE_ENV`, see `render.yaml`).
+
+**Until 2026-12-15 there was a `buildFilter`** (below, how it was built) and CI skipped `.md`-only
+commits. Both went because production fell behind the latest commit: a docs or test commit did not
+deploy, and on 2026-10-21 (`95e4ea4`, the fix for a red run, in `ignoredPaths`) and on 2026-12-15
+(the PR #1 merge: 14 commits, the last one only a test) code was left undeployed. With several
+commits in one push there was no proven rule: `9cce336` (three commits, the last one outside the
+filter) did deploy (§5).
 
 Until 2026-09-22, Render rebuilt **both services on every push**, whatever it touched.
 
@@ -370,7 +371,7 @@ in the 13-15 minute window. Of the five failures, one was an API code commit.
 
 1. **A request to the API** (`curl -s https://propnexus-api.onrender.com/health`) when CI finishes:
    it resets the 15-minute counter, and the deploy (~2.5 min) finishes with room to spare.
-2. **Deploy less**: the `buildFilter` above.
+2. **Deploy less**: the `buildFilter` above, until 2026-12-15. Today every push deploys.
 3. **A periodic ping** (every <15 min) that keeps the service awake. It would also remove the cold
    start of the first visit. **Owner's decision:** the free plan gives 750 hours per month **per
    workspace**, shared with other free services. One service awake all month is ~720 h: if another
@@ -496,7 +497,7 @@ of its tokens at it, knowing it loses whatever was written in Oregon after the c
 | The API does not start, the log says `STORAGE_DRIVER=s3 exige …` | An `S3_*` variable is missing | On purpose. Load the variable in the dashboard and restart (§1.4) |
 | Service suspended mid-month | The 750 hours ran out | Someone set up a keep-warm. Remove it (§Accepted limitations) |
 | A service stuck on an old commit, both `live` and no errors | The push arrived while the service was suspended | Resuming does not recover it. `render deploys create <srv-id>` (§2) |
-| A push with green CI that touches the `buildFilter` and **no deploy** in `render deploys list` | Render did not create it. No pattern in the files: `dab082d` (2026-10-02) and `fb81ba9` (2026-10-07); in the same period, `9cce336` (three commits, the last one outside the filter) was created | `render deploys create <srv-id> --commit <sha> --wait`, the API before the web app (§2). Caught by checking each service's commit after every push, not only after resuming (§2) |
+| A push with green CI and **no deploy** in `render deploys list` | Render did not create it. With a `buildFilter`, and no pattern in the files: `dab082d` (2026-10-02) and `fb81ba9` (2026-10-07); in the same period, `9cce336` (three commits, the last one outside the filter) was created | `render deploys create <srv-id> --commit <sha> --wait`, the API before the web app (§2). Caught by checking each service's commit after every push, not only after resuming (§2) |
 | Deploy in `update_in_progress` and `SIGTERM` to the old instance **and** the new one, ~15 min after the last request | The free tier puts the service to sleep after 15 min without requests, and that kills the instance being deployed | A request to `/health` (§2, "The deploy that coincides with the inactivity shutdown"). If it does not unstick it, wait for `update_failed` and redeploy |
 | Screens that used to work start failing to parse | Front end and API on different commits | Same case as above. The `z.strictObject` schemas in `packages/shared` make it strict: a missing field breaks the whole parse |
 | `ERR_PNPM_OUTDATED_LOCKFILE` in the build | A `package.json` was edited without `pnpm install` | CI catches it first; if it got here, run `pnpm install` and commit the lockfile |

@@ -35,45 +35,12 @@ services:
     plan: free
     region: oregon
     branch: main
-    # Despliega solo si pasan todos los checks de GitHub del commit: uno que
-    # falla, o ninguno (un commit que CI saltea), no despliega. RUNBOOK §2.
+    # **Producción corre siempre el último commit de `main`** (dueño,
+    # 2026-12-15): todo push corre CI y, en verde, despliega los cuatro
+    # servicios. Por eso no hay `buildFilter` (con filtro, un commit de `.md`
+    # o de un test no desplegaba) ni `rootDir`. Uno que falla no despliega.
+    # RUNBOOK §2.
     autoDeployTrigger: checksPass
-    # **Sin `rootDir`, a propósito (2026-09-22).** Estaba en `.` y el
-    # `buildFilter` no filtraba nada: de los últimos 100 deploys de este
-    # servicio, 57 fueron de commits que el filtro excluye (38 de solo `.md`,
-    # 17 de solo `apps/web`). La doc de Render: con un root directory, "Render
-    # only triggers an autodeploy if your changes affect files anywhere under
-    # that directory" — y con `.`, todo el repo cae adentro. Es la hipótesis
-    # más fuerte, no está probada: la prueba es que el próximo commit de solo
-    # `.md` NO deploye. Sin `rootDir`, los comandos corren igual desde la raíz
-    # del repo. RUNBOOK §2.
-    #
-    # Que no deploye de más **no es solo tiempo**: en el plan free, un deploy
-    # que arranca 13-15 minutos después del último request cae justo cuando
-    # Render duerme el servicio por inactividad, y falla con la API caída
-    # ~18 minutos. RUNBOOK §2, "El deploy que coincide con el apagado".
-    buildFilter:
-      paths:
-        - apps/api/**
-        - packages/shared/**
-        - packages/cardano/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.yaml
-      # Ganan sobre `paths` ("Ignored paths will not trigger an autodeploy,
-      # even if those files also match an included path"). Render mira los
-      # archivos del push, no lo que quedó sin desplegar: el arreglo de un CI
-      # rojo que toca solo esto no despliega lo anterior. RUNBOOK §2. Nada de esto se
-      # compila ni se lee en runtime: los `.md` solo aparecen en comentarios,
-      # y los tests y su config no entran al `tsc` de la API.
-      ignoredPaths:
-        - "**/*.md"
-        - apps/api/test/**
-        - apps/api/vitest.config.mts
-        - packages/shared/src/**/*.test.ts
-        - packages/cardano/src/**/*.test.ts
-        - packages/*/vitest.config.mts
     # `NODE_ENV=development` INLINE, solo en el `install`: sacar `NODE_ENV` de
     # `envVars` (commit anterior) no alcanzó — Render lo sigue mandando
     # `production` en el entorno del build igual (probablemente un valor que
@@ -270,29 +237,8 @@ services:
     name: propnexus-web
     runtime: static
     branch: main
-    # Mismo motivo que en `propnexus-api`.
+    # Sin `buildFilter`: mismo motivo que en `propnexus-api`.
     autoDeployTrigger: checksPass
-    # Sin `rootDir`: mismo motivo que en `propnexus-api`.
-    buildFilter:
-      paths:
-        - apps/web/**
-        - packages/shared/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.yaml
-      # Tests, e2e y su config: nada de eso entra al `vite build`.
-      ignoredPaths:
-        - "**/*.md"
-        - apps/web/e2e/**
-        - apps/web/src/**/*.test.ts
-        - apps/web/src/**/*.test.tsx
-        - apps/web/src/routes/-test-mount.tsx
-        - apps/web/src/test/**
-        - apps/web/vitest.config.ts
-        - apps/web/playwright.config.ts
-        - packages/shared/src/**/*.test.ts
-        - packages/*/vitest.config.mts
     # Mismo motivo que en `propnexus-api`: si el entorno del build trae
     # NODE_ENV=production (Render lo manda igual, sin que este Blueprint lo
     # declare), `pnpm install` saltea devDependencies —vite, typescript—
