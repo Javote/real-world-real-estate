@@ -137,6 +137,10 @@ unidad.
   jsdom era lento (el `return` del debounce de `investor.buy`) deja de cubrirse: si CI baja del 100%
   y en local no, `CI=true pnpm exec vitest run --coverage --maxWorkers=4` lo reproduce. `test:a11y`
   sigue en jsdom.
+- **Los archivos de test comparten el proceso y la ventana**; `src/test/testing-library-setup.ts` la
+  limpia antes de cada uno. Uno con `vi.mock`, `vi.doMock` o `vi.resetModules` corre aislado solo
+  (`vitest.config.ts`). Si un test falla solo en la suite,
+  `pnpm exec vitest run --sequence.shuffle.files --sequence.seed=<n>` repite un orden.
 - **Biome necesita `css.parser.tailwindDirectives`** para parsear `@theme`.
 - **En dev `/api` va por el proxy de Vite; en producción por `VITE_API_ORIGIN`**: si la consola dice
   CORS, falta `WEB_ORIGIN` en la API (`specs/RUNBOOK-deploy.md`).

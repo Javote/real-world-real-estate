@@ -108,4 +108,11 @@ export default async function setup() {
   });
 
   await db.destroy();
+
+  return () => {
+    if (process.env.VITEST_KEEP_DB) return;
+    for (const resto of [TEST_DB_DIR, "test-uploads"]) {
+      rmSync(resto, { recursive: true, force: true });
+    }
+  };
 }

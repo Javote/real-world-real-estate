@@ -1,38 +1,49 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { afterAll, beforeAll, expect } from "vitest";
+import { beforeAll, vi } from "vitest";
 import { SQLITE_SIDECARS, TEMPLATE_DB, TEST_DB_DIR } from "./global-setup.js";
 
-const nombreDelArchivo = path.basename(
-  expect.getState().testPath ?? "desconocido.test.ts",
-  ".test.ts"
-);
+// Corre antes de cada archivo, también cuando el proceso ya corrió otros: cada uno arranca con la base
+// de la plantilla, sin uploads y con el entorno del principio.
+const BASE = path.join(TEST_DB_DIR, `${process.pid}.db`);
+const UPLOADS = path.join(process.cwd(), "test-uploads", String(process.pid));
 
-const baseDelArchivo = path.join(TEST_DB_DIR, `${nombreDelArchivo}.db`);
-const rutaAbsoluta = path.join(process.cwd(), baseDelArchivo);
+const proceso = globalThis as {
+  entornoInicial?: NodeJS.ProcessEnv;
+  soltarLaBase?: () => Promise<void>;
+};
 
-copyFileSync(path.join(process.cwd(), TEMPLATE_DB), rutaAbsoluta);
+vi.useRealTimers();
+vi.restoreAllMocks();
+vi.unstubAllGlobals();
 
-process.env.DATABASE_URL = `file:./${baseDelArchivo}`;
+proceso.entornoInicial ??= {
+  ...process.env,
+  DATABASE_URL: `file:./${BASE}`,
+  UPLOAD_DIR: UPLOADS
+};
+for (const clave of Object.keys(process.env)) {
+  if (!(clave in proceso.entornoInicial)) delete process.env[clave];
+}
+Object.assign(process.env, proceso.entornoInicial);
 
-const uploadsDelArchivo = path.join(process.cwd(), "test-uploads", nombreDelArchivo);
-mkdirSync(uploadsDelArchivo, { recursive: true });
-process.env.UPLOAD_DIR = uploadsDelArchivo;
+await proceso.soltarLaBase?.();
+for (const sufijo of SQLITE_SIDECARS) rmSync(`${BASE}${sufijo}`, { force: true });
+copyFileSync(TEMPLATE_DB, BASE);
+rmSync(UPLOADS, { recursive: true, force: true });
+mkdirSync(UPLOADS, { recursive: true });
 
 beforeAll(async () => {
-  if (process.env.VITEST_DB_DEBUG) {
-    console.log(`[test-db] ${nombreDelArchivo} → ${baseDelArchivo}`);
-  }
+  const { db } = await import("../src/lib/db.js");
+  // La conexión es del proceso: el `db.destroy()` de un archivo no puede dejar sin base al siguiente.
+  db.destroy = async () => {};
+  // Al abrir una transacción, el cliente de libSQL se queda sin conexión y abre otra: la del archivo
+  // nuevo. Con `rollback`, que no espera a las lecturas que hayan quedado a medias.
+  proceso.soltarLaBase = async () => {
+    const transaccion = await db.startTransaction().execute();
+    await transaccion.rollback().execute();
+  };
 
   const { initAnchorPort } = await import("../src/lib/anchor.js");
   await initAnchorPort();
-});
-
-afterAll(() => {
-  if (process.env.VITEST_KEEP_DB) return;
-  for (const sufijo of SQLITE_SIDECARS) {
-    const f = `${rutaAbsoluta}${sufijo}`;
-    if (existsSync(f)) rmSync(f);
-  }
-  if (existsSync(uploadsDelArchivo)) rmSync(uploadsDelArchivo, { recursive: true });
 });

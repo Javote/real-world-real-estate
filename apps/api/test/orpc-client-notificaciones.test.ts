@@ -7,6 +7,7 @@ import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { escuchar } from "./helpers/escuchar.js";
 import { createORPCClient, OpenAPILink } from "./helpers/orpc.js";
 
 // El cliente que la web arma desde el contrato de `shared` (SPEC-609), contra el servidor real.
@@ -24,7 +25,7 @@ let token: string;
 let investorId: string;
 
 beforeAll(async () => {
-  servidor = app.listen(0);
+  servidor = await escuchar(app);
   const { port } = servidor.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${port}/api/v1`;
 

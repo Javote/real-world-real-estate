@@ -8,6 +8,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { projectsOrpcRouter } from "../src/routes/projects.routes.js";
 import { FIXTURES } from "./global-setup.js";
+import { escuchar } from "./helpers/escuchar.js";
 import { createORPCClient, OpenAPILink, type RouterClient } from "./helpers/orpc.js";
 
 function crearCliente(link: InstanceType<typeof OpenAPILink>) {
@@ -24,7 +25,7 @@ let certificadorId: string;
 let usuarioAjenoId: string;
 
 beforeAll(async () => {
-  servidor = app.listen(0);
+  servidor = await escuchar(app);
   const { port } = servidor.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${port}/api/v1/projects`;
 

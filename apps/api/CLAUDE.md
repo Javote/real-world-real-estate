@@ -358,6 +358,16 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 Vitest + supertest contra una SQLite propia que `test/global-setup.ts` crea con las migraciones
 reales y el mismo runner de producción. Nunca contra `.data/dev.db`.
 
+**Los archivos comparten el proceso** (importar la app tarda más que los tests de un archivo), y
+`test/setup-db.ts` deja la base, los uploads y el entorno como al principio antes de cada uno. Un archivo
+con `vi.mock`, `vi.doMock` o `vi.resetModules` corre aislado solo: lo separa `vitest.config.mts`. Si un
+test pasa solo y falla en la suite, hereda estado de módulo de otro archivo:
+`pnpm exec vitest run --sequence.shuffle.files --sequence.seed=<n>` repite un orden.
+
+**Un test que necesita un servidor usa `escuchar(app)`** (`test/helpers/escuchar.ts`), nunca
+`app.listen(0)`: en macOS ese puerto puede ser de otro programa, que contesta 401 o 404 al azar.
+`request(app)` ya lo hace.
+
 **Una carrera se prueba con `compuerta`** (`test/helpers/compuerta.ts`), que frena la primera
 consulta a una tabla hasta que el test la suelta. Con `Promise.all` el intercalado casi nunca se da
 en local, y el test queda verde sin haber probado nada.

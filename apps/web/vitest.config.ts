@@ -1,15 +1,51 @@
+import { globSync, readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
+// Los archivos comparten el proceso: importar la app y armar el DOM cuesta más que correr los tests de
+// uno. Los que reemplazan módulos o los recargan van aparte, cada uno en su proceso.
+const AISLADOS = globSync('src/**/*.test.{ts,tsx}', { cwd: import.meta.dirname }).filter(
+  (archivo) =>
+    /\bvi\.(mock|doMock|resetModules)\(/.test(
+      readFileSync(new URL(archivo, import.meta.url), 'utf-8')
+    )
+)
+
+export const comun = {
   plugins: [react()],
   test: {
     globals: true,
     // happy-dom por defecto; jsdom en el archivo que lo pide con `@vitest-environment jsdom`.
     environment: 'happy-dom',
     setupFiles: ['./src/test/a11y.ts', './src/test/testing-library-setup.ts'],
-    testTimeout: 15000,
-    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+    testTimeout: 15000
+  }
+}
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        ...comun,
+        test: {
+          ...comun.test,
+          name: 'compartido',
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: AISLADOS,
+          isolate: false
+        }
+      },
+      // Después y no a la vez: Vitest descarta un proceso compartido si en la cola sigue uno aislado.
+      {
+        ...comun,
+        test: {
+          ...comun.test,
+          name: 'aislado',
+          include: AISLADOS,
+          sequence: { groupOrder: 1 }
+        }
+      }
+    ],
 
     coverage: {
       provider: 'v8',

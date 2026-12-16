@@ -126,6 +126,11 @@ export async function conPasskey(token: string): Promise<Autenticador> {
   const opciones = await request(app)
     .post("/api/v1/passkeys/registration-options")
     .set("Authorization", `Bearer ${token}`);
+  if (opciones.status !== 200) {
+    throw new Error(
+      `Sin opciones de registro: ${opciones.status} ${JSON.stringify(opciones.body)}`
+    );
+  }
   const alta = await request(app)
     .post("/api/v1/passkeys")
     .set("Authorization", `Bearer ${token}`)
