@@ -38,7 +38,7 @@ entre web y los packages de Node.
 | ~~TanStack Start (SSR)~~ | `1.168.28` | ✂ | se saca (D-065) |
 | ~~Nitro~~ | `3.0.260610-beta` | ✂ | se va con Start. D-037 y D-050 fueron su costo de mantenimiento |
 | React | `19.2.7` | ● | |
-| Vite | `8.1.4` | ● | pasa a ser el build completo |
+| Vite | `8.1.7` | ● | pasa a ser el build completo |
 | Tailwind CSS | `4.3.2` | ● | vía `@tailwindcss/vite`; los tokens van en `@theme` |
 | Lucide (iconos) | `0.545` | ● | M2-D3 reserva pares icono-significado |
 | **shadcn/ui** | — | ○ | D-024. Primitivos accesibles para los componentes de M2-D3 |
@@ -332,7 +332,7 @@ la ruta en vez de depender de un escáner. Ninguna ruta llama ya a `canAccessPro
 | `happy-dom` | `^20.14.5` | `20.14.5` |
 | `jsdom` | `^28.1.0` | `28.1.0` |
 | `typescript` | `^6.0.2` | **`6.0.3`** |
-| `vite` | `^8.0.0` | **`8.1.4`** |
+| `vite` | `^8.1.7` | **`8.1.7`** |
 | `vitest` | `^4.1.5` | **`4.1.10`** |
 
 Playwright corre **solo Chromium**, en dos proyectos: `iPhone 13` (mobile) y `Desktop Chrome`
