@@ -14,6 +14,7 @@ import {
   projectMemberWithUserSchema,
   projectSchema,
   type UnitStatus,
+  type UserRole,
   updateProjectSchema
 } from "@plataforma/shared";
 import { Router } from "express";
@@ -159,7 +160,8 @@ router.post(
   delegarAOrpc(createProjectHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
-async function miembrosDe(projectId: string) {
+/** Un comprador no ve a los demás compradores, solo a sí mismo (M2-D1 §Cross-role data isolation). */
+async function miembrosDe(projectId: string, quien: { id: string; role: UserRole }) {
   const filas = await db
     .selectFrom("ProjectMember")
     .innerJoin("User", "User.id", "ProjectMember.userId")
@@ -174,6 +176,14 @@ async function miembrosDe(projectId: string) {
       "User.role"
     ])
     .where("ProjectMember.projectId", "=", projectId)
+    .$if(quien.role === "buyer", (consulta) =>
+      consulta.where((eb) =>
+        eb.or([
+          eb("ProjectMember.membershipRole", "!=", "buyer"),
+          eb("ProjectMember.userId", "=", quien.id)
+        ])
+      )
+    )
     .execute();
 
   return filas.map(({ email, fullName, role, ...miembro }) => ({
@@ -182,11 +192,11 @@ async function miembrosDe(projectId: string) {
   }));
 }
 
-const projectByIdProcedure = os
+const projectByIdProcedure = orpc
   .route({ method: "GET", path: "/{id}" })
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(projectDetailSchema)
-  .handler(async ({ input }) => {
+  .handler(async ({ input, context }) => {
     const [project, stages, members] = await Promise.all([
       db
         .selectFrom("Project")
@@ -199,7 +209,7 @@ const projectByIdProcedure = os
         .where("projectId", "=", input.id)
         .orderBy("sequenceOrder", "asc")
         .execute(),
-      miembrosDe(input.id)
+      miembrosDe(input.id, context.user)
     ]);
 
     return { ...project, stages, members };
@@ -212,7 +222,7 @@ router.get(
     roles: CUALQUIER_ROL,
     acceso: { proyecto: { param: "id" }, membresias: ANY_MEMBERSHIP }
   }),
-  delegarAOrpc(projectByIdHandler, PREFIJO_ABSOLUTO)
+  delegarAOrpc(projectByIdHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
 const updateProjectProcedure = orpc
@@ -278,11 +288,11 @@ router.delete(
   delegarAOrpc(deleteProjectHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
-const projectMembersProcedure = os
+const projectMembersProcedure = orpc
   .route({ method: "GET", path: "/{id}/members" })
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.array(projectMemberWithUserSchema))
-  .handler(({ input }) => miembrosDe(input.id));
+  .handler(({ input, context }) => miembrosDe(input.id, context.user));
 const projectMembersHandler = new OpenAPIHandler({ projectMembersProcedure });
 
 router.get(
@@ -291,7 +301,7 @@ router.get(
     roles: CUALQUIER_ROL,
     acceso: { proyecto: { param: "id" }, membresias: ANY_MEMBERSHIP }
   }),
-  delegarAOrpc(projectMembersHandler, PREFIJO_ABSOLUTO)
+  delegarAOrpc(projectMembersHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
 const addProjectMemberProcedure = orpc

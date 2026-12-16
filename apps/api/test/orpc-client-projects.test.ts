@@ -155,6 +155,33 @@ describe("cliente oRPC tipado de projects, contra el servidor real (SPEC-216 §E
     expect(Array.isArray(miembros)).toBe(true);
   });
 
+  it("un comprador no ve a los demás compradores; el developer y el admin, a todos (M2-D1)", async () => {
+    const entrada = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: FIXTURES.investor.email, password: FIXTURES.investor.password });
+    const ver = async (token: string) => {
+      const pedir = (path: string) =>
+        request(app).get(path).set("Authorization", `Bearer ${token}`).expect(200);
+      const detalle = await pedir(`/api/v1/projects/${proyecto}`);
+      const lista = await pedir(`/api/v1/projects/${proyecto}/members`);
+      expect(detalle.body.members).toEqual(lista.body);
+      return (lista.body as { membershipRole: string; user: { email: string } }[])
+        .map((m) => `${m.membershipRole} ${m.user.email}`)
+        .sort();
+    };
+
+    const otroComprador = `buyer ${FIXTURES.activo.email}`;
+    const losQueVeElComprador = [
+      `buyer ${FIXTURES.investor.email}`,
+      `developer ${FIXTURES.activo.email}`,
+      `verifier ${FIXTURES.certificador.email}`
+    ];
+    expect(await ver(entrada.body.token)).toEqual(losQueVeElComprador.sort());
+    const todos = [...losQueVeElComprador, otroComprador].sort();
+    expect(await ver(tokenDev)).toEqual(todos);
+    expect(await ver(tokenAdmin)).toEqual(todos);
+  });
+
   it("addProjectMemberProcedure: un userId inventado es RELATED_RESOURCE_NOT_FOUND", async () => {
     const link = new OpenAPILink(projectsOrpcRouter, {
       url: baseUrl,
