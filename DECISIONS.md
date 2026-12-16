@@ -1108,7 +1108,8 @@ sin `acceso` **no compila** (`test/require-project-access.test.ts`).
 
 **Lo que destrabó, y no era el objetivo:** `{ alguna: [...] }` expresa disyunciones, que una cadena
 de middlewares no puede porque una cadena es un AND. `GET /contracts/:contractId/releases` —dueño
-del contrato **o** miembro del proyecto— dejó de autorizar adentro del handler. Para que eso fuera
+del contrato **o** miembro del proyecto (desde el 2026-12-16 solo su developer: M2-D1 no les da los
+pagos ajenos a otro comprador ni al certifier)— dejó de autorizar adentro del handler. Para que eso fuera
 posible hubo que separar **evaluar** de **responder**: los evaluadores devuelven un `Veredicto` y
 `authorize` decide, porque un middleware que ya contestó 403 no deja probar la segunda rama.
 

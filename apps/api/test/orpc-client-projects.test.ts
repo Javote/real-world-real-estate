@@ -155,10 +155,10 @@ describe("cliente oRPC tipado de projects, contra el servidor real (SPEC-216 §E
     expect(Array.isArray(miembros)).toBe(true);
   });
 
-  it("un comprador no ve a los demás compradores; el developer y el admin, a todos (M2-D1)", async () => {
-    const entrada = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ email: FIXTURES.investor.email, password: FIXTURES.investor.password });
+  it("a los compradores los ven el developer y el admin; un comprador, solo a sí mismo; el certifier, a ninguno (M2-D1)", async () => {
+    const entrar = async ({ email, password }: { email: string; password: string }) =>
+      (await request(app).post("/api/v1/auth/login").send({ email, password })).body
+        .token as string;
     const ver = async (token: string) => {
       const pedir = (path: string) =>
         request(app).get(path).set("Authorization", `Bearer ${token}`).expect(200);
@@ -170,14 +170,14 @@ describe("cliente oRPC tipado de projects, contra el servidor real (SPEC-216 §E
         .sort();
     };
 
-    const otroComprador = `buyer ${FIXTURES.activo.email}`;
-    const losQueVeElComprador = [
-      `buyer ${FIXTURES.investor.email}`,
+    const losQueNoCompran = [
       `developer ${FIXTURES.activo.email}`,
       `verifier ${FIXTURES.certificador.email}`
     ];
-    expect(await ver(entrada.body.token)).toEqual(losQueVeElComprador.sort());
-    const todos = [...losQueVeElComprador, otroComprador].sort();
+    const elComprador = `buyer ${FIXTURES.investor.email}`;
+    const todos = [`buyer ${FIXTURES.activo.email}`, elComprador, ...losQueNoCompran].sort();
+    expect(await ver(await entrar(FIXTURES.investor))).toEqual([elComprador, ...losQueNoCompran]);
+    expect(await ver(await entrar(FIXTURES.certificador))).toEqual(losQueNoCompran);
     expect(await ver(tokenDev)).toEqual(todos);
     expect(await ver(tokenAdmin)).toEqual(todos);
   });

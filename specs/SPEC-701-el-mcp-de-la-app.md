@@ -526,7 +526,9 @@ producción y la base de demo; ninguna respuesta trae un email.
 **Lo que P6 encontró en la API, y no era del MCP:** `GET /projects/:id` y `GET /projects/:id/members`
 le devolvían a un comprador el email y el nombre completo de los demás compradores del proyecto. La
 web no los mostraba (solo el panel del admin lee `members`), pero viajaban. Ahora un buyer recibe al
-developer, al certifier y a sí mismo (M2-D1 §Cross-role data isolation; `miembrosDe`).
+developer, al certifier y a sí mismo, y el certifier a ningún comprador (M2-D1 §Cross-role data
+isolation; `miembrosDe`). Por lo mismo, `GET /contracts/:contractId/releases` es del dueño del
+contrato, del developer del proyecto y del admin: antes alcanzaba con ser miembro y saber el id.
 
 #### Preprod, encendido el 2026-12-16
 

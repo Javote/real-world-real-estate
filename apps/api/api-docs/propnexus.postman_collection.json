@@ -478,7 +478,7 @@
                 "releases"
               ]
             },
-            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · any of[owner(Contract:contractId) | project(Contract:contractId → developer|buyer|verifier)])"
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · any of[owner(Contract:contractId) | project(Contract:contractId → developer)])"
           }
         }
       ]

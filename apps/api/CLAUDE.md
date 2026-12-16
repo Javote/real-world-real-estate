@@ -128,8 +128,10 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 - **`Project` no guarda su estado** (D-110, migración `0019`): sale de las etapas. Una respuesta
   con `Project` lo selecciona con `columnasDeProyecto()`, nunca con `selectAll` (le faltaría
   `status` y el schema de salida falla), y un filtro por estado usa `estadoDelProyectoSql()`.
-- **Una respuesta con personas se piensa por quien la pide**: `miembrosDe` le daba a un comprador el
-  email de los demás, y como la web no lo mostraba nadie lo veía (M2-D1 §Cross-role data isolation).
+- **Una respuesta con personas o con montos se piensa por quien la pide, no por la pantalla**:
+  `miembrosDe` le daba a cualquier miembro el email de todos los compradores, y como la web no lo
+  mostraba nadie lo veía. Ser miembro del proyecto no alcanza para los datos de otro comprador: los ven
+  él, el developer y el admin (M2-D1 §Role Permission Matrix y §Cross-role data isolation).
 - **`storagePath` nunca sale al cliente** (D-011): toda respuesta con `Evidence` usa
   `EVIDENCE_SAFE_COLUMNS`.
 

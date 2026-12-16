@@ -194,7 +194,7 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
     expect(uno.commitment).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("un miembro del proyecto que no es el dueño también ve las releases", async () => {
+  it("el developer del proyecto, que no es el dueño, también ve las releases", async () => {
     const res = await request(app)
       .get(`/api/v1/contracts/${contractId}/releases`)
       .set("Authorization", `Bearer ${tokenDev}`);

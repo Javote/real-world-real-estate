@@ -77,7 +77,7 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/evidence/:bundleId/files":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(EvidenceBundle:bundleId → developer|buyer|verifier))",
   "GET /api/v1/contracts/:contractId/releases":
-    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · alguna[dueño(Contract:contractId) | proyecto(Contract:contractId → developer|buyer|verifier)])",
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · alguna[dueño(Contract:contractId) | proyecto(Contract:contractId → developer)])",
   "GET /api/v1/notifications/unread-count":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Notification.userId = usuario))",
   "PATCH /api/v1/notifications/:id/read":

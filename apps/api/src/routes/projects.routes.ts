@@ -160,7 +160,7 @@ router.post(
   delegarAOrpc(createProjectHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
-/** Un comprador no ve a los demás compradores, solo a sí mismo (M2-D1 §Cross-role data isolation). */
+/** Los compradores de un proyecto los ven su developer y el admin; el resto, solo a sí mismo (M2-D1). */
 async function miembrosDe(projectId: string, quien: { id: string; role: UserRole }) {
   const filas = await db
     .selectFrom("ProjectMember")
@@ -176,7 +176,7 @@ async function miembrosDe(projectId: string, quien: { id: string; role: UserRole
       "User.role"
     ])
     .where("ProjectMember.projectId", "=", projectId)
-    .$if(quien.role === "buyer", (consulta) =>
+    .$if(quien.role !== "admin" && quien.role !== "developer", (consulta) =>
       consulta.where((eb) =>
         eb.or([
           eb("ProjectMember.membershipRole", "!=", "buyer"),

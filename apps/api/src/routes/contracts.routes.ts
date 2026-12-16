@@ -60,7 +60,7 @@ router.get(
         { dueño: { via: "Contract", param: "contractId" } },
         {
           proyecto: { via: "Contract", param: "contractId" },
-          membresias: ["developer", "buyer", "verifier"]
+          membresias: ["developer"]
         }
       ]
     }
