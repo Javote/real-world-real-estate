@@ -11252,7 +11252,8 @@
                   "totalUnits": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 9007199254740991,
+                    "description": "Number of units the building will have, as declared here. It is not a count of the units created later: without it, the project shows 0."
                   },
                   "estimatedDelivery": {
                     "anyOf": [

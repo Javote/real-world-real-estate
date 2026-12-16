@@ -88,6 +88,7 @@ describe("emitir", () => {
     expect(fila2.canal).toBe("web");
     expect(fila2.actorUserId).toBeNull();
     expect(JSON.parse(fila2.metadataJson as string)).toMatchObject({
+      origen: "comando",
       tokenId,
       nombre: "cursor",
       alcance: "lectura"
@@ -168,7 +169,11 @@ describe("la sesión de un token", () => {
     expect(res.body.message).toBe("Invalid token");
 
     const fila = await ultimoAudit("REVOKE_AGENT_TOKEN", devId);
-    expect(JSON.parse(fila.metadataJson as string)).toEqual({ tokenId, nombre: "a-revocar" });
+    expect(JSON.parse(fila.metadataJson as string)).toEqual({
+      origen: "comando",
+      tokenId,
+      nombre: "a-revocar"
+    });
 
     expect(await revocar(tokenId)).toBe(false);
     await expect(revocar("no-existe")).rejects.toThrow("No hay un token con ese id.");

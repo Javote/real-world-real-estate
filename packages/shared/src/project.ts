@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { userRoleSchema } from "./auth";
-import { FECHA_O_INSTANTE, INSTANTE } from "./descripciones";
+import { FECHA_O_INSTANTE, INSTANTE, UNIDADES_DECLARADAS } from "./descripciones";
 import { DEFAULT_STAGE_CATALOG, onChainEventSchema, type StageState, stageSchema } from "./stage";
 import { firmantesDeLaEtapaSchema, TOTAL_WEIGHT_BPS } from "./stage-datum";
 
@@ -88,7 +88,7 @@ export const createDeveloperProjectSchema = z.strictObject({
   country: z.string().optional(),
   latitude: latitudeSchema,
   longitude: longitudeSchema,
-  totalUnits: z.number().int().nonnegative().optional(),
+  totalUnits: z.number().int().nonnegative().describe(UNIDADES_DECLARADAS).optional(),
   estimatedDelivery: z.iso.date().or(z.iso.datetime()).describe(FECHA_O_INSTANTE).optional(),
   stages: z
     .array(configuracionDeEtapaSchema)

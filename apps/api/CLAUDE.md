@@ -128,6 +128,8 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 - **`Project` no guarda su estado** (D-110, migración `0019`): sale de las etapas. Una respuesta
   con `Project` lo selecciona con `columnasDeProyecto()`, nunca con `selectAll` (le faltaría
   `status` y el schema de salida falla), y un filtro por estado usa `estadoDelProyectoSql()`.
+- **Una respuesta con personas se piensa por quien la pide**: `miembrosDe` le daba a un comprador el
+  email de los demás, y como la web no lo mostraba nadie lo veía (M2-D1 §Cross-role data isolation).
 - **`storagePath` nunca sale al cliente** (D-011): toda respuesta con `Evidence` usa
   `EVIDENCE_SAFE_COLUMNS`.
 
@@ -154,10 +156,11 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   (`alcancePermite`) en `authorize` y en `guardOrpc`, antes que el rol: por eso una ruta nueva
   declara su clase, o para un token es `nunca`. Los tokens se emiten y revocan con
   `pnpm --filter @plataforma/api agente:token`.
-- **`/mcp` es solo para un `pnx_` de developer, y está apagado por `MCP_HABILITADO`** (SPEC-701 §P3):
-  va antes que CORS y que `express.json()`, rechaza todo `Origin`, y sus tools llaman a la API por
-  loopback con el mismo `Authorization`, así que pasan por los guards de siempre. El catálogo se arma
-  en el primer pedido y queda para todo el proceso: una ruta nueva aparece en `/mcp` al reiniciar.
+- **`/mcp` es solo para un `pnx_` de developer o de buyer (este, solo lectura)**, encendido en Preprod
+  y apagado en mainnet por `MCP_HABILITADO` (SPEC-701 §P3 y §P6, D-107). Va antes que CORS y que
+  `express.json()`, rechaza todo `Origin`, y sus tools llaman a la API por loopback con el mismo
+  `Authorization`, así que pasan por los guards de siempre. El catálogo se arma en el primer pedido y
+  queda para todo el proceso: una ruta nueva aparece en `/mcp` al reiniciar.
 - **El canal del audit sale del contexto, no del handler**: `authenticate` y `guardOrpc` corren el
   resto de la request con `conAgente` (`platform/canal.ts`), y `filaDeAudit` pone `canal` y
   `{ tokenId, nombre }`. Un audit que no pasa por `platform/audit.ts` queda `web` aunque lo haga un

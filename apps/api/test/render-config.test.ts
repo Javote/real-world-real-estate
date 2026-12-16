@@ -148,6 +148,11 @@ describe("las dos redes no se cruzan (D-013)", () => {
     expect(envDe(servicioApiMainnet()).get("CARDANO_PROVIDER")).toMatchObject({ value: "koios" });
   });
 
+  it("/mcp está encendido en Preprod y apagado en mainnet hasta la revisión legal (D-107)", () => {
+    expect(envDe(servicioApi()).get("MCP_HABILITADO")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("MCP_HABILITADO")).toMatchObject({ value: "false" });
+  });
+
   it("la API de mainnet va en free mientras Preprod está suspendida (D-105)", () => {
     expect(servicioApiMainnet().plan).toBe("free");
   });

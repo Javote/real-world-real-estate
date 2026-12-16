@@ -1580,7 +1580,8 @@ le dejaba).
   (`SPEC-702`, por escribir), sobre las mismas clases de procedimiento y los mismos guards: OAuth
   cambia cómo se obtiene la credencial, no qué puede hacer.
 - **v1 es del developer**: las tools de clase `lectura` y `libre` y el alta de proyecto como única
-  `ancla`, con su clave de idempotencia (R3) y la cuota de anclajes (R4). **El admin no tiene token de
+  `ancla`, con su clave de idempotencia (R3) y la cuota de anclajes (R4). **El buyer entra solo para
+  leer** (P6 del plan de D-108, 2026-12-16). **El admin no tiene token de
   agente**, y la clase `nunca` no se expone en ningún rol.
 - **Mainnet también.** `MCP_HABILITADO` va en los dos Blueprints. El orden es Preprod primero (la
   verificación de R8) y mainnet después, con la cuota de anclajes vigente: cada anclaje paga fee con

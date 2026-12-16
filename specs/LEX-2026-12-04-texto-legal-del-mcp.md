@@ -209,6 +209,9 @@ with, which may process the data outside Argentina.
 9. **Registro y autoridad.** ¿Hay que inscribir o actualizar alguna base ante la AAIP por este flujo?
    ¿Hay normativa vigente o en trámite que reemplace o complemente a la Ley 25.326 y cambie algo de
    lo anterior?
-10. **Otros roles.** El código ya admite un token de `lectura` para compradores, aunque v1 es solo del
-    developer (D-107). Si se habilita, ¿qué cambia del texto, sabiendo que el comprador mandaría sus
-    propios datos?
+10. **Los compradores.** Desde el 2026-12-16 un comprador también puede tener un token, solo de
+    `lectura`. Su agente lee sus propios datos (su unidad, su contrato, sus pagos, su dossier) y, de
+    terceros, los datos públicos del developer y el nombre de pila del developer y del certificador de
+    su proyecto; nunca los de otros compradores. Los textos de arriba están escritos para el developer:
+    ¿qué cambia para el comprador, en la aceptación y en la política? Hasta tener la respuesta, en
+    mainnet no se emiten tokens de comprador.

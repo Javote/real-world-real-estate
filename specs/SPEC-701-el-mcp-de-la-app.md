@@ -422,9 +422,9 @@ propio body (4 MiB de techo). El pipeline, en orden:
    del router y es el 404 de la app. Se lee en cada pedido.
 2. **`Origin`** con `validateOriginHeader` del SDK y allowlist vacía: todo `Origin` presente, también
    `null`, es 403. Los clientes MCP no mandan `Origin`.
-3. **Solo un token de agente** de un rol de `ROLES_DE_V1` (`developer`): sin credencial o con un
+3. **Solo un token de agente** de un rol de `ROLES_DE_V1` (`developer` y, desde P6, `buyer`): sin credencial o con un
    token revocado o vencido, 401 con el mensaje de `sesionDesde`; con la sesión de la web, 401; con
-   un `pnx_` de buyer, 403.
+   un `pnx_` de otro rol, 403 (el buyer entra desde P6).
 4. **El limitador por usuario**: `MCP_RATE_LIMIT_MAX` pedidos cada 15 min por `userId` (default 300,
    los dos Blueprints), 429 pasado el tope. Cada `tools/call` es un pedido.
 5. **`createMcpHandler` + `toNodeHandler`**, sin estado: atiende el handshake de 2025 (el default del
@@ -453,12 +453,12 @@ con `escritura` ve 39 tools.
 - **`/mcp` no acepta la sesión de la web**: R7 habla del "token" de quien llama, y la sesión de la
   web vive en `sessionStorage` (`SPEC-606`). Si un día un cliente MCP entra con OAuth, es `SPEC-702`.
 - **Un rol fuera de v1 recibe 403, no una lista vacía**: un `McpServer` sin tools no publica la
-  capacidad, y para el cliente sería un error opaco. P6 es sumar `buyer` a `ROLES_DE_V1`.
+  capacidad, y para el cliente sería un error opaco.
 - **El limitador es solo de `/mcp`** (`MCP_RATE_LIMIT_MAX`), no el `USER_RATE_LIMIT_MAX` de R4 sobre
   toda ruta que muta: la API directa con un token sigue sin limitador por usuario, como la web.
   Llevarlo a toda la API es de R4 del stack nuevo (D-108), donde vive el transporte.
-- **`MCP_HABILITADO` es `false` también en Preprod**: P5 corre en local (D7), así que no hay razón para
-  tener `/mcp` abierto en un servicio público antes de verificarlo.
+- **`MCP_HABILITADO` fue `false` también en Preprod hasta pasar P5**, que corre en local (D7): no
+  había razón para tener `/mcp` abierto en un servicio público antes de verificarlo.
 
 #### P5: el guion, corrido el 2026-12-04 — verde salvo la cadena
 
@@ -507,9 +507,32 @@ y en otra terminal, `claude -p "<el pedido>" --mcp-config mcp.json --strict-mcp-
 `mcp.json` apuntando a `http://localhost:4100/mcp` y el header `Authorization: Bearer pnx_…`. La
 `SERVICE_WALLET_PRIVATE_KEY` la lee de `apps/api/.env`.
 
-Dos cosas que el guion mostró y no son del MCP: `ISSUE_AGENT_TOKEN` queda con `canal = web` aunque lo
-emita el comando, y `totalUnits` es lo que se declaró en el alta (0 si no se dijo), no las unidades
-creadas.
+Dos cosas que el guion mostró, cerradas el 2026-12-16:
+
+- **`totalUnits` es lo que se declara en el alta, no un conteo**, y así lo pide el diseño (M2-D1
+  §Screen Tree: *"number of units"* en el formulario; capturas 34b y 35). No había un cálculo que
+  arreglar: el agente no sabía que tenía que mandarlo. Ahora el campo lo dice en el schema de la tool
+  (`UNIDADES_DECLARADAS`).
+- **`ISSUE_AGENT_TOKEN` y `REVOKE_AGENT_TOKEN` llevan `origen: "comando"` en su metadata.** `canal`
+  sigue en `web`: la columna solo admite `web` y `agente` (0017), y un tercer valor obliga a rehacer
+  la tabla de audit en las dos bases. Lo que `canal` promete es separar al agente del resto.
+
+#### P6: el buyer, solo lectura, hecho el 2026-12-16
+
+`buyer` entra a `ROLES_DE_V1`. Su alcance ya lo acotaba la emisión: `rolPermite` le da `lectura` y
+nada más. Ve **24 tools, ninguna que mute**, medido sobre el `dist` con el `startCommand` de
+producción y la base de demo; ninguna respuesta trae un email.
+
+**Lo que P6 encontró en la API, y no era del MCP:** `GET /projects/:id` y `GET /projects/:id/members`
+le devolvían a un comprador el email y el nombre completo de los demás compradores del proyecto. La
+web no los mostraba (solo el panel del admin lee `members`), pero viajaban. Ahora un buyer recibe al
+developer, al certifier y a sí mismo (M2-D1 §Cross-role data isolation; `miembrosDe`).
+
+#### Preprod, encendido el 2026-12-16
+
+`MCP_HABILITADO=true` en `render.yaml`: esperaba a P5. En mainnet sigue en `false` hasta que un
+abogado revise el texto (D-107), y `render-config.test.ts` fija los dos valores. Cómo se emite un
+token y se conecta un cliente, en `RUNBOOK-deploy.md` §1.6.
 
 ### R8 — v1, y lo que no entra
 

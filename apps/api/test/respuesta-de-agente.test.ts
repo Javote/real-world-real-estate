@@ -1,4 +1,4 @@
-import { CURRENCY, FECHA_O_INSTANTE, MINOR_UNITS } from "@plataforma/shared";
+import { CURRENCY, FECHA_O_INSTANTE, MINOR_UNITS, UNIDADES_DECLARADAS } from "@plataforma/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../src/lib/db.js";
 import { claseDeAgente } from "../src/lib/route-inventory.js";
@@ -222,5 +222,13 @@ describe("lo que devuelve una ruta expuesta a un agente", () => {
       ([nombre]) => nombre === "estimatedDelivery"
     );
     expect(entrega?.[1].description).toBe(FECHA_O_INSTANTE);
+  });
+
+  it("el alta dice que las unidades se declaran: nadie las cuenta después", () => {
+    const alta = documento.paths["/api/v1/developer/projects"]?.post;
+    const unidades = propiedades(alta?.requestBody?.content?.["application/json"]?.schema).find(
+      ([nombre]) => nombre === "totalUnits"
+    );
+    expect(unidades?.[1].description).toBe(UNIDADES_DECLARADAS);
   });
 });

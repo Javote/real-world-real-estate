@@ -24,11 +24,11 @@ import { entorno } from "./config.js";
 import { buildOpenApiDocument } from "./openapi.js";
 import type { IdiomaDeAgente } from "./respuesta-de-agente.js";
 
-/** v1 es developer (SPEC-701 R8): otro rol con token no entra a `/mcp`, aunque su token sirva contra la API. */
-export const ROLES_DE_V1: readonly UserRole[] = ["developer"];
+/** El developer, y el buyer solo para leer (SPEC-701 P6): su alcance lo acota `rolPermite`, no esta lista. */
+export const ROLES_DE_V1: readonly UserRole[] = ["developer", "buyer"];
 
 export const SOLO_TOKENS_DE_AGENTE = "MCP requires an agent token (Bearer pnx_…)";
-export const ROL_FUERA_DE_V1 = "MCP is only available to developers";
+export const ROL_FUERA_DE_V1 = "MCP is only available to developers and buyers";
 
 /** Lo que el factory sabe de quien llama: viaja en `AuthInfo.extra`, puesto por `autenticarAgente`. */
 type Quien = {

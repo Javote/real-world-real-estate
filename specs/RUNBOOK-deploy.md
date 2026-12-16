@@ -292,6 +292,30 @@ correr a mano, y cada pantalla que muestra un anclaje reconcilia lo suyo al leer
 En Preprod un bloque tarda ~20 s, así que reconciliar inmediatamente después de anclar suele devolver
 `confirmados: 0`. No es un error: es que todavía no confirmó. Volvé a correrlo.
 
+### 1.6 · Un token de agente para `/mcp`
+
+`/mcp` está encendido en Preprod y apagado en mainnet (D-107). Los tokens no tienen pantalla: los
+emite el dueño con un comando, contra Turso como el seed (§1.3), y los entrega a mano. El
+`BETTER_AUTH_SECRET` puede ser el local: la clave se guarda con SHA-256, sin secreto.
+
+```bash
+DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
+DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west)" \
+pnpm --filter @plataforma/api agente:token emitir <email> <nombre> <lectura|escritura>
+```
+
+Imprime el `pnx_…` una sola vez; vence a los 90 días. Developer: `lectura` o `escritura`; buyer, solo
+`lectura`; el resto, ninguno. Con las mismas variables, `agente:token listar <email>` y
+`agente:token revocar <tokenId>`. Para conectar Claude Code:
+
+```bash
+claude mcp add --transport http propnexus https://propnexus-api.onrender.com/mcp \
+  --header "Authorization: Bearer pnx_…"
+```
+
+El primer pedido después de 15 min sin uso espera a que Render despierte el servicio: si el cliente
+corta, se reintenta.
+
 ## 2 · Deploy de todos los días
 
 **Producción corre siempre el último commit de `main`** (dueño, 2026-12-15): todo push corre CI y,

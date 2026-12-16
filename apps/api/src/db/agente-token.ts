@@ -14,6 +14,9 @@ const USO = `Uso:
   agente:token revocar <tokenId>
   agente:token listar <email>`;
 
+// `canal` solo separa al agente del resto (0017): lo que dice que no fue la web es esta marca.
+const DESDE_EL_COMANDO = { origen: "comando" } as const;
+
 export type Emitido = { token: string; tokenId: string; expiresAt: Date };
 
 async function usuarioActivo(email: string) {
@@ -47,7 +50,13 @@ export async function emitir(
       action: "ISSUE_AGENT_TOKEN",
       entityType: "User",
       entityId: usuario.id,
-      metadata: { tokenId: creada.id, nombre, alcance, expiresAt: creada.expiresAt }
+      metadata: {
+        ...DESDE_EL_COMANDO,
+        tokenId: creada.id,
+        nombre,
+        alcance,
+        expiresAt: creada.expiresAt
+      }
     }).execute();
   } catch (error) {
     await db.updateTable("ApiKey").set({ enabled: 0 }).where("id", "=", creada.id).execute();
@@ -77,7 +86,7 @@ export async function revocar(tokenId: string): Promise<boolean> {
       action: "REVOKE_AGENT_TOKEN",
       entityType: "User",
       entityId: clave.referenceId,
-      metadata: { tokenId, nombre: clave.name }
+      metadata: { ...DESDE_EL_COMANDO, tokenId, nombre: clave.name }
     })
   );
   return revocada.length > 0;

@@ -63,8 +63,8 @@ services:
       # Un alta de proyecto consume 10; pasado el tope, 429 ANCHOR_QUOTA_EXCEEDED.
       - key: ANCHOR_DAILY_QUOTA
         value: "50"
-      # SPEC-701 R7: /mcp, solo para tokens pnx_ de un developer. Apagado hasta que se verifique
-      # v1 (P5, en local contra Preprod); en mainnet lo enciende una decisión escrita (invariante 6).
+      # SPEC-701 R7: /mcp, solo para tokens pnx_ de un developer o un buyer. Apagado hasta que un
+      # abogado revise el texto legal (D-107, MCP-LEX); lo enciende el dueño (invariante 6).
       - key: MCP_HABILITADO
         value: "false"
       # D-112, SPEC-901: los proyectos nuevos nacen con hilos v2 (F5, 2026-12-09, con backup).

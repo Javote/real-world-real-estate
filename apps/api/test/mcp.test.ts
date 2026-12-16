@@ -63,12 +63,14 @@ async function llamar(
 
 let escritura: string;
 let lectura: string;
+let comprador: string;
 let projectId: string;
 
 beforeAll(async () => {
   process.env.MCP_HABILITADO = "true";
   escritura = (await emitir(FIXTURES.activo.email, "mcp-escritura", "escritura")).token;
   lectura = (await emitir(FIXTURES.activo.email, "mcp-lectura", "lectura")).token;
+  comprador = (await emitir(FIXTURES.investor.email, "mcp-comprador", "lectura")).token;
   projectId = (
     await db
       .selectFrom("Project")
@@ -122,9 +124,10 @@ describe("la puerta de /mcp", () => {
     expect(res.body).toEqual({ message: SOLO_TOKENS_DE_AGENTE });
   });
 
-  it("un token de buyer sirve contra la API pero no en /mcp: v1 es developer (R8)", async () => {
-    expect(ROLES_DE_V1).toEqual(["developer"]);
-    const { token } = await emitir(FIXTURES.investor.email, "mcp-buyer", "lectura");
+  it("entran el developer y el buyer; un rol que no está en la lista es 403 aunque tenga token", async () => {
+    expect(ROLES_DE_V1).toEqual(["developer", "buyer"]);
+    const { token } = await emitir(FIXTURES.investor.email, "mcp-fuera", "lectura");
+    vi.spyOn(ROLES_DE_V1, "includes").mockReturnValue(false);
     const res = await rpc(token, "tools/list");
     expect(res.status).toBe(403);
     expect(res.body).toEqual({ message: ROL_FUERA_DE_V1 });
@@ -190,6 +193,23 @@ describe("tools/list", () => {
     expect(tools.length).toBeGreaterThan(20);
     for (const t of tools) expect(t.annotations).toMatchObject(ANOTACIONES_POR_CLASE.lectura);
     expect(tools.map((t) => t.name)).not.toContain("post_developer_projects");
+  });
+
+  it("el buyer ve las lecturas de su rol y ni una mutación (P6)", async () => {
+    const catalogo = await catalogoVivo();
+    const esperadas = catalogo
+      .filter((t) => t.roles.includes("buyer") && t.clase === "lectura")
+      .map((t) => t.nombre)
+      .sort();
+    const tools = await listar(comprador);
+
+    expect(tools.map((t) => t.name).sort()).toEqual(esperadas);
+    expect(esperadas).toContain("get_investor_units");
+    for (const t of tools) {
+      expect(t.name).toMatch(/^get_/);
+      expect(t.name).not.toMatch(/^get_(developer|certifier|notary)_/);
+      expect(t.annotations).toMatchObject(ANOTACIONES_POR_CLASE.lectura);
+    }
   });
 
   it("toolVisible cruza el alcance con la clase y el rol con los de la ruta", () => {
@@ -286,15 +306,30 @@ describe("tools/call, por loopback", () => {
     expect(res).toEqual({ isError: false, contenido: null });
   });
 
-  it("un token de lectura no encuentra una tool que muta, aunque la pida por nombre", async () => {
-    const res = await rpc(lectura, "tools/call", {
-      name: "post_developer_projects",
-      arguments: { body: {} }
-    });
-    const { result, error } = mensaje(res.text);
-    expect(error ?? result).toBeDefined();
-    expect(JSON.stringify(error ?? result)).toMatch(/not found/i);
+  it("el buyer lee lo suyo, con los guards de siempre", async () => {
+    const unidades = await llamar(comprador, "get_investor_units", {});
+    expect(unidades.isError).toBe(false);
+    const ajeno = await llamar(comprador, "get_investor_units_by_id", { id: createId() });
+    expect(ajeno.isError).toBe(true);
   });
+
+  it.each([
+    ["uno de lectura, una que muta", () => lectura, "post_developer_projects"],
+    [
+      "uno de buyer, una de su propio rol",
+      () => comprador,
+      "post_investor_favorites_by_project_id"
+    ],
+    ["uno de buyer, una de developer", () => comprador, "get_developer_projects"]
+  ])(
+    "un token no encuentra lo que no ve, aunque lo pida por nombre: %s",
+    async (_cual, token, name) => {
+      const res = await rpc(token(), "tools/call", { name, arguments: { body: {} } });
+      const { result, error } = mensaje(res.text);
+      expect(error ?? result).toBeDefined();
+      expect(JSON.stringify(error ?? result)).toMatch(/not found/i);
+    }
+  );
 });
 
 describe("pedidoDeTool", () => {
