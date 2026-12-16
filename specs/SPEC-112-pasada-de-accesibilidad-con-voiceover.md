@@ -11,7 +11,7 @@
 | Capa | Estado |
 |---|---|
 | 1 · Biome `a11y` | ✅ desde el 2026-09-22 |
-| 2 · Vitest + `axe-core` | ✅ `pnpm --filter web test:a11y`: axe después de cada uno de los 1596 tests. Verde, y probada en rojo con una mutación (§2 §El barrido) |
+| 2 · Vitest + `axe-core` | ✅ `pnpm --filter web test:a11y`: axe después de cada uno de los 1596 tests. Verde, y probada en rojo con una mutación (§2 §El barrido). **Al 2026-12-16: 1900 de 1906.** Las seis rojas son un solo caso, y es del test: `-layouts.test.tsx` monta los layouts con una pantalla falsa que no declara título, y axe marca el `<h1>` vacío |
 | 3 · Playwright + `axe-core` | ✅ `e2e/a11y.spec.ts`: 12 superficies × mobile/desktop, 10/10 verde, y probada en rojo con una mutación |
 | 4 · VoiceOver automatizado (Guidepup) | ❌ **no se hace — limitación de esta máquina**, decisión del dueño el 2026-09-28: macOS 15 exige Acceso total al disco para que Guidepup escriba las preferencias de VoiceOver, y no compensa darlo. Lo medido y cómo retomarla, en §Interfaz §4 |
 | 5 · Pasada manual con VoiceOver | ⬜ **lo único que queda de esta spec.** La hace una persona, con el checklist de §Interfaz §5 (que ahora incluye lo que iba a cubrir la 4) |

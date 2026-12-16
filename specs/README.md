@@ -193,6 +193,9 @@ pagó 32 s de install y 26 s de chromium, contra 18 y 23 s en otro. **El fijo de
 (~45–60 s antes del primer test) es la próxima palanca**: cachear los navegadores de Playwright
 saca los ~25 s de chromium. Va a la Fase 2.
 
+**Al 2026-12-16** (49932830593, `915ab63`): la corrida, **1:58**; el e2e más cargado, 1:45; `test-api`,
+1:18 y `test-web`, 1:15, desde que los archivos de test comparten el proceso.
+
 #### Parte C: CI (primero)
 
 | Paso | Qué | Toca | Hecho cuando | Estado |

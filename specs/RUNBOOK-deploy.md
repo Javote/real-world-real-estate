@@ -341,7 +341,8 @@ commits de `SPEC-614` del 2026-10-06 llegaron a producción con CI en rojo.
 
 Lo que cambia en la práctica:
 
-- **El deploy arranca cuando termina CI**, no con el push: unos 5 minutos después, el job más lento.
+- **El deploy arranca cuando termina CI**, no con el push: unos 2 minutos después (1:58 el
+  2026-12-16), lo que tarda el job más lento.
 - **CI en rojo = nada se despliega.** Se arregla con un commit nuevo; el deploy sale con él, que
   incluye a los anteriores.
 - **Un commit cancelado por `cancel-in-progress`** (dos pushes seguidos) no se despliega solo: sale
