@@ -76,6 +76,7 @@ function UploadEvidence() {
   const [anclado, setAnclado] = useState<StageEvidenceAnchor | null>(null)
   const [avisos, setAvisos] = useState<ReadonlyMap<File, string>>(new Map())
   const [resumen, setResumen] = useState<'partial' | 'none' | null>(null)
+  const [sinArrancar, setSinArrancar] = useState<StageEvidenceAnchor['stageStartBlocked']>(null)
 
   const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
@@ -103,6 +104,7 @@ function UploadEvidence() {
     onMutate: () => {
       setAvisos(new Map())
       setResumen(null)
+      setSinArrancar(null)
     },
     onSuccess: (resultado, { enviados, stageId: etapaId }) => {
       const rechazados = new Set(resultado.rejected.map((r) => r.index))
@@ -111,6 +113,7 @@ function UploadEvidence() {
       setArchivos(quedan)
       marcarRechazados(enviados, resultado.rejected)
       setResumen(resultado.rejected.length > 0 ? 'partial' : null)
+      setSinArrancar(resultado.stageStartBlocked)
       if (quedan.length === 0) setNotas('')
       invalidar(queryClient, invalidaciones.evidenciaSubida(projectId, etapaId))
     },
@@ -210,6 +213,12 @@ function UploadEvidence() {
                 {t(
                   resumen === 'none' ? 'developer.upload.noneAccepted' : 'developer.upload.partial'
                 )}
+              </p>
+            ) : null}
+
+            {sinArrancar ? (
+              <p role="status" className="text-body-sm text-pending">
+                {t(`developer.upload.notStarted.${sinArrancar}`)}
               </p>
             ) : null}
 

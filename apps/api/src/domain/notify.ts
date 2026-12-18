@@ -1,4 +1,3 @@
-import type { NotificationCategory } from "@plataforma/shared";
 import { db } from "../lib/db.js";
 import {
   type EntradaDeNotificacion,
@@ -25,13 +24,11 @@ export async function notify(input: EntradaDeNotificacion): Promise<void> {
   await notificarSinTirar(input);
 }
 
+type AvisoDeProyecto = Pick<EntradaDeNotificacion, "category" | "titleKey" | "params">;
+
 export async function notifyUnitInvestors(
   units: { unitId: string; investorId: string }[],
-  input: {
-    category: NotificationCategory;
-    titleKey: string;
-    params?: Record<string, string | number>;
-  }
+  input: AvisoDeProyecto
 ): Promise<void> {
   const [primera, ...resto] = units.map((u) => ({
     userId: u.investorId,
@@ -42,4 +39,35 @@ export async function notifyUnitInvestors(
   }));
   if (!primera) return;
   await notificarSinTirar([primera, ...resto]);
+}
+
+/** A quien compró una unidad del proyecto, un aviso por unidad. */
+export async function notifyProjectInvestors(
+  projectId: string,
+  aviso: AvisoDeProyecto
+): Promise<void> {
+  const unidades = await db
+    .selectFrom("Unit")
+    .select(["id as unitId", "investorId"])
+    .where("projectId", "=", projectId)
+    .where("investorId", "is not", null)
+    .$narrowType<{ investorId: string }>()
+    .execute();
+  await notifyUnitInvestors(unidades, aviso);
+}
+
+/** A cada developer del proyecto. */
+export async function notifyProjectDevelopers(
+  projectId: string,
+  aviso: AvisoDeProyecto
+): Promise<void> {
+  const [primero, ...resto] = await db
+    .selectFrom("ProjectMember")
+    .select("userId")
+    .where("projectId", "=", projectId)
+    .where("membershipRole", "=", "developer")
+    .execute();
+  if (!primero) return;
+  const entrada = ({ userId }: { userId: string }) => ({ userId, ...aviso });
+  await notificarSinTirar([entrada(primero), ...resto.map(entrada)]);
 }

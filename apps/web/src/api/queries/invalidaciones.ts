@@ -26,6 +26,7 @@ export const invalidaciones = {
     ['kpi'],
     ['auditoria']
   ],
+  avisosDeEtapasLeidos: (): QueryKey[] => [['notificacion'], ['etapa', 'progreso']],
   invitacionDeCertificadorRespondida: (): QueryKey[] => [
     ['invitacion', 'certificador'],
     ['etapa', 'asignadas'],

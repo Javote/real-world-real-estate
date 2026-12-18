@@ -20,6 +20,8 @@ const fila = (sobre: Partial<ProgressRow>): ProgressRow => ({
   projectId: 'p1',
   projectName: 'Torre A',
   estimatedDelivery: null,
+  observationNote: null,
+  noticeIds: [],
   ...sobre
 })
 
@@ -143,6 +145,34 @@ describe('/developer/progress', () => {
 
     expect(reanudar).toHaveBeenCalledWith('a3', 'InProgress')
     await vi.waitFor(() => expect(listar).toHaveBeenCalledTimes(2))
+  })
+
+  it('la nota del certifier va con su etapa observada (SPEC-902 G0-4)', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      fila({ state: 'Observed', observationNote: 'Falta el acta de la losa' })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    const seccion = await screen.findByTestId('DEV-PROGRESS-RESUME')
+    expect(
+      within(seccion).getByText(
+        t('developer.progress.observationNote').replace('{note}', 'Falta el acta de la losa')
+      )
+    ).toBeTruthy()
+  })
+
+  it('ver Avance marca leídos los avisos de sus etapas, una sola vez', async () => {
+    autenticarComo(DEVELOPER_USER)
+    const listar = vi
+      .spyOn(api, 'getDeveloperProgress')
+      .mockResolvedValueOnce([fila({ noticeIds: ['n1', 'n2'] }), fila({ stageId: 's2' })])
+      .mockResolvedValue([fila({})])
+    const leer = vi.spyOn(api, 'markNotificationRead').mockResolvedValue(undefined as never)
+    montarRuta(Route, '/developer/progress')
+
+    await vi.waitFor(() => expect(listar).toHaveBeenCalledTimes(2))
+    expect(leer.mock.calls).toEqual([['n1'], ['n2']])
   })
 
   it('mientras la reanudación está en vuelo, el botón queda deshabilitado', async () => {

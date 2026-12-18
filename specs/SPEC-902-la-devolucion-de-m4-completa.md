@@ -131,6 +131,19 @@ está verificado · el visto legal alcanza a v2.
 | G3 | El dossier muestra una firma verificable por cada acto |
 | G4 | El guion pasa entero |
 
+## Cómo quedó G0 (2026-12-18)
+
+- **G0-1:** `signature` en la prueba: etapa, hashes del pedido en orden, clave pública y aserción. La
+  migración 0023 guarda los hashes, porque la firma cubre también los archivos rechazados, que no dejan
+  fila. Una firma anterior se rehace con los que quedaron; si no da el mismo challenge, `signature` es nula.
+  `scripts/verify-evidence.mjs` la verifica sin la API y sin compartir código con ella.
+- **G0-2:** 409 `EVIDENCE_SIGNED`. Las de antes de las firmas se siguen moviendo.
+- **G0-3:** la subida responde `stageStartBlocked` con el motivo. `POST /evidence/reconcile` (diario)
+  arranca las `Pending` con evidencia firmada cuando ya se puede, a nombre de quien firmó.
+- **G0-4:** `GET /developer/progress` trae la nota mientras la etapa siga observada y los avisos sin leer
+  de cada etapa. El developer no tiene bandeja en M2-D5: su campana lleva a Avance, y verla los marca
+  leídos. Al comprador se le avisa solo al certificar.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

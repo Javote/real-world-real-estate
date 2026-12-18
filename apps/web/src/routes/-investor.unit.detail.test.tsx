@@ -827,6 +827,7 @@ describe('/investor/unit/$unitId', () => {
         leaf: HASH_A,
         proof: [{ sibling: HERMANO, position: 'right' }],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: '2026-09-01T00:00:00.000Z'
@@ -856,6 +857,7 @@ describe('/investor/unit/$unitId', () => {
         leaf: HASH_A,
         proof: [],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: null
@@ -929,6 +931,7 @@ describe('/investor/unit/$unitId', () => {
         leaf: HASH_A,
         proof: [{ sibling: HERMANO, position: 'left' }],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: null

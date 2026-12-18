@@ -139,12 +139,19 @@ export type HiloReparadoResponse = z.infer<typeof hiloReparadoSchema>;
 /** Un anclaje por commitment `Failed` o vencido que el barrido volvió a anclar (AUDITORIA-2026-12-01 H10). */
 export const reancladoSchema = z.strictObject({ eventId: z.string(), txid: txidSchema });
 
+/** Una etapa con evidencia firmada que seguía `Pending` y el barrido arrancó (SPEC-902 G0-3). */
+export const etapaRetomadaSchema = z.strictObject({
+  stageId: z.string(),
+  txid: txidSchema.nullable()
+});
+
 export const reconciliationResultSchema = z.strictObject({
   revisados: z.number().int().nonnegative(),
   confirmados: z.number().int().nonnegative(),
   sospechosos: z.array(hiloSospechosoSchema),
   reparados: z.array(hiloReparadoSchema),
-  reanclados: z.array(reancladoSchema)
+  reanclados: z.array(reancladoSchema),
+  retomadas: z.array(etapaRetomadaSchema)
 });
 export type ReconciliationResult = z.infer<typeof reconciliationResultSchema>;
 
@@ -157,7 +164,11 @@ export const developerProgressItemSchema = z.strictObject({
   certifiedAt: z.coerce.date().nullable(),
   projectId: z.string(),
   projectName: z.string(),
-  estimatedDelivery: z.coerce.date().nullable()
+  estimatedDelivery: z.coerce.date().nullable(),
+  /** Lo que escribió el certifier, mientras la etapa siga `Observed`. */
+  observationNote: z.string().nullable(),
+  /** Los avisos sin leer de quien pregunta sobre esta etapa. */
+  noticeIds: z.array(z.string())
 });
 export type DeveloperProgressItem = z.infer<typeof developerProgressItemSchema>;
 

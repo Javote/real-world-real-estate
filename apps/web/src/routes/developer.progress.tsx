@@ -2,6 +2,7 @@ import type { StageState } from '@plataforma/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle } from 'lucide-react'
+import { useEffect } from 'react'
 import { api } from '#/api/port'
 import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
 import { Loading } from '#/components/domain/Loading'
@@ -49,6 +50,16 @@ function DeveloperProgress() {
     mutationFn: (stageId: string) => api.setMilestoneState(stageId, 'InProgress'),
     onSuccess: () => invalidar(queryClient, invalidaciones.etapaCambiada())
   })
+
+  // Verlos acá es leerlos: la campana del developer trae a esta pantalla.
+  const { mutate: marcarLeidos } = useMutation({
+    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.markNotificationRead(id))),
+    onSuccess: () => invalidar(queryClient, invalidaciones.avisosDeEtapasLeidos())
+  })
+  useEffect(() => {
+    const sinLeer = (filas ?? []).flatMap((f) => f.noticeIds)
+    if (sinLeer.length > 0) marcarLeidos(sinLeer)
+  }, [filas, marcarLeidos])
 
   const observadas = (filas ?? []).filter((f) => f.state === 'Observed')
 
@@ -125,6 +136,11 @@ function DeveloperProgress() {
                   <StatusPill tone="pending" className="self-start">
                     {t('status.observed')}
                   </StatusPill>
+                  {f.observationNote ? (
+                    <p className="whitespace-pre-line text-body-sm text-text-secondary">
+                      {t('developer.progress.observationNote', { note: f.observationNote })}
+                    </p>
+                  ) : null}
                 </div>
                 <PrimaryButton
                   testId="DEV-PROGRESS-RESUME-BTN"

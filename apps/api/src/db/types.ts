@@ -241,6 +241,8 @@ export interface EvidenceSignatureTable {
   userId: string;
   stageId: string;
   challenge: string;
+  /** JSON con los hashes del pedido, en orden (SPEC-902). Nulo en las firmas anteriores a la 0023. */
+  sha256Hashes: string | null;
   authenticatorData: string;
   clientDataJSON: string;
   signature: string;

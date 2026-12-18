@@ -11,13 +11,14 @@ import {
   type EvidenceRejection,
   evidenciaSinAtribuir,
   stageEvidenceUploadResultSchema,
-  stageEvidenceUploadSchema
+  stageEvidenceUploadSchema,
+  stageStartBlockedSchema
 } from "@plataforma/shared";
 import { type Request, type RequestHandler, Router } from "express";
 import { createId } from "../db/id.js";
 import type { Database } from "../db/types.js";
 import { anchorCommitmentEvent } from "../domain/anchoring.js";
-import { notifyUnitInvestors } from "../domain/notify.js";
+import { notifyProjectInvestors } from "../domain/notify.js";
 import { crearBundle, transitionStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
 import type { ExpressionBuilder } from "../lib/kysely.js";
@@ -333,23 +334,11 @@ router.post(
         .execute();
       const evidences = ids.map((id) => filas.find((f) => f.id === id)!);
 
-      const unidades = await db
-        .selectFrom("Unit")
-        .select(["id", "investorId"])
-        .where("projectId", "=", projectId)
-        .where("investorId", "is not", null)
-        .execute();
-
-      await notifyUnitInvestors(
-        unidades
-          .filter((u): u is { id: string; investorId: string } => u.investorId !== null)
-          .map((u) => ({ unitId: u.id, investorId: u.investorId })),
-        {
-          category: "document",
-          titleKey: "notifications.evidence.uploaded",
-          params: { stageName: stage.name }
-        }
-      );
+      await notifyProjectInvestors(projectId, {
+        category: "document",
+        titleKey: "notifications.evidence.uploaded",
+        params: { stageName: stage.name }
+      });
 
       for (const g of guardados) {
         await writeAuditLog({
@@ -361,14 +350,20 @@ router.post(
         });
       }
 
-      if (stage.state === "Pending") {
-        await transitionStage({
-          stageId: stage.id,
-          to: "InProgress",
-          actorUserId: req.user!.id,
-          auditAction: "STAGE_WORK_INITIATED"
-        });
-      }
+      // Si no arranca por el plazo o por el hilo, la evidencia entró igual: se informa, y la
+      // reconciliación la retoma. Cualquier otro fallo es que otra request ya la movió.
+      const arranque =
+        stage.state === "Pending"
+          ? await transitionStage({
+              stageId: stage.id,
+              to: "InProgress",
+              actorUserId: req.user!.id,
+              auditAction: "STAGE_WORK_INITIATED"
+            })
+          : null;
+      const bloqueo = stageStartBlockedSchema.safeParse(
+        arranque && !arranque.ok ? arranque.code : null
+      );
 
       return res.status(201).json(
         stageEvidenceUploadResultSchema.parse({
@@ -376,7 +371,8 @@ router.post(
           rejected: rechazados,
           bundleId: bundle.id,
           merkleRoot: bundle.commitmentHash,
-          anchor
+          anchor,
+          stageStartBlocked: bloqueo.data ?? null
         })
       );
     } catch (err) {

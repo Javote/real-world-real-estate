@@ -26,7 +26,8 @@ import {
   hilosSospechosos,
   reconciliarAnclajes,
   reconciliarParaLectura,
-  repararHilosSospechosos
+  repararHilosSospechosos,
+  retomarEtapasEnEspera
 } from "../domain/reconcile.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
@@ -35,6 +36,7 @@ import { storage } from "../lib/storage.js";
 import { ANY_MEMBERSHIP, authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
 import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
+import { firmaDeLaEvidencia } from "../platform/webauthn.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { EVIDENCE_SAFE_COLUMNS } from "./_shared.js";
 
@@ -133,10 +135,13 @@ router.get(
 );
 
 const updateEvidenceProcedure = orpc
+  .errors({
+    EVIDENCE_SIGNED: { status: 409, message: "Signed evidence cannot move to another stage" }
+  })
   .route({ method: "PATCH", path: "/{id}" })
   .input(updateEvidenceSchema.extend({ id: cuidParamSchema }))
   .output(evidenceSchema)
-  .handler(async ({ input, context }) => {
+  .handler(async ({ input, context, errors }) => {
     const { id, ...body } = input;
 
     const existing = await db
@@ -171,6 +176,11 @@ const updateEvidenceProcedure = orpc
       }
     }
 
+    // La firma cubre la etapa (D-112): moverla la dejaría diciendo otra cosa que la que se aprobó.
+    if (body.stageId && body.stageId !== existing.stageId && existing.signatureId) {
+      throw errors.EVIDENCE_SIGNED({ message: "Signed evidence cannot move to another stage" });
+    }
+
     const evidence = await db
       .updateTable("Evidence")
       .set({ ...body, updatedAt: new Date() })
@@ -203,10 +213,11 @@ const reconcileEvidenceProcedure = os
   .output(reconciliationResultSchema)
   .handler(async () => {
     const reparados = await repararHilosSospechosos();
+    const retomadas = await retomarEtapasEnEspera();
     const reanclados = await reanclarVencidos();
     const resultado = await reconciliarAnclajes();
     const sospechosos = await hilosSospechosos();
-    return { ...resultado, sospechosos, reparados, reanclados };
+    return { ...resultado, sospechosos, reparados, reanclados, retomadas };
   });
 const reconcileEvidenceHandler = new OpenAPIHandler({ reconcileEvidenceProcedure });
 
@@ -363,6 +374,8 @@ const bundleProofProcedure = os
       .where("Evidence.id", "=", item.evidenceId)
       .executeTakeFirstOrThrow();
 
+    const signature = await firmaDeLaEvidencia(item.evidenceId);
+
     const sha256Pair = (a: string, b: string) =>
       createHash("sha256")
         .update(Buffer.from(a + b, "hex"))
@@ -380,6 +393,7 @@ const bundleProofProcedure = os
         leaf: input.fileHash,
         proof,
         signerUserId: evidencia.signerUserId,
+        signature,
         anchorStatus: evidencia.anchorStatus,
         txid: confirmado ? evidencia.txid : null,
         timestamp:

@@ -367,6 +367,7 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
           { sibling: 'e'.repeat(64), position: 'right' }
         ],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TXID_BUNDLE,
         timestamp: '2026-05-12T12:00:00.000Z'
@@ -395,6 +396,7 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
         leaf: HASH_A,
         proof: [],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TXID_BUNDLE,
         timestamp: null
@@ -420,6 +422,7 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
         leaf: HASH_A,
         proof: [{ sibling: 'd'.repeat(64), position: 'left' }],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TXID_BUNDLE,
         timestamp: null

@@ -1,4 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { mensajeDelLote } from "@plataforma/shared";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
@@ -412,5 +416,136 @@ describe("POST …/evidence · la firma del lote (D-112)", () => {
     const res = await subir(stageId, archivos, firmaDelLote(autenticador, stageId, archivos));
     expect(res.status).toBe(201);
     expect(res.body.rejected).toEqual([{ index: 1, code: "UNSUPPORTED_FILE_TYPE" }]);
+  });
+});
+
+describe("la prueba lleva la firma, y un tercero la verifica sin la API (SPEC-902 G0-1)", () => {
+  const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+  const SCRIPT = join(import.meta.dirname, "..", "..", "..", "scripts", "verify-evidence.mjs");
+
+  const pruebaDe = async (bundleId: string, archivo: Buffer) => {
+    const res = await request(app)
+      .get(`/api/v1/evidence/${bundleId}/proof/${sha(archivo)}`)
+      .set("Authorization", `Bearer ${dev}`);
+    expect(res.status).toBe(200);
+    return res.body;
+  };
+
+  const verificar = (prueba: unknown, archivo: Buffer) => {
+    const dir = mkdtempSync(join(tmpdir(), "prueba-"));
+    try {
+      writeFileSync(join(dir, "proof.json"), JSON.stringify(prueba));
+      writeFileSync(join(dir, "archivo"), archivo);
+      const { status, stdout } = spawnSync(
+        process.execPath,
+        [SCRIPT, join(dir, "proof.json"), join(dir, "archivo")],
+        { encoding: "utf8" }
+      );
+      return { status, fallas: stdout.split("\n").filter((l) => l.startsWith("FAIL")).length };
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  const subirLote = async (archivos: Buffer[]) => {
+    const stageId = await nuevoStage();
+    const res = await subir(stageId, archivos, firmaDelLote(autenticador, stageId, archivos));
+    expect(res.status).toBe(201);
+    return { stageId, ...res.body } as {
+      stageId: string;
+      bundleId: string;
+      evidences: { id: string }[];
+      rejected: unknown[];
+    };
+  };
+
+  const olvidarLosHashes = async (evidenciaId: string) => {
+    const { signatureId } = await db
+      .selectFrom("Evidence")
+      .select("signatureId")
+      .where("id", "=", evidenciaId)
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable("EvidenceSignature")
+      .set({ sha256Hashes: null })
+      .where("id", "=", signatureId!)
+      .execute();
+  };
+
+  it("con un archivo rechazado en el lote: la firma cubre los tres y el script la da por buena", async () => {
+    const archivos = [pdf(), Buffer.from("esto no es un PDF"), pdf()];
+    const { stageId, bundleId, rejected } = await subirLote(archivos);
+    expect(rejected).toHaveLength(1);
+
+    const prueba = await pruebaDe(bundleId, archivos[2]!);
+    expect(prueba.signature).toMatchObject({ stageId, fileHashes: archivos.map(sha) });
+    expect(verificar(prueba, archivos[2]!)).toEqual({ status: 0, fallas: 0 });
+  });
+
+  it("el script rechaza otro archivo, otra etapa y otra clave", async () => {
+    const archivos = [pdf(), pdf()];
+    const { bundleId } = await subirLote(archivos);
+    const prueba = await pruebaDe(bundleId, archivos[0]!);
+    const con = (cambio: object) => ({ ...prueba, signature: { ...prueba.signature, ...cambio } });
+
+    // El hash, el camino Merkle y el lote firmado: los tres dependen del archivo.
+    expect(verificar(prueba, pdf())).toEqual({ status: 1, fallas: 3 });
+    expect(verificar(con({ stageId: "otra" }), archivos[0]!)).toEqual({ status: 1, fallas: 1 });
+
+    const ajena = await conPasskey(ajeno);
+    const { publicKey } = await db
+      .selectFrom("Passkey")
+      .select("publicKey")
+      .where("credentialId", "=", ajena.credentialId)
+      .executeTakeFirstOrThrow();
+    expect(verificar(con({ publicKey }), archivos[0]!)).toEqual({ status: 1, fallas: 1 });
+  });
+
+  it("una firma anterior a la 0023 se rehace con los archivos que quedaron", async () => {
+    const archivos = [pdf(), pdf()];
+    const { bundleId, evidences } = await subirLote(archivos);
+    await olvidarLosHashes(evidences[0]!.id);
+
+    const prueba = await pruebaDe(bundleId, archivos[0]!);
+    expect(prueba.signature.fileHashes).toEqual(archivos.map(sha));
+    expect(verificar(prueba, archivos[0]!).status).toBe(0);
+  });
+
+  it("si lo firmado ya no se puede rehacer, la prueba no muestra una firma", async () => {
+    const archivos = [pdf(), Buffer.from("esto no es un PDF")];
+    const { bundleId, evidences } = await subirLote(archivos);
+    await olvidarLosHashes(evidences[0]!.id);
+
+    const prueba = await pruebaDe(bundleId, archivos[0]!);
+    expect(prueba.signature).toBeNull();
+    expect(verificar(prueba, archivos[0]!)).toEqual({ status: 0, fallas: 0 });
+  });
+
+  it("una evidencia sin firmar da la prueba con `signature` nula", async () => {
+    const archivos = [pdf()];
+    const { bundleId, evidences } = await subirLote(archivos);
+    await db
+      .updateTable("Evidence")
+      .set({ signatureId: null })
+      .where("id", "=", evidences[0]!.id)
+      .execute();
+    expect((await pruebaDe(bundleId, archivos[0]!)).signature).toBeNull();
+  });
+
+  it("firmada, no cambia de etapa: 409 EVIDENCE_SIGNED, y lo demás se sigue editando (G0-2)", async () => {
+    const { stageId, evidences } = await subirLote([pdf()]);
+    const editar = (body: object) =>
+      request(app)
+        .patch(`/api/v1/evidence/${evidences[0]!.id}`)
+        .set("Authorization", `Bearer ${dev}`)
+        .send(body);
+
+    const mover = await editar({ stageId: await nuevoStage() });
+    expect({ status: mover.status, code: mover.body.code }).toEqual({
+      status: 409,
+      code: "EVIDENCE_SIGNED"
+    });
+    expect(await evidenciasDe(stageId)).toHaveLength(1);
+    expect((await editar({ stageId, category: "otra" })).status).toBe(200);
   });
 });

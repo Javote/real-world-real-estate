@@ -4,7 +4,7 @@ import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db, type IdsDeProyectos } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
 import { transicionar } from "../platform/transicion.js";
-import { RECLAMO_DEL_HILO_MS, sincronizarHilo } from "./stage-transition.js";
+import { RECLAMO_DEL_HILO_MS, sincronizarHilo, transitionStage } from "./stage-transition.js";
 
 export interface ResultadoReconciliacion {
   revisados: number;
@@ -175,4 +175,43 @@ export async function repararHilosSospechosos(limite = TOPE_SOSPECHOSOS): Promis
     }
   }
   return reparados;
+}
+
+export interface EtapaRetomada {
+  stageId: string;
+  txid: string | null;
+}
+
+/**
+ * Arranca las etapas que siguen `Pending` con evidencia firmada: las que esperaban su plazo, o las que
+ * tenían el hilo atrasado cuando se subió (SPEC-902 G0-3). El acto es de quien firmó la evidencia, y
+ * queda a su nombre. Las que todavía no pueden, esperan; primero van las de plazo más viejo.
+ */
+export async function retomarEtapasEnEspera(limite = TOPE_SOSPECHOSOS): Promise<EtapaRetomada[]> {
+  const enEspera = await db
+    .selectFrom("Stage")
+    .innerJoin("EvidenceSignature", "EvidenceSignature.stageId", "Stage.id")
+    .leftJoin("StagePolicy", "StagePolicy.stageId", "Stage.id")
+    .select(["Stage.id as stageId", "EvidenceSignature.userId as userId"])
+    .where("Stage.state", "=", "Pending")
+    .groupBy("Stage.id")
+    .orderBy(sql`coalesce("StagePolicy"."deadline", 0)`)
+    .limit(limite)
+    .execute();
+
+  const retomadas: EtapaRetomada[] = [];
+  for (const { stageId, userId } of enEspera) {
+    try {
+      const paso = await transitionStage({
+        stageId,
+        to: "InProgress",
+        actorUserId: userId,
+        auditAction: "STAGE_WORK_INITIATED"
+      });
+      if (paso.ok) retomadas.push({ stageId, txid: paso.anchor.txid });
+    } catch (error) {
+      console.error("[reconcile] no se pudo retomar una etapa", { stageId, error });
+    }
+  }
+  return retomadas;
 }

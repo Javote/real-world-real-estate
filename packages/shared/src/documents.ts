@@ -3,7 +3,7 @@ import { evidenceRejectionSchema } from "./evidence-files";
 import { EVIDENCE_MAX_FILES } from "./evidence-rules";
 import { sha256HexSchema, txidSchema } from "./hashes";
 import type { MerkleStep } from "./merkle";
-import { onChainEventSchema, onChainEventStatusSchema } from "./stage";
+import { onChainEventSchema, onChainEventStatusSchema, STAGE_TRANSITION_ERRORS } from "./stage";
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -151,11 +151,30 @@ export const merkleStepSchema = z.strictObject({
 const _merkleStepSchemaMatchesInterface: Equal<z.infer<typeof merkleStepSchema>, MerkleStep> = true;
 void _merkleStepSchemaMatchesInterface;
 
+const base64urlSchema = z.string().regex(/^[\w-]+$/);
+
+/**
+ * La firma de quien subió la evidencia, con lo que hace falta para verificarla sin la API: el challenge
+ * es el SHA-256 de `mensajeDelLote(stageId, fileHashes)` (D-112, SPEC-902).
+ */
+export const evidenceSignatureProofSchema = z.strictObject({
+  stageId: z.string(),
+  fileHashes: z.array(sha256HexSchema).min(1).max(EVIDENCE_MAX_FILES),
+  /** La clave COSE de la passkey. */
+  publicKey: base64urlSchema,
+  authenticatorData: base64urlSchema,
+  clientDataJSON: base64urlSchema,
+  signature: base64urlSchema,
+  signedAt: z.iso.datetime()
+});
+export type EvidenceSignatureProof = z.infer<typeof evidenceSignatureProofSchema>;
+
 export const evidenceProofSchema = z.strictObject({
   merkleRoot: sha256HexSchema,
   leaf: sha256HexSchema,
   proof: z.array(merkleStepSchema),
   signerUserId: z.string(),
+  signature: evidenceSignatureProofSchema.nullable(),
   anchorStatus: z.string().nullable(),
   txid: txidSchema.nullable(),
   timestamp: z.iso.datetime().nullable()
@@ -175,11 +194,18 @@ export const bundleFilesSchema = z.strictObject({
 });
 export type BundleFiles = z.infer<typeof bundleFilesSchema>;
 
+/** Por qué una etapa con evidencia nueva sigue `Pending`: la reconciliación la retoma (SPEC-902 G0-3). */
+export const stageStartBlockedSchema = z.enum([
+  STAGE_TRANSITION_ERRORS.deadlineNotReached,
+  STAGE_TRANSITION_ERRORS.threadBehind
+]);
+
 export const stageEvidenceUploadResultSchema = z.strictObject({
   evidences: z.array(evidenceSchema).min(1).max(EVIDENCE_MAX_FILES),
   rejected: z.array(evidenceRejectionSchema).max(EVIDENCE_MAX_FILES),
   bundleId: z.string(),
   merkleRoot: sha256HexSchema,
-  anchor: onChainEventSchema
+  anchor: onChainEventSchema,
+  stageStartBlocked: stageStartBlockedSchema.nullable()
 });
 export type StageEvidenceUploadResult = z.infer<typeof stageEvidenceUploadResultSchema>;

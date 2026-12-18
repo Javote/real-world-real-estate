@@ -1372,6 +1372,20 @@
                         "updatedAt"
                       ],
                       "additionalProperties": false
+                    },
+                    "stageStartBlocked": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "STAGE_POLICY_DEADLINE_NOT_REACHED",
+                            "STAGE_THREAD_BEHIND"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -1379,7 +1393,8 @@
                     "rejected",
                     "bundleId",
                     "merkleRoot",
-                    "anchor"
+                    "anchor",
+                    "stageStartBlocked"
                   ],
                   "additionalProperties": false
                 }
@@ -6429,6 +6444,66 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": true
+                        },
+                        "code": {
+                          "const": "EVIDENCE_SIGNED"
+                        },
+                        "status": {
+                          "const": 409
+                        },
+                        "message": {
+                          "type": "string",
+                          "default": "Signed evidence cannot move to another stage"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "defined": {
+                          "const": false
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "number"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "data": {}
+                      },
+                      "required": [
+                        "defined",
+                        "code",
+                        "status",
+                        "message"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -6698,6 +6773,33 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "retomadas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stageId": {
+                            "type": "string"
+                          },
+                          "txid": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9a-fA-F]{64}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "stageId",
+                          "txid"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -6705,7 +6807,8 @@
                     "confirmados",
                     "sospechosos",
                     "reparados",
-                    "reanclados"
+                    "reanclados",
+                    "retomadas"
                   ],
                   "additionalProperties": false
                 }
@@ -7179,6 +7282,60 @@
                     "signerUserId": {
                       "type": "string"
                     },
+                    "signature": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "stageId": {
+                              "type": "string"
+                            },
+                            "fileHashes": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 10,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{64}$"
+                              }
+                            },
+                            "publicKey": {
+                              "type": "string",
+                              "pattern": "^[\\w-]+$"
+                            },
+                            "authenticatorData": {
+                              "type": "string",
+                              "pattern": "^[\\w-]+$"
+                            },
+                            "clientDataJSON": {
+                              "type": "string",
+                              "pattern": "^[\\w-]+$"
+                            },
+                            "signature": {
+                              "type": "string",
+                              "pattern": "^[\\w-]+$"
+                            },
+                            "signedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "stageId",
+                            "fileHashes",
+                            "publicKey",
+                            "authenticatorData",
+                            "clientDataJSON",
+                            "signature",
+                            "signedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "anchorStatus": {
                       "anyOf": [
                         {
@@ -7217,6 +7374,7 @@
                     "leaf",
                     "proof",
                     "signerUserId",
+                    "signature",
                     "anchorStatus",
                     "txid",
                     "timestamp"
@@ -12343,6 +12501,22 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "observationNote": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "noticeIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       }
                     },
                     "required": [
@@ -12354,7 +12528,9 @@
                       "certifiedAt",
                       "projectId",
                       "projectName",
-                      "estimatedDelivery"
+                      "estimatedDelivery",
+                      "observationNote",
+                      "noticeIds"
                     ],
                     "additionalProperties": false
                   }

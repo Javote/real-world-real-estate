@@ -313,6 +313,10 @@ export const esAR = {
   'developer.upload.signature.registerFailed': 'No se pudo registrar la passkey. Probá de nuevo.',
   'developer.upload.anchorPending':
     'El archivo quedó registrado, pero el anclaje todavía no confirmó. La prueba aparece como pendiente hasta que haya TXID.',
+  'developer.upload.notStarted.STAGE_POLICY_DEADLINE_NOT_REACHED':
+    'La evidencia quedó registrada, pero la etapa todavía no arrancó: lo tienen que firmar las personas que fijó. Si no lo hacen, arranca sola después de su plazo.',
+  'developer.upload.notStarted.STAGE_THREAD_BEHIND':
+    'La evidencia quedó registrada, pero la etapa todavía no arrancó: la cadena está registrando el paso anterior. Arranca sola cuando termine.',
   'developer.anchorSuccess.title': 'Evidencia anclada',
   'developer.anchorSuccess.body': 'Se generó el registro criptográfico de los archivos subidos.',
   'developer.anchorSuccess.merkle': 'Merkle root',
@@ -328,6 +332,7 @@ export const esAR = {
   'investor.notifications.empty': 'No tenés novedades.',
   'investor.notifications.read': 'Leída',
   'notifications.stage.completed': 'Avance de obra: etapa verificada',
+  'notifications.stage.observed': 'El certificador dejó observaciones en una etapa',
   'notifications.evidence.uploaded': 'Se subió evidencia nueva',
   'notifications.dossier.signed': 'El escribano firmó tu dossier',
   'notifications.dossier.rejected': 'El escribano devolvió el dossier con observaciones',
@@ -485,6 +490,7 @@ export const esAR = {
   'developer.progress.stageOf': 'Etapa {number}/{total}',
   'developer.progress.empty': 'Todavía no hay etapas cargadas.',
   'developer.progress.observedTitle': 'Etapas observadas',
+  'developer.progress.observationNote': 'Nota del certificador: {note}',
   'developer.progress.resume': 'Reanudar etapa',
   'investor.units.title': 'Mis unidades',
   'investor.units.context': 'Lo que compraste',

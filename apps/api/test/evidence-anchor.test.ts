@@ -414,6 +414,12 @@ describe("PATCH /evidence/:id con stageId", () => {
     const origen = await crearStage(998_060);
     const destino = await crearStage(998_061);
     const evidenciaId = await subirEvidencia(origen, "para-mover");
+    // Solo se mueve la de antes de las firmas: una firmada es 409 (evidencia-firmada.test.ts).
+    await db
+      .updateTable("Evidence")
+      .set({ signatureId: null })
+      .where("id", "=", evidenciaId)
+      .execute();
 
     const res = await request(app)
       .patch(`/api/v1/evidence/${evidenciaId}`)

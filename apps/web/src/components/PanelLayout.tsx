@@ -97,7 +97,8 @@ function EncabezadoDelPanel({ rol, cabecera }: { rol: Rol; cabecera: CabeceraSto
       case 'investor':
         return void navigate({ to: '/investor/notifications' })
       case 'developer':
-        return void navigate({ to: '/developer' })
+        // No tiene bandeja propia: sus avisos son de etapas, y se leen en Avance.
+        return void navigate({ to: '/developer/progress' })
       case 'notary':
         return void navigate({ to: '/notary' })
       case 'certifier':

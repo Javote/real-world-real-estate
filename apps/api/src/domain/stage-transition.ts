@@ -31,6 +31,7 @@ import { type ExpressionBuilder, sql } from "../lib/kysely.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { siguienteIndice } from "./anchoring.js";
+import { notifyProjectDevelopers, notifyProjectInvestors } from "./notify.js";
 
 function filaDeEvento(input: {
   projectId: string;
@@ -558,8 +559,24 @@ export async function transitionStage(input: {
       ...(input.note ? { note: input.note } : {})
     }
   });
+  await avisarDelFallo(stage);
 
   return { ok: true, stage, anchor };
+}
+
+/** Lo que resolvió el certifier: al developer siempre, y al comprador cuando la etapa queda completa. */
+async function avisarDelFallo(stage: StageRow): Promise<void> {
+  if (stage.state !== "Observed" && stage.state !== "Completed") return;
+  const aviso = {
+    category: "stage",
+    titleKey:
+      stage.state === "Completed"
+        ? "notifications.stage.completed"
+        : "notifications.stage.observed",
+    params: { stageId: stage.id, stageName: stage.name }
+  } as const;
+  await notifyProjectDevelopers(stage.projectId, aviso);
+  if (stage.state === "Completed") await notifyProjectInvestors(stage.projectId, aviso);
 }
 
 export type RetryMintFailure =

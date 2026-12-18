@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { mensajeDelLote } from "@plataforma/shared";
+import { type EvidenceSignatureProof, mensajeDelLote } from "@plataforma/shared";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { createId } from "../db/id.js";
 import type { EvidenceSignatureTable } from "../db/types.js";
 import { db } from "../lib/db.js";
+import { sql } from "../lib/kysely.js";
 import { entorno } from "./config.js";
 
 /**
@@ -79,6 +80,7 @@ export async function verificarFirmaDelLote(entrada: {
         userId: entrada.userId,
         stageId: entrada.stageId,
         challenge,
+        sha256Hashes: JSON.stringify(entrada.hashes),
         authenticatorData: respuesta.response.authenticatorData,
         clientDataJSON: respuesta.response.clientDataJSON,
         signature: respuesta.response.signature,
@@ -89,4 +91,57 @@ export async function verificarFirmaDelLote(entrada: {
   } catch {
     return null;
   }
+}
+
+/** Los hashes de una firma anterior a la 0023: los del lote que dejaron fila, en el orden en que entraron. */
+async function hashesQueQuedaron(signatureId: string): Promise<string[]> {
+  const filas = await db
+    .selectFrom("Evidence")
+    .select("sha256Hash")
+    .where("signatureId", "=", signatureId)
+    .orderBy(sql`rowid`)
+    .execute();
+  return filas.map((f) => f.sha256Hash);
+}
+
+/**
+ * La firma de una evidencia con todo lo que hace falta para volver a verificarla sin nosotros, o `null`
+ * si no tiene o si ya no se puede rehacer lo que firmó: no se muestra una firma que no se sustancia.
+ */
+export async function firmaDeLaEvidencia(
+  evidenceId: string
+): Promise<EvidenceSignatureProof | null> {
+  const firma = await db
+    .selectFrom("Evidence")
+    .innerJoin("EvidenceSignature", "EvidenceSignature.id", "Evidence.signatureId")
+    .innerJoin("Passkey", "Passkey.id", "EvidenceSignature.passkeyId")
+    .select([
+      "EvidenceSignature.id as id",
+      "EvidenceSignature.stageId as stageId",
+      "EvidenceSignature.challenge as challenge",
+      "EvidenceSignature.sha256Hashes as sha256Hashes",
+      "EvidenceSignature.authenticatorData as authenticatorData",
+      "EvidenceSignature.clientDataJSON as clientDataJSON",
+      "EvidenceSignature.signature as signature",
+      "EvidenceSignature.createdAt as createdAt",
+      "Passkey.publicKey as publicKey"
+    ])
+    .where("Evidence.id", "=", evidenceId)
+    .executeTakeFirst();
+  if (!firma) return null;
+
+  const fileHashes = firma.sha256Hashes
+    ? (JSON.parse(firma.sha256Hashes) as string[])
+    : await hashesQueQuedaron(firma.id);
+  if (challengeDelLote(firma.stageId, fileHashes) !== firma.challenge) return null;
+
+  return {
+    stageId: firma.stageId,
+    fileHashes,
+    publicKey: firma.publicKey,
+    authenticatorData: firma.authenticatorData,
+    clientDataJSON: firma.clientDataJSON,
+    signature: firma.signature,
+    signedAt: new Date(firma.createdAt).toISOString()
+  };
 }

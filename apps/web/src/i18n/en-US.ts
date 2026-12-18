@@ -315,6 +315,10 @@ export const enUS = {
     'The passkey could not be registered. Please try again.',
   'developer.upload.anchorPending':
     'The file was recorded, but the anchor has not confirmed yet. The proof shows as pending until there is a TXID.',
+  'developer.upload.notStarted.STAGE_POLICY_DEADLINE_NOT_REACHED':
+    'The evidence was recorded, but the stage has not started yet: the signers set for it must sign first. If they do not, it starts on its own after its deadline.',
+  'developer.upload.notStarted.STAGE_THREAD_BEHIND':
+    'The evidence was recorded, but the stage has not started yet: the chain is recording the previous step. It starts on its own once that is done.',
   'developer.anchorSuccess.title': 'Evidence anchored',
   'developer.anchorSuccess.body': 'The cryptographic record of the uploaded files was generated.',
   'developer.anchorSuccess.merkle': 'Merkle root',
@@ -330,6 +334,7 @@ export const enUS = {
   'investor.notifications.empty': 'You have no updates.',
   'investor.notifications.read': 'Read',
   'notifications.stage.completed': 'Construction progress: stage verified',
+  'notifications.stage.observed': 'The certifier left observations on a stage',
   'notifications.evidence.uploaded': 'New evidence uploaded',
   'notifications.dossier.signed': 'The notary signed your dossier',
   'notifications.dossier.rejected': 'The notary returned the dossier with observations',
@@ -486,6 +491,7 @@ export const enUS = {
   'developer.progress.stageOf': 'Stage {number}/{total}',
   'developer.progress.empty': 'No stages added yet.',
   'developer.progress.observedTitle': 'Observed stages',
+  'developer.progress.observationNote': "Certifier's note: {note}",
   'developer.progress.resume': 'Resume stage',
   'investor.units.title': 'My units',
   'investor.units.context': 'What you bought',

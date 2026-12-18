@@ -5,9 +5,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import app from "../src/app.js";
 import { sembrarMembresias } from "../src/db/fixtures.js";
 import { agregadosDeProyectos } from "../src/domain/project-aggregates.js";
+import { retomarEtapasEnEspera } from "../src/domain/reconcile.js";
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
 
 const otra = { keys: ["ab".repeat(28)], threshold: 1 };
 
@@ -302,5 +304,89 @@ describe("la transición de una etapa v2 antes de su plazo (D-112)", () => {
     } finally {
       puerto.operatorKeyHash = antes;
     }
+  });
+});
+
+describe("una etapa que espera su plazo (SPEC-902 G0-3)", () => {
+  const PLAZO = "2099-01-01T00:00:00.000Z";
+
+  const subir = async (projectId: string, stageId: string) => {
+    const archivo = Buffer.from(`%PDF-1.4\nespera ${stageId} ${n++}\n%%EOF\n`);
+    const res = await request(app)
+      .post(`/api/v1/developer/projects/${projectId}/stages/${stageId}/evidence`)
+      .set("Authorization", `Bearer ${token}`)
+      .field("evidenceType", "document")
+      .field("category", "avance")
+      .field("signature", await firmaPara(token, stageId, [archivo]))
+      .attach("file", archivo, { filename: "acta.pdf", contentType: "application/pdf" });
+    expect(res.status).toBe(201);
+    return res.body.stageStartBlocked;
+  };
+
+  const enEspera = async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const res = await alta(configuradas(Array(10).fill(1000), { start: otra, deadline: PLAZO }));
+    const stageId = res.body.stages[0].id as string;
+    return { stageId, bloqueo: await subir(res.body.id, stageId), otra: res.body.stages[1].id };
+  };
+
+  const estadoDe = async (stageId: string) =>
+    (
+      await db
+        .selectFrom("Stage")
+        .select("state")
+        .where("id", "=", stageId)
+        .executeTakeFirstOrThrow()
+    ).state;
+
+  const retomadas = async () => (await retomarEtapasEnEspera()).map((r) => r.stageId);
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("la subida entra y dice que la etapa no arrancó; una que arranca no dice nada", async () => {
+    const { stageId, bloqueo, otra: libre } = await enEspera();
+    expect(bloqueo).toBe("STAGE_POLICY_DEADLINE_NOT_REACHED");
+    expect(await estadoDe(stageId)).toBe("Pending");
+
+    const { projectId } = await db
+      .selectFrom("Stage")
+      .select("projectId")
+      .where("id", "=", libre)
+      .executeTakeFirstOrThrow();
+    expect(await subir(projectId, libre)).toBeNull();
+    expect(await estadoDe(libre)).toBe("InProgress");
+  });
+
+  it("la reconciliación la deja hasta el plazo, y después la arranca a nombre de quien firmó", async () => {
+    const { stageId } = await enEspera();
+    expect(await retomadas()).not.toContain(stageId);
+    expect(await estadoDe(stageId)).toBe("Pending");
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(PLAZO) + 3_600_000 });
+    expect(await retomadas()).toContain(stageId);
+    vi.useRealTimers();
+
+    expect(await estadoDe(stageId)).toBe("InProgress");
+    const inicio = await db
+      .selectFrom("AuditLog")
+      .innerJoin("User", "User.id", "AuditLog.actorUserId")
+      .select(["AuditLog.action", "User.email"])
+      .where("AuditLog.entityId", "=", stageId)
+      .execute();
+    expect(inicio).toEqual([{ action: "STAGE_WORK_INITIATED", email: FIXTURES.activo.email }]);
+  });
+
+  it("una que falla no corta la tanda", async () => {
+    await enEspera();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(anchorPort(), "firmaElOperador").mockRejectedValue(new Error("sin red"));
+    expect(await retomadas()).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      "[reconcile] no se pudo retomar una etapa",
+      expect.objectContaining({ error: expect.any(Error) })
+    );
   });
 });

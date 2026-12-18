@@ -40,6 +40,7 @@ const resultado = (over: Record<string, unknown> = {}): Resultado =>
     bundleId: 'b1',
     merkleRoot: MERKLE,
     anchor: { txid: TXID, status: 'Confirmed' },
+    stageStartBlocked: null,
     ...over
   }) as unknown as Resultado
 
@@ -280,6 +281,26 @@ describe('/developer/project/$projectId/upload', () => {
 
     await screen.findByText(t['developer.upload.anchorPending'])
     expect(screen.queryByTestId('DEV-ANCHOR-SUCCESS-001')).toBeNull()
+  })
+
+  it('si la etapa no arrancó, dice por qué, y la próxima subida lo limpia (SPEC-902 G0-3)', async () => {
+    const subir = preparar().mockResolvedValueOnce(
+      resultado({
+        anchor: { txid: null, status: 'Pending' },
+        stageStartBlocked: 'STAGE_POLICY_DEADLINE_NOT_REACHED'
+      })
+    )
+    montar()
+    await conArchivo()
+    fireEvent.click(anclar())
+
+    const aviso = t['developer.upload.notStarted.STAGE_POLICY_DEADLINE_NOT_REACHED']
+    await screen.findByText(aviso)
+
+    subir.mockReturnValue(new Promise(() => {}))
+    await conArchivo()
+    fireEvent.click(anclar())
+    await waitFor(() => expect(screen.queryByText(aviso)).toBeNull())
   })
 
   it('resultado parcial: el rechazado se queda con su motivo y las notas, y se avisa', async () => {

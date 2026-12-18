@@ -325,8 +325,8 @@ router.post(
 const progressProcedure = orpc
   .route({ method: "GET", path: "/progress" })
   .output(z.array(developerProgressItemSchema))
-  .handler(({ context }) =>
-    db
+  .handler(async ({ context }) => {
+    const filas = await db
       .selectFrom("Stage")
       .innerJoin("Project", "Project.id", "Stage.projectId")
       .select([
@@ -338,13 +338,25 @@ const progressProcedure = orpc
         "Stage.certifiedAt as certifiedAt",
         "Project.id as projectId",
         "Project.name as projectName",
-        "Project.estimatedDelivery as estimatedDelivery"
+        "Project.estimatedDelivery as estimatedDelivery",
+        // La nota vive en el registro de auditoría: vale la de la última vez que se observó.
+        sql<string | null>`case when "Stage"."state" = 'Observed' then (
+          select json_extract("a"."metadataJson", '$.note') from "AuditLog" as "a"
+          where "a"."entityId" = "Stage"."id" and json_extract("a"."metadataJson", '$.to') = 'Observed'
+          order by "a"."createdAt" desc, "a".rowid desc limit 1
+        ) end`.as("observationNote"),
+        sql<string>`(
+          select json_group_array("n"."id") from "Notification" as "n"
+          where "n"."userId" = ${context.user.id} and "n"."readAt" is null
+            and json_extract("n"."paramsJson", '$.stageId') = "Stage"."id"
+        )`.as("noticeIds")
       ])
       .where("Stage.projectId", "in", proyectosDe(context.user, ["developer"]))
       .orderBy("Project.name", "asc")
       .orderBy("Stage.sequenceOrder", "asc")
-      .execute()
-  );
+      .execute();
+    return filas.map((f) => ({ ...f, noticeIds: JSON.parse(f.noticeIds) as string[] }));
+  });
 const progressHandler = new OpenAPIHandler({ progressProcedure });
 
 router.get(

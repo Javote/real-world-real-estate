@@ -48,7 +48,9 @@ its own (see the whitepaper's non-substitution statement).
   anchor and state transition is a Preprod transaction. The validator never holds or releases
   value.
 - **Independent verification.** Anyone holding a file can recompute its SHA-256 and compare it
-  with the transaction on a public explorer, without trusting this platform.
+  with the transaction on a public explorer, without trusting this platform. Evidence is also signed
+  by its uploader's passkey, and that signature can be checked offline: see
+  [Verify a piece of evidence yourself](#verify-a-piece-of-evidence-yourself).
 
 ### Roles
 
@@ -136,6 +138,20 @@ against real infrastructure and are run by hand instead:
 `pnpm --filter @plataforma/api test:s3` (storage against MinIO) and
 `pnpm --filter @plataforma/cardano test:yaci` (anchoring against a local Cardano node). Each one
 starts the container it needs and stops it afterwards, so Docker running is enough.
+
+### Verify a piece of evidence yourself
+
+You need the file and its proof (the response of `GET /api/v1/evidence/{bundleId}/proof/{fileHash}`).
+The script needs only Node, with no install, and never contacts this platform:
+
+```bash
+node scripts/verify-evidence.mjs proof.json file.pdf --network preprod
+```
+
+It checks that the file is the one in the proof, that it belongs to the anchored bundle, that the
+uploader's passkey signed that stage and that exact batch of files and, with `--network`, that the
+Cardano transaction carries the bundle's root (read from [Koios](https://koios.rest), a public API).
+It does not prove whose passkey it is, which is this platform's word, nor that the content is true.
 
 ## Deploy
 
