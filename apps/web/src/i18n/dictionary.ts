@@ -465,6 +465,8 @@ export const esAR = {
   'developer.newProject.error': 'No se pudo crear el proyecto. Revisá los datos y probá de nuevo.',
   'developer.error.ANCHOR_QUOTA_EXCEEDED':
     'Llegaste al tope de registros en la cadena de las últimas 24 horas. Probá de nuevo más tarde.',
+  'developer.error.PROJECT_CREATION_CLOSED':
+    'Por ahora no se pueden crear proyectos nuevos en esta red.',
   'developer.newProject.cover': 'Portada',
   'developer.newProject.coverDropzone': 'Arrastrá una imagen o tocá para elegir',
   'developer.newProject.coverHint':

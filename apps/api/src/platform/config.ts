@@ -43,6 +43,7 @@ export const esquemaDelEntorno = z.object({
   MCP_HABILITADO: booleano("false"),
   MCP_RATE_LIMIT_MAX: entero(1, 300),
   HILOS_V2: booleano("false"),
+  ALTA_DE_PROYECTOS: booleano("true"),
 
   DATABASE_URL: conDefault(DEFAULT_DATABASE_URL),
   DATABASE_AUTH_TOKEN: noVacio,
@@ -92,6 +93,7 @@ const BIEN_FORMADA: Partial<Record<VariableDelEntorno, RegExp>> = {
   ANCHOR_DAILY_QUOTA: /^[1-9]\d*$/,
   MCP_HABILITADO: /^(true|false)$/,
   HILOS_V2: /^(true|false)$/,
+  ALTA_DE_PROYECTOS: /^(true|false)$/,
   MCP_RATE_LIMIT_MAX: /^[1-9]\d*$/,
   S3_FORCE_PATH_STYLE: /^(true|false)$/,
   S3_CREATE_BUCKET: /^(true|false)$/

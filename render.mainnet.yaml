@@ -67,9 +67,13 @@ services:
       # abogado revise el texto legal (D-107, MCP-LEX); lo enciende el dueño (invariante 6).
       - key: MCP_HABILITADO
         value: "false"
-      # D-112, SPEC-901: los proyectos nuevos nacen con hilos v2 (F5, 2026-12-09, con backup).
+      # D-113: v2 en mainnet es el último paso. Apagado hasta G5.
       - key: HILOS_V2
-        value: "true"
+        value: "false"
+      # D-113: hasta G5 no se crea ningún proyecto acá (403 PROJECT_CREATION_CLOSED). Se abre junto con
+      # HILOS_V2 y con VITE_ALTA_DE_PROYECTOS, la de la web.
+      - key: ALTA_DE_PROYECTOS
+        value: "false"
       # Pedidos a /mcp por usuario cada 15 min (cada tools/call es uno); pasado el tope, 429.
       - key: MCP_RATE_LIMIT_MAX
         value: "300"
@@ -149,6 +153,9 @@ services:
       # de mainnet llevaría a una transacción que ahí no existe.
       - key: VITE_EXPLORER_BASE
         value: https://cardanoscan.io
+      # De build time: avisa y deshabilita el alta. Quien la rechaza es la API (ALTA_DE_PROYECTOS).
+      - key: VITE_ALTA_DE_PROYECTOS
+        value: "false"
       - key: VITE_SENTRY_DSN
         sync: false
       - key: VITE_POSTHOG_KEY

@@ -153,6 +153,16 @@ describe("las dos redes no se cruzan (D-013)", () => {
     expect(envDe(servicioApiMainnet()).get("MCP_HABILITADO")).toMatchObject({ value: "false" });
   });
 
+  it("en mainnet no se crean proyectos ni hilos v2 hasta G5, en la API y en la web (D-113)", () => {
+    expect(envDe(servicioApi()).get("ALTA_DE_PROYECTOS")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApi()).get("HILOS_V2")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("ALTA_DE_PROYECTOS")).toMatchObject({ value: "false" });
+    expect(envDe(servicioApiMainnet()).get("HILOS_V2")).toMatchObject({ value: "false" });
+    expect(envDe(servicioWebMainnet()).get("VITE_ALTA_DE_PROYECTOS")).toMatchObject({
+      value: "false"
+    });
+  });
+
   it("la API de mainnet va en free mientras Preprod está suspendida (D-105)", () => {
     expect(servicioApiMainnet().plan).toBe("free");
   });
@@ -188,8 +198,12 @@ describe("render.mainnet.yaml es render.yaml con otra red, no otra receta", () =
     expect(servicioWebMainnet().headers).toEqual(servicioWeb().headers);
   });
 
-  it("la web: las mismas variables, más el explorador", () => {
-    const preprod = [...envDe(servicioWeb()).keys(), "VITE_EXPLORER_BASE"].sort();
+  it("la web: las mismas variables, más el explorador y el alta cerrada", () => {
+    const preprod = [
+      ...envDe(servicioWeb()).keys(),
+      "VITE_ALTA_DE_PROYECTOS",
+      "VITE_EXPLORER_BASE"
+    ].sort();
 
     expect([...envDe(servicioWebMainnet()).keys()].sort()).toEqual(preprod);
   });

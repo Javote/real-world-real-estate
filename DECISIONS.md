@@ -1744,8 +1744,8 @@ ramas de respaldo en el contrato, y una firma verificada en la evidencia. El có
 - **El registro no se adelanta a la política** (dueño, 2026-12-09): una transición que el operador
   todavía no puede firmar (solo alcanza el respaldo y el plazo no venció) se rechaza con 409
   `STAGE_POLICY_DEADLINE_NOT_REACHED` antes de escribir nada.
-- **Mainnet nace v2 desde el 2026-12-09** (`HILOS_V2=true`), sin proyecto de prueba: la evidencia
-  cita los TXID de Preprod.
+- **Mainnet nació v2 desde el 2026-12-09**, sin ningún proyecto; **apagado el 2026-12-18 hasta `G5`**
+  (D-113). La evidencia cita los TXID de Preprod.
 
 **Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
 tabla de arriba se borran en el commit que cierra cada rebanada.
@@ -1768,7 +1768,9 @@ tres observaciones del revisor. Las 24 decisiones y las fases, en `SPEC-902`.
   registro: D-021 y el resto de D-070 siguen.
 - **Cada acto lleva la firma de quien lo hace** (certificar, observar, liberar, contrato, dossier), también si
   es el admin.
-- **Hasta `G5` no se crea ningún proyecto en mainnet**, y lo de `G2` nace apagado ahí.
+- **Hasta `G5` no se crea ningún proyecto en mainnet**, y lo de `G2` nace apagado ahí. Lo cierran
+  `ALTA_DE_PROYECTOS=false` en la API (403 `PROJECT_CREATION_CLOSED`, también para el admin),
+  `VITE_ALTA_DE_PROYECTOS=false` en la web y `HILOS_V2=false`.
 
 **Cuándo vale cada parte:** al construirse su fila. Hasta entonces rige lo de hoy en D-058, D-070, D-086 y
 D-112 (*"piloto con admin"*).

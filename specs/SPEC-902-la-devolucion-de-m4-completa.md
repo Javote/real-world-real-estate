@@ -105,6 +105,9 @@ eventos y 100 hashes, más seis casos: re-inspección, disputa con reembolso, pl
 firma faltante, verificación por un tercero y contrato firmado por las dos partes. Son datos sintéticos y
 no se reportan como números de M4.
 
+**G5 empieza abriendo mainnet**, en un solo commit: `HILOS_V2`, `ALTA_DE_PROYECTOS` y
+`VITE_ALTA_DE_PROYECTOS` a `"true"` en `render.mainnet.yaml`, y su test en `render-config.test.ts`.
+
 **A G5 se entra solo si:** G4 pasó entero · la revisión de seguridad de lo nuevo no tiene P1 · el backup
 está verificado · el visto legal alcanza a v2.
 

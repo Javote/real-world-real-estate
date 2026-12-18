@@ -36,6 +36,7 @@ import {
   projectScope
 } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { entorno } from "../platform/config.js";
 import { columnasDeProyecto, estadoDelProyectoSql } from "../platform/estado-del-proyecto.js";
 import { writeAuditLog } from "../utils/audit.js";
 import { conStages, relanzarRestriccionComoOrpc } from "./_shared.js";
@@ -114,6 +115,7 @@ router.get(
 
 const createProjectProcedure = orpc
   .errors({
+    PROJECT_CREATION_CLOSED: { status: 403, message: "Project creation is closed for now" },
     RESOURCE_ALREADY_EXISTS: { status: 409, message: "Resource already exists" },
     RELATED_RESOURCE_NOT_FOUND: { status: 400, message: "A referenced resource does not exist" }
   })
@@ -121,6 +123,8 @@ const createProjectProcedure = orpc
   .input(createProjectSchema)
   .output(projectSchema)
   .handler(async ({ input, context, errors }) => {
+    if (!entorno().ALTA_DE_PROYECTOS) throw errors.PROJECT_CREATION_CLOSED();
+
     const now = new Date();
 
     const project = await db

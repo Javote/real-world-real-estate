@@ -27,6 +27,7 @@ export const ERROR_CODES = {
   DOSSIER_SIGNED: { status: 409, clave: "error.generic" },
   EVIDENCE_ANCHORED: { status: 409, clave: "error.generic" },
   EVIDENCE_SIGNED: { status: 409, clave: "error.generic" },
+  PROJECT_CREATION_CLOSED: { status: 403, clave: "developer.error.PROJECT_CREATION_CLOSED" },
   GEOCODER_UNAVAILABLE: { status: 503, clave: "error.generic" },
   INVITATION_ALREADY_PENDING: { status: 409, clave: "admin.error.INVITATION_ALREADY_PENDING" },
   INVITATION_NOT_PENDING: { status: 409, clave: "error.generic" },

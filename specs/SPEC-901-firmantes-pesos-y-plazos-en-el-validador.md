@@ -116,8 +116,8 @@ casos de `yaci.test.ts` acuñan hilos v1; un hilo v2 contra un nodo real es la c
   proyecto, el resto a la última etapa) y la tabla `StagePolicy` (`signers` en JSON, `deadline` en ms,
   0 = sin plazo). **Una etapa con fila en `StagePolicy` tiene hilo v2; sin fila, v1**: no hay
   `threadVersion` aparte, y ninguna etapa de antes tiene fila.
-- **`HILOS_V2`** (env, default `false`) decide si un proyecto nuevo nace v2: `true` en Preprod, y en
-  mainnet desde F5 (2026-12-09).
+- **`HILOS_V2`** (env, default `false`) decide si un proyecto nuevo nace v2: `true` en Preprod; en
+  mainnet lo fue desde F5 (2026-12-09) y está apagado hasta `G5` desde el 2026-12-18 (D-113).
 - **El alta acepta `stages`**: diez entradas con `weightBps` (suman 10000) y, opcionales, `start`,
   `review`, `fallback` y `deadline` (ISO). Lo que no se configura es el operador, resuelto al armar el
   datum (`politicaDeLaEtapa`), así que la fila no guarda la clave del operador. 400

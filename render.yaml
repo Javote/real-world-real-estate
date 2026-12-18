@@ -114,8 +114,11 @@ services:
       - key: MCP_HABILITADO
         value: "true"
       # D-112, SPEC-901: los proyectos nuevos nacen con hilos v2 (firmantes, plazo y peso en el
-      # datum). Preprod primero; mainnet lo enciende F5.
+      # datum). En mainnet, apagado hasta G5 (D-113).
       - key: HILOS_V2
+        value: "true"
+      # Crear proyectos nuevos. En mainnet, cerrado hasta G5 (D-113).
+      - key: ALTA_DE_PROYECTOS
         value: "true"
       # Pedidos a /mcp por usuario cada 15 min (cada tools/call es uno); pasado el tope, 429.
       - key: MCP_RATE_LIMIT_MAX

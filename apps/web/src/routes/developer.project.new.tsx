@@ -125,7 +125,8 @@ function NuevoProyecto() {
     }
   })
 
-  const lote = slugify(nombre).length > 0 && !crear.isPending ? punto : null
+  const altaCerrada = import.meta.env.VITE_ALTA_DE_PROYECTOS === 'false'
+  const lote = slugify(nombre).length > 0 && !crear.isPending && !altaCerrada ? punto : null
 
   const mensajeUbicacion =
     estadoUbicacion === 'buscando'
@@ -260,13 +261,22 @@ function NuevoProyecto() {
           />
         </article>
 
+        {altaCerrada ? (
+          <p role="status" className="text-body-sm text-pending">
+            {t('developer.error.PROJECT_CREATION_CLOSED')}
+          </p>
+        ) : null}
+
         {crear.isError ? (
           <p className="text-body-sm text-danger">
             {creadoId
               ? t('developer.newProject.coverError')
               : t(
                   claveDeError(crear.error, {
-                    porCodigo: { ANCHOR_QUOTA_EXCEEDED: 'developer.error.ANCHOR_QUOTA_EXCEEDED' },
+                    porCodigo: {
+                      ANCHOR_QUOTA_EXCEEDED: 'developer.error.ANCHOR_QUOTA_EXCEEDED',
+                      PROJECT_CREATION_CLOSED: 'developer.error.PROJECT_CREATION_CLOSED'
+                    },
                     generica: 'developer.newProject.error'
                   })
                 )}

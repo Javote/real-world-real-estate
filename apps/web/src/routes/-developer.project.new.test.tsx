@@ -303,6 +303,32 @@ describe('/developer/project/new', () => {
     expect(screen.queryByText(t('developer.newProject.error'))).toBeNull()
   })
 
+  it('si la API tiene el alta cerrada (D-113) dice eso, no el error genérico', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'createProject').mockRejectedValue(
+      new ApiError(403, 'closed', { code: 'PROJECT_CREATION_CLOSED' })
+    )
+    montar()
+
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    await userEvent.click(boton())
+
+    await screen.findByText(t('developer.error.PROJECT_CREATION_CLOSED'))
+  })
+
+  it('con el alta cerrada en la web, avisa de entrada y el botón no se habilita', async () => {
+    vi.stubEnv('VITE_ALTA_DE_PROYECTOS', 'false')
+    autenticarComo(DEVELOPER_USER)
+    montar()
+
+    await screen.findByText(t('developer.error.PROJECT_CREATION_CLOSED'))
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    expect((boton() as HTMLButtonElement).disabled).toBe(true)
+    vi.unstubAllEnvs()
+  })
+
   it('la portada (D-099) es opcional, una sola imagen, JPG o PNG: el selector no ofrece PDF ni varios', async () => {
     autenticarComo(DEVELOPER_USER)
     const subir = vi.spyOn(api, 'uploadProjectCover')

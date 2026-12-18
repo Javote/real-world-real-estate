@@ -168,6 +168,7 @@ async function politicaInaplicable(
 
 const createProjectProcedure = orpc
   .errors({
+    PROJECT_CREATION_CLOSED: { status: 403, message: "Project creation is closed for now" },
     RESOURCE_ALREADY_EXISTS: { status: 409, message: "Resource already exists" },
     STAGE_POLICY_INVALID: { status: 400, message: "The stage policy cannot be applied" },
     RELATED_RESOURCE_NOT_FOUND: { status: 400, message: "A referenced resource does not exist" },
@@ -181,6 +182,8 @@ const createProjectProcedure = orpc
   .input(createDeveloperProjectSchema)
   .output(developerProjectCreateResultSchema)
   .handler(async ({ input, context, errors }) => {
+    if (!entorno().ALTA_DE_PROYECTOS) throw errors.PROJECT_CREATION_CLOSED();
+
     const inaplicable = await politicaInaplicable(input.stages ?? []);
     if (inaplicable) throw errors.STAGE_POLICY_INVALID({ message: inaplicable });
 
