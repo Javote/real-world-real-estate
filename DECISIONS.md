@@ -305,6 +305,9 @@ migración nueva y la cadena empieza ahí.
 
 ## D-086 — La atestación del revisor deja de ser condición para avanzar
 
+> **D-113:** con `G3-2` construido, certificar u observar lleva la firma de quien lo hace. La revisión de otro
+> sigue sin ser condición.
+
 **Se cae la mitad (b) de D-028.** Ya no se exige que un revisor haya atestiguado un bundle para que
 el stage pueda avanzar. El criterio 7 del SOM —*"rejects unsigned evidence"*— queda sostenido solo
 por (a): `authoritative = true` exige `issuingAuthority`.
@@ -373,6 +376,9 @@ las capturas piden (son teléfonos). App nativa: **no** — el día que se quier
 prerenderizada cuando haga falta; no bloquea M3.
 
 ## D-070 — La plataforma no administra fondos: el "ciclo de dinero" de M2-D1 §6 no se transcribe
+
+> **D-113:** con `G1-4` construido, el developer **registra** una liberación desde la app. Sigue sin ejecutar
+> ni administrar pagos.
 
 **Desvío legítimo por la causal (c)** de la jerarquía de precedencia: *seguir el entregable al pie
 contradiría una verdad del producto declarada por el dueño* (2026-08-24).
@@ -1193,6 +1199,8 @@ gasta el UTxO anterior: la secuencia queda encadenada y **ni nosotros podemos fa
 
 ## D-058 — Un thread token por stage, `mint` validado, ids opacos, el operador como único firmante
 
+> **D-113:** con `G2` construido, el operador deja de ser el único firmante; sigue firmando todo.
+
 **El firmante es el operador y es definitivo** — el whitepaper §System Overview dice que las
 interacciones con la cadena las hace el backend del operador. **Consecuencia que hay que decir en voz
 alta:** la cadena prueba **integridad de secuencia y de momento**, no que un profesional atestiguó.
@@ -1741,3 +1749,26 @@ ramas de respaldo en el contrato, y una firma verificada en la evidencia. El có
 
 **Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
 tabla de arriba se borran en el commit que cierra cada rebanada.
+
+## D-113 — La devolución de M4 se lleva hasta la persona que firma
+
+**Dueño, 2026-12-18**, al pedir que las decisiones se cierren con el texto de los cuatro milestones y las
+tres observaciones del revisor. Las 24 decisiones y las fases, en `SPEC-902`.
+
+**Qué obliga:**
+
+- **Es la máxima prioridad** y va antes que los otros frentes.
+- **Firman personas que no son el operador**, configurado por proyecto: el developer arranca, el certifier
+  observa y completa, y vencido el plazo alcanza el certifier suplente o el notario. El operador firma
+  siempre además de ellos (D-058 sigue como piso).
+- **Vencido el plazo, el operador solo no alcanza** si el proyecto tiene firmantes ajenos, que exigen plazo y
+  dos claves de respaldo.
+- **El contrato es v2 y no se toca.**
+- **El developer registra la liberación desde la app**, con el monto propuesto por el peso de la etapa. Es un
+  registro: D-021 y el resto de D-070 siguen.
+- **Cada acto lleva la firma de quien lo hace** (certificar, observar, liberar, contrato, dossier), también si
+  es el admin.
+- **Hasta `G5` no se crea ningún proyecto en mainnet**, y lo de `G2` nace apagado ahí.
+
+**Cuándo vale cada parte:** al construirse su fila. Hasta entonces rige lo de hoy en D-058, D-070, D-086 y
+D-112 (*"piloto con admin"*).

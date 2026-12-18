@@ -1,5 +1,19 @@
 # CLAUDE.md
 
+# Máxima prioridad: la devolución de M4, completa
+
+**Va antes que cualquier otro frente** (dueño, 2026-12-18): [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md),
+D-113. Son las filas `G*` de [`ROADMAP.md`](ROADMAP.md), en este orden: `G0` (que lo ya afirmado sea
+cierto) → `GV` (devnet y una wallet real) → `G1` (porcentajes, plazos, liberaciones) → `G2` (firmantes
+reales) → `G3` (la firma de cada acto) → `GM` (huecos de M2) → `G4` (ensayo en testnet) → `G5` (mainnet).
+
+- **Toda sesión nueva toma la primera fila `G*` libre.** Los otros frentes solo avanzan si no la frenan.
+- **v2 en mainnet es el último paso:** hasta `G5` no se crea ningún proyecto ahí.
+- **Se prueba en local antes de pushear:** emulador, devnet y la app contra Preprod.
+- **La vara es el texto de los cuatro milestones y las tres observaciones del revisor**, sin relecturas.
+
+---
+
 Lo transversal. Lo de cada frente vive en `apps/web/CLAUDE.md`, `apps/api/CLAUDE.md`,
 `packages/cardano/CLAUDE.md` y `contracts/CLAUDE.md`, y se carga solo cuando tocás ese subárbol.
 
@@ -8,8 +22,8 @@ argumento largo, en `specs/archive/`.
 
 # Estado
 
-**Lo que se está haciendo vive en [`ROADMAP.md`](ROADMAP.md), y solo ahí**: Better Auth, Effect
-HttpApi y MCP, con quién tiene cada fila. Ahí se anotan los avances. `specs/README.md` queda como
+**Lo que se está haciendo vive en [`ROADMAP.md`](ROADMAP.md), y solo ahí**: la devolución de M4, Better
+Auth, Effect HttpApi y MCP, con quién tiene cada fila. Ahí se anotan los avances. `specs/README.md` queda como
 historia (los 16 criterios del SOM, lo de M3 y M4, lo de antes de mainnet) y solo se toca si cambia
 algo de eso.
 

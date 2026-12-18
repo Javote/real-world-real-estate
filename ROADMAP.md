@@ -1,6 +1,6 @@
-# ROADMAP — Better Auth, Effect HttpApi y MCP
+# ROADMAP — la devolución de M4, Better Auth, Effect HttpApi y MCP
 
-**El único lugar donde se anotan los avances de estos tres frentes** (dueño, 2026-12-04). Lo anterior
+**El único lugar donde se anotan los avances de estos frentes** (dueño, 2026-12-04). Lo anterior
 (`specs/README.md` §Lo prioritario, `PLAN-2026-12-01`, `PLAN-2026-12-02`) queda como historia y no se
 actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 
@@ -10,6 +10,40 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
   `▶ <carril>` en un commit de solo este archivo y se pushea antes de arrancar.
 - **Cerrarla:** `✅ <fecha> <sha>` en el mismo commit que la termina. Lo que deja abierto, una fila
   nueva.
+
+## Máxima prioridad: la devolución de M4, completa
+
+**Va antes que todo lo demás** (dueño, 2026-12-18). Las decisiones y el detalle de cada fila, en
+[`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md); qué obliga, en D-113.
+
+| ID | Qué | Toca | Depende de | Estado |
+|---|---|---|---|---|
+| G0-1 | La prueba devuelve la firma, la clave pública y los hashes del lote, y un script la verifica sin la API 🟡 | `routes/evidence.routes.ts`, `platform/webauthn.ts`, una migración, `shared/src/documents.ts` | — | ▶ principal |
+| G0-2 | Una evidencia firmada no cambia de etapa: 409 | `routes/evidence.routes.ts` | — | ▶ principal |
+| G0-3 | Una etapa que espera el plazo lo informa, y la reconciliación la retoma al vencer 🟡 | `routes/developer-evidencia.routes.ts`, `domain/`, la pantalla de subida | — | ▶ principal |
+| G0-4 | La nota del certifier llega al developer, con aviso al observar y al certificar | `domain/stage-transition.ts`, `developer.progress.tsx` | — | ▶ principal |
+| GV-1 | v2 en el devnet local | `packages/cardano/src/yaci.test.ts` | — | libre |
+| GV-2 | Una firma con una wallet real en el navegador; decide si G2 sigue así | un spike que no se mergea | GV-1 | libre · la aprueba una persona |
+| G1-1 | La etapa muestra sus firmantes, su plazo y su peso | lecturas de `Stage`, pantallas de etapa | G0 | libre |
+| G1-2 | Sección opcional del alta: pesos y plazos | `developer.project.new.tsx` | G1-1 | libre |
+| G1-3 | Avisos de plazo por vencer y vencido | la reconciliación diaria | G0-3 | libre |
+| G1-4 | Cronograma `peso × total` en los contratos, y "Registrar liberación" | `developer-comercial.routes.ts`, las dos pantallas de contrato | — | libre |
+| G1-5 | Disputas en la web | pantallas de etapa y de contratos | — | libre |
+| G2-1 | Vincular y revocar una wallet 🟡 | un módulo nuevo, una migración, los perfiles | GV-2 | libre |
+| G2-2 | Armar sin enviar, juntar firmas, enviar; entradas apartadas 🔴 | `packages/cardano` | GV-2 | la lidera el dueño |
+| G2-3 | El hilo nace con sus firmantes 🟡 | el alta, `domain/stage-transition.ts` | G2-1, G2-2 | libre |
+| G2-4 | Firmar desde la app y ver las firmas pendientes 🟡 | un módulo nuevo, pantallas de certifier, developer y notario | G2-1, G2-2 | libre |
+| G2-5 | Auditoría de firmas y `uniqueWalletsCount` | `modules/metricas`, `shared/src/audit.ts` | G2-4 | libre |
+| G3-1 | Registrar y revocar passkeys desde el perfil | los cuatro perfiles | — | libre |
+| G3-2 | Passkey al certificar, observar, liberar y firmar el dossier 🔴 | `platform/webauthn.ts`, `certifier.routes.ts`, `modules/dossier` | G3-1, G1-4 | la lidera el dueño |
+| G3-3 | El contrato con documento, hash y dos firmas; la invitación se ancla al enviarla 🔴 | `investor.routes.ts`, `developer-comercial.routes.ts`, una migración | G3-1, G2-2 | la lidera el dueño |
+| G3-4 | Las firmas en el anclaje, en el dossier y en su PDF 🔴 | `domain/anchoring.ts`, `modules/dossier` | G3-2 | la lidera el dueño |
+| G3-5 | Firmar después la evidencia anterior | `routes/evidence.routes.ts` | G3-1 | libre |
+| GM-1 | El notario revisa por secciones | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-3 | libre |
+| GM-2 | GPS y hora de las fotos | la subida, `project.$projectId.stage.$stageId.tsx` | — | libre |
+| GM-3 | El comprador ve sus propios eventos | `audit` | — | libre |
+| G4 | El ensayo en testnet | scripts | todo lo anterior | libre |
+| G5 | Mainnet, con el segundo piloto 🟡 | `render.mainnet.yaml` | G4 | espera a G4 |
 
 ## Hecho
 
@@ -66,7 +100,7 @@ R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpS
   (`pnpm --filter @plataforma/api docs:openapi`) y `packages/shared/src/contract/contract.min.json`
   (`pnpm --filter @plataforma/shared contract:min`).
 
-**Las sesiones, al 2026-12-16:** ninguna fila está tomada. M4 (`F1`–`F6`) y los carriles `auth` y `mcp`
-terminaron. Lo libre son los cinco E4, que no dependen entre sí: una sesión nueva abre
-`bash scripts/carril.sh abrir e4 1` y toma E4-disputas. Ninguno pide migración. Lo demás espera al
+**Las sesiones, al 2026-12-18:** el checkout principal tiene `G0`. Una sesión nueva toma la primera fila
+`G*` libre que no dependa de otra; los cinco E4 quedan detrás. Para abrirla:
+`bash scripts/carril.sh abrir <nombre> 1`. Ninguno pide migración. Lo demás espera al
 dueño (MCP-TOK, MCP-ON, BA2) o al abogado (MCP-LEX).

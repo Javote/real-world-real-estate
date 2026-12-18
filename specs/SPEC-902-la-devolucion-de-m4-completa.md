@@ -1,0 +1,155 @@
+# SPEC-902 — La devolución de M4, completa
+
+> **Máxima prioridad del proyecto** (dueño, 2026-12-18). `SPEC-901` puso las tres observaciones del
+> revisor en el contrato y en la API; esta spec las lleva hasta la persona que firma y hasta la
+> pantalla. El estado de cada fila vive en [`ROADMAP.md`](../ROADMAP.md); la decisión es D-113.
+
+## Propósito
+
+Que *"configurable signers/percentages"*, *"timeouts, and fallback branches"* y *"proof objects (hash +
+timestamp + signer)"* sean ciertos leídos tal como están publicados, sin relectura nuestra. **La vara es
+el texto de los cuatro milestones y las tres observaciones**: **D1** firmantes y porcentajes, **D2** plazos
+y respaldo, **D3** evidencia con firma verificada.
+
+## Alcance / NO-alcance
+
+- **Cubre:** las fases G0 a G5 y tres huecos de M2 encontrados al cruzar el diseño con el código.
+- **NO cubre:** un contrato nuevo (v2 alcanza), custodia o pago de valor (D-021), KYC ni guardar documentos
+  de identidad, firma digital calificada.
+- **Va después, en G5:** los números de M4, los videos, la documentación de entrega y v2 en mainnet.
+
+## Decisiones
+
+### Firmantes
+
+| # | Decisión | Base |
+|---|---|---|
+| 1 | Firman personas que no son el operador. Se configura por proyecto; el ensayo de G4 y los pilotos de G5 lo usan. El operador sigue armando, firmando y enviando toda transacción | D1 (*"uses one operator key"*) · M3 |
+| 2 | `start` es el developer; `review`, el certifier | D1 (*"the roles are fixed"*) · M3 (*"parameterized roles"*) |
+| 3 | `fallback` es uno entre el certifier suplente y el notario. Como el operador firma siempre, el respaldo son dos personas: nunca el operador solo | D2 · M1 (escalamiento). Que sea el notario es criterio propio: ocupa el lugar del árbitro de la propuesta original |
+| 4 | En la cadena se firma con la wallet del navegador (CIP-30). No se guardan claves ajenas | M1 (política de firmas) |
+| 5 | El contrato es v2, sin tocar. Lo único que no sabe hacer es separar los firmantes de observar y de completar, y no hace falta: un developer en `review` podría bloquear una observación en su contra | D1 · D2 |
+| 6 | Un firmante que se va se resuelve esperando el plazo. Con firmantes ajenos, el plazo y **dos** claves de respaldo son obligatorios | D2 · M1 |
+| 7 | El hilo nace cuando el certifier aceptó y vinculó su wallet; hasta entonces la etapa dice "Pendiente". La política es inmutable y hoy los diez hilos se acuñan con el alta | técnica |
+| 8 | Una transacción que espera a una persona usa una entrada apartada de 6 ADA y una ventana de 30 minutos. Si vence, se arma otra | técnica, medida abajo |
+
+### Porcentajes, plazos y liberaciones
+
+| # | Decisión | Base |
+|---|---|---|
+| 9 | El peso define el avance, el cronograma del contrato y el monto propuesto de cada liberación, en unidades enteras; la última etapa absorbe el redondeo | D1 (*"there are no percentages"*) · M3 |
+| 10 | El developer **registra** la liberación desde la app, con la etapa completada y su firma. Ancla el hecho y no mueve plata. El monto propuesto se puede cambiar y la diferencia se ve | M4 (*"≥15 releases"*) · M2-D1 §4 |
+| 11 | El plazo es una fecha por etapa, fija desde el alta. Aviso 7 días antes y al vencer, desde la reconciliación diaria que ya existe | D2 · M3 |
+| 12 | La re-inspección es `Observed → InProgress`. El reembolso es el resultado de una disputa, que se abre y se resuelve desde la web | D2 · M4 (*"failed inspection → re-inspection/refund"*) |
+
+### La firma de cada acto
+
+| # | Decisión | Base |
+|---|---|---|
+| 13 | La prueba trae el hash, el momento y la firma verificable de quien subió, con los hashes del lote en orden | D3 · M3 |
+| 14 | Una evidencia firmada no cambia de etapa: la firma cubre la etapa | D3 |
+| 15 | Certificar, observar, liberar, firmar el contrato y firmar el dossier llevan la passkey de quien lo hace. Sin firma se rechaza, también si es el admin | M1 (no se certifica sin las firmas requeridas) · M4 |
+| 16 | Un contrato firmado es un PDF con su hash, firmado por el developer y por el comprador, y anclado con el monto. Lo ven su comprador, el developer y el notario: no es evidencia de una etapa, que la ve todo el proyecto | M4 (*"signed contracts"*) · M2-D1 |
+| 17 | La pantalla dice "Firmado por {rol} el {fecha}". Nunca "firma digital" ni un efecto legal. En el dossier público va el rol, sin el nombre | M1 · D-026 |
+| 18 | La identidad del comprador es una constancia del notario; el documento no se guarda | M1 (minimización de datos) |
+
+### Números y mainnet
+
+| # | Decisión | Base |
+|---|---|---|
+| 19 | Una wallet cuenta si **firmó** una transacción anclada, no si se vinculó. El comprador puede firmar con la suya la aceptación de su contrato. No se crean wallets propias: si el número no llega, se informa el real | M4 · `SPEC-501` |
+| 20 | El valor se informa en USD, 1 a 1 con USDM, con fuente y fecha | M4 |
+| 21 | *"Simulated escrow value"* es el valor de los contratos y de lo liberado, y se aclara que no hay custodia | M4 · D-021 |
+| 22 | Antes de mainnet, el visto legal se extiende a v2 | M4 (*"legal greenlight"*) |
+| 23 | v2 en mainnet es el último paso, con el segundo piloto. **Hasta G5 no se crea ningún proyecto en mainnet** | dueño |
+| 24 | El developer y el notario del piloto aprueban las pantallas nuevas antes de G5 | M2 |
+
+## Las filas
+
+🟡 y 🔴, según `CLAUDE.md` §Niveles de autonomía.
+
+| ID | Qué | Cubre |
+|---|---|---|
+| **G0-1** | La prueba devuelve la firma, la clave pública y los hashes del lote, y un script la verifica sin la API 🟡 | D3, M3 |
+| **G0-2** | Una evidencia firmada no cambia de etapa: 409 | D3 |
+| **G0-3** | Una etapa que espera el plazo lo informa, y la reconciliación la retoma al vencer 🟡 | D2 |
+| **G0-4** | La nota del certifier llega al developer, con aviso al observar y al certificar | M2-D1 |
+| **GV-1** | v2 en el devnet local (`test:yaci`) | D1, D2 |
+| **GV-2** | Una firma con una wallet real en el navegador, caso mínimo. **Decide si G2 sigue así** | D1 |
+| **G1-1** | La etapa muestra sus firmantes, su plazo y su peso | D1, D2 |
+| **G1-2** | Sección opcional del alta: pesos y plazos (los firmantes, con G2) | D1, D2 |
+| **G1-3** | Avisos de plazo por vencer y vencido | D2 |
+| **G1-4** | Cronograma `peso × total` en las dos pantallas de contrato, y "Registrar liberación" | D1, M4 |
+| **G1-5** | Disputas en la web: abrir, resolver y el contador "en disputa" | D2, M4 |
+| **G2-1** | Vincular y revocar una wallet 🟡 | D1 |
+| **G2-2** | `packages/cardano`: armar sin enviar, juntar firmas, enviar; entradas apartadas 🔴 | D1 |
+| **G2-3** | El hilo nace con sus firmantes 🟡 | D1 |
+| **G2-4** | Firmar desde la app y ver las firmas pendientes: certifier, developer, respaldo 🟡 | D1, D2 |
+| **G2-5** | `AuditLog` de proponer, firmar, vencer y usar el respaldo; `uniqueWalletsCount` deja de ser `null` | M3, M4 |
+| **G3-1** | Registrar y revocar passkeys desde el perfil | D3 |
+| **G3-2** | Passkey al certificar, observar, liberar y firmar el dossier 🔴 | M1, D3 |
+| **G3-3** | El contrato: documento, hash, dos firmas y la wallet del comprador, opcional. La invitación se ancla también al enviarla (M2-D5 fila 39) 🔴 | M4, M2 |
+| **G3-4** | El hash de la firma en el anclaje; las firmas en el dossier y en su PDF 🔴 | M4 |
+| **G3-5** | Firmar después la evidencia anterior, marcada como posterior | D3 |
+| **GM-1** | El notario revisa por secciones: legal, financiera y constancia de identidad | M2-D1 |
+| **GM-2** | GPS y hora de las fotos, como "declarado por la foto": son editables | M2-D1 |
+| **GM-3** | El comprador ve sus propios eventos | M2-D1 §4 |
+| **G4** | El ensayo en testnet, con los números de M4 como vara | todo |
+| **G5** | Mainnet, con el segundo piloto 🟡 | M4 |
+
+**Dependencias:** GV-2 antes de G2 · G2-1 → G2-2 → G2-3 y G2-4 · G3-1 → G3-2 → G3-4 · G1-4 antes de
+firmar liberaciones en G3-2 · G2-2 antes de la wallet del comprador en G3-3 · G4 al final, y G5 después.
+
+**G4 ensaya, no cumple:** 2 proyectos, 10 contratos, 20 bundles, 15 liberaciones (≥2 por proyecto), 350
+eventos y 100 hashes, más seis casos: re-inspección, disputa con reembolso, plazo vencido con respaldo,
+firma faltante, verificación por un tercero y contrato firmado por las dos partes. Son datos sintéticos y
+no se reportan como números de M4.
+
+**A G5 se entra solo si:** G4 pasó entero · la revisión de seguridad de lo nuevo no tiene P1 · el backup
+está verificado · el visto legal alcanza a v2.
+
+## Invariantes
+
+1. **El registro no se adelanta a la cadena** (D-112): mientras falta una firma, la etapa no cambia de estado.
+2. La política de un hilo no cambia después de acuñarlo.
+3. Vencido el plazo, el operador solo no mueve un hilo que tiene firmantes ajenos.
+4. Una transacción que espera una firma no comparte entradas con la cola de la wallet de servicio.
+5. La persona devuelve solo su firma: la API envía la transacción que ella misma armó y guardó.
+6. El vínculo entre una persona y su clave vive solo en la base y no sale en ninguna respuesta pública.
+7. Una firma se muestra solo si verifica (regla 17), y lo que se afirma de ella cabe en D-026.
+8. Todo lo de G2 nace detrás de una variable apagada en `render.mainnet.yaml` hasta G5.
+9. Una pantalla nueva usa solo componentes de M2-D3, textos del diccionario y un test ID propio.
+
+## Cómo termina cada fase
+
+| Fase | Termina cuando |
+|---|---|
+| G0 | Un script sin acceso a la API verifica una evidencia de punta a punta |
+| GV | El devnet corre v2 con dos claves, y una persona aprobó una firma en su wallet |
+| G1 | Un proyecto con pesos y plazos propios se opera entero desde la web |
+| G2 | Un certifier completa una etapa con su wallet, y el operador solo no puede |
+| G3 | El dossier muestra una firma verificable por cada acto |
+| G4 | El guion pasa entero |
+
+## Lo que ya se midió
+
+Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en
+tests con G2-2.
+
+- **Firmas ajenas, 13 de 13:** developer, certifier y respaldo firman con su clave a partir del CBOR. Se
+  rechazan la firma faltante, la ajena, la de otra transacción, el respaldo antes del plazo y el operador
+  solo después.
+- **Cola y ventana, 5 de 5:** sin entrada apartada, cualquier anclaje de la cola invalida la transacción
+  que espera. Con la ventana de hoy (3 minutos), una persona que tarda 10 la pierde; con 6 ADA apartados y
+  30 minutos, sale. Con 5 ADA no alcanza.
+- **Respaldo y comprador, 7 de 7:** el respaldo de la decisión 3, y el comprador firma el anclaje de su
+  contrato sin tocar el validador.
+- **Costo:** un hilo con esta política bloquea 2,27568 ADA (22,76 por proyecto, contra 21,08 de hoy), que
+  no se recuperan. Las entradas apartadas, sí.
+
+**Sin probar:** un nodo real (GV-1; ahí la ventana tiene que ser menor a 300 s) y una wallet real (GV-2).
+
+## Cómo se prueba
+
+En local primero: emulador, devnet en Docker (`test:yaci`), y la app con su base propia contra Preprod. La
+wallet real necesita a una persona y se hace una vez, temprano.
