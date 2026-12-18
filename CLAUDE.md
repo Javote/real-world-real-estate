@@ -238,8 +238,11 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
 - **Nada de infraestructura para problemas futuros.** Antes de un cron, un worker, un servicio o un
   secreto nuevo: ¿el problema existe hoy?, ¿qué secreto permanente pide?, ¿despierta el free tier?
   Si es futuro, alcanza con documentar el comando a mano.
-- **Lo que se enciende, se apaga** cuando termina lo que lo necesitaba. Si algo queda prendido, se
-  avisa arriba y solo, no al final de otro párrafo.
+- **Al terminar las pruebas se cierra todo lo que se abrió** (dueño, 2026-12-18): contenedores, Docker
+  Desktop, servidores locales, navegadores y procesos en segundo plano. Se comprueba que cerró, por
+  proceso y por puerto, antes de dar el trabajo por terminado: `docker info` falla aunque la app siga
+  abierta, y lo que vale es `pgrep -f /Applications/Docker.app/` vacío. Solo lo que abrió la sesión: lo
+  del dueño no se toca. Si algo queda prendido, se avisa arriba y solo, no al final de otro párrafo.
 - **La librería no decide el diseño.** Si Lucid impone una forma, se toca código. Y antes de
   arreglar, preguntá si el problema debía existir.
 - **Material de wallet, siempre fresco y fuera del repo**, y se le avisa al dueño para que lo guarde.
