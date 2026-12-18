@@ -1,6 +1,13 @@
-import { generateSeedPhrase, Kupmios, Lucid } from "@lucid-evolution/lucid";
-import { buildStageDatum } from "@plataforma/shared";
+import { generateSeedPhrase, Kupmios, Lucid, paymentCredentialOf } from "@lucid-evolution/lucid";
+import {
+  buildStageDatum,
+  politicaDeUnaClave,
+  type StageDatum,
+  type StagePolicy
+} from "@plataforma/shared";
 import { beforeAll, describe, expect, it } from "vitest";
+import { findBlueprintPath, loadBlueprint, stageScriptRefs } from "./blueprint";
+import { encodeAdvanceRedeemer, encodeStageDatum } from "./codec";
 import { LucidAnchorAdapter } from "./real";
 
 const corre = process.env.YACI_TEST === "1";
@@ -69,22 +76,23 @@ let adapter: LucidAnchorAdapter;
 let lucid: Awaited<ReturnType<typeof Lucid>>;
 let seed: string;
 
-async function instanciaNueva(): Promise<LucidAnchorAdapter> {
+async function lucidDe(semilla: string) {
   const otra = await Lucid(new KupmiosDevnet(KUPO_URL, OGMIOS_URL), "Custom", {
     slotConfig: await slotConfigDelDevnet()
   });
-  otra.selectWallet.fromSeed(seed);
-  return LucidAnchorAdapter.create({ lucid: otra, network: "Custom" });
+  otra.selectWallet.fromSeed(semilla);
+  return otra;
+}
+
+async function instanciaNueva(): Promise<LucidAnchorAdapter> {
+  return LucidAnchorAdapter.create({ lucid: await lucidDe(seed), network: "Custom" });
 }
 
 beforeAll(async () => {
   if (!corre) return;
 
   seed = generateSeedPhrase();
-  lucid = await Lucid(new KupmiosDevnet(KUPO_URL, OGMIOS_URL), "Custom", {
-    slotConfig: await slotConfigDelDevnet()
-  });
-  lucid.selectWallet.fromSeed(seed);
+  lucid = await lucidDe(seed);
 
   await topup(await lucid.wallet().address(), 10_000);
   await esperarBloques();
@@ -231,9 +239,10 @@ describe.skipIf(!corre)("AnchorPort contra un nodo Cardano local (yaci-devkit)",
   it("una instancia nueva no avanza un hilo cuya última tx no entró en un bloque", async () => {
     const otra = { ...fuente, id: "clh3k9x0000008l3fyacinew" };
     const pendiente = buildStageDatum(otra);
+    // Armada antes de abrir: crearla tarda casi un bloque, y con el bloque adentro el hilo ya se ve.
+    const nueva = await instanciaNueva();
     const abierto = await adapter.openThread({ datum: pendiente });
 
-    const nueva = await instanciaNueva();
     const avance = {
       outputRef: abierto.outputRef,
       previous: pendiente,
@@ -246,4 +255,130 @@ describe.skipIf(!corre)("AnchorPort contra un nodo Cardano local (yaci-devkit)",
     await esperarBloques();
     expect((await nueva.verify(tarde.txid))?.datum.state).toBe("InProgress");
   }, 180_000);
+});
+
+describe.skipIf(!corre)("v2: el hilo con política, contra el nodo (SPEC-902 GV-1)", () => {
+  const semillas = { developer: generateSeedPhrase(), certifier: generateSeedPhrase() };
+  type Persona = keyof typeof semillas;
+
+  const claveDe = async (semilla: string) =>
+    paymentCredentialOf(await (await lucidDe(semilla)).wallet().address()).hash;
+
+  const etapa = (id: string, policy: StagePolicy) => (cambios: object) =>
+    buildStageDatum({ ...fuente, id, ...cambios, policy });
+
+  /** La transición que arma el servidor: pide la firma de cada persona y la deja sin firmar. */
+  async function armar(previous: StageDatum, next: StageDatum, firman: Persona[]) {
+    const operador = await lucidDe(seed);
+    const clave = await claveDe(seed);
+    const refs = stageScriptRefs(
+      clave,
+      "Custom",
+      loadBlueprint(findBlueprintPath(undefined, "plutus.json"))
+    );
+    const [hilo] = await operador.utxosAtWithUnit(
+      refs.address,
+      `${refs.policyId}${previous.stageRef}`
+    );
+    const completion =
+      next.state === "Completed"
+        ? { evidenceRoot: next.evidenceRoot, now: next.completedAt }
+        : null;
+    const desde = Math.max(operador.slotToUnixTime(0), Date.now() - 10_000);
+    let tx = operador
+      .newTx()
+      .collectFrom([hilo!], encodeAdvanceRedeemer({ to: next.state, completion }))
+      .pay.ToContract(refs.address, { kind: "inline", value: encodeStageDatum(next) }, hilo!.assets)
+      .attach.Script(refs.script)
+      .addSignerKey(clave)
+      .validFrom(desde)
+      .validTo(Date.now() + 180_000);
+    for (const p of firman) tx = tx.addSignerKey(await claveDe(semillas[p]));
+    return (await tx.complete()).toCBOR();
+  }
+
+  /** Lo que haría su wallet: firmar el CBOR que le llega, sin ver la clave del operador. */
+  const firmar = async (persona: Persona, cbor: string) =>
+    (await lucidDe(semillas[persona])).fromTx(cbor).partialSign.withWallet();
+
+  async function enviar(cbor: string, testigos: string[]) {
+    const armada = (await lucidDe(seed)).fromTx(cbor).assemble(testigos).sign.withWallet();
+    const txid = await (await armada.complete()).submit();
+    await esperarBloques();
+    return txid;
+  }
+
+  it("recorre la FSM entera con la política del piloto, y la prueba la trae", async () => {
+    const suyo = await instanciaNueva();
+    const policy = politicaDeUnaClave(suyo.operatorKeyHash, { weightBps: 1000 });
+    const d = etapa("clh3k9x0000008l3fyaciv2a", policy);
+
+    const abierto = await suyo.openThread({ datum: d({}) });
+    const enCurso = d({ state: "InProgress" });
+    const avance = await suyo.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d({}),
+      next: enCurso
+    });
+    const cierre = await suyo.advanceThread({
+      outputRef: avance.outputRef,
+      previous: enCurso,
+      next: d({ state: "Completed", evidenceRoot: root, completedAt: Date.now() })
+    });
+    await esperarBloques();
+
+    const prueba = await suyo.verify(cierre.txid);
+    expect(prueba?.datum).toMatchObject({ state: "Completed", evidenceRoot: root, policy });
+  }, 180_000);
+
+  it("arranca el developer, completa el certifier, y el respaldo entra recién vencido el plazo", async () => {
+    const suyo = await instanciaNueva();
+    const operador = suyo.operatorKeyHash;
+    const conPlazo = (deadline: number, developer: string, certifier: string): StagePolicy => ({
+      start: { keys: [developer], threshold: 1 },
+      review: { keys: [certifier], threshold: 1 },
+      fallback: { keys: [operador], threshold: 1 },
+      deadline,
+      weightBps: 1000
+    });
+    const claves = [await claveDe(semillas.developer), await claveDe(semillas.certifier)] as const;
+    const plazo = Date.now() + 30_000;
+    const firmada = etapa("clh3k9x0000008l3fyaciv2b", conPlazo(plazo + 3_600_000, ...claves));
+    const vencida = etapa("clh3k9x0000008l3fyaciv2c", conPlazo(plazo, ...claves));
+    await suyo.openThread({ datum: firmada({}) });
+    await suyo.openThread({ datum: vencida({}) });
+    await esperarBloques();
+
+    // Antes del plazo el operador solo no puede, ni con la firma de otra persona.
+    const enCurso = firmada({ state: "InProgress" });
+    await expect(armar(firmada({}), enCurso, [])).rejects.toThrow(/failed script execution/i);
+    await expect(armar(firmada({}), enCurso, ["certifier"])).rejects.toThrow(
+      /failed script execution/i
+    );
+    await expect(armar(vencida({}), vencida({ state: "InProgress" }), [])).rejects.toThrow(
+      /failed script execution/i
+    );
+
+    // Pedida la firma y sin el testigo, el que rechaza es el nodo.
+    const arranque = await armar(firmada({}), enCurso, ["developer"]);
+    await expect(enviar(arranque, [])).rejects.toThrow();
+    await enviar(arranque, [await firmar("developer", arranque)]);
+
+    const completa = firmada({
+      state: "Completed",
+      evidenceRoot: root,
+      completedAt: Date.now()
+    });
+    const cierre = await armar(enCurso, completa, ["certifier"]);
+    const txid = await enviar(cierre, [await firmar("certifier", cierre)]);
+    expect((await suyo.verify(txid))?.datum.state).toBe("Completed");
+
+    // La cota inferior de la transacción va 10 s atrás: se espera eso más un slot.
+    await new Promise((r) => setTimeout(r, Math.max(0, plazo + 12_000 - Date.now())));
+    const respaldo = await enviar(
+      await armar(vencida({}), vencida({ state: "InProgress" }), []),
+      []
+    );
+    expect((await suyo.verify(respaldo))?.datum.state).toBe("InProgress");
+  }, 240_000);
 });

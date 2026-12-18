@@ -160,7 +160,11 @@ tests con G2-2.
 - **Costo:** un hilo con esta política bloquea 2,27568 ADA (22,76 por proyecto, contra 21,08 de hoy), que
   no se recuperan. Las entradas apartadas, sí.
 
-**Sin probar:** un nodo real (GV-1; ahí la ventana tiene que ser menor a 300 s) y una wallet real (GV-2).
+**GV-1, contra un nodo real (2026-12-18, `test:yaci`):** un hilo v2 recorre la FSM con la política del
+piloto; el developer arranca y el certifier completa firmando el CBOR que arma el servidor; sin esa firma
+rechaza el nodo, y el operador solo no puede hasta que vence el plazo. Ahí entra por el respaldo.
+
+**Sin probar:** una wallet real (GV-2), y en el devnet una ventana de más de 300 s, que es su máximo.
 
 ## Cómo se prueba
 

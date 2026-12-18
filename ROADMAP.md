@@ -22,7 +22,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | G0-2 | Una evidencia firmada no cambia de etapa: 409 | `routes/evidence.routes.ts` | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
 | G0-3 | Una etapa que espera el plazo lo informa, y la reconciliación la retoma al vencer 🟡 | `routes/developer-evidencia.routes.ts`, `domain/`, la pantalla de subida | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
 | G0-4 | La nota del certifier llega al developer, con aviso al observar y al certificar | `domain/stage-transition.ts`, `developer.progress.tsx` | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
-| GV-1 | v2 en el devnet local | `packages/cardano/src/yaci.test.ts` | — | libre |
+| GV-1 | v2 en el devnet local | `packages/cardano/src/yaci.test.ts` | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
 | GV-2 | Una firma con una wallet real en el navegador; decide si G2 sigue así | un spike que no se mergea | GV-1 | libre · la aprueba una persona |
 | G1-1 | La etapa muestra sus firmantes, su plazo y su peso | lecturas de `Stage`, pantallas de etapa | G0 | libre |
 | G1-2 | Sección opcional del alta: pesos y plazos | `developer.project.new.tsx` | G1-1 | libre |
