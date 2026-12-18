@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# El filtro corto antes de cada commit (~1-2 min). Lo demás —coverage, build, smoke del arranque,
+# El filtro corto antes de cada commit (menos de 1 min). Lo demás —coverage, build, smoke del arranque,
 # audit, Semgrep y e2e— lo decide CI, y Render no despliega sin su verde (`checksPass`).
 # Va antes del `git add`: Biome reescribe archivos.
 #
@@ -23,17 +23,38 @@ paso() {
   fi
 }
 
-# Los tests que importan un .ts cambiado (staged, sin stagear o nuevo), paquete por paquete. Un
-# package.json o un config no disparan la suite entera: eso, y coverage, lo corre CI una vez.
+# La suite entera corre una sola vez por cambio, y es en CI. Acá, los tests que cambiaron y los que
+# importan directo un .ts cambiado; si a un archivo lo importan más de TOPE tests, esos quedan para CI.
+# `vitest related` no sirve: sigue los imports en cadena, y tocar `shared` o la base corría todo.
+TOPE=12
 tests_de_lo_que_cambio() {
-  local cambiados pkg archivos
+  local cambiados pkg archivos archivo nombre directos tests
   cambiados="$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } |
     grep -E '\.(ts|tsx|mts)$' | sort -u || true)"
   for pkg in packages/shared packages/cardano apps/api apps/web; do
     archivos="$(printf '%s\n' "$cambiados" | grep "^$pkg/" | sed "s#^$pkg/##" || true)"
     [ -n "$archivos" ] || continue
-    # shellcheck disable=SC2086
-    (cd "$pkg" && pnpm exec vitest related --run --passWithNoTests $archivos) || return 1
+    tests=""
+    while IFS= read -r archivo; do
+      case "$archivo" in
+        *.spec.ts) continue ;; # los de Playwright
+        *.test.ts | *.test.tsx)
+          if [ -f "$pkg/$archivo" ]; then tests+="$archivo"$'\n'; fi
+          continue
+          ;;
+      esac
+      nombre="$(basename "$archivo" | sed -E 's/\.(ts|tsx|mts)$//; s/[][$.*^]/\\&/g')"
+      directos="$(cd "$pkg" && grep -rlE "['\"][^'\"]*/$nombre(\.js)?['\"]" \
+        --include='*.test.ts' --include='*.test.tsx' --exclude-dir=node_modules --exclude-dir=dist . |
+        sed 's#^\./##' || true)"
+      [ "$(printf '%s' "$directos" | grep -c '' || true)" -le "$TOPE" ] || continue
+      tests+="$directos"$'\n'
+    done <<< "$archivos"
+    tests="$(printf '%s' "$tests" | sed '/^$/d' | sort -u)"
+    [ -n "$tests" ] || continue
+    echo "[$pkg] $(printf '%s\n' "$tests" | grep -c '') archivos de test"
+    # Por stdin y con comillas: las rutas de TanStack llevan `$` en el nombre.
+    (cd "$pkg" && printf '%s\n' "$tests" | tr '\n' '\0' | xargs -0 pnpm exec vitest run) || return 1
   done
 }
 

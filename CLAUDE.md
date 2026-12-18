@@ -271,9 +271,10 @@ verde, despliega los cuatro servicios de Render (sin `buildFilter`).
    `&&` y **sin pipes ni `;`**: un `| tail` se come el código de salida y ya dejó commitear un rojo.
    `precommit` (Biome, typecheck, los tests de lo que cambió y Aiken si se tocó `contracts/`) imprime
    una línea por paso y, si falla, solo los errores. Va antes del `git add` porque Biome reescribe.
-2. **Cada prueba corre una vez.** Mientras trabajás, solo el archivo de test que tocás
-   (`pnpm --filter <paquete> exec vitest run <archivo>`). La corrida amplia la hace `precommit`, una
-   vez: no se repite a mano. **Coverage, build, audit, Semgrep y el e2e completo son de CI**; en local
+2. **La suite entera corre una vez por cambio, y es en CI** (dueño, 2026-12-18). Mientras trabajás, solo
+   el archivo de test que tocás (`pnpm --filter <paquete> exec vitest run <archivo>`). `precommit` corre
+   los tests que cambiaron y los que importan directo lo cambiado, una vez: no se repite a mano.
+   **Coverage, build, audit, Semgrep y el e2e completo son de CI**; en local
    solo para reproducir un rojo de CI. El e2e local, solo si el cambio toca `apps/web` o un endpoint
    que la web usa, y filtrado: `pnpm e2e -g "<TEST-ID>"`.
 3. **CI hasta el verde** (`gh run watch <id> --exit-status`, en background). **Si queda rojo,
@@ -300,7 +301,7 @@ final". El porqué de estas reglas, en
 ```bash
 pnpm install                      # bootstrap del workspace
 pnpm dev                          # web + api en paralelo
-pnpm precommit                    # antes de cada commit: Biome, typecheck incremental y los tests que importan lo cambiado (~30 s)
+pnpm precommit                    # antes de cada commit: Biome, typecheck incremental, los tests cambiados y los que importan directo lo cambiado
 pnpm verify                       # app TS: lint + typecheck + testids + tests con umbral de coverage + build
 pnpm contracts:verify             # Aiken: fmt + check + build
 pnpm verify:all                   # las dos, encadenadas
