@@ -30,6 +30,7 @@ export const invalidaciones = {
   invitacionDeCertificadorRespondida: (): QueryKey[] => [
     ['invitacion', 'certificador'],
     ['etapa', 'asignadas'],
+    ['proyecto', 'lista'],
     ['kpi']
   ],
   certificadorInvitado: (projectId: string): QueryKey[] => [

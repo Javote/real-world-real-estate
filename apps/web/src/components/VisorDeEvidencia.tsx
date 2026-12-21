@@ -6,6 +6,7 @@ import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
+import { claveCategoriaDeDocumento } from '#/lib/investor'
 import { bajarBlob } from '#/lib/stageProgress'
 
 interface VisorDeEvidenciaProps {
@@ -46,7 +47,7 @@ export function VisorDeEvidencia({ evidencia, txid, onClose, testId }: VisorDeEv
       open={Boolean(evidencia)}
       onClose={onClose}
       testId={testId}
-      title={evidencia?.category ?? ''}
+      title={evidencia ? t(claveCategoriaDeDocumento(evidencia.category)) : ''}
       filename={evidencia?.originalFilename ?? ''}
       pageUrl={url ?? ''}
       esPdf={esPdf}

@@ -11,7 +11,8 @@ export const etiquetasDeDocumento = (t: Traducir) => ({
   download: t('document.download'),
   copy: t('hash.copy'),
   copied: t('hash.copied'),
-  hashLabel: t('hash.label')
+  hashLabel: t('hash.label'),
+  openProof: t('merkle.openProof')
 })
 
 /** Los `labels` de `TxidModal`. */

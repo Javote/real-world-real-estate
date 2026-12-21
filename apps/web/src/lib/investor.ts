@@ -18,6 +18,15 @@ export function formatoArchivo(mime: string, category: string) {
   return category
 }
 
+const CLAVE_CATEGORIA_DE_DOCUMENTO: Record<string, TranslationKey> = {
+  acta: 'document.category.acta',
+  inspection: 'document.category.inspection'
+}
+
+export function claveCategoriaDeDocumento(category: string): TranslationKey {
+  return CLAVE_CATEGORIA_DE_DOCUMENTO[category] ?? 'document.category.document'
+}
+
 const CLAVE_NOVEDAD: Record<string, TranslationKey> = {
   STAGE_TRANSITION: 'investor.news.STAGE_TRANSITION',
   EVIDENCE_ANCHOR: 'investor.news.EVIDENCE_ANCHOR',

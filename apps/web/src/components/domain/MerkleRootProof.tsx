@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { HashChip } from './HashChip'
+import { VerificationBadge } from './VerificationBadge'
 
 interface ArchivoDelBundle {
   id: string
@@ -10,6 +12,8 @@ interface MerkleRootProofProps {
   merkleRoot: string
   txid: string | null
   archivos?: ArchivoDelBundle[]
+  /** La prueba del archivo elegido: se dibuja debajo de él. */
+  pruebaAbierta?: { id: string; contenido: ReactNode } | undefined
   onOpenTxid?: () => void
   onOpenArchivo?: (archivo: ArchivoDelBundle) => void
   testId?: string
@@ -17,8 +21,10 @@ interface MerkleRootProofProps {
     rootLabel: string
     txidLabel: string
     filesLabel: string
+    verified: string
     pending: string
     pendingRoot?: string
+    openProof: string
     copy: string
     copied: string
   }
@@ -28,6 +34,7 @@ export function MerkleRootProof({
   merkleRoot,
   txid,
   archivos,
+  pruebaAbierta,
   onOpenTxid,
   onOpenArchivo,
   testId,
@@ -35,6 +42,49 @@ export function MerkleRootProof({
 }: MerkleRootProofProps) {
   return (
     <section className="flex flex-col gap-s3" data-testid={testId}>
+      {archivos?.length ? (
+        <div className="flex flex-col gap-s2">
+          <span className="text-label font-bold uppercase text-text-muted">
+            {labels.filesLabel}
+          </span>
+          <ul className="flex flex-col gap-s2">
+            {archivos.map((archivo) => (
+              <li
+                key={archivo.id}
+                className="flex min-w-0 flex-col gap-s2 rounded-lg bg-surface-alt p-s3"
+              >
+                <span className="truncate text-body font-medium text-text-primary">
+                  {archivo.nombre}
+                </span>
+                <div className="flex flex-wrap items-center gap-s2">
+                  <VerificationBadge
+                    txid={txid}
+                    verifiedLabel={labels.verified}
+                    pendingLabel={labels.pending}
+                  />
+                  <HashChip
+                    hash={archivo.sha256}
+                    {...(onOpenArchivo ? { onOpenDetail: () => onOpenArchivo(archivo) } : {})}
+                    copyLabel={labels.copy}
+                    copiedLabel={labels.copied}
+                  />
+                  {onOpenArchivo ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpenArchivo(archivo)}
+                      className="ml-auto text-body-sm font-medium text-primary underline underline-offset-2"
+                    >
+                      {labels.openProof}
+                    </button>
+                  ) : null}
+                </div>
+                {pruebaAbierta?.id === archivo.id ? pruebaAbierta.contenido : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="flex flex-col gap-s1">
         <span className="text-label font-bold uppercase text-text-muted">{labels.rootLabel}</span>
         {merkleRoot ? (
@@ -57,27 +107,6 @@ export function MerkleRootProof({
           <span className="text-body-sm text-pending">{labels.pending}</span>
         )}
       </div>
-
-      {archivos?.length ? (
-        <div className="flex flex-col gap-s2">
-          <span className="text-label font-bold uppercase text-text-muted">
-            {labels.filesLabel}
-          </span>
-          <ul className="flex flex-col gap-s2">
-            {archivos.map((archivo) => (
-              <li key={archivo.id} className="flex items-center justify-between gap-s2">
-                <span className="truncate text-body-sm text-text-secondary">{archivo.nombre}</span>
-                <HashChip
-                  hash={archivo.sha256}
-                  {...(onOpenArchivo ? { onOpenDetail: () => onOpenArchivo(archivo) } : {})}
-                  copyLabel={labels.copy}
-                  copiedLabel={labels.copied}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
     </section>
   )
 }

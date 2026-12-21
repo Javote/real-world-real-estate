@@ -18,6 +18,7 @@ interface DocumentCardProps {
     copy: string
     copied: string
     hashLabel?: string
+    openProof?: string
   }
   onView?: () => void
   onDownload?: () => void
@@ -40,6 +41,7 @@ export function DocumentCard({
   className
 }: DocumentCardProps) {
   const anclado = txid !== null
+  const abrirPrueba = anclado ? onOpenProof : undefined
 
   return (
     <article className={cn('flex flex-col gap-s2', CARD_SHELL_DENSE, className)}>
@@ -74,14 +76,23 @@ export function DocumentCard({
         <HashChip
           hash={sha256}
           label={labels.hashLabel}
-          onOpenDetail={anclado ? onOpenProof : undefined}
+          onOpenDetail={abrirPrueba}
           copyLabel={labels.copy}
           copiedLabel={labels.copied}
         />
       ) : null}
 
-      {onView || onDownload ? (
+      {onView || onDownload || abrirPrueba ? (
         <div className="flex items-center justify-end gap-s2">
+          {abrirPrueba ? (
+            <button
+              type="button"
+              onClick={abrirPrueba}
+              className="mr-auto text-body-sm font-medium text-primary underline underline-offset-2"
+            >
+              {labels.openProof}
+            </button>
+          ) : null}
           {onView ? (
             <button
               type="button"

@@ -212,7 +212,7 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'd1.pdf' }))
 
     const visor = await screen.findByTestId('INV-STAGE-DOCVIEW-002')
-    expect(visor.textContent).toContain('permit')
+    expect(within(visor).getByRole('heading').textContent).toBe(t['document.category.document'])
     expect(visor.textContent).toContain(t['status.verified'])
     await userEvent.click(within(visor).getByRole('button', { name: t['document.download'] }))
     await waitFor(() => expect(clic).toHaveBeenCalled())
@@ -418,6 +418,63 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
       )
       // La etapa se abrió una vez: el hito es parte de lo mismo.
       expect(api.recordStageOpen).toHaveBeenCalledExactlyOnceWith('s2')
+    })
+
+    it('"Ver prueba" de un documento abre el hito con la prueba de ese archivo ya a la vista', async () => {
+      vi.spyOn(api, 'getBundleFiles').mockResolvedValue({
+        ...archivos,
+        files: [
+          ...archivos.files,
+          { evidenceId: 'd1', sha256Hash: 'f'.repeat(64), filename: 'd1.pdf' }
+        ]
+      })
+      const prueba = vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
+        merkleRoot: RAIZ,
+        leaf: 'f'.repeat(64),
+        proof: [{ sibling: 'd'.repeat(64), position: 'left' }],
+        signerUserId: 'u1',
+        signature: null,
+        anchorStatus: 'Confirmed',
+        txid: TXID_BUNDLE,
+        timestamp: null
+      })
+      montarConDatos({ documentos: [documentoDelProyecto('d1', 'txid-d1')] })
+
+      await userEvent.click(await screen.findByRole('button', { name: t['merkle.openProof'] }))
+
+      const hito = await screen.findByTestId('INV-STAGE-MILESTONE-001')
+      await within(hito).findByText('dddddd...dddd')
+      const fila = within(hito).getByText('d1.pdf').closest('li')!
+      expect(within(fila).getByText(t['merkle.proofPath'])).toBeTruthy()
+      expect(prueba).toHaveBeenCalledExactlyOnceWith('b1', 'f'.repeat(64))
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'proof')
+    })
+
+    it('sin paquete en la etapa, ningún documento ofrece una prueba', async () => {
+      montarConDatos({
+        stage: detalle({ bundle: null }),
+        documentos: [documentoDelProyecto('d1', 'txid-d1')]
+      })
+
+      await screen.findByText('d1.pdf')
+      await screen.findByText(t['status.verified'], { selector: 'article *' })
+      expect(screen.queryByRole('button', { name: t['merkle.openProof'] })).toBeNull()
+    })
+
+    it('si la prueba no llega, lo dice y no la registra', async () => {
+      vi.spyOn(api, 'getBundleFiles').mockResolvedValue(archivos)
+      vi.spyOn(api, 'getMerkleProof').mockRejectedValue(new ApiError(500, 'no'))
+      montarConDatos()
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: t['investor.stage.openMilestone'] })
+      )
+      const hito = await screen.findByTestId('INV-STAGE-MILESTONE-001')
+      const fila = (await within(hito).findByText('plano.pdf')).closest('li')!
+      await userEvent.click(within(fila).getByRole('button', { name: t['merkle.openProof'] }))
+
+      await within(fila).findByText(t['merkle.proofError'])
+      expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
     })
 
     it('cerrar el hito con Escape descarta el camino de Merkle abierto', async () => {

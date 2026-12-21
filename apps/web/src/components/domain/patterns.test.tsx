@@ -135,7 +135,9 @@ describe('P5 · MerkleRootProof', () => {
     rootLabel: 'Merkle root',
     txidLabel: 'TXID',
     filesLabel: 'Archivos',
+    verified: 'Verificado',
     pending: 'Pendiente',
+    openProof: 'Ver prueba',
     copy: 'Copiar',
     copied: 'Copiado'
   }
@@ -257,7 +259,9 @@ describe('P5 · MerkleRootProof · variantes', () => {
     rootLabel: 'Merkle root',
     txidLabel: 'TXID',
     filesLabel: 'Archivos',
+    verified: 'Verificado',
     pending: 'Pendiente',
+    openProof: 'Ver prueba',
     pendingRoot: 'Sin raíz todavía',
     copy: 'Copiar',
     copied: 'Copiado'

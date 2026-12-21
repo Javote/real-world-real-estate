@@ -195,7 +195,13 @@ const CASOS: Caso[] = [
     undefined,
     [kpiQueries.certificador(), invitacionQueries.delCertificador(), etapaQueries.asignadas()]
   ],
-  ['/certifier/assigned', CertifierAssigned, {}, undefined, [etapaQueries.asignadas()]],
+  [
+    '/certifier/assigned',
+    CertifierAssigned,
+    {},
+    undefined,
+    [etapaQueries.asignadas(), proyectoQueries.lista()]
+  ],
   [
     '/certifier/stage/$stageId',
     CertifierStage,

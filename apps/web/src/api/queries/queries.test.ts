@@ -55,6 +55,7 @@ const CATALOGO = {
   'dossier.pendientes': dossierQueries.pendientes(),
   'dossier.firmas': dossierQueries.firmas(),
   'evidencia.delBundle': evidenciaQueries.delBundle('b1'),
+  'evidencia.prueba': evidenciaQueries.prueba('b1', 'a'),
   'evidencia.delDeveloper': evidenciaQueries.delDeveloper(),
   'archivo.url': archivoQueries.url('e1', aUrl),
   'archivo.fotosDeEtapa': archivoQueries.fotosDeEtapa('s1', ['e1'], aUrl),
@@ -100,6 +101,7 @@ const CON_ANCLAJE: Nombre[] = [
   'dossier.publico',
   'dossier.firmas',
   'evidencia.delBundle',
+  'evidencia.prueba',
   'evidencia.delDeveloper',
   'kpi.developer',
   'kpi.notary',
@@ -196,6 +198,7 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       invalidaciones.evidenciaSubida('p1', 's1'),
       [
         'evidencia.delBundle',
+        'evidencia.prueba',
         'evidencia.delDeveloper',
         'etapa.detalle',
         'etapa.delCertificador',
@@ -211,6 +214,7 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       invalidaciones.documentoAnclado(),
       [
         'evidencia.delBundle',
+        'evidencia.prueba',
         'evidencia.delDeveloper',
         ...PROYECTO_P1,
         ...OTRO_PROYECTO,
@@ -239,6 +243,8 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         'invitacion.delCertificador',
         'invitacion.aCertificadoresDelProyecto',
         'etapa.asignadas',
+        'proyecto.lista',
+        'proyecto.delDeveloper',
         ...KPIS
       ]
     ],

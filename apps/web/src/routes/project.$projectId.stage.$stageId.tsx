@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { ApiError, api } from '#/api/port'
 import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
-import { HashChip } from '#/components/domain/HashChip'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
@@ -46,6 +45,7 @@ function InvestorStageDetail() {
   const [fotoInicial, setFotoInicial] = useState(0)
   const [docId, setDocId] = useState<string | null>(null)
   const [hito, setHito] = useState(false)
+  const [pruebaDe, setPruebaDe] = useState<string | null>(null)
   const [txidModal, setTxidModal] = useState<{ txid: string; at: string; label: string } | null>(
     null
   )
@@ -90,6 +90,11 @@ function InvestorStageDetail() {
   })
 
   const docAbierto = docs.find((d) => d.id === docId)
+
+  const abrirHito = (evidenceId: string | null) => {
+    setPruebaDe(evidenceId)
+    setHito(true)
+  }
 
   if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
     return (
@@ -232,6 +237,7 @@ function InvestorStageDetail() {
                     showHash
                     labels={etiquetasDoc}
                     onView={() => setDocId(d.id)}
+                    onOpenProof={stage?.bundle ? () => abrirHito(d.id) : undefined}
                     onDownload={
                       txidDe(d.id)
                         ? () =>
@@ -250,7 +256,7 @@ function InvestorStageDetail() {
         )}
 
         {stage?.bundle ? (
-          <PrimaryButton onClick={() => setHito(true)}>
+          <PrimaryButton onClick={() => abrirHito(null)}>
             {t('investor.stage.openMilestone')}
           </PrimaryButton>
         ) : null}
@@ -277,31 +283,11 @@ function InvestorStageDetail() {
             <DialogTitle className="text-h2 font-bold text-text-primary">
               {hitoDelStage.name}
             </DialogTitle>
-            <p className="text-body-sm text-text-muted">{t('investor.stage.verifiedDocs')}</p>
-            {(bundleFiles?.files ?? []).map((f) => (
-              <div
-                key={f.sha256Hash}
-                className="flex flex-col gap-s1 rounded-lg bg-surface-alt p-s3"
-              >
-                <span className="truncate text-body font-medium text-text-primary">
-                  {f.filename ?? f.sha256Hash}
-                </span>
-                <VerificationBadge
-                  txid={txidDelBundle}
-                  verifiedLabel={t('status.verified')}
-                  pendingLabel={t('status.pending')}
-                />
-                <HashChip
-                  hash={f.sha256Hash}
-                  copyLabel={t('hash.copy')}
-                  copiedLabel={t('hash.copied')}
-                />
-              </div>
-            ))}
             <PruebaDelPaquete
               paquete={bundleFiles}
               raiz={hitoDelStage.raiz}
               txid={txidDelBundle}
+              evidenciaInicial={pruebaDe}
               onOpenTxid={
                 txidDelBundle && anclajeDelBundle
                   ? () =>

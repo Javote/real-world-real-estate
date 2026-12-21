@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '#/api/port'
 import {
   anclajeVigenteDelStage,
+  claveCategoriaDeDocumento,
   claveEstadoStage,
   claveNovedad,
   confirmacionesNuevas,
@@ -157,5 +158,13 @@ describe('claveNovedad', () => {
 describe('claveEstadoStage', () => {
   it.each(['Pending', 'InProgress', 'Observed', 'Completed'] as const)('%s', (estado) => {
     expect(claveEstadoStage(estado)).toBe(`stage.state.${estado}`)
+  })
+})
+
+describe('claveCategoriaDeDocumento', () => {
+  it('nombra las categorías conocidas, y cualquier otra es un documento', () => {
+    expect(claveCategoriaDeDocumento('acta')).toBe('document.category.acta')
+    expect(claveCategoriaDeDocumento('inspection')).toBe('document.category.inspection')
+    expect(claveCategoriaDeDocumento('permit')).toBe('document.category.document')
   })
 })

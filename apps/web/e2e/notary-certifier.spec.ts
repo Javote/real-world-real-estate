@@ -42,6 +42,22 @@ test.describe('Certifier', () => {
     await expect(page.getByRole('button', { name: /^(enviar|send)$/i })).toBeDisabled()
   })
 
+  test('CER-STAGE-VIEW-001 · desde Asignados se llega a una etapa que no está en la cola', async ({
+    page
+  }) => {
+    await loginConSolapa(page, 'Certifier')
+    await page.goto('/certifier/assigned')
+
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^(etapa|stage) 10:/i })
+      .first()
+      .click()
+
+    await expect(page.getByTestId('CER-STAGE-VIEW-001')).toBeVisible()
+    await expect(page.getByText(/^(etapa|stage) 10$/i)).toBeVisible()
+  })
+
   test('CER-ISSUED-LIST-001 · historial de certificados emitidos', async ({ page }) => {
     await loginConSolapa(page, 'Certifier')
     await page.goto('/certifier/issued')

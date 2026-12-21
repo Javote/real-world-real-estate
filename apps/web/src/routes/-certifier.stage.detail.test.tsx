@@ -321,7 +321,9 @@ describe('/certifier/stage/$stageId', () => {
       montarStage()
       await abrirDocumento()
 
-      expect((await screen.findByAltText('plan')).getAttribute('src')).toBe('blob:falso')
+      expect(
+        (await screen.findByAltText(t['document.category.document'])).getAttribute('src')
+      ).toBe('blob:falso')
       expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'document')
     })
 
@@ -389,12 +391,39 @@ describe('/certifier/stage/$stageId', () => {
       const archivo = (await within(dialogo).findByText('plano.pdf')).closest('li')!
       expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
 
-      await userEvent.click(within(archivo).getAllByRole('button')[0]!)
+      await userEvent.click(within(archivo).getByRole('button', { name: t['merkle.openProof'] }))
       await within(dialogo).findByText(t['merkle.singleFile'])
       expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'proof')
 
       await userEvent.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    })
+
+    it('desde la lista de evidencia, "Ver prueba" abre la de ese documento', async () => {
+      autenticarComo(CERTIFIER_USER)
+      vi.spyOn(api, 'getCertifierStage').mockResolvedValue(conPaquete())
+      vi.spyOn(api, 'getBundleFiles').mockResolvedValue({
+        bundleId: 'b1',
+        merkleRoot: 'a'.repeat(64),
+        files: [{ evidenceId: 'e1', sha256Hash: 'a'.repeat(64), filename: 'plano.pdf' }]
+      })
+      vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
+        merkleRoot: 'a'.repeat(64),
+        leaf: 'a'.repeat(64),
+        proof: [],
+        signerUserId: 'u1',
+        signature: null,
+        anchorStatus: 'Confirmed',
+        txid: TXID,
+        timestamp: null
+      })
+      montarStage()
+
+      await userEvent.click(await screen.findByRole('button', { name: t['merkle.openProof'] }))
+
+      const dialogo = await screen.findByRole('dialog')
+      await within(dialogo).findByText(t['merkle.singleFile'])
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'proof')
     })
   })
 })

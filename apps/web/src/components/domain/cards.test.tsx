@@ -815,4 +815,17 @@ describe('DocumentCard · variantes', () => {
     await userEvent.click(screen.getByText('aaaaaa...aaaa'))
     expect(onOpenProof).toHaveBeenCalledOnce()
   })
+
+  it('"Ver prueba" la abre con texto, y sin anclaje no se ofrece', async () => {
+    const onOpenProof = vi.fn()
+    const conPrueba = { ...labels, openProof: 'Ver prueba' }
+    const { rerender } = render(
+      <DocumentCard {...base} txid={null} labels={conPrueba} onOpenProof={onOpenProof} />
+    )
+    expect(screen.queryByRole('button', { name: 'Ver prueba' })).toBeNull()
+
+    rerender(<DocumentCard {...base} txid={TXID} labels={conPrueba} onOpenProof={onOpenProof} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ver prueba' }))
+    expect(onOpenProof).toHaveBeenCalledOnce()
+  })
 })

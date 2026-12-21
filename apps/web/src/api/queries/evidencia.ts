@@ -9,6 +9,12 @@ export const evidenciaQueries = {
       queryFn: () => api.getBundleFiles(bundleId),
       ...CON_ANCLAJE
     }),
+  prueba: (bundleId: string, sha256: string) =>
+    queryOptions({
+      queryKey: ['evidencia', 'bundle', bundleId, 'prueba', sha256],
+      queryFn: () => api.getMerkleProof(bundleId, sha256),
+      ...CON_ANCLAJE
+    }),
   delDeveloper: () =>
     queryOptions({
       queryKey: ['evidencia', 'developer'],

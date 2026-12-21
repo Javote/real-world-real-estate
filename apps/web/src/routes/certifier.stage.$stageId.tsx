@@ -40,6 +40,7 @@ function CertifyStage() {
   const [observando, setObservando] = useState(false)
   const [docId, setDocId] = useState<string | null>(null)
   const [paqueteAbierto, setPaqueteAbierto] = useState(false)
+  const [pruebaDe, setPruebaDe] = useState<string | null>(null)
 
   const { data: stage } = useQuery(etapaQueries.delCertificador(stageId))
   const { data: paquete } = useQuery({
@@ -49,6 +50,11 @@ function CertifyStage() {
   const docAbierto = stage?.evidence.find((e) => e.id === docId)
 
   useRegistrarApertura(stage ? { de: 'etapa', id: stage.id } : null)
+
+  const abrirPaquete = (evidenceId: string | null) => {
+    setPruebaDe(evidenceId)
+    setPaqueteAbierto(true)
+  }
 
   const alTerminar = () => {
     invalidar(queryClient, invalidaciones.etapaCambiada())
@@ -105,7 +111,7 @@ function CertifyStage() {
               </p>
             ) : (
               <ul className="flex flex-col gap-s2">
-                {stage?.evidence.map((e) => (
+                {stage.evidence.map((e) => (
                   <li key={e.id}>
                     <DocumentCard
                       filename={e.originalFilename}
@@ -116,6 +122,7 @@ function CertifyStage() {
                       showHash
                       labels={etiquetasDeDocumento(t)}
                       onView={() => setDocId(e.id)}
+                      onOpenProof={stage.bundle ? () => abrirPaquete(e.id) : undefined}
                       onDownload={() =>
                         void api
                           .downloadEvidence(e.id)
@@ -127,7 +134,7 @@ function CertifyStage() {
               </ul>
             )}
             {stage.bundle ? (
-              <SecondaryButton onClick={() => setPaqueteAbierto(true)}>
+              <SecondaryButton onClick={() => abrirPaquete(null)}>
                 {t('investor.stage.openMilestone')}
               </SecondaryButton>
             ) : null}
@@ -183,7 +190,11 @@ function CertifyStage() {
         <Dialog open={paqueteAbierto} onOpenChange={() => setPaqueteAbierto(false)}>
           <DialogContent>
             <DialogTitle className="text-h2 font-bold text-text-primary">{stage.name}</DialogTitle>
-            <PruebaDelPaquete paquete={paquete} txid={stage.bundle.txid} />
+            <PruebaDelPaquete
+              paquete={paquete}
+              txid={stage.bundle.txid}
+              evidenciaInicial={pruebaDe}
+            />
           </DialogContent>
         </Dialog>
       ) : null}
