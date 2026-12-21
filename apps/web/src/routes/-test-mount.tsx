@@ -74,6 +74,9 @@ export function autenticarComo(user: Session['user']) {
     createdAt: '2026-01-01T00:00:00.000Z'
   })
   vi.spyOn(api, 'getUnreadCount').mockResolvedValue({ unread: 0 })
+  vi.spyOn(api, 'recordUnitOpen').mockResolvedValue(undefined)
+  vi.spyOn(api, 'recordStageOpen').mockResolvedValue(undefined)
+  vi.spyOn(api, 'recordEvidenceOpen').mockResolvedValue(undefined)
 }
 
 interface RutaMontable {

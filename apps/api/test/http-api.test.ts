@@ -202,6 +202,10 @@ describe("las rutas del HttpApi, como dato", () => {
       acceso: { scopeEnQuery: "User.id = usuario" }
     };
     const PASSKEYS = { ...PERFIL, acceso: { scopeEnQuery: "Passkey.userId = usuario" } };
+    const MIEMBRO_DE = (via: "Stage" | "Evidence") => ({
+      ...PERFIL,
+      acceso: { proyecto: { via, param: "id" }, membresias: ["developer", "buyer", "verifier"] }
+    });
     expect(rutasDelHttpApi()).toEqual(
       (
         [
@@ -274,6 +278,26 @@ describe("las rutas del HttpApi, como dato", () => {
               ] as const
             ).map(([metodo, path]) => ({ metodo, path, regla: PASSKEYS, clase: "nunca" }))
           )
+          .concat([
+            {
+              metodo: "POST",
+              path: "/api/v1/investor/units/:id/opens",
+              regla: DUEÑO,
+              clase: "nunca"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/stages/:id/opens",
+              regla: MIEMBRO_DE("Stage"),
+              clase: "nunca"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/evidence/:id/opens",
+              regla: MIEMBRO_DE("Evidence"),
+              clase: "nunca"
+            }
+          ] as never[])
       )
     );
   });

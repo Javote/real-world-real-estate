@@ -265,6 +265,15 @@ describe('/investor/unit/$unitId', () => {
       expect(screen.queryByText(t['investor.unit.investment'])).toBeNull()
     })
 
+    it('abrir la unidad queda registrado una sola vez', async () => {
+      preparar()
+      montar()
+      const detalle = await screen.findByTestId('INV-UNIT-DETAIL-001')
+      await waitFor(() => expect(detalle.textContent).toContain('Torre A'))
+      expect(api.recordUnitOpen).toHaveBeenCalledTimes(1)
+      expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
+    })
+
     it('mientras la unidad carga, el título es el genérico y no hay filas de datos', async () => {
       preparar({ unidad: 'cargando' })
       montar()
@@ -281,6 +290,7 @@ describe('/investor/unit/$unitId', () => {
 
       await screen.findByText(t['error.forbidden'])
       expect(screen.queryByText(t['investor.unit.details'])).toBeNull()
+      expect(api.recordUnitOpen).not.toHaveBeenCalled()
     })
 
     it('unidad inexistente (404) — no se encontró', async () => {
@@ -845,14 +855,14 @@ describe('/investor/unit/$unitId', () => {
       expect(camino).toHaveBeenCalledWith('b1', HASH_A)
     })
 
-    it('un camino de Merkle vacío no dibuja la sección', async () => {
+    it('un paquete de un solo archivo lo dice; quedan registradas la etapa y su prueba, no la lista', async () => {
       preparar()
       vi.spyOn(api, 'getBundleFiles').mockResolvedValue({
         bundleId: 'b1',
         merkleRoot: RAIZ,
         files: [{ evidenceId: 'e1', sha256Hash: HASH_A, filename: 'plano.pdf' }]
       })
-      const camino = vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
+      vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
         merkleRoot: RAIZ,
         leaf: HASH_A,
         proof: [],
@@ -874,8 +884,10 @@ describe('/investor/unit/$unitId', () => {
         )[0] as HTMLElement
       )
 
-      await waitFor(() => expect(camino).toHaveBeenCalled())
-      expect(within(modal).queryByText(t['merkle.proofPath'])).toBeNull()
+      await within(modal).findByText(t['merkle.singleFile'])
+      expect(api.recordStageOpen).toHaveBeenCalledTimes(1)
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'proof')
+      expect(api.recordUnitOpen).toHaveBeenCalledTimes(1)
     })
 
     it('el hito se cierra con Escape y descarta el camino cargado', async () => {

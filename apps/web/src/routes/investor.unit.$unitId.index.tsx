@@ -23,6 +23,7 @@ import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { formatCurrency, formatMonthYear, formatRelative } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { useAnnounce } from '#/lib/announce'
+import { useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
@@ -106,6 +107,13 @@ function InvestorUnitDetail() {
     enabled: Boolean(bundleId)
   })
 
+  useRegistrarApertura(unidad ? { de: 'unidad', id: unidad.id } : null)
+  const stages = unicosPorStageId(unidad?.stages ?? [])
+  const stageDelBundle = stages.find((s) => s.bundleId === bundleId)
+  useRegistrarApertura(
+    stageDelBundle && bundleFiles ? { de: 'etapa', id: stageDelBundle.stageId } : null
+  )
+
   const fotos = (documentos ?? []).filter((d) => esFoto(d.evidenceType, d.mimeType))
   const blobs = useQueries({
     queries: fotos.map((f) => ({
@@ -133,13 +141,11 @@ function InvestorUnitDetail() {
     )
   }
 
-  const stages = unicosPorStageId(unidad?.stages ?? [])
   const timeline = timelineDeStages(stages)
   const actual = timeline.find((s) => s.state === 'current')
   const avance = avanceDeStages(stages)
   const ubicacion = [unidad?.city, unidad?.country].filter(Boolean).join(', ')
   const tienePisos = (schematic ?? []).some((p) => p.floor != null) || unidad?.floor != null
-  const stageDelBundle = stages.find((s) => s.bundleId === bundleId)
 
   const unidadesEsquema = (schematic ?? []).flatMap((piso) =>
     piso.floor == null

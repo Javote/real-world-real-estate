@@ -1,10 +1,12 @@
 import { HttpApi } from "effect/http-api";
+import { AperturasApi } from "./aperturas";
 import { AuthApi } from "./auth";
 import { DossierApi } from "./dossier";
 import { PasskeysApi } from "./passkeys";
 import { ProfileApi } from "./profile";
 import { UsersApi } from "./users";
 
+export { AperturasApi } from "./aperturas";
 export { AuthApi } from "./auth";
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
@@ -37,6 +39,7 @@ export class Api extends HttpApi.make("propnexus")
   .add(ProfileApi)
   .add(UsersApi)
   .add(PasskeysApi)
+  .add(AperturasApi)
   // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

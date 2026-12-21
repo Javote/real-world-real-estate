@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { ApiError, api } from '#/api/port'
 import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
-import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
 import { HashChip } from '#/components/domain/HashChip'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
@@ -15,8 +14,10 @@ import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
 import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
+import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
+import { useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { etiquetasDeDocumento, etiquetasDeGaleria, etiquetasDeTxid } from '#/lib/etiquetas'
 import {
@@ -73,6 +74,8 @@ function InvestorStageDetail() {
     ...proyectoQueries.documentos(projectId),
     retry: reintentarSiNoEsAusencia
   })
+
+  useRegistrarApertura(stage ? { de: 'etapa', id: stage.id } : null)
 
   const fotos = (stage?.evidences ?? []).filter((e) => esFoto(e.evidenceType, e.mimeType))
   const docs = (stage?.evidences ?? []).filter((e) => !esFoto(e.evidenceType, e.mimeType))
@@ -261,29 +264,11 @@ function InvestorStageDetail() {
         labels={etiquetasDeGaleria(t, 'investor.stage.photos')}
       />
 
-      <DocumentViewerModal
-        open={Boolean(docAbierto)}
+      <VisorDeEvidencia
+        evidencia={docAbierto}
+        txid={docAbierto ? txidDe(docAbierto.id) : null}
         onClose={() => setDocId(null)}
         testId="INV-STAGE-DOCVIEW-002"
-        title={docAbierto?.category ?? t('investor.stage.docs')}
-        filename={docAbierto?.originalFilename ?? ''}
-        pageUrl=""
-        dateLabel={docAbierto ? formatDate(String(docAbierto.uploadedAt), locale) : ''}
-        txid={docAbierto ? txidDe(docAbierto.id) : null}
-        onDownload={
-          docAbierto && txidDe(docAbierto.id)
-            ? () =>
-                void api
-                  .downloadEvidence(docAbierto.id)
-                  .then((blob) => bajarBlob(blob, docAbierto.originalFilename))
-            : undefined
-        }
-        labels={{
-          verified: t('status.verified'),
-          pending: t('status.pending'),
-          download: t('document.download'),
-          watermark: t('document.watermark')
-        }}
       />
 
       {hitoDelStage ? (

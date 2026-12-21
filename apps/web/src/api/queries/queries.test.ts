@@ -91,6 +91,7 @@ const CON_ANCLAJE: Nombre[] = [
   'otroProyecto.documentos',
   'etapa.detalle',
   'otraEtapa.detalle',
+  'etapa.delCertificador',
   'unidad.detalle',
   'unidad.novedades',
   'contrato.liberaciones',

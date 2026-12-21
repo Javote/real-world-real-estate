@@ -35,6 +35,7 @@ export const TRATO_DE_CAMPOS: Readonly<Record<string, TratoDeCampo>> = {
   metadataJson: "deTerceros",
   rejectionNote: "deTerceros",
   observationNote: "deTerceros",
+  note: "deTerceros",
 
   blockTimestamp: "fecha",
   certifiedAt: "fecha",

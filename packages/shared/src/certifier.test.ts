@@ -16,7 +16,9 @@ describe("certifierEvidenceSchema", () => {
         category: "planos",
         authoritative: true,
         sha256Hash: null,
-        uploadedAt: new Date().toISOString()
+        mimeType: "application/pdf",
+        uploadedAt: new Date().toISOString(),
+        txid: null
       }).success
     ).toBe(true);
   });
@@ -33,7 +35,9 @@ describe("certifierStageViewSchema", () => {
         validationCritical: true,
         projectId: "p1",
         projectName: "Torre Norte",
-        evidence: []
+        evidence: [],
+        bundle: null,
+        history: []
       }).success
     ).toBe(true);
   });
@@ -48,7 +52,9 @@ describe("certifierStageViewSchema", () => {
         validationCritical: true,
         projectId: "p1",
         projectName: "Torre Norte",
-        evidence: []
+        evidence: [],
+        bundle: null,
+        history: []
       }).success
     ).toBe(false);
   });

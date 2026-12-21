@@ -4,18 +4,25 @@ import { AlertCircle, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
-import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
+import { etapaQueries, evidenciaQueries, invalidaciones, invalidar } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
+import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
 import { ObserveStageModal } from '#/components/domain/ObserveStageModal'
 import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
+import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
+import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
+import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
+import { useRegistrarApertura } from '#/lib/aperturas'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { etiquetasDeDocumento } from '#/lib/etiquetas'
+import { claveEstadoStage, formatoArchivo } from '#/lib/investor'
+import { bajarBlob } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/certifier/stage/$stageId')({
   loader: ({ context: { queryClient }, params: { stageId } }) => {
@@ -31,8 +38,17 @@ function CertifyStage() {
   const queryClient = useQueryClient()
 
   const [observando, setObservando] = useState(false)
+  const [docId, setDocId] = useState<string | null>(null)
+  const [paqueteAbierto, setPaqueteAbierto] = useState(false)
 
   const { data: stage } = useQuery(etapaQueries.delCertificador(stageId))
+  const { data: paquete } = useQuery({
+    ...evidenciaQueries.delBundle(stage?.bundle?.id ?? ''),
+    enabled: paqueteAbierto && Boolean(stage?.bundle)
+  })
+  const docAbierto = stage?.evidence.find((e) => e.id === docId)
+
+  useRegistrarApertura(stage ? { de: 'etapa', id: stage.id } : null)
 
   const alTerminar = () => {
     invalidar(queryClient, invalidaciones.etapaCambiada())
@@ -94,19 +110,83 @@ function CertifyStage() {
                     <DocumentCard
                       filename={e.originalFilename}
                       uploadedAtLabel={formatDate(String(e.uploadedAt), locale)}
-                      format={e.category}
+                      format={formatoArchivo(e.mimeType, e.category)}
                       sha256={e.sha256Hash}
-                      txid={null}
+                      txid={e.txid}
                       showHash
                       labels={etiquetasDeDocumento(t)}
+                      onView={() => setDocId(e.id)}
+                      onDownload={() =>
+                        void api
+                          .downloadEvidence(e.id)
+                          .then((blob) => bajarBlob(blob, e.originalFilename))
+                      }
                     />
                   </li>
                 ))}
               </ul>
             )}
+            {stage.bundle ? (
+              <SecondaryButton onClick={() => setPaqueteAbierto(true)}>
+                {t('investor.stage.openMilestone')}
+              </SecondaryButton>
+            ) : null}
+          </article>
+        ) : null}
+
+        {stage ? (
+          <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
+            <h3 className="text-body font-bold text-text-primary">
+              {t('certifier.stage.history')}
+            </h3>
+            {stage.history.length ? (
+              <ol className="flex flex-col gap-s3">
+                {stage.history.map((h) => (
+                  <li key={h.id} className="flex flex-col gap-s1">
+                    <span className="flex items-center justify-between gap-s2">
+                      <span className="text-body-sm font-bold text-text-primary">
+                        {t(claveEstadoStage(h.toState))}
+                      </span>
+                      <span className="text-caption text-text-muted">
+                        {formatDate(String(h.createdAt), locale)}
+                      </span>
+                    </span>
+                    {h.note ? (
+                      <span className="text-body-sm text-text-secondary">{h.note}</span>
+                    ) : null}
+                    {h.txid ? (
+                      <HashChip
+                        hash={h.txid}
+                        copyLabel={t('hash.copy')}
+                        copiedLabel={t('hash.copied')}
+                      />
+                    ) : (
+                      <span className="text-caption text-pending">{t('status.pending')}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-body-sm text-text-muted">{t('certifier.stage.noHistory')}</p>
+            )}
           </article>
         ) : null}
       </section>
+
+      <VisorDeEvidencia
+        evidencia={docAbierto}
+        txid={docAbierto?.txid ?? null}
+        onClose={() => setDocId(null)}
+      />
+
+      {stage?.bundle ? (
+        <Dialog open={paqueteAbierto} onOpenChange={() => setPaqueteAbierto(false)}>
+          <DialogContent>
+            <DialogTitle className="text-h2 font-bold text-text-primary">{stage.name}</DialogTitle>
+            <PruebaDelPaquete paquete={paquete} txid={stage.bundle.txid} />
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {stage && !yaCerrado ? (
         <div className="flex gap-s3">

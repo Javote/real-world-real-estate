@@ -13,7 +13,7 @@ export const etapaQueries = {
     queryOptions({
       queryKey: ['etapa', stageId, 'certificador'],
       queryFn: () => api.getCertifierStage(stageId),
-      ...SIN_ANCLAJE
+      ...CON_ANCLAJE
     }),
   progreso: () =>
     queryOptions({

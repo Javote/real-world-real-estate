@@ -4,6 +4,7 @@ import type { BundleFiles, MerkleProof } from '#/api/types'
 import { HashChip } from '#/components/domain/HashChip'
 import { MerkleRootProof } from '#/components/domain/MerkleRootProof'
 import { useTranslation } from '#/i18n/useTranslation'
+import { useRegistrarApertura } from '#/lib/aperturas'
 
 interface PruebaDelPaqueteProps {
   /** El paquete con sus archivos, cuando llegó: sin él no hay camino Merkle que pedir. */
@@ -17,7 +18,9 @@ interface PruebaDelPaqueteProps {
 /** La prueba de un paquete de evidencia: raíz, TXID, archivos y el camino del archivo elegido. */
 export function PruebaDelPaquete({ paquete, raiz = '', txid, onOpenTxid }: PruebaDelPaqueteProps) {
   const { t } = useTranslation()
-  const [prueba, setPrueba] = useState<MerkleProof | null>(null)
+  const [prueba, setPrueba] = useState<(MerkleProof & { evidenceId: string }) | null>(null)
+
+  useRegistrarApertura(prueba && { de: 'evidencia', id: prueba.evidenceId, vista: 'proof' })
 
   return (
     <>
@@ -29,12 +32,14 @@ export function PruebaDelPaquete({ paquete, raiz = '', txid, onOpenTxid }: Prueb
         {...(paquete
           ? {
               archivos: paquete.files.map((f) => ({
-                id: f.sha256Hash,
+                id: f.evidenceId,
                 nombre: f.filename ?? f.sha256Hash,
                 sha256: f.sha256Hash
               })),
               onOpenArchivo: (archivo) => {
-                void api.getMerkleProof(paquete.bundleId, archivo.sha256).then(setPrueba)
+                void api
+                  .getMerkleProof(paquete.bundleId, archivo.sha256)
+                  .then((p) => setPrueba({ ...p, evidenceId: archivo.id }))
               }
             }
           : {})}
@@ -48,11 +53,14 @@ export function PruebaDelPaquete({ paquete, raiz = '', txid, onOpenTxid }: Prueb
           copied: t('hash.copied')
         }}
       />
-      {prueba?.proof.length ? (
+      {prueba ? (
         <div className="flex flex-col gap-s2">
           <span className="text-label font-bold uppercase text-text-muted">
             {t('merkle.proofPath')}
           </span>
+          {prueba.proof.length === 0 ? (
+            <p className="text-body-sm text-text-secondary">{t('merkle.singleFile')}</p>
+          ) : null}
           {prueba.proof.map((paso, i) => (
             <HashChip
               key={`${paso.sibling}-${i}`}

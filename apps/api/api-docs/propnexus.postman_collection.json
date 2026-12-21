@@ -1332,6 +1332,32 @@
           }
         },
         {
+          "name": "POST /api/v1/evidence/:id/opens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/evidence/:id/opens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "evidence",
+                ":id",
+                "opens"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · project(Evidence:id → developer|buyer|verifier))"
+          }
+        },
+        {
           "name": "POST /api/v1/evidence/reconcile",
           "request": {
             "method": "POST",
@@ -1756,6 +1782,33 @@
                 ":id",
                 "dossier",
                 "share"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|buyer) · owner(Unit:id))"
+          }
+        },
+        {
+          "name": "POST /api/v1/investor/units/:id/opens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/investor/units/:id/opens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "investor",
+                "units",
+                ":id",
+                "opens"
               ]
             },
             "description": "authenticated + authorize(role(admin|buyer) · owner(Unit:id))"
@@ -2695,6 +2748,32 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "POST /api/v1/stages/:id/opens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/stages/:id/opens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stages",
+                ":id",
+                "opens"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · project(Stage:id → developer|buyer|verifier))"
           }
         }
       ]

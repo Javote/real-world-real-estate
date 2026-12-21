@@ -233,6 +233,29 @@ describe("toda lectura con anchorStatus reconcilia su alcance", () => {
     expect(await estado(id)).toBe("Confirmed");
   });
 
+  it("GET /certifier/stages/:id", async () => {
+    const { bundleId } = await bundleConArchivo();
+    const { stageId } = await db
+      .selectFrom("EvidenceBundle")
+      .select("stageId")
+      .where("id", "=", bundleId)
+      .executeTakeFirstOrThrow();
+
+    const res = await request(app)
+      .get(`/api/v1/certifier/stages/${stageId}`)
+      .set("Authorization", `Bearer ${tokenCert}`);
+    expect(res.status).toBe(200);
+    expect(res.body.bundle).toEqual({ id: bundleId, txid: null });
+
+    const anclaje = await db
+      .selectFrom("OnChainEvent")
+      .select(["status", "txid"])
+      .where("evidenceId", "=", res.body.evidence[0].id)
+      .executeTakeFirstOrThrow();
+    expect(anclaje.status).toBe("Confirmed");
+    expect(res.body.evidence[0].txid).toBe(anclaje.txid);
+  });
+
   it("GET /evidence/:bundleId/proof/:fileHash", async () => {
     const { bundleId, fileHash } = await bundleConArchivo();
 

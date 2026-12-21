@@ -410,5 +410,14 @@ export const api = {
   revokePasskey: (id: string) => request<void>(`/api/v1/passkeys/${id}`, { method: 'DELETE' }),
 
   downloadEvidence: (evidenceId: string): Promise<Blob> =>
-    requestBlob(`/api/v1/evidence/${evidenceId}/download`)
+    requestBlob(`/api/v1/evidence/${evidenceId}/download`),
+
+  recordUnitOpen: (unitId: string) =>
+    request<void>(`/api/v1/investor/units/${unitId}/opens`, { method: 'POST' }),
+
+  recordStageOpen: (stageId: string) =>
+    request<void>(`/api/v1/stages/${stageId}/opens`, { method: 'POST' }),
+
+  recordEvidenceOpen: (evidenceId: string, view: 'document' | 'proof') =>
+    request<void>(`/api/v1/evidence/${evidenceId}/opens`, jsonInit('POST', { view }))
 }

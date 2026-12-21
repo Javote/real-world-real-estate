@@ -389,9 +389,9 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
       expect(within(hito).getByText('eeeeee...eeee')).toBeTruthy()
     })
 
-    it('una prueba sin pasos no dibuja el camino de Merkle', async () => {
+    it('una prueba sin pasos dice que el archivo es el único del paquete, y queda registrada', async () => {
       vi.spyOn(api, 'getBundleFiles').mockResolvedValue(archivos)
-      const prueba = vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
+      vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
         merkleRoot: RAIZ,
         leaf: HASH_A,
         proof: [],
@@ -411,8 +411,13 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
       const lista = within(within(hito).getByTestId('INV-MERKLE-PROOF-002')).getByRole('list')
       await userEvent.click(within(lista).getAllByRole('button', { name: /aaaaaa\.\.\.aaaa/ })[0]!)
 
-      await waitFor(() => expect(prueba).toHaveBeenCalled())
-      expect(within(hito).queryByText(t['merkle.proofPath'])).toBeNull()
+      await within(hito).findByText(t['merkle.singleFile'])
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith(
+        archivos.files[0]!.evidenceId,
+        'proof'
+      )
+      // La etapa se abrió una vez: el hito es parte de lo mismo.
+      expect(api.recordStageOpen).toHaveBeenCalledExactlyOnceWith('s2')
     })
 
     it('cerrar el hito con Escape descarta el camino de Merkle abierto', async () => {

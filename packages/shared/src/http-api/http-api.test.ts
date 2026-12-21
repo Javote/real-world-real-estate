@@ -186,7 +186,10 @@ describe("el Api", () => {
       "GET /api/v1/passkeys",
       "POST /api/v1/passkeys/registration-options",
       "POST /api/v1/passkeys",
-      "DELETE /api/v1/passkeys/:id"
+      "DELETE /api/v1/passkeys/:id",
+      "POST /api/v1/investor/units/:id/opens",
+      "POST /api/v1/stages/:id/opens",
+      "POST /api/v1/evidence/:id/opens"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -201,7 +204,9 @@ describe("el Api", () => {
       "libre",
       ...Array(5).fill("nunca"),
       // Una passkey es una persona frente a su dispositivo (D-112).
-      ...Array(4).fill("nunca")
+      ...Array(4).fill("nunca"),
+      // Abrir algo es de quien lo tuvo en pantalla.
+      ...Array(3).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

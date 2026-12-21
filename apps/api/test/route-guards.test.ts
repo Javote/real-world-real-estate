@@ -96,6 +96,11 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
   "DELETE /api/v1/passkeys/:id":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/investor/units/:id/opens": "auth + autoriza(rol(admin|buyer) · dueño(Unit:id))",
+  "POST /api/v1/stages/:id/opens":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(Stage:id → developer|buyer|verifier))",
+  "POST /api/v1/evidence/:id/opens":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(Evidence:id → developer|buyer|verifier))",
   "GET /api/v1/audit-logs": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/public/dossier/:shareToken": "—",

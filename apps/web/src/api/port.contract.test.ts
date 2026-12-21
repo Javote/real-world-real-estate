@@ -183,7 +183,10 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   passkeyRegistrationOptions: [() => api.passkeyRegistrationOptions()],
   registerPasskey: [() => api.registerPasskey({} as never)],
   revokePasskey: [() => api.revokePasskey('k1')],
-  downloadEvidence: [() => api.downloadEvidence('e1')]
+  downloadEvidence: [() => api.downloadEvidence('e1')],
+  recordUnitOpen: [() => api.recordUnitOpen('u1')],
+  recordStageOpen: [() => api.recordStageOpen('s1')],
+  recordEvidenceOpen: [() => api.recordEvidenceOpen('e1', 'document')]
 }
 
 async function capturar(llamada: () => unknown): Promise<Captura> {

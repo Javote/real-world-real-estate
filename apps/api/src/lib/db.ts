@@ -24,6 +24,7 @@ export const db = new Kysely<Database>({
 export type IdsDeProyectos =
   | SelectQueryBuilder<Database, "Project", { id: string }>
   | SelectQueryBuilder<Database, "Unit", { projectId: string }>
+  | SelectQueryBuilder<Database, "Stage", { projectId: string }>
   | SelectQueryBuilder<Database, "Favorite", { projectId: string }>;
 
 export type FilasDe<T> = { [K in keyof T]: T[K] extends Compilable<infer O> ? O[] : never };

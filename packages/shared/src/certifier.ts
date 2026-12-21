@@ -8,10 +8,22 @@ export const certifierEvidenceSchema = z.strictObject({
   originalFilename: z.string(),
   category: z.string(),
   authoritative: z.boolean(),
+  mimeType: z.string(),
   sha256Hash: sha256HexSchema.nullable(),
-  uploadedAt: z.coerce.date()
+  uploadedAt: z.coerce.date(),
+  txid: txidSchema.nullable()
 });
 export type CertifierEvidence = z.infer<typeof certifierEvidenceSchema>;
+
+/** Una transición de la etapa: qué se decidió, cuándo, la nota si se observó y su TXID. */
+export const certifierStageEventSchema = z.strictObject({
+  id: z.string(),
+  toState: stageStateSchema,
+  createdAt: z.coerce.date(),
+  note: z.string().nullable(),
+  txid: txidSchema.nullable()
+});
+export type CertifierStageEvent = z.infer<typeof certifierStageEventSchema>;
 
 export const certifierStageViewSchema = z.strictObject({
   id: z.string(),
@@ -21,7 +33,9 @@ export const certifierStageViewSchema = z.strictObject({
   validationCritical: z.boolean(),
   projectId: z.string(),
   projectName: z.string(),
-  evidence: z.array(certifierEvidenceSchema)
+  evidence: z.array(certifierEvidenceSchema),
+  bundle: z.strictObject({ id: z.string(), txid: txidSchema.nullable() }).nullable(),
+  history: z.array(certifierStageEventSchema)
 });
 export type CertifierStageView = z.infer<typeof certifierStageViewSchema>;
 

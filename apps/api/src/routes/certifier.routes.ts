@@ -10,11 +10,13 @@ import {
   observeStageSchema,
   onChainEventSchema,
   paginatedResponseSchema,
+  type StageState,
   stageSchema
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
+import { anclajeDeLaEvidencia } from "../domain/anchoring.js";
 import { listarInvitacionesACertificar } from "../domain/certifier-invitation.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { transitionStage, ultimoBundlePorStage } from "../domain/stage-transition.js";
@@ -97,9 +99,11 @@ const stageViewProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(certifierStageViewSchema)
   .handler(async ({ input }) => {
-    const [stage, evidence] = await Promise.all([
-      db
-        .selectFrom("Stage")
+    const laEtapa = db.selectFrom("Stage").where("Stage.id", "=", input.id);
+    await reconciliarParaLectura({ projectIds: laEtapa.select("Stage.projectId") });
+
+    const [stage, evidence, bundle, history] = await Promise.all([
+      laEtapa
         .innerJoin("Project", "Project.id", "Stage.projectId")
         .select([
           "Stage.id as id",
@@ -110,17 +114,60 @@ const stageViewProcedure = os
           "Project.id as projectId",
           "Project.name as projectName"
         ])
-        .where("Stage.id", "=", input.id)
         .executeTakeFirstOrThrow(),
       db
         .selectFrom("Evidence")
-        .select(["id", "originalFilename", "category", "authoritative", "sha256Hash", "uploadedAt"])
-        .where("stageId", "=", input.id)
-        .orderBy("uploadedAt", "desc")
+        .leftJoin("OnChainEvent", (join) =>
+          join.on("OnChainEvent.id", "=", anclajeDeLaEvidencia(sql.ref("Evidence.id")))
+        )
+        .select([
+          "Evidence.id as id",
+          "Evidence.originalFilename as originalFilename",
+          "Evidence.category as category",
+          "Evidence.authoritative as authoritative",
+          "Evidence.mimeType as mimeType",
+          "Evidence.sha256Hash as sha256Hash",
+          "Evidence.uploadedAt as uploadedAt",
+          "OnChainEvent.txid as txid"
+        ])
+        .where("Evidence.stageId", "=", input.id)
+        .orderBy("Evidence.uploadedAt", "desc")
+        .execute(),
+      db
+        .selectFrom(ultimoBundlePorStage)
+        .leftJoin("OnChainEvent", (join) =>
+          join
+            .onRef("OnChainEvent.referenceId", "=", "EvidenceBundle.id")
+            .on("OnChainEvent.eventType", "=", "EVIDENCE_ANCHOR")
+        )
+        .select(["EvidenceBundle.id as id", "OnChainEvent.txid as txid"])
+        .where("EvidenceBundle.stageId", "=", input.id)
+        .executeTakeFirst(),
+      db
+        .selectFrom("OnChainEvent")
+        .select([
+          "OnChainEvent.id as id",
+          "OnChainEvent.toState as toState",
+          "OnChainEvent.createdAt as createdAt",
+          "OnChainEvent.txid as txid",
+          // La nota vive en el audit de esa observación, que se escribe apenas después del evento.
+          sql<string | null>`case when "OnChainEvent"."toState" = 'Observed' then (
+            select json_extract("a"."metadataJson", '$.note') from "AuditLog" as "a"
+            where "a"."entityId" = "OnChainEvent"."stageId"
+              and json_extract("a"."metadataJson", '$.to') = 'Observed'
+              and "a"."createdAt" >= "OnChainEvent"."createdAt"
+            order by "a"."createdAt" asc, "a".rowid asc limit 1
+          ) end`.as("note")
+        ])
+        .where("OnChainEvent.stageId", "=", input.id)
+        .where("OnChainEvent.eventType", "=", "STAGE_TRANSITION")
+        .orderBy("OnChainEvent.eventIndex", "asc")
+        // Una transición siempre dice a qué estado va.
+        .$narrowType<{ toState: StageState }>()
         .execute()
     ]);
 
-    return { ...stage, evidence };
+    return { ...stage, evidence, bundle: bundle ?? null, history };
   });
 const stageViewHandler = new OpenAPIHandler({ stageViewProcedure });
 
