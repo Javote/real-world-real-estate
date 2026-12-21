@@ -158,7 +158,8 @@ const montar = (entrada = '/investor/unit/u1') =>
       '/investor/units',
       '/investor/unit/$unitId/notifications',
       '/investor/unit/$unitId/contract',
-      '/investor/unit/$unitId/dossier'
+      '/investor/unit/$unitId/dossier',
+      '/project/$projectId'
     ],
     entrada
   )
@@ -217,6 +218,15 @@ describe('/investor/unit/$unitId', () => {
   })
 
   describe('datos de la unidad', () => {
+    it('el nombre del proyecto lleva a su pantalla', async () => {
+      preparar()
+      const router = montar()
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Torre A' }))
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/project/p1'))
+    })
+
     it('INV-UNIT-DETAIL-001: unidad completa — cada dato con su etiqueta', async () => {
       preparar()
       montar()

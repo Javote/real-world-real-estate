@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { Building2, ChevronRight, FileText, Images, MapPin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, projectCoverUrl } from '#/api/port'
@@ -257,7 +257,15 @@ function InvestorUnitDetail() {
               <dl className="flex flex-col gap-s2 text-body-sm">
                 <div className="flex justify-between gap-s2">
                   <dt className="text-text-muted">{t('investor.unit.project')}</dt>
-                  <dd className="font-bold text-text-primary">{unidad?.projectName}</dd>
+                  <dd className="font-bold">
+                    <Link
+                      to="/project/$projectId"
+                      params={{ projectId: unidad.projectId }}
+                      className="text-primary underline underline-offset-2"
+                    >
+                      {unidad.projectName}
+                    </Link>
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-s2">
                   <dt className="text-text-muted">{t('investor.unit.unit')}</dt>
