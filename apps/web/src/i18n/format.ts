@@ -21,11 +21,12 @@ export function formatCurrencyCompact(
   }).format(minorUnits / 100)
 }
 
-/** Una proporción de 0 a 1 como porcentaje, con un decimal como mucho. */
-export function formatPercent(proporcion: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-    proporcion
-  )
+/** Una proporción de 0 a 1 como porcentaje, con un decimal como mucho si no se pide otra cosa. */
+export function formatPercent(proporcion: number, locale: Locale, decimales = 1): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: decimales
+  }).format(proporcion)
 }
 
 function fechaDe(iso: string | number): Date {

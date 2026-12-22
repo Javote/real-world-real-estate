@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_FIRMANTES, signerSetSchema } from "./firmantes";
 import {
   buildStageDatum,
   COMMITMENT_HEX_LENGTH,
@@ -7,13 +8,11 @@ import {
   firmasSuficientes,
   hexToRef,
   isValidInitialDatum,
-  MAX_FIRMANTES,
   MAX_REF_BYTES,
   plazoVencido,
   politicaDeLaEtapa,
   politicaDeUnaClave,
   refToHex,
-  signerSetSchema,
   stagePolicySchema,
   TOTAL_WEIGHT_BPS
 } from "./stage-datum";

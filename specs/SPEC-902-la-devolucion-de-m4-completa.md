@@ -147,6 +147,16 @@ está verificado · el visto legal alcanza a v2.
   de cada etapa. El developer no tiene bandeja en M2-D5: su campana lleva a Avance, y verla los marca
   leídos. Al comprador se le avisa solo al certificar.
 
+## Cómo quedó G1-1 (2026-12-22)
+
+- Las tres lecturas de una etapa (`GET /projects/{id}/stages/{stageId}`, `GET /certifier/stages/{id}` y
+  `GET /developer/progress`) traen `weightBps` y `policy`: los tres conjuntos y el plazo. Un conjunto en
+  `null` es el operador; `policy` en `null`, un hilo v1. Salen las claves del datum, nunca de quién son
+  (invariante 6).
+- La tarjeta `ReglasDeLaEtapa` (`STAGE-RULES`) va en el detalle del comprador y del certifier; en Avance,
+  cada etapa del developer lo dice en una línea. El respaldo se muestra solo si hay plazo: sin él nunca firma.
+- Se muestra lo configurado, no lo anclado: que esté en la cadena lo dice el TXID de la etapa.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

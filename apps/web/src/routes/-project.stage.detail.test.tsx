@@ -52,6 +52,8 @@ const detalle = (over: Record<string, unknown> = {}) =>
     sequenceOrder: 2,
     state: 'Completed',
     validationCritical: true,
+    weightBps: 1000,
+    policy: null,
     certifiedAt: '2026-05-15T12:00:00.000Z',
     certifiedById: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -518,5 +520,24 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
     await userEvent.click(await screen.findByRole('button', { name: t['investor.stage.back'] }))
 
     await screen.findByText('/project/$projectId/progress')
+  })
+
+  it('muestra las reglas de la etapa: peso, plazo y firmantes', async () => {
+    montarConDatos({
+      stage: detalle({
+        weightBps: 2500,
+        policy: {
+          start: { keys: ['a'.repeat(56)], threshold: 1 },
+          review: null,
+          fallback: null,
+          deadline: '2027-06-01T15:00:00.000Z'
+        }
+      })
+    })
+
+    const reglas = await screen.findByTestId('STAGE-RULES')
+    expect(reglas.textContent).toMatch(/25\s?%/)
+    expect(reglas.textContent).toContain('2027')
+    expect(reglas.textContent).toContain('Claves necesarias: 1 de 1')
   })
 })

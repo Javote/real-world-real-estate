@@ -5,17 +5,19 @@ import { AlertCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { api } from '#/api/port'
 import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
+import type { ProgressRow } from '#/api/types'
 import { Loading } from '#/components/domain/Loading'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { ProgressTimeline, type TimelineStage } from '#/components/domain/ProgressTimeline'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
-import { formatMonthYear } from '#/i18n/format'
+import { formatDate, formatMonthYear, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { claveEstadoStage } from '#/lib/investor'
+import { claveDelFirmante, pasosQueSeFirman } from '#/lib/reglasDeLaEtapa'
 import { avanceDeStages } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/developer/progress')({
@@ -36,6 +38,7 @@ interface DetalleStage {
   name: string
   state: StageState
   weightBps: number
+  policy: ProgressRow['policy']
   certifiedAt: string | null
 }
 
@@ -89,6 +92,7 @@ function DeveloperProgress() {
       name: f.stageName,
       state: f.state,
       weightBps: f.weightBps,
+      policy: f.policy,
       certifiedAt: f.certifiedAt
     })
     porProyecto.set(f.projectId, actual)
@@ -228,6 +232,17 @@ function DeveloperProgress() {
                             })}
                             {s.certifiedAt ? ` · ${formatMonthYear(s.certifiedAt, locale)}` : ''}
                           </span>
+                          <span className="text-caption text-text-muted">
+                            {t('stage.rules.summary', {
+                              percent: formatPercent(s.weightBps / 10_000, locale, 2),
+                              deadline: s.policy?.deadline
+                                ? t('stage.rules.summaryDeadline', {
+                                    date: formatDate(s.policy.deadline, locale)
+                                  })
+                                : t('stage.rules.noDeadline')
+                            })}
+                          </span>
+                          <FirmasConfiguradas policy={s.policy} />
                         </span>
                         <StatusPill tone={s.state === 'Completed' ? 'verified' : 'pending'}>
                           {t(claveEstadoStage(s.state))}
@@ -244,5 +259,17 @@ function DeveloperProgress() {
         )}
       </section>
     </PanelLayout>
+  )
+}
+
+/** Los pasos que firma alguien más que el operador; sin ninguno, no hay nada que contar. */
+function FirmasConfiguradas({ policy }: { policy: ProgressRow['policy'] }) {
+  const { t } = useTranslation()
+  return pasosQueSeFirman(policy).map(({ paso, conjunto }) =>
+    conjunto ? (
+      <span key={paso} className="text-caption text-text-muted">
+        {t(paso)}: {t(...claveDelFirmante(conjunto))}
+      </span>
+    ) : null
   )
 }

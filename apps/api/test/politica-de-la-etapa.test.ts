@@ -14,13 +14,12 @@ import { firmaPara } from "./helpers/passkey.js";
 const otra = { keys: ["ab".repeat(28)], threshold: 1 };
 
 let token: string;
+let tokenAdmin: string;
 
 beforeAll(async () => {
-  token = (
-    await request(app)
-      .post("/api/v1/auth/login")
-      .send({ email: FIXTURES.activo.email, password: FIXTURES.activo.password })
-  ).body.token;
+  const entrar = async ({ email, password }: { email: string; password: string }) =>
+    (await request(app).post("/api/v1/auth/login").send({ email, password })).body.token;
+  [token, tokenAdmin] = await Promise.all([entrar(FIXTURES.activo), entrar(FIXTURES.admin)]);
 });
 
 afterEach(() => {
@@ -388,5 +387,47 @@ describe("una etapa que espera su plazo (SPEC-902 G0-3)", () => {
       "[reconcile] no se pudo retomar una etapa",
       expect.objectContaining({ error: expect.any(Error) })
     );
+  });
+});
+
+describe("las lecturas de la etapa dicen su peso y su política (SPEC-902 G1-1)", () => {
+  const leer = async (path: string) => {
+    const res = await request(app)
+      .get(`/api/v1${path}`)
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+    expect(res.status).toBe(200);
+    return res.body;
+  };
+
+  /** Las tres lecturas que muestran una etapa: la del comprador, la del certifier y la del developer. */
+  const lecturasDe = async (projectId: string, stageId: string) => [
+    await leer(`/projects/${projectId}/stages/${stageId}`),
+    await leer(`/certifier/stages/${stageId}`),
+    (await leer("/developer/progress")).find((f: { stageId: string }) => f.stageId === stageId)
+  ];
+
+  it("con hilos v2: las claves configuradas y el plazo; lo que no se configuró, null", async () => {
+    vi.stubEnv("HILOS_V2", "true");
+    const deadline = "2027-06-01T00:00:00.000Z";
+    const { body } = await alta(configuradas(PESOS, { start: otra, deadline }));
+
+    for (const etapa of await lecturasDe(body.id, body.stages[0].id)) {
+      expect(etapa.weightBps).toBe(3000);
+      expect(etapa.policy).toEqual({ start: otra, review: null, fallback: null, deadline });
+      expect(etapa).not.toHaveProperty("signers");
+      expect(etapa).not.toHaveProperty("deadline");
+    }
+    for (const etapa of await lecturasDe(body.id, body.stages[1].id)) {
+      expect(etapa.policy).toEqual({ start: null, review: null, fallback: null, deadline: null });
+    }
+  });
+
+  it("con hilos v1, no hay política: null", async () => {
+    vi.stubEnv("HILOS_V2", "false");
+    const { body } = await alta();
+    for (const etapa of await lecturasDe(body.id, body.stages[0].id)) {
+      expect(etapa.weightBps).toBe(1000);
+      expect(etapa.policy).toBeNull();
+    }
   });
 });

@@ -11,6 +11,8 @@ import { useRegistrarApertura } from '#/lib/aperturas'
 interface PruebaDelPaqueteProps {
   /** El paquete con sus archivos, cuando llegó: sin él no hay camino Merkle que pedir. */
   paquete: BundleFiles | undefined
+  /** El paquete no se pudo bajar. */
+  conError?: boolean
   /** La raíz que se conoce antes de que llegue el paquete. */
   raiz?: string
   txid: string | null
@@ -22,6 +24,7 @@ interface PruebaDelPaqueteProps {
 /** La prueba de un paquete de evidencia: archivos, raíz, TXID y el camino del archivo elegido. */
 export function PruebaDelPaquete({
   paquete,
+  conError = false,
   raiz = '',
   txid,
   evidenciaInicial = null,
@@ -38,6 +41,12 @@ export function PruebaDelPaquete({
 
   useRegistrarApertura(
     archivo && prueba ? { de: 'evidencia', id: archivo.evidenceId, vista: 'proof' } : null
+  )
+
+  const noSeAbrio = (
+    <p role="status" className="text-body-sm text-danger">
+      {t('merkle.proofError')}
+    </p>
   )
 
   const camino = prueba ? (
@@ -58,12 +67,13 @@ export function PruebaDelPaquete({
       ))}
     </div>
   ) : isError ? (
-    <p role="status" className="text-body-sm text-danger">
-      {t('merkle.proofError')}
-    </p>
+    noSeAbrio
   ) : (
     <Loading />
   )
+
+  // Sin el paquete ni una raíz que ya se conozca, todavía no se sabe si hay raíz: "Sin raíz" sería falso.
+  if (!paquete && !raiz) return conError ? noSeAbrio : <Loading />
 
   return (
     <MerkleRootProof

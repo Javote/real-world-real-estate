@@ -16,6 +16,7 @@ const fila = (sobre: Partial<ProgressRow>): ProgressRow => ({
   sequenceOrder: 1,
   state: 'Pending',
   weightBps: 1000,
+  policy: null,
   certifiedAt: null,
   projectId: 'p1',
   projectName: 'Torre A',
@@ -215,5 +216,34 @@ describe('/developer/progress', () => {
     await userEvent.click(await screen.findByRole('button', { name: t('nav.backToPanel') }))
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/developer'))
+  })
+
+  it('cada etapa dice su peso, su plazo y los pasos que firma alguien más que el operador', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      fila({
+        stageId: 'v2',
+        stageName: 'Con reglas',
+        weightBps: 2500,
+        policy: {
+          start: { keys: ['a'.repeat(56)], threshold: 1 },
+          review: null,
+          fallback: null,
+          deadline: '2027-06-01T15:00:00.000Z'
+        }
+      }),
+      fila({ stageId: 'v1', stageName: 'Sin reglas', sequenceOrder: 2 })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    // El nombre sale también en el recorrido: la fila del detalle es la que cuenta "Etapa 1/2".
+    const conReglas = (await screen.findByText(/Etapa 1\/2/)).closest('li')!
+    expect(conReglas.textContent).toMatch(/Peso: 25\s?% · Plazo: .*2027/)
+    expect(conReglas.textContent).toContain(`${t('stage.rules.start')}: Claves necesarias: 1 de 1`)
+    expect(conReglas.textContent).not.toContain(t('stage.rules.review'))
+
+    const sinReglas = screen.getByText(/Etapa 2\/2/).closest('li')!
+    expect(sinReglas.textContent).toContain(t('stage.rules.noDeadline'))
+    expect(sinReglas.textContent).not.toContain(t('stage.rules.start'))
   })
 })

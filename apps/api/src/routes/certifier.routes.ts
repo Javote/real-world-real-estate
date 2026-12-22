@@ -18,6 +18,7 @@ import { z } from "zod";
 import { createId } from "../db/id.js";
 import { anclajeDeLaEvidencia } from "../domain/anchoring.js";
 import { listarInvitacionesACertificar } from "../domain/certifier-invitation.js";
+import { politicaVisible } from "../domain/politica-visible.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { transitionStage, ultimoBundlePorStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
@@ -105,12 +106,16 @@ const stageViewProcedure = os
     const [stage, evidence, bundle, history] = await Promise.all([
       laEtapa
         .innerJoin("Project", "Project.id", "Stage.projectId")
+        .leftJoin("StagePolicy", "StagePolicy.stageId", "Stage.id")
         .select([
           "Stage.id as id",
           "Stage.name as name",
           "Stage.sequenceOrder as sequenceOrder",
           "Stage.state as state",
           "Stage.validationCritical as validationCritical",
+          "Stage.weightBps as weightBps",
+          "StagePolicy.signers as signers",
+          "StagePolicy.deadline as deadline",
           "Project.id as projectId",
           "Project.name as projectName"
         ])
@@ -167,7 +172,14 @@ const stageViewProcedure = os
         .execute()
     ]);
 
-    return { ...stage, evidence, bundle: bundle ?? null, history };
+    const { signers, deadline, ...etapa } = stage;
+    return {
+      ...etapa,
+      policy: politicaVisible({ signers, deadline }),
+      evidence,
+      bundle: bundle ?? null,
+      history
+    };
   });
 const stageViewHandler = new OpenAPIHandler({ stageViewProcedure });
 

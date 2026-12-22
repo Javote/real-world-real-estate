@@ -2,6 +2,7 @@ import {
   cuidParamSchema,
   evidenceBundleSummarySchema,
   onChainEventSchema,
+  politicaVisibleSchema,
   stageEventSummarySchema,
   stageEvidenceSummarySchema,
   stageSchema,
@@ -9,6 +10,7 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
+import { politicaVisible } from "../domain/politica-visible.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { retryStageMint } from "../domain/stage-transition.js";
 import { db } from "../lib/db.js";
@@ -18,6 +20,8 @@ import { paramValidator } from "../middlewares/validate-params.js";
 import { writeAuditLog } from "../utils/audit.js";
 
 const stageDetailNestedSchema = stageSchema.extend({
+  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
+  policy: politicaVisibleSchema.nullable(),
   evidences: z.array(stageEvidenceSummarySchema),
   bundle: evidenceBundleSummarySchema.nullable(),
   hasOnChainThread: z.boolean(),
@@ -140,9 +144,11 @@ const nestedStageDetailProcedure = os
     const [stage] = await Promise.all([
       db
         .selectFrom("Stage")
-        .selectAll()
-        .where("id", "=", input.stageId)
-        .where("projectId", "=", input.id)
+        .leftJoin("StagePolicy", "StagePolicy.stageId", "Stage.id")
+        .selectAll("Stage")
+        .select(["StagePolicy.signers as signers", "StagePolicy.deadline as deadline"])
+        .where("Stage.id", "=", input.stageId)
+        .where("Stage.projectId", "=", input.id)
         .executeTakeFirst(),
       reconciliarParaLectura({ projectId: input.id, stageId: input.stageId })
     ]);
@@ -181,8 +187,10 @@ const nestedStageDetailProcedure = os
         .execute()
     ]);
 
+    const { signers, deadline, ...etapa } = stage;
     return {
-      ...stage,
+      ...etapa,
+      policy: politicaVisible({ signers, deadline }),
       evidences,
       bundle: bundle ?? null,
       hasOnChainThread: eventos.some((e) => e.outputRef !== null),

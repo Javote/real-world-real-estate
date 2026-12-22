@@ -102,7 +102,7 @@ function InvestorUnitDetail() {
     enabled: edificio && Boolean(unidad?.projectId)
   })
 
-  const { data: bundleFiles } = useQuery({
+  const { data: bundleFiles, isError: bundleConError } = useQuery({
     ...evidenciaQueries.delBundle(bundleId ?? ''),
     enabled: Boolean(bundleId)
   })
@@ -488,7 +488,11 @@ function InvestorUnitDetail() {
           <DialogTitle className="text-h2 font-bold text-text-primary">
             {stageDelBundle?.name ?? t('investor.stage.milestone')}
           </DialogTitle>
-          <PruebaDelPaquete paquete={bundleFiles} txid={stageDelBundle?.txid ?? null} />
+          <PruebaDelPaquete
+            paquete={bundleFiles}
+            conError={bundleConError}
+            txid={stageDelBundle?.txid ?? null}
+          />
         </DialogContent>
       </Dialog>
     </PanelLayout>

@@ -13,6 +13,7 @@ import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButto
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
 import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
+import { ReglasDeLaEtapa } from '#/components/ReglasDeLaEtapa'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate } from '#/i18n/format'
@@ -42,7 +43,7 @@ function CertifyStage() {
   const [pruebaDe, setPruebaDe] = useState<string | null>(null)
 
   const { data: stage } = useQuery(etapaQueries.delCertificador(stageId))
-  const { data: paquete } = useQuery({
+  const { data: paquete, isError: paqueteConError } = useQuery({
     ...evidenciaQueries.delBundle(stage?.bundle?.id ?? ''),
     enabled: paqueteAbierto && Boolean(stage?.bundle)
   })
@@ -80,6 +81,10 @@ function CertifyStage() {
     <PanelLayout
       title={t('certifier.stage.title')}
       context={stage ? `${stage.projectName} · ${stage.name}` : null}
+      back={{
+        label: t('certifier.stage.back'),
+        onClick: () => void navigate({ to: '/certifier/assigned' })
+      }}
     >
       <section className="flex flex-col gap-s4" data-testid="CER-STAGE-VIEW-001">
         {!stage ? (
@@ -136,6 +141,8 @@ function CertifyStage() {
           </article>
         ) : null}
 
+        {stage ? <ReglasDeLaEtapa weightBps={stage.weightBps} policy={stage.policy} /> : null}
+
         {stage ? (
           <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
             <h3 className="text-body font-bold text-text-primary">
@@ -187,6 +194,7 @@ function CertifyStage() {
             <DialogTitle className="text-h2 font-bold text-text-primary">{stage.name}</DialogTitle>
             <PruebaDelPaquete
               paquete={paquete}
+              conError={paqueteConError}
               txid={stage.bundle.txid}
               evidenciaInicial={pruebaDe}
             />

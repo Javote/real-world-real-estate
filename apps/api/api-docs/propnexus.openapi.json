@@ -5773,6 +5773,130 @@
                       "format": "date-time",
                       "x-native-type": "date"
                     },
+                    "policy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "review": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "fallback": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "deadline": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "x-native-type": "date"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "review",
+                            "fallback",
+                            "deadline"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "evidences": {
                       "type": "array",
                       "items": {
@@ -5968,6 +6092,7 @@
                     "certifiedById",
                     "createdAt",
                     "updatedAt",
+                    "policy",
                     "evidences",
                     "bundle",
                     "hasOnChainThread",
@@ -9144,6 +9269,135 @@
                     "validationCritical": {
                       "type": "boolean"
                     },
+                    "weightBps": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "policy": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "review": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "fallback": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "keys": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 16,
+                                      "items": {
+                                        "type": "string",
+                                        "pattern": "^[0-9a-f]{56}$"
+                                      }
+                                    },
+                                    "threshold": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "keys",
+                                    "threshold"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "deadline": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "x-native-type": "date"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "review",
+                            "fallback",
+                            "deadline"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "projectId": {
                       "type": "string"
                     },
@@ -9303,6 +9557,8 @@
                     "sequenceOrder",
                     "state",
                     "validationCritical",
+                    "weightBps",
+                    "policy",
                     "projectId",
                     "projectName",
                     "evidence",
@@ -12695,6 +12951,130 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "policy": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "start": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "keys": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 16,
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{56}$"
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "keys",
+                                      "threshold"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "review": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "keys": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 16,
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{56}$"
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "keys",
+                                      "threshold"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "fallback": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "keys": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 16,
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-f]{56}$"
+                                        }
+                                      },
+                                      "threshold": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      }
+                                    },
+                                    "required": [
+                                      "keys",
+                                      "threshold"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "deadline": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "x-native-type": "date"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "start",
+                              "review",
+                              "fallback",
+                              "deadline"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "certifiedAt": {
                         "anyOf": [
                           {
@@ -12748,6 +13128,7 @@
                       "sequenceOrder",
                       "state",
                       "weightBps",
+                      "policy",
                       "certifiedAt",
                       "projectId",
                       "projectName",

@@ -28,6 +28,7 @@ import { z } from "zod";
 import { createId } from "../db/id.js";
 import type { Database, OnChainEventRow, ProjectRow, StageRow } from "../db/types.js";
 import { anclajeDeLaEvidencia, anclarEvidenciaUnaVez } from "../domain/anchoring.js";
+import { politicaVisible } from "../domain/politica-visible.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { anchorEvent } from "../domain/stage-transition.js";
@@ -332,12 +333,15 @@ const progressProcedure = orpc
     const filas = await db
       .selectFrom("Stage")
       .innerJoin("Project", "Project.id", "Stage.projectId")
+      .leftJoin("StagePolicy", "StagePolicy.stageId", "Stage.id")
       .select([
         "Stage.id as stageId",
         "Stage.name as stageName",
         "Stage.sequenceOrder as sequenceOrder",
         "Stage.state as state",
         "Stage.weightBps as weightBps",
+        "StagePolicy.signers as signers",
+        "StagePolicy.deadline as deadline",
         "Stage.certifiedAt as certifiedAt",
         "Project.id as projectId",
         "Project.name as projectName",
@@ -358,7 +362,11 @@ const progressProcedure = orpc
       .orderBy("Project.name", "asc")
       .orderBy("Stage.sequenceOrder", "asc")
       .execute();
-    return filas.map((f) => ({ ...f, noticeIds: JSON.parse(f.noticeIds) as string[] }));
+    return filas.map(({ signers, deadline, ...f }) => ({
+      ...f,
+      policy: politicaVisible({ signers, deadline }),
+      noticeIds: JSON.parse(f.noticeIds) as string[]
+    }));
   });
 const progressHandler = new OpenAPIHandler({ progressProcedure });
 

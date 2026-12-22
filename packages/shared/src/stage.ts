@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { politicaVisibleSchema } from "./firmantes";
 import { outputRefSchema, sha256HexSchema, txidSchema } from "./hashes";
 
 export const STAGE_STATES = ["Pending", "InProgress", "Observed", "Completed"] as const;
@@ -161,6 +162,8 @@ export const developerProgressItemSchema = z.strictObject({
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
   weightBps: z.number().int().nonnegative(),
+  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
+  policy: politicaVisibleSchema.nullable(),
   certifiedAt: z.coerce.date().nullable(),
   projectId: z.string(),
   projectName: z.string(),

@@ -12,6 +12,7 @@ import { TxidModal } from '#/components/domain/TxidModal'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
 import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
+import { ReglasDeLaEtapa } from '#/components/ReglasDeLaEtapa'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
@@ -246,6 +247,8 @@ function InvestorStageDetail() {
             </section>
           </>
         )}
+
+        {stage ? <ReglasDeLaEtapa weightBps={stage.weightBps} policy={stage.policy} /> : null}
 
         {stage?.bundle ? (
           <PrimaryButton onClick={() => abrirHito(null)}>

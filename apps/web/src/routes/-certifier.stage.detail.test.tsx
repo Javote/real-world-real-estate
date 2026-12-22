@@ -15,6 +15,8 @@ function unStage(overrides: Partial<Awaited<ReturnType<typeof api.getCertifierSt
     sequenceOrder: 1,
     state: 'InProgress' as const,
     validationCritical: true,
+    weightBps: 1000,
+    policy: null,
     projectId: 'p1',
     projectName: 'Torre A',
     evidence: [
@@ -446,5 +448,56 @@ describe('/certifier/stage/$stageId', () => {
       await within(dialogo).findByText(t['merkle.singleFile'])
       expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'proof')
     })
+  })
+
+  it('muestra las reglas de la etapa: su peso y quién la firma', async () => {
+    autenticarComo(CERTIFIER_USER)
+    vi.spyOn(api, 'getCertifierStage').mockResolvedValue(unStage({ weightBps: 2500 }))
+
+    montarStage()
+
+    const reglas = await screen.findByTestId('STAGE-RULES')
+    expect(reglas.textContent).toMatch(/25\s?%/)
+    expect(reglas.textContent).toContain(t['stage.rules.operator'])
+  })
+
+  it('volver lleva a todas las etapas', async () => {
+    autenticarComo(CERTIFIER_USER)
+    vi.spyOn(api, 'getCertifierStage').mockResolvedValue(unStage())
+    const router = montarRuta(
+      Route.options.component as () => React.ReactElement,
+      '/certifier/stage/$stageId',
+      ['/certifier/assigned'],
+      '/certifier/stage/s1'
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: t['certifier.stage.back'] }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/certifier/assigned'))
+  })
+
+  it('mientras baja el paquete no dice "Sin raíz"; si no baja, dice que no se pudo abrir', async () => {
+    autenticarComo(CERTIFIER_USER)
+    vi.spyOn(api, 'getCertifierStage').mockResolvedValue(
+      unStage({ bundle: { id: 'b1', txid: 'd'.repeat(64) } })
+    )
+    let fallar: (error: Error) => void = () => {}
+    vi.spyOn(api, 'getBundleFiles').mockReturnValue(
+      new Promise((_, reject) => {
+        fallar = reject
+      })
+    )
+    montarStage()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: t['investor.stage.openMilestone'] })
+    )
+    const dialogo = await screen.findByRole('dialog')
+    await within(dialogo).findByRole('status')
+    expect(within(dialogo).queryByText(t['merkle.pendingRoot'])).toBeNull()
+
+    fallar(new ApiError(404, 'no'))
+    await within(dialogo).findByText(t['merkle.proofError'])
+    expect(within(dialogo).queryByText(t['merkle.pendingRoot'])).toBeNull()
   })
 })

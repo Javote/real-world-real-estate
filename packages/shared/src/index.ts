@@ -12,6 +12,7 @@ export * from "./errors";
 export * from "./evidence-files";
 export * from "./evidence-rules";
 export * from "./firma-de-evidencia";
+export * from "./firmantes";
 export * from "./hashes";
 export * from "./idempotencia";
 export * from "./ids";

@@ -23,6 +23,7 @@ import type {
   InvestorUnitListItem,
   InvestorUnitStage as InvestorUnitStageShared,
   InvitationResponse,
+  PoliticaVisible,
   ProjectCoverResult,
   ProjectDetail as ProjectDetailShared,
   ProjectDocument as ProjectDocumentShared,
@@ -97,6 +98,7 @@ export type InvestorUnit = Serialized<InvestorUnitListItem>
 export type ProjectDocument = Serialized<ProjectDocumentShared>
 
 export type ProjectStageDetail = Serialized<StageResponse> & {
+  policy: Serialized<PoliticaVisible> | null
   evidences: Serialized<StageEvidenceSummary>[]
   bundle: Serialized<EvidenceBundleSummary> | null
   events: Serialized<StageEventSummary>[]

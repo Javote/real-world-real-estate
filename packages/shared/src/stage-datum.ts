@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type SignerSet, signerSetSchema } from "./firmantes";
 import { sha256HexSchema } from "./hashes";
 import { type StageState, stageStateSchema } from "./stage";
 
@@ -15,33 +16,6 @@ export const commitmentSchema = z.union([z.literal(""), sha256HexSchema]);
 
 /** 100 % en puntos básicos: el techo del peso de un stage (D-112). */
 export const TOTAL_WEIGHT_BPS = 10_000;
-
-export const keyHashSchema = z
-  .string()
-  .regex(/^[0-9a-f]{56}$/, "un VerificationKeyHash: 28 bytes en hex");
-
-/**
- * Tope de claves por conjunto. El validador no lo pone; lo pone el datum, que tiene que entrar en un
- * output (cada clave son 30 bytes de CBOR) y en el mínimo del ledger que bloquea el hilo.
- */
-export const MAX_FIRMANTES = 16;
-
-/** Espejo de `valid_signer_set` de `fsm.ak`: umbral alcanzable y sin claves repetidas. */
-export const signerSetSchema = z
-  .strictObject({
-    keys: z.array(keyHashSchema).min(1).max(MAX_FIRMANTES),
-    threshold: z.number().int().min(1)
-  })
-  .refine((s) => s.threshold <= s.keys.length, {
-    message: "el umbral no puede pasar la cantidad de claves",
-    path: ["threshold"]
-  })
-  .refine((s) => new Set(s.keys).size === s.keys.length, {
-    message: "una clave repetida inflaría el umbral",
-    path: ["keys"]
-  });
-
-export type SignerSet = z.infer<typeof signerSetSchema>;
 
 /** Espejo de `StagePolicy` y `valid_policy` de `fsm.ak` (D-112, `SPEC-901`). */
 export const stagePolicySchema = z.strictObject({

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { politicaVisibleSchema } from "./firmantes";
 import { sha256HexSchema, txidSchema } from "./hashes";
 import { invitationStatusSchema } from "./invitation";
 import { onChainEventStatusSchema, stageStateSchema } from "./stage";
@@ -31,6 +32,9 @@ export const certifierStageViewSchema = z.strictObject({
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
   validationCritical: z.boolean(),
+  weightBps: z.number().int().nonnegative(),
+  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
+  policy: politicaVisibleSchema.nullable(),
   projectId: z.string(),
   projectName: z.string(),
   evidence: z.array(certifierEvidenceSchema),
