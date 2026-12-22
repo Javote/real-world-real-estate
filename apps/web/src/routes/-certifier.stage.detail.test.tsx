@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '#/api/port'
 import { ApiError } from '#/api/transporte'
 import { esAR as t } from '#/i18n/dictionary'
+import { descargarEvidencia } from '#/lib/aperturas'
 import { autenticarComo, CERTIFIER_USER, montarRuta } from './-test-mount'
 import { Route } from './certifier.stage.$stageId'
 
@@ -327,7 +328,7 @@ describe('/certifier/stage/$stageId', () => {
       expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'document')
     })
 
-    it('un navegador que no dibuja PDF lo dice, y ni pide el archivo ni registra', async () => {
+    it('un navegador que no dibuja PDF lo dice y no registra nada hasta que se descarga', async () => {
       conVisorDePdf(false)
       autenticarComo(CERTIFIER_USER)
       vi.spyOn(api, 'getCertifierStage').mockResolvedValue(conPaquete())
@@ -338,6 +339,13 @@ describe('/certifier/stage/$stageId', () => {
       await screen.findByText(t['document.noInline'])
       expect(bajar).not.toHaveBeenCalled()
       expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
+
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      const visor = screen.getByRole('dialog')
+      await userEvent.click(within(visor).getByRole('button', { name: t['document.download'] }))
+      await waitFor(() =>
+        expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'download')
+      )
     })
 
     it('si el archivo no llega, avisa y no registra', async () => {
@@ -351,7 +359,7 @@ describe('/certifier/stage/$stageId', () => {
       expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
     })
 
-    it('descargar desde la lista baja el archivo, y no cuenta como abierto en pantalla', async () => {
+    it('descargar desde la lista baja el archivo y queda registrado como descarga, no como visto', async () => {
       autenticarComo(CERTIFIER_USER)
       vi.spyOn(api, 'getCertifierStage').mockResolvedValue(conPaquete())
       const bajar = vi.spyOn(api, 'downloadEvidence').mockResolvedValue(new Blob(['%PDF']))
@@ -360,6 +368,19 @@ describe('/certifier/stage/$stageId', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: t['document.download'] }))
       await waitFor(() => expect(click).toHaveBeenCalled())
+      expect(bajar).toHaveBeenCalledWith('e1')
+      await waitFor(() =>
+        expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'download')
+      )
+    })
+
+    it('si el archivo no se pudo bajar, la descarga no se registra', async () => {
+      autenticarComo(CERTIFIER_USER)
+      const bajar = vi.spyOn(api, 'downloadEvidence').mockRejectedValue(new ApiError(404, 'no'))
+
+      await expect(
+        descargarEvidencia({ id: 'e1', originalFilename: 'plano.pdf' })
+      ).rejects.toMatchObject({ status: 404 })
       expect(bajar).toHaveBeenCalledWith('e1')
       expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
     })

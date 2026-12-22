@@ -18751,7 +18751,8 @@
                     "type": "string",
                     "enum": [
                       "document",
-                      "proof"
+                      "proof",
+                      "download"
                     ]
                   }
                 },

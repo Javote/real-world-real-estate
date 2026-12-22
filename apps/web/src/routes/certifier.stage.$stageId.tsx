@@ -17,12 +17,11 @@ import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
-import { useRegistrarApertura } from '#/lib/aperturas'
+import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { etiquetasDeDocumento } from '#/lib/etiquetas'
 import { claveEstadoStage, formatoArchivo } from '#/lib/investor'
-import { bajarBlob } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/certifier/stage/$stageId')({
   loader: ({ context: { queryClient }, params: { stageId } }) => {
@@ -123,11 +122,7 @@ function CertifyStage() {
                       labels={etiquetasDeDocumento(t)}
                       onView={() => setDocId(e.id)}
                       onOpenProof={stage.bundle ? () => abrirPaquete(e.id) : undefined}
-                      onDownload={() =>
-                        void api
-                          .downloadEvidence(e.id)
-                          .then((blob) => bajarBlob(blob, e.originalFilename))
-                      }
+                      onDownload={() => void descargarEvidencia(e)}
                     />
                   </li>
                 ))}

@@ -16,7 +16,8 @@ const miembroDe = (via: "Stage" | "Evidence"): Guard => ({
 
 /**
  * Lo que una persona abrió a propósito. La web lo manda recién cuando el contenido cargó.
- * Ninguno es de un agente (`nunca`): atestigua que alguien lo tuvo en pantalla.
+ * `download` dice que se bajó el archivo, no que se vio en pantalla: por eso no es `document`.
+ * Ninguno es de un agente (`nunca`): atestigua lo que hizo una persona.
  */
 export class AperturasApi extends HttpApiGroup.make("aperturas")
   .add(
@@ -38,7 +39,7 @@ export class AperturasApi extends HttpApiGroup.make("aperturas")
   .add(
     HttpApiEndpoint.post("evidencia", "/evidence/:id/opens", {
       params: { id: Cuid },
-      payload: Schema.Struct({ view: Schema.Literals(["document", "proof"]) }),
+      payload: Schema.Struct({ view: Schema.Literals(["document", "proof", "download"]) }),
       success: HttpApiSchema.NoContent
     })
       .annotate(ReglaDeAcceso, miembroDe("Evidence"))

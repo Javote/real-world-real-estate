@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { api } from '#/api/port'
+import { bajarBlob } from './stageProgress'
 
 export type Apertura =
   | { de: 'unidad' | 'etapa'; id: string }
@@ -26,4 +27,13 @@ export function useRegistrarApertura(apertura: Apertura | null): void {
     registrada.current = clave
     if (clave) void mandar(JSON.parse(clave) as Apertura)
   }, [clave])
+}
+
+/** Baja el archivo y registra la descarga recién cuando llegó: es otra cosa que verlo en pantalla. */
+export async function descargarEvidencia(evidencia: {
+  id: string
+  originalFilename: string
+}): Promise<void> {
+  bajarBlob(await api.downloadEvidence(evidencia.id), evidencia.originalFilename)
+  await api.recordEvidenceOpen(evidencia.id, 'download')
 }

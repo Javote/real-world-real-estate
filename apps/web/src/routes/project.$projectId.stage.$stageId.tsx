@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { FileText, Images } from 'lucide-react'
 import { useState } from 'react'
-import { ApiError, api } from '#/api/port'
+import { ApiError } from '#/api/port'
 import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
-import { useRegistrarApertura } from '#/lib/aperturas'
+import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { etiquetasDeDocumento, etiquetasDeGaleria, etiquetasDeTxid } from '#/lib/etiquetas'
 import {
@@ -25,7 +25,6 @@ import {
   formatoArchivo,
   reintentarSiNoEsAusencia
 } from '#/lib/investor'
-import { bajarBlob } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/project/$projectId/stage/$stageId')({
   loader: ({ context: { queryClient }, params: { projectId, stageId } }) => {
@@ -238,14 +237,7 @@ function InvestorStageDetail() {
                     labels={etiquetasDoc}
                     onView={() => setDocId(d.id)}
                     onOpenProof={stage?.bundle ? () => abrirHito(d.id) : undefined}
-                    onDownload={
-                      txidDe(d.id)
-                        ? () =>
-                            void api
-                              .downloadEvidence(d.id)
-                              .then((blob) => bajarBlob(blob, d.originalFilename))
-                        : undefined
-                    }
+                    onDownload={txidDe(d.id) ? () => void descargarEvidencia(d) : undefined}
                   />
                 ))
               ) : (

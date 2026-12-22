@@ -203,6 +203,9 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
 
     await waitFor(() => expect(clic).toHaveBeenCalled())
     expect(api.downloadEvidence).toHaveBeenCalledWith('d1')
+    await waitFor(() =>
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'download')
+    )
   })
 
   it('INV-STAGE-DOCVIEW-002: abrir un documento anclado muestra el visor verificado con su descarga', async () => {

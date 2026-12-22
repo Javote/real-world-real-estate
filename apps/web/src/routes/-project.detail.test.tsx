@@ -268,16 +268,22 @@ describe('/project/:projectId (investor)', () => {
     await userEvent.click(within(anclado).getByRole('button', { name: t['document.download'] }))
     await waitFor(() => expect(clic).toHaveBeenCalled())
     expect(api.downloadEvidence).toHaveBeenCalledWith('d1')
+    await waitFor(() =>
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'download')
+    )
   })
 
-  it('abrir un documento anclado muestra el visor verificado con descarga', async () => {
+  it('abrir un documento anclado lo muestra en el visor verificado, y queda registrado', async () => {
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: true, configurable: true })
     const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     montarConDatos({ documentos: [documento('d1', { txid: 'tx-d1', anchorStatus: 'Confirmed' })] })
 
     await userEvent.click(await screen.findByRole('button', { name: 'd1.pdf' }))
 
     const visor = await screen.findByRole('dialog')
-    expect(visor.textContent).toContain('permit')
+    expect(within(visor).getByRole('heading').textContent).toBe(t['document.category.document'])
+    expect((await within(visor).findByTitle('d1.pdf')).getAttribute('src')).toBe('blob:falso')
+    expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'document')
     expect(visor.textContent).toContain(t['status.verified'])
     await userEvent.click(within(visor).getByRole('button', { name: t['document.download'] }))
     await waitFor(() => expect(clic).toHaveBeenCalled())

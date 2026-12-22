@@ -11,10 +11,9 @@ import {
   PencilRuler
 } from 'lucide-react'
 import { useState } from 'react'
-import { ApiError, api, projectCoverUrl } from '#/api/port'
+import { ApiError, projectCoverUrl } from '#/api/port'
 import { archivoQueries, favoritoQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
-import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
@@ -22,15 +21,17 @@ import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButto
 import { type StatusTone, TONOS } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
 import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
+import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
+import { descargarEvidencia } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { etiquetasDeDocumento, etiquetasDeGaleria } from '#/lib/etiquetas'
 import { useFavoritos } from '#/lib/favoritos'
 import { esFoto, formatoArchivo, reintentarSiNoEsAusencia } from '#/lib/investor'
-import { avanceDeStages, bajarBlob, TONO_PROYECTO, timelineDeStages } from '#/lib/stageProgress'
+import { avanceDeStages, TONO_PROYECTO, timelineDeStages } from '#/lib/stageProgress'
 
 // Ninguno es un tilde: un tilde verde se lee como "verificado" (regla 17).
 const ICONO_DE_ESTADO: Record<ProjectStatus, LucideIcon> = {
@@ -246,14 +247,7 @@ function InvestorProjectDetail() {
                       showHash
                       labels={etiquetasDoc}
                       onView={() => setDocId(d.id)}
-                      onDownload={
-                        d.txid
-                          ? () =>
-                              void api
-                                .downloadEvidence(d.id)
-                                .then((blob) => bajarBlob(blob, d.originalFilename))
-                          : undefined
-                      }
+                      onDownload={d.txid ? () => void descargarEvidencia(d) : undefined}
                     />
                   ))}
                 </div>
@@ -323,28 +317,10 @@ function InvestorProjectDetail() {
         />
       ) : null}
 
-      <DocumentViewerModal
-        open={Boolean(docAbierto)}
-        onClose={() => setDocId(null)}
-        title={docAbierto?.category ?? t('investor.project.docs')}
-        filename={docAbierto?.originalFilename ?? ''}
-        pageUrl=""
-        dateLabel={docAbierto ? formatDate(String(docAbierto.uploadedAt), locale) : ''}
+      <VisorDeEvidencia
+        evidencia={docAbierto}
         txid={docAbierto?.txid ?? null}
-        onDownload={
-          docAbierto?.txid
-            ? () =>
-                void api
-                  .downloadEvidence(docAbierto.id)
-                  .then((blob) => bajarBlob(blob, docAbierto.originalFilename))
-            : undefined
-        }
-        labels={{
-          verified: t('status.verified'),
-          pending: t('status.pending'),
-          download: t('document.download'),
-          watermark: t('document.watermark')
-        }}
+        onClose={() => setDocId(null)}
       />
     </PanelLayout>
   )

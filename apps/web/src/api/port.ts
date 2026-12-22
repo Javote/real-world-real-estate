@@ -418,6 +418,6 @@ export const api = {
   recordStageOpen: (stageId: string) =>
     request<void>(`/api/v1/stages/${stageId}/opens`, { method: 'POST' }),
 
-  recordEvidenceOpen: (evidenceId: string, view: 'document' | 'proof') =>
+  recordEvidenceOpen: (evidenceId: string, view: 'document' | 'proof' | 'download') =>
     request<void>(`/api/v1/evidence/${evidenceId}/opens`, jsonInit('POST', { view }))
 }

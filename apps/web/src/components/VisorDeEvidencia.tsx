@@ -1,13 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { api } from '#/api/port'
 import { archivoQueries } from '#/api/queries'
 import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
 import { formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
-import { useRegistrarApertura } from '#/lib/aperturas'
+import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
 import { claveCategoriaDeDocumento } from '#/lib/investor'
-import { bajarBlob } from '#/lib/stageProgress'
 
 interface VisorDeEvidenciaProps {
   /** El documento elegido; sin él, el visor está cerrado. */
@@ -62,14 +60,7 @@ export function VisorDeEvidencia({ evidencia, txid, onClose, testId }: VisorDeEv
       }
       dateLabel={evidencia ? formatDate(String(evidencia.uploadedAt), locale) : ''}
       txid={txid}
-      onDownload={
-        evidencia && txid
-          ? () =>
-              void api
-                .downloadEvidence(evidencia.id)
-                .then((blob) => bajarBlob(blob, evidencia.originalFilename))
-          : undefined
-      }
+      onDownload={evidencia && txid ? () => void descargarEvidencia(evidencia) : undefined}
       labels={{
         verified: t('status.verified'),
         pending: t('status.pending'),

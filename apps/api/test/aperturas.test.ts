@@ -99,9 +99,9 @@ describe("POST …/opens: lo que una persona abrió a propósito", () => {
     ]);
   });
 
-  it("el certifier abre la etapa, su documento y su prueba: tres filas distintas", async () => {
+  it("el certifier abre la etapa, su documento y su prueba, y descarga: cuatro filas distintas", async () => {
     expect((await abrir(`/stages/${etapa}`, certifier.token)).status).toBe(204);
-    for (const view of ["document", "proof"]) {
+    for (const view of ["document", "proof", "download"]) {
       const res = await abrir(`/evidence/${evidencia}`, certifier.token, { view });
       expect(res.status).toBe(204);
     }
@@ -111,7 +111,8 @@ describe("POST …/opens: lo que una persona abrió a propósito", () => {
     ]);
     expect((await aperturasDe(evidencia)).map((a) => a.metadataJson)).toEqual([
       '{"view":"document"}',
-      '{"view":"proof"}'
+      '{"view":"proof"}',
+      '{"view":"download"}'
     ]);
   });
 
@@ -139,7 +140,7 @@ describe("POST …/opens: lo que una persona abrió a propósito", () => {
     ]).toEqual(antes);
   });
 
-  it("la vista es una de las dos, y el cuerpo no trae nada más", async () => {
+  it("la vista es una de las tres, y el cuerpo no trae nada más", async () => {
     for (const body of [{}, { view: "list" }, { view: "document", nombre: "x" }]) {
       expect((await abrir(`/evidence/${evidencia}`, certifier.token, body)).status).toBe(400);
     }
