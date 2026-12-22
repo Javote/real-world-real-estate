@@ -156,6 +156,11 @@ está verificado · el visto legal alcanza a v2.
 - La tarjeta `ReglasDeLaEtapa` (`STAGE-RULES`) va en el detalle del comprador y del certifier; en Avance,
   cada etapa del developer lo dice en una línea. El respaldo se muestra solo si hay plazo: sin él nunca firma.
 - Se muestra lo configurado, no lo anclado: que esté en la cadena lo dice el TXID de la etapa.
+- **En Preprod, desde la API publicada (2026-12-22):** proyecto `Torre Contrato v2 (test)`, con los 10 hilos
+  v2 `Confirmed`. La etapa 1 pide una clave que no tiene nadie (los primeros 28 bytes del SHA-256 de
+  `propnexus/preprod/test-signer/1`) y tuvo 12 minutos de plazo: antes, 409 sin escribir nada; después,
+  arrancó por el respaldo en `f4273289…6cbd`, con la cota inferior 10 s después del plazo. Lo ven las
+  cuentas demo de developer, buyer y certifier.
 
 ## Lo que ya se midió
 
