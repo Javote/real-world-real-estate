@@ -24,7 +24,7 @@ actualiza más. El detalle de cada paso vive en su spec; acá, una línea.
 | G0-4 | La nota del certifier llega al developer, con aviso al observar y al certificar | `domain/stage-transition.ts`, `developer.progress.tsx` | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
 | GV-1 | v2 en el devnet local | `packages/cardano/src/yaci.test.ts` | — | ✅ 2026-12-18 · [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) |
 | GV-2 | Una firma con una wallet real en el navegador; decide si G2 sigue así | un spike que no se mergea | GV-1 | libre · la aprueba una persona |
-| G1-1 | La etapa muestra sus firmantes, su plazo y su peso | lecturas de `Stage`, pantallas de etapa | G0 | libre |
+| G1-1 | La etapa muestra sus firmantes, su plazo y su peso | lecturas de `Stage`, pantallas de etapa | G0 | ▶ principal |
 | G1-2 | Sección opcional del alta: pesos y plazos | `developer.project.new.tsx` | G1-1 | libre |
 | G1-3 | Avisos de plazo por vencer y vencido | la reconciliación diaria | G0-3 | libre |
 | G1-4 | Cronograma `peso × total` en los contratos, y "Registrar liberación" | `developer-comercial.routes.ts`, las dos pantallas de contrato | — | libre |
