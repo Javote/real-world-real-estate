@@ -4,6 +4,7 @@ Qué hay que entregar, en qué estado está, y en qué orden se construye. **Est
 estimado**: cada número de acá salió de un `grep` o de una suite, no de una impresión.
 
 - Las **obligaciones** están en `docs/` (inmutable) y mapeadas en [`entregables.md`](entregables.md).
+- Lo que **falló** en tests, pruebas y CI, en [`FALLAS-de-tests-y-ci.md`](FALLAS-de-tests-y-ci.md).
 - Las **restricciones vigentes**, en [`../DECISIONS.md`](../DECISIONS.md).
 - El **cómo se trabaja**, en [`../CLAUDE.md`](../CLAUDE.md).
 - El **argumento largo** de decisiones pasadas, en [`archive/`](archive/).

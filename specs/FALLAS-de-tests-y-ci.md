@@ -1,0 +1,18 @@
+# Fallas de tests, pruebas y CI
+
+Todo lo que falla en un test, en una prueba o en CI se anota acá apenas se ve (dueño, 2026-12-22): lo que
+era un error del código, lo que falla solo en local y lo que falla a veces. Una línea por falla, la más
+nueva arriba; si se repite, se suma la fecha a la que ya está. La causa se comprueba antes de escribirla:
+si no se sabe, dice "sin confirmar". Sin datos de personas ni claves: el repo es público.
+
+**Estado:** `abierta` (se puede arreglar y nadie lo hizo) · `se convive` (se sabe esquivar) · `resuelta`.
+
+| Fecha | Dónde | Qué falló | Causa | Estado |
+|---|---|---|---|---|
+| 2026-12-22 | e2e local | 4 de 6 tests en el login: *"No se pudo conectar con la API"* | Sin `E2E_BUILD=1`, Playwright levanta `pnpm dev`, que corre la API con `tsx watch` y la reinicia en medio de la corrida. Con la API sin `watch` y una base recién sembrada, 6 de 6 con el mismo código. Vista también el 2026-10-02 | abierta: que `playwright.config.ts` levante la API sin `watch` |
+| 2026-12-22 | `packages/shared`, local | 8 tests rojos después de un typecheck verde: un export que se movió de archivo y un campo nuevo | `packages/shared/tsconfig.json` excluye `*.test.ts`: un import roto en un test de `shared` se ve recién al correrlo | abierta: un `tsconfig.typecheck.json` como el de la API |
+| 2026-12-22 | prueba a mano, local | El visor dice *"No se pudo cargar el documento PDF"* | Los PDF que hay en local son de prueba, de 38 a 51 bytes, y no son documentos completos. Con un PDF real se ve | se convive: probar el visor con un PDF real |
+| 2026-12-16 | CI, `pnpm audit` (`7d8c3d7`) | El gate en crítico frenó el deploy de un commit que era solo documentación | Aviso crítico nuevo sobre Vite: el rojo llega sin que cambie el código | resuelta en `203c4f0` (vite 8.1.7) |
+| 2026-12-16 | `reconcile.yml` contra producción | *"Login y reconciliar"* salió con código 22: `curl` recibió un error HTTP | sin confirmar | se convive: las corridas siguientes salieron bien |
+| 2026-12-04 | CI, tests de la API y test IDs (`6a01166`) | Tests de la API y un test ID que M2-D5 no lista | El test ID faltaba en `FUERA_DEL_BACKLOG`: `precommit` no corre ese control. La de la API fue `test/http-api.test.ts`, sin confirmar por qué | resuelta el mismo día |
+| 2026-12-04 | CI, coverage de `shared` (`affb90c`, `7ad3da6`) | 98–99 %, por debajo del 100 % que se exige | Entró código de `shared` sin test propio; qué líneas, sin confirmar. `precommit` no mide coverage | resuelta el mismo día |

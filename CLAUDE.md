@@ -179,6 +179,7 @@ en `specs/entregables.md`.
 | Reglas y trampas de un frente | `<frente>/CLAUDE.md` |
 | Invariantes de una rebanada | `specs/SPEC-NNN` |
 | Stack, versiones e infraestructura | `specs/stack.md` |
+| Lo que falló en tests, pruebas y CI | `specs/FALLAS-de-tests-y-ci.md` |
 | Deploy, rollback e incidentes | `specs/RUNBOOK-deploy.md`; los de mainnet, `specs/RUNBOOK-incidentes-mainnet.md` |
 | La evidencia de la entrega de M3, en inglés y por ítem de Catalyst | `specs/evidencia-m3/` |
 
@@ -226,6 +227,9 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
   una línea de estado con el enlace; `DECISIONS.md` solo si obliga algo nuevo; `stack.md`, el RUNBOOK
   o un `CLAUDE.md` solo si cambia cómo se opera o aparece una trampa. Repetir lo mismo en cinco
   `.md` cuesta en cada commit y se desincroniza.
+- **Lo que falla en un test, una prueba o CI se anota** apenas se ve en
+  [`specs/FALLAS-de-tests-y-ci.md`](specs/FALLAS-de-tests-y-ci.md), aunque se arregle en el momento
+  (dueño, 2026-12-22): una línea, con la causa comprobada o "sin confirmar".
 - **Comentarios mínimos**: ninguno que narre historia. La historia va al commit.
 - **Coverage 100 en las cuatro partes TypeScript, sin `v8 ignore`** (dueño, 2026-10-22): una rama
   que no se alcanza se prueba o se saca. Saltear es el último recurso, y lo decide el dueño.
