@@ -103,12 +103,13 @@ app contra Preprod. La vara es el texto de los cuatro milestones y las tres obse
 | ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | libre |
 | ERR-3 | B | Lo mismo en lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
 | ERR-4 | B | Lo mismo en el comprador | `investor.{buy,units}.tsx`, `investor.unit.$unitId.contract.tsx` | — | libre |
-| SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | un aviso del dueño | libre |
+| SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | — | libre |
 | TST-1 | B | El e2e local levanta la API sin `watch` | `apps/web/playwright.config.ts` | — | libre |
 | TST-2 | A | El typecheck de `shared` incluye sus tests | `packages/shared` | — | libre |
 | TST-3 | A | `test:s3` con una imagen de MinIO que se siga publicando | `compose.dev.yml` | — | libre |
 | EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
 | EFF-CONF | A | No preguntar por la hora del bloque apenas se envía la transacción; medirlo primero ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `domain/anchoring.ts`, `domain/stage-transition.ts` | — | libre |
+| EFF-COLA | A | Comprobar si varios reenvíos seguidos hacen dar por abandonado a un anclaje que espera su turno ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `packages/cardano`, `domain/stage-transition.ts` | — | libre |
 
 ### 2.2 · La API en HttpApi
 
@@ -168,6 +169,7 @@ Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-
 | PILOTO-2 | dueño | El segundo piloto, después de abrir mainnet | G5-3 |
 | RENDER-2 | dueño | Crear dos servicios de prueba en Render | R0-2 |
 | ACC-1 | alguien con VoiceOver | Recorrer el checklist de [`SPEC-112`](specs/SPEC-112-pasada-de-accesibilidad-con-voiceover.md) §5 | cerrar `SPEC-112` |
+| CATALYST | Catalyst | Contestar: ya tiene todo lo de M3 y las tres respuestas de M4 (dueño, 2026-12-28) | sacar PostHog |
 | BA2 | dueño | Borrar `JWT_SECRET` de las dos APIs en Render: ya no se usa | — |
 
 ## 5 · Sin fecha: se hacen si pasa algo

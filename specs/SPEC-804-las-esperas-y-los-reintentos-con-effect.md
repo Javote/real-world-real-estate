@@ -48,6 +48,6 @@ ponen rojo algún test. El paquete compilado leyó de Koios la hora de una trans
    `domain/stage-transition.ts` llaman a `confirmedAt` apenas sale el TXID. En una red real el bloque tarda
    ~20 s, así que la respuesta casi siempre es "todavía no", y cuesta 1 o 2 s por anclaje (un alta tiene
    diez). El simulador sí contesta en el momento y los tests cuentan con eso. Falta medirlo 🟡.
-3. **A revisar, sin fila:** el reenvío espera adentro de la cola de envíos, hasta 30 s que frenan a los
+3. **`EFF-COLA`, a revisar:** el reenvío espera adentro de la cola de envíos, hasta 30 s que frenan a los
    demás anclajes, y `RECLAMO_DEL_HILO_MS` son 2 minutos. Con varios reenvíos seguidos, un anclaje que
    todavía espera su turno se podría dar por abandonado. Sale de la cuenta, no se vio pasar.
