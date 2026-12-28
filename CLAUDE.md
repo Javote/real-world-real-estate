@@ -32,7 +32,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G1-4a | B | Contrato del developer: cronograma `peso × total` | M2 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-4a | B | Contrato del developer: cronograma `peso × total` | M2 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | ▶ principal |
 | G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | M2, M4 | `developer.project.$projectId.contracts.tsx` | G1-4a | libre |
 | G1-4b | B | El mismo cronograma en el contrato del comprador | M2 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G1-4a | libre |
 | G1-5c | B | El contador "En disputa" de los contratos | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
