@@ -303,6 +303,9 @@ importers:
       '@plataforma/shared':
         specifier: workspace:^
         version: link:../shared
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
     devDependencies:
       '@lucid-evolution/provider':
         specifier: ^0.2.1

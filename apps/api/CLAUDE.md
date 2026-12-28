@@ -117,7 +117,8 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   primer archivo en `evidenceId`. El anclaje de una evidencia sale de `anclajeDeLaEvidencia`; un
   join por `OnChainEvent.evidenceId` deja "Pendiente" al resto del lote (`anclaje-por-lote.test.ts`).
 - **Toda lectura que devuelve `anchorStatus` reconcilia su alcance** (`reconciliarParaLectura`, D-077)
-  y entra en `test/reconcile-on-read.test.ts`, que se mantiene a mano.
+  y entra en `test/reconcile-on-read.test.ts`, que se mantiene a mano. Espera a la cadena 3 s en total
+  (`PLAZO_POR_LECTURA`): lo que no entra sale "Pendiente". Un caso de Effect usa `reconciliarAlLeer`.
 - **Un alta que un agente puede reintentar lleva `idempotente`** (`platform/idempotencia.ts`, SPEC-701
   R3) entre `authorize` y el handler, y entra al literal de `test/idempotencia.test.ts`: sumarla es
   revisar que su respuesta se pueda repetir. Guarda el 2xx antes de mandarlo y suelta la clave ante
@@ -272,7 +273,7 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
     resultado del dominio la atrapa el caso y la pasa a su error de `ERRORES`.
   - **`Notify` y `Anchor` son como `Audit`**: `Notify.fila`/`siGano` dan la consulta sin ejecutar
     para el `enLote`, y `Anchor` corre `anchorCommitmentEvent`, `reanclarDe` y
-    `reconciliarParaLectura` de `domain/`. **`Storage` no existe todavía**: entra con el primer caso
+    `reconciliarAlLeer` de `domain/`. **`Storage` no existe todavía**: entra con el primer caso
     de Effect que guarde un archivo (`evidence`, E5), no antes.
   - **Un caso de Effect se corre con `correr`**, desde su router o desde una ruta Express que todavía
     no se mudó (la liberación de pago dispara así la encuesta): un solo `ManagedRuntime` con

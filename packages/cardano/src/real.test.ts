@@ -7,12 +7,16 @@ import {
 } from "@lucid-evolution/lucid";
 import { Emulator } from "@lucid-evolution/provider";
 import { buildStageDatum, politicaDeUnaClave, type StagePolicy } from "@plataforma/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeStageDatum } from "./codec";
 import { AnchorRejectedError } from "./port";
 import {
-  BLOCKFROST_TIMEOUT_MS,
+  CONSULTA_TIMEOUT_MS,
+  consultarHora,
   enviarReintentando,
+  KOIOS_ESPERA_REENVIO_MS,
   KOIOS_REENVIOS,
   LucidAnchorAdapter,
   PENDING_UTXO_TTL_MS,
@@ -28,6 +32,9 @@ const fuente = {
 };
 
 const root = "a".repeat(64);
+
+const conRelojDePrueba = <A, E>(prueba: Effect.Effect<A, E>) =>
+  Effect.runPromise(prueba.pipe(Effect.provide(TestClock.layer())));
 
 let emulator: Emulator;
 let adapter: LucidAnchorAdapter;
@@ -735,37 +742,55 @@ describe("anchorEvidence · el camino de metadata (D-006)", () => {
   });
 });
 
-describe("confirmedAt — timeout contra Blockfrost", () => {
-  it(
-    "rechaza al vencer el timeout, en vez de esperar para siempre",
-    async () => {
-      const fetchQueColgado = vi.fn(
-        (_url: string, opts: { signal: AbortSignal }) =>
-          new Promise((_resolve, reject) => {
-            opts.signal.addEventListener("abort", () =>
-              reject(new DOMException("The operation was aborted", "AbortError"))
-            );
-          })
-      );
-      vi.stubGlobal("fetch", fetchQueColgado);
+describe("consultarHora", () => {
+  const consulta = {
+    proveedor: "Koios",
+    url: "https://preprod.koios.rest/api/v1/tx_info",
+    init: {},
+    segundos: () => 1
+  } as const;
 
-      try {
-        const conBlockfrost = await LucidAnchorAdapter.create({
-          lucid,
-          network: "Custom",
-          now: () => emulator.now(),
-          blockfrost: { url: "https://cardano-preprod.blockfrost.io/api/v0", apiKey: "k" }
-        });
+  afterEach(() => vi.unstubAllGlobals());
 
-        await expect(conBlockfrost.confirmedAt("a".repeat(64))).rejects.toThrow(/no contestó/);
-        expect(fetchQueColgado).toHaveBeenCalledOnce();
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-    BLOCKFROST_TIMEOUT_MS + 5_000
-  );
+  it.each([
+    ["las cabeceras", (colgado: Promise<never>) => colgado],
+    [
+      "el cuerpo",
+      async (colgado: Promise<never>) => ({ ok: true, status: 200, json: () => colgado })
+    ]
+  ])("vence a los 10 s si no llegan %s, y corta el pedido", async (_que, responder) => {
+    let senal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (_url: string, init: { signal: AbortSignal }) => {
+      senal = init.signal;
+      return responder(new Promise<never>(() => {}));
+    });
 
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(Effect.flip(consultarHora("a".repeat(64), consulta)));
+        yield* TestClock.adjust(CONSULTA_TIMEOUT_MS - 1);
+        expect(senal?.aborted).toBe(false);
+        yield* TestClock.adjust(1);
+        expect((yield* Fiber.join(fibra)).message).toMatch(/^Koios no contestó en 10000ms/);
+        expect(senal?.aborted).toBe(true);
+      })
+    );
+  });
+
+  it("una falla de la red dice cuál fue, no que venció el plazo", async () => {
+    const sinRed = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" })
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(sinRed));
+
+    await expect(Effect.runPromise(consultarHora("a".repeat(64), consulta))).rejects.toMatchObject({
+      message: `No se pudo consultar ${"a".repeat(64)} en Koios: ECONNRESET: read ECONNRESET`,
+      cause: sinRed
+    });
+  });
+});
+
+describe("confirmedAt contra Blockfrost", () => {
   it("con 404 sigue dando null, como antes del timeout", async () => {
     const fetchQueContesta404 = vi.fn(async () => new Response(null, { status: 404 }));
     vi.stubGlobal("fetch", fetchQueContesta404);
@@ -890,17 +915,32 @@ describe("con Koios", () => {
     }
   });
 
-  it("si Koios no contesta, lo dice", async () => {
+  it("un 404 de Koios es un error, no que la transacción no exista", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        throw new DOMException("The operation was aborted", "AbortError");
-      })
+      vi.fn(async () => new Response(null, { status: 404 }))
     );
     try {
       await expect((await conKoios()).confirmedAt("a".repeat(64))).rejects.toThrow(
-        /Koios no contestó/
+        /Koios respondió 404/
       );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("si quien pregunta deja de esperar, se corta el pedido", async () => {
+    let senal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (_url: string, init: { signal: AbortSignal }) => {
+      senal = init.signal;
+      return new Promise(() => {});
+    });
+    try {
+      const quienPregunta = new AbortController();
+      const consulta = (await conKoios()).confirmedAt("a".repeat(64), quienPregunta.signal);
+      quienPregunta.abort();
+      await expect(consulta).rejects.toThrow();
+      expect(senal?.aborted).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -917,25 +957,44 @@ describe("enviarReintentando — el nodo de Koios que todavía no vio a la madre
     'ConwayMempoolFailure "All inputs are spent. Transaction has probably already been included"'
   );
 
-  it("reenvía la misma tx hasta que el nodo ve las entradas", async () => {
+  it("reenvía la misma tx cada 5 s hasta que el nodo ve las entradas", async () => {
     const enviar = vi
       .fn()
       .mockRejectedValueOnce(noVe)
       .mockRejectedValueOnce(noVe)
       .mockResolvedValue("tx");
-    expect(await enviarReintentando(enviar, 0)).toBe("tx");
-    expect(enviar).toHaveBeenCalledTimes(3);
+
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(enviarReintentando(enviar));
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS - 1);
+        expect(enviar).toHaveBeenCalledTimes(1);
+        yield* TestClock.adjust(1);
+        expect(enviar).toHaveBeenCalledTimes(2);
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS);
+        expect(yield* Fiber.join(fibra)).toBe("tx");
+        expect(enviar).toHaveBeenCalledTimes(3);
+      })
+    );
   });
 
   it("otro rechazo sale en el acto, sin reenviar", async () => {
     const enviar = vi.fn().mockRejectedValue(new Error("ValueNotConservedUTxO"));
-    await expect(enviarReintentando(enviar, 0)).rejects.toThrow(/ValueNotConserved/);
+    await expect(Effect.runPromise(enviarReintentando(enviar))).rejects.toThrow(
+      /ValueNotConserved/
+    );
     expect(enviar).toHaveBeenCalledOnce();
   });
 
-  it("se rinde después de KOIOS_REENVIOS reenvíos", async () => {
+  it("se rinde después de KOIOS_REENVIOS reenvíos, con el error del nodo", async () => {
     const enviar = vi.fn().mockRejectedValue(noVe);
-    await expect(enviarReintentando(enviar, 0)).rejects.toBe(noVe);
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(Effect.flip(enviarReintentando(enviar)));
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS * KOIOS_REENVIOS);
+        expect(yield* Fiber.join(fibra)).toBe(noVe);
+      })
+    );
     expect(enviar).toHaveBeenCalledTimes(KOIOS_REENVIOS + 1);
   });
 });

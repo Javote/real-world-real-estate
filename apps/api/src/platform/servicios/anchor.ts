@@ -6,7 +6,7 @@ import {
   type Reanclable,
   reanclarDe
 } from "../../domain/anchoring.js";
-import { reconciliarParaLectura } from "../../domain/reconcile.js";
+import { reconciliarAlLeer } from "../../domain/reconcile.js";
 
 /**
  * El anclaje de `domain/anchoring.ts` y la reconciliación por lectura, como efectos. El `AnchorPort`
@@ -17,7 +17,7 @@ export interface ServicioAnchor {
   anclar(input: AnclajeInput): Effect.Effect<OnChainEventRow>;
   /** `reanclarDe`: reancla el evento de esa referencia si quedó sin anclar. */
   reanclarDe(eventType: Reanclable, referenceId: string): Effect.Effect<void>;
-  /** `reconciliarParaLectura`: no falla nunca, la lectura sigue con lo que haya. */
+  /** `reconciliarAlLeer`: no falla nunca, la lectura sigue con lo que haya. */
   reconciliar(referenceId: string): Effect.Effect<void>;
 }
 
@@ -26,6 +26,6 @@ export class Anchor extends Context.Service<Anchor, ServicioAnchor>()("@platafor
     anclar: (input) => Effect.promise(() => anchorCommitmentEvent(input)),
     reanclarDe: (eventType, referenceId) =>
       Effect.promise(() => reanclarDe(eventType, referenceId)),
-    reconciliar: (referenceId) => Effect.promise(() => reconciliarParaLectura({ referenceId }))
+    reconciliar: (referenceId) => reconciliarAlLeer({ referenceId })
   });
 }

@@ -68,7 +68,7 @@ app contra Preprod. La vara es el texto de los cuatro milestones y las tres obse
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| G2-2a | A | Armar una transacción sin enviarla 🔴 | `packages/cardano` | GV-2, EFF-ESP | libre |
+| G2-2a | A | Armar una transacción sin enviarla 🔴 | `packages/cardano` | GV-2 | libre |
 | G2-2b | A | Juntar las firmas y enviarla 🔴 | `packages/cardano` | G2-2a | libre |
 | G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | `packages/cardano` | G2-2a | libre |
 | G2-4a | A | API: las firmas pendientes y recibir una 🟡 | un módulo nuevo, una migración | G2-2b | libre |
@@ -107,7 +107,8 @@ app contra Preprod. La vara es el texto de los cuatro milestones y las tres obse
 | TST-1 | B | El e2e local levanta la API sin `watch` | `apps/web/playwright.config.ts` | — | libre |
 | TST-2 | A | El typecheck de `shared` incluye sus tests | `packages/shared` | — | libre |
 | TST-3 | A | `test:s3` con una imagen de MinIO que se siga publicando | `compose.dev.yml` | — | libre |
-| EFF-ESP | A | Las esperas a la cadena con Effect: plazo total al leer, y un solo camino de reenvío 🟡 | `domain/reconcile.ts`, `packages/cardano/src/real.ts` | — | ▶ effect-esperas |
+| EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
+| EFF-CONF | A | No preguntar por la hora del bloque apenas se envía la transacción; medirlo primero ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `domain/anchoring.ts`, `domain/stage-transition.ts` | — | libre |
 
 ### 2.2 · La API en HttpApi
 

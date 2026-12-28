@@ -180,6 +180,23 @@ describe("la conexión con la red", () => {
     expect(createAnchorPort).toHaveBeenCalledTimes(1);
   });
 
+  it("una lectura no espera el primer intento más que su plazo", async () => {
+    const { initAnchorPort } = await modulo();
+    const { reconciliarParaLectura } = await import("../src/domain/reconcile.js");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    createAnchorPort.mockReturnValue(new Promise(() => {}));
+    void initAnchorPort();
+
+    let termino = false;
+    const lectura = reconciliarParaLectura({}).finally(() => {
+      termino = true;
+    });
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(termino).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(lectura).resolves.toBeUndefined();
+  });
+
   it.each([
     ["una clave que falta", "real", new AnchorConfigError("falta la clave"), 1],
     ["el simulador contra una base remota", "simulated", null, 0]

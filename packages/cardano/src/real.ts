@@ -14,6 +14,7 @@ import {
   type StagePolicy,
   type StageState
 } from "@plataforma/shared";
+import { Effect, Schedule } from "effect";
 import {
   type Blueprint,
   findBlueprintPath,
@@ -35,6 +36,7 @@ import {
   type AnchorReceipt,
   AnchorRejectedError,
   type CommitmentAnchorInput,
+  causaDeFondo,
   EVIDENCE_METADATA_LABEL,
   type LiveThread,
   type MetadataAnchorReceipt,
@@ -55,7 +57,7 @@ export const TIP_LAG_MARGIN_MS = 2 * 60 * 1000;
 
 export const PENDING_UTXO_TTL_MS = 3 * 60 * 1000;
 
-export const BLOCKFROST_TIMEOUT_MS = 10 * 1000;
+export const CONSULTA_TIMEOUT_MS = 10 * 1000;
 
 // La cota inferior que ve el validador es el comienzo de un slot: hasta 1 s antes de la pedida.
 export const SLOT_MS = 1000;
@@ -68,18 +70,50 @@ export const KOIOS_ESPERA_REENVIO_MS = 5 * 1000;
 const ENTRADAS_QUE_EL_NODO_NO_VE = /All inputs are spent/;
 
 /** Reenvía mientras el nodo no vea las entradas; cualquier otro rechazo sale en el acto. */
-export async function enviarReintentando(
-  enviar: () => Promise<string>,
-  esperaMs: number = KOIOS_ESPERA_REENVIO_MS
-): Promise<string> {
-  for (let intento = 0; ; intento++) {
-    try {
-      return await enviar();
-    } catch (error) {
-      if (intento >= KOIOS_REENVIOS || !ENTRADAS_QUE_EL_NODO_NO_VE.test(String(error))) throw error;
-      await new Promise((resolver) => setTimeout(resolver, esperaMs));
-    }
-  }
+export function enviarReintentando(enviar: () => Promise<string>): Effect.Effect<string, unknown> {
+  return Effect.tryPromise({ try: enviar, catch: (error) => error }).pipe(
+    Effect.retry({
+      while: (error) => ENTRADAS_QUE_EL_NODO_NO_VE.test(String(error)),
+      schedule: Schedule.spaced(KOIOS_ESPERA_REENVIO_MS),
+      times: KOIOS_REENVIOS
+    })
+  );
+}
+
+export interface ConsultaDeHora {
+  proveedor: "Blockfrost" | "Koios";
+  url: string;
+  init: RequestInit;
+  /** El status con el que el proveedor dice que no conoce la transacción. */
+  desconocida?: number;
+  /** De la respuesta, la hora del bloque en segundos. */
+  segundos(cuerpo: unknown): number | undefined;
+}
+
+/** La hora de un bloque según el proveedor, en ms. El plazo cubre también la lectura del cuerpo. */
+export function consultarHora(
+  txid: string,
+  { proveedor, url, init, desconocida, segundos }: ConsultaDeHora
+): Effect.Effect<number | null, Error> {
+  return Effect.tryPromise({
+    try: async (signal) => {
+      const res = await fetch(url, { ...init, signal });
+      if (res.status === desconocida) return null;
+      if (!res.ok) throw new Error(`${proveedor} respondió ${res.status}`);
+      const hora = segundos(await res.json());
+      return typeof hora === "number" ? hora * 1000 : null;
+    },
+    catch: (cause) =>
+      new Error(`No se pudo consultar ${txid} en ${proveedor}: ${causaDeFondo(cause)}`, { cause })
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: CONSULTA_TIMEOUT_MS,
+      orElse: () =>
+        Effect.fail(
+          new Error(`${proveedor} no contestó en ${CONSULTA_TIMEOUT_MS}ms al consultar ${txid}`)
+        )
+    })
+  );
 }
 
 /** v1, el script de los hilos del piloto; v2, el de los hilos con política (D-112). */
@@ -406,62 +440,44 @@ export class LucidAnchorAdapter implements AnchorPort {
     return this.threadProof(txid);
   }
 
-  async confirmedAt(txid: string): Promise<number | null> {
-    if (this.koios) return this.horaEnKoios(this.koios.url, txid);
-    if (!this.blockfrost) return null;
-
-    let res: Response;
-    try {
-      res = await fetch(`${this.blockfrost.url}/txs/${txid}`, {
-        headers: { project_id: this.blockfrost.apiKey },
-        signal: AbortSignal.timeout(BLOCKFROST_TIMEOUT_MS)
-      });
-    } catch (error) {
-      throw new Error(`Blockfrost no contestó en ${BLOCKFROST_TIMEOUT_MS}ms al consultar ${txid}`, {
-        cause: error
-      });
-    }
-
-    if (res.status === 404) return null;
-    if (!res.ok) {
-      throw new Error(`Blockfrost respondió ${res.status} al consultar ${txid}`);
-    }
-
-    const cuerpo = (await res.json()) as { block_time?: number };
-    return typeof cuerpo.block_time === "number" ? cuerpo.block_time * 1000 : null;
+  async confirmedAt(txid: string, signal?: AbortSignal): Promise<number | null> {
+    const consulta = this.consultaDeHora(txid);
+    return consulta && Effect.runPromise(consultarHora(txid, consulta), { signal });
   }
 
-  /** La hora del bloque según Koios: `tx_info` sin las partes pesadas; `[]` es que no la conoce. */
-  private async horaEnKoios(url: string, txid: string): Promise<number | null> {
-    let res: Response;
-    try {
-      res = await fetch(`${url}/tx_info`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({
-          _tx_hashes: [txid],
-          _inputs: false,
-          _metadata: false,
-          _assets: false,
-          _withdrawals: false,
-          _certs: false,
-          _scripts: false,
-          _bytecode: false
-        }),
-        signal: AbortSignal.timeout(BLOCKFROST_TIMEOUT_MS)
-      });
-    } catch (error) {
-      throw new Error(`Koios no contestó en ${BLOCKFROST_TIMEOUT_MS}ms al consultar ${txid}`, {
-        cause: error
-      });
+  private consultaDeHora(txid: string): ConsultaDeHora | null {
+    if (this.koios) {
+      return {
+        proveedor: "Koios",
+        url: `${this.koios.url}/tx_info`,
+        // `tx_info` sin las partes pesadas; `[]` es que no la conoce.
+        init: {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            _tx_hashes: [txid],
+            _inputs: false,
+            _metadata: false,
+            _assets: false,
+            _withdrawals: false,
+            _certs: false,
+            _scripts: false,
+            _bytecode: false
+          })
+        },
+        segundos: (cuerpo) => (cuerpo as { tx_timestamp?: number }[])[0]?.tx_timestamp
+      };
     }
-
-    if (!res.ok) {
-      throw new Error(`Koios respondió ${res.status} al consultar ${txid}`);
+    if (this.blockfrost) {
+      return {
+        proveedor: "Blockfrost",
+        url: `${this.blockfrost.url}/txs/${txid}`,
+        init: { headers: { project_id: this.blockfrost.apiKey } },
+        desconocida: 404,
+        segundos: (cuerpo) => (cuerpo as { block_time?: number }).block_time
+      };
     }
-
-    const [tx] = (await res.json()) as { tx_timestamp?: number }[];
-    return typeof tx?.tx_timestamp === "number" ? tx.tx_timestamp * 1000 : null;
+    return null;
   }
 
   async awaitConfirmation(txid: string): Promise<AnchorProof> {
@@ -558,7 +574,7 @@ export class LucidAnchorAdapter implements AnchorPort {
     });
     const firmada = await firmable.sign.withWallet().complete();
     const txid = this.koios
-      ? await enviarReintentando(() => firmada.submit())
+      ? await Effect.runPromise(enviarReintentando(() => firmada.submit()))
       : await firmada.submit();
 
     this.anotarLoEnviado(utxosDeLaWallet, salidas);

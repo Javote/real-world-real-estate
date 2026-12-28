@@ -72,7 +72,8 @@ export interface AnchorPort {
   anchorCommitment(input: CommitmentAnchorInput): Promise<MetadataAnchorReceipt>;
   verify(txid: string): Promise<AnchorProof | null>;
   awaitConfirmation(txid: string): Promise<AnchorProof>;
-  confirmedAt(txid: string): Promise<number | null>;
+  /** La hora del bloque, o `null` si la cadena no la conoce. `signal` corta la consulta en curso. */
+  confirmedAt(txid: string, signal?: AbortSignal): Promise<number | null>;
 }
 
 /** La configuración del anclaje está mal: reintentar no la arregla, al revés que una falla de la red. */

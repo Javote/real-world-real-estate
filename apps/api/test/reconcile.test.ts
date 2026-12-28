@@ -1,10 +1,13 @@
 import { buildStageDatum } from "@plataforma/shared";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import request from "supertest";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import {
   hilosSospechosos,
+  reconciliarAlLeer,
   reconciliarAnclajes,
   reconciliarParaLectura,
   repararHilosSospechosos
@@ -12,6 +15,7 @@ import {
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { compuerta } from "./helpers/compuerta.js";
 
 let proyecto: string;
 let tokenAdmin: string;
@@ -367,6 +371,93 @@ describe("reconciliarParaLectura", () => {
     } finally {
       Object.defineProperty(puerto, "mode", { value: modoOriginal, configurable: true });
       puerto.confirmedAt = original;
+    }
+  });
+});
+
+describe("el plazo de una lectura", () => {
+  it("si la cadena se cuelga, la lectura sigue a los 3 s con lo que ya confirmó", async () => {
+    const referencia = createId();
+    const contestado = await evento({
+      txid: await txidReal("plazo-1"),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const colgado = await evento({
+      txid: "5".repeat(64),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const puerto = anchorPort();
+    const original = puerto.confirmedAt;
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let senal: AbortSignal | undefined;
+    const seColgo = new Promise<void>((avisar) => {
+      puerto.confirmedAt = async (txid, signal) => {
+        if (txid !== "5".repeat(64)) return original.call(puerto, txid);
+        senal = signal;
+        avisar();
+        return new Promise(() => {});
+      };
+    });
+
+    try {
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const lectura = yield* Effect.forkChild(reconciliarAlLeer({ referenceId: referencia }));
+          yield* Effect.promise(() => seColgo);
+          yield* TestClock.adjust("2999 millis");
+          expect(senal?.aborted).toBe(false);
+          yield* TestClock.adjust("1 millis");
+          yield* Fiber.join(lectura);
+        }).pipe(Effect.provide(TestClock.layer()))
+      );
+
+      expect(senal?.aborted).toBe(true);
+      expect((await leer(contestado)).status).toBe("Confirmed");
+      expect((await leer(colgado)).status).toBe("Pending");
+      expect(aviso).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/venció el plazo/));
+    } finally {
+      puerto.confirmedAt = original;
+      aviso.mockRestore();
+    }
+  });
+
+  it("si vence mientras guarda lo que la cadena contestó, espera a que quede guardado", async () => {
+    const referencia = createId();
+    const id = await evento({
+      txid: await txidReal("plazo-2"),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const puerta = compuerta("updateTable", "OnChainEvent");
+
+    try {
+      let termino = false;
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const lectura = yield* Effect.forkChild(
+            reconciliarAlLeer({ referenceId: referencia }).pipe(
+              Effect.ensuring(
+                Effect.sync(() => {
+                  termino = true;
+                })
+              )
+            )
+          );
+          yield* Effect.promise(() => puerta.llego);
+          yield* TestClock.adjust("1 minute");
+          expect(termino).toBe(false);
+          puerta.soltar();
+          yield* Fiber.join(lectura);
+        }).pipe(Effect.provide(TestClock.layer()))
+      );
+
+      expect((await leer(id)).status).toBe("Confirmed");
+    } finally {
+      puerta.soltar();
+      aviso.mockRestore();
     }
   });
 });

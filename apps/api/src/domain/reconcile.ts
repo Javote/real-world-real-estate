@@ -1,5 +1,6 @@
 import type { AnchorPort } from "@plataforma/cardano";
 import { MAQUINA_ANCLAJE, type StageState } from "@plataforma/shared";
+import { Cause, Effect } from "effect";
 import type { OnChainEventRow } from "../db/types.js";
 import { anchorPortListo, anchorPortParaLeer } from "../lib/anchor.js";
 import { db, type IdsDeProyectos } from "../lib/db.js";
@@ -23,62 +24,91 @@ export interface AlcanceReconciliacion {
 
 const TOPE_POR_LECTURA = 5;
 
-export async function reconciliarAnclajes(limite = 50): Promise<ResultadoReconciliacion> {
-  return reconciliar(await anchorPortListo(), {}, limite);
+/**
+ * Lo que una lectura espera a la cadena, en total. Koios tarda 1 o 2 s por TXID y a veces 10: lo que no
+ * entra sigue "Pendiente", y lo confirma la próxima lectura o el barrido.
+ */
+const PLAZO_POR_LECTURA = "3 seconds";
+
+export function reconciliarAnclajes(limite = 50): Promise<ResultadoReconciliacion> {
+  return Effect.runPromise(reconciliar(anchorPortListo, {}, limite));
 }
 
-export async function reconciliarParaLectura(alcance: AlcanceReconciliacion): Promise<void> {
-  try {
-    await reconciliar(await anchorPortParaLeer(), alcance, TOPE_POR_LECTURA);
-  } catch (error) {
-    console.error("[reconcile] la reconciliación por lectura falló", { alcance, error });
-  }
+/** No falla nunca: la lectura sigue con lo que haya. */
+export function reconciliarAlLeer(alcance: AlcanceReconciliacion): Effect.Effect<void> {
+  return reconciliar(anchorPortParaLeer, alcance, TOPE_POR_LECTURA).pipe(
+    Effect.timeoutOrElse({
+      duration: PLAZO_POR_LECTURA,
+      orElse: () =>
+        Effect.sync(() => {
+          console.warn("[reconcile] venció el plazo de la lectura: lo que falta queda pendiente");
+        })
+    }),
+    Effect.catchCause((causa) =>
+      Effect.sync(() => {
+        console.error("[reconcile] la reconciliación por lectura falló", {
+          alcance,
+          error: Cause.squash(causa)
+        });
+      })
+    ),
+    Effect.asVoid
+  );
 }
 
-async function reconciliar(
-  puerto: AnchorPort,
+export function reconciliarParaLectura(alcance: AlcanceReconciliacion): Promise<void> {
+  return Effect.runPromise(reconciliarAlLeer(alcance));
+}
+
+function reconciliar(
+  conectar: () => Promise<AnchorPort>,
   alcance: AlcanceReconciliacion,
   limite: number
-): Promise<ResultadoReconciliacion> {
-  if (puerto.mode === "disabled") return { revisados: 0, confirmados: 0 };
+): Effect.Effect<ResultadoReconciliacion> {
+  return Effect.gen(function* () {
+    const puerto = yield* Effect.promise(conectar);
+    if (puerto.mode === "disabled") return { revisados: 0, confirmados: 0 };
 
-  let query = db
-    .selectFrom("OnChainEvent")
-    .select(["id", "txid"])
-    .where("status", "=", "Pending")
-    .where("txid", "is not", null)
-    .$narrowType<{ txid: string }>();
+    let query = db
+      .selectFrom("OnChainEvent")
+      .select(["id", "txid"])
+      .where("status", "=", "Pending")
+      .where("txid", "is not", null)
+      .$narrowType<{ txid: string }>();
 
-  if (alcance.projectId) query = query.where("projectId", "=", alcance.projectId);
-  if (alcance.projectIds) query = query.where("projectId", "in", alcance.projectIds);
-  if (alcance.stageId) query = query.where("stageId", "=", alcance.stageId);
-  if (alcance.evidenceId) query = query.where("evidenceId", "=", alcance.evidenceId);
-  if (alcance.referenceId) query = query.where("referenceId", "=", alcance.referenceId);
+    if (alcance.projectId) query = query.where("projectId", "=", alcance.projectId);
+    if (alcance.projectIds) query = query.where("projectId", "in", alcance.projectIds);
+    if (alcance.stageId) query = query.where("stageId", "=", alcance.stageId);
+    if (alcance.evidenceId) query = query.where("evidenceId", "=", alcance.evidenceId);
+    if (alcance.referenceId) query = query.where("referenceId", "=", alcance.referenceId);
 
-  const pendientes = await query.orderBy("createdAt", "asc").limit(limite).execute();
+    const pendientes = yield* Effect.promise(() =>
+      query.orderBy("createdAt", "asc").limit(limite).execute()
+    );
 
-  let confirmados = 0;
+    let confirmados = 0;
 
-  // En serie y no con Promise.all: el proveedor tiene rate limit y un TXID que falla no corta la tanda.
-  for (const evento of pendientes) {
-    let blockTimestamp: number | null = null;
-    try {
-      blockTimestamp = await puerto.confirmedAt(evento.txid);
-    } catch {
-      continue;
+    // En serie: el proveedor tiene rate limit. Un TXID que falla no corta la tanda.
+    for (const { id, txid } of pendientes) {
+      const blockTimestamp = yield* Effect.tryPromise((signal) =>
+        puerto.confirmedAt(txid, signal)
+      ).pipe(Effect.orElseSucceed(() => null));
+      if (blockTimestamp === null) continue;
+
+      // Lo que la cadena ya contestó se guarda, aunque el plazo venza en el medio.
+      yield* Effect.uninterruptible(
+        Effect.promise(() =>
+          transicionar(db, "OnChainEvent", id, MAQUINA_ANCLAJE.confirmar, {
+            blockTimestamp: new Date(blockTimestamp),
+            updatedAt: new Date()
+          }).execute()
+        )
+      );
+      confirmados++;
     }
 
-    if (blockTimestamp === null) continue;
-
-    await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.confirmar, {
-      blockTimestamp: new Date(blockTimestamp),
-      updatedAt: new Date()
-    }).execute();
-
-    confirmados++;
-  }
-
-  return { revisados: pendientes.length, confirmados };
+    return { revisados: pendientes.length, confirmados };
+  });
 }
 
 export interface HiloSospechoso {

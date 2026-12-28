@@ -934,6 +934,9 @@ que hay en la base — `Pending`, que es la verdad de lo que podemos sustanciar.
 §Invariante 2 extendido a la lectura. Con el puerto inhabilitado (D-075) ni siquiera consulta la
 base: en una instancia sin secretos eso sería todas las lecturas.
 
+**Ni demorarla (2026-12-28).** Una lectura espera a la cadena 3 s en total, conexión incluida, y después
+responde con lo que falta en `Pending` (`SPEC-804`). El barrido no tiene ese plazo.
+
 **El costo, acotado a propósito:** tope de 5 anclajes por lectura. En la práctica hay cero o uno —un
 evento confirma en un bloque y deja de estar `Pending`—; lo que quede lo levanta la lectura
 siguiente o el barrido.

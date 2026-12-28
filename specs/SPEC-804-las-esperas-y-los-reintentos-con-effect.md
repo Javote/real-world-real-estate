@@ -1,0 +1,53 @@
+# SPEC-804 — Las esperas y los reintentos de la API, con Effect
+
+> Pedido del dueño, 2026-12-28: buscar en toda la API las esperas fijas a otra API y los "intentar N
+> veces", y pasar a Effect lo que convenga. Lo que falta está en [`CLAUDE.md`](../CLAUDE.md)
+> §Pendiente.
+
+## Qué se encontró
+
+En `apps/api` y `packages/cardano` hay un solo "intentar N veces" (`enviarReintentando`) y pocas esperas.
+
+| Dónde | Qué hace | Qué se decidió |
+|---|---|---|
+| `lib/anchor.ts` | El arranque del puerto no reintentaba | Hecho en `MCP-ANC` (D-075) |
+| `domain/reconcile.ts` | Una lectura le preguntaba a Koios por hasta 5 TXID en serie, con 10 s de plazo cada uno: 50 s si se colgaba | **Hecho acá** |
+| `cardano/src/real.ts`, el reenvío | Un `for` con 6 reenvíos cada 5 s | **Hecho acá** |
+| `cardano/src/real.ts`, la hora del bloque | Dos `fetch` casi iguales, y toda falla decía "no contestó en 10000ms" | **Hecho acá** |
+| `lib/geocode.ts` | 1,1 s entre pedidos y 8 s de plazo | Con su ruta, en E5: anda y tiene tests |
+| `db/migrate.ts` (120 s) y `server.ts` (10 s al cerrar) | Techos del proceso, fuera de todo caso de Effect | Con R4 |
+| `platform/mcp.ts` | Las tools llaman a la API por loopback, sin plazo propio | Con R4: dejan de ir por HTTP |
+| `lib/storage.ts` | El SDK de S3 reintenta hasta 3 veces, salvo las subidas por stream; no fijamos plazo | Con el servicio `Storage`, en E5 |
+| Los reclamos de 2, 5 y 10 min (hilo, idempotencia, anclajes) | Una fecha en la base, que sobrevive a un reinicio | **No se pasan nunca**: un `Schedule` vive en memoria |
+
+## Qué se hizo (2026-12-28)
+
+- **Una lectura espera a la cadena 3 s en total** (`PLAZO_POR_LECTURA`), incluida la conexión del puerto.
+  Al vencer corta el pedido en curso, guarda lo que la cadena ya contestó y responde con el resto
+  "Pendiente", que es lo que se puede sustanciar (regla 17). Lo que falta lo confirma la próxima lectura o
+  el barrido, que no tiene este plazo. Sale en el log como `[reconcile] venció el plazo de la lectura`.
+- **El reenvío es un `Effect.retry`**, con los mismos 6 intentos cada 5 s y el mismo error al rendirse.
+- **La hora del bloque se pide por un solo camino** (`consultarHora`) para Koios y Blockfrost. El error
+  distingue el plazo vencido de una falla de la red, y dice cuál fue.
+- **`confirmedAt` acepta un `AbortSignal`**, así quien deja de esperar corta el pedido.
+- **`packages/cardano` suma `effect` 4.1.7**, la versión de la API. Lucid sigue con su 3.x propio.
+
+**De dónde salen los 3 s.** Medido contra Koios el 2026-12-28: de 0,7 a 2 s por TXID, y uno de 9,6 s. Entra
+al menos uno en una lectura normal.
+
+**Cómo se probó.** Los plazos de 3, 5 y 10 s se comprueban con el `TestClock` de Effect, sin esperarlos.
+Seis cambios a propósito en el código (el plazo, los intentos, la señal, la escritura que no se corta)
+ponen rojo algún test. El paquete compilado leyó de Koios la hora de una transacción real de mainnet.
+
+## Lo que queda
+
+1. **`EFF-LOTE`: preguntarle a Koios por todos los TXID en un pedido.** `tx_info` acepta una lista: 5 TXID
+   tardan 0,5–0,7 s, contra 5 s o más en serie. Con eso una lectura confirma los cinco dentro del plazo, y
+   el barrido de 50 deja de ser 50 pedidos. Cambia `confirmedAt` en los tres adaptadores 🟡.
+2. **`EFF-CONF`: no preguntar por la hora recién enviada la transacción.** `domain/anchoring.ts` y
+   `domain/stage-transition.ts` llaman a `confirmedAt` apenas sale el TXID. En una red real el bloque tarda
+   ~20 s, así que la respuesta casi siempre es "todavía no", y cuesta 1 o 2 s por anclaje (un alta tiene
+   diez). El simulador sí contesta en el momento y los tests cuentan con eso. Falta medirlo 🟡.
+3. **A revisar, sin fila:** el reenvío espera adentro de la cola de envíos, hasta 30 s que frenan a los
+   demás anclajes, y `RECLAMO_DEL_HILO_MS` son 2 minutos. Con varios reenvíos seguidos, un anclaje que
+   todavía espera su turno se podría dar por abandonado. Sale de la cuenta, no se vio pasar.
