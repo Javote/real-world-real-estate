@@ -1,31 +1,186 @@
 # CLAUDE.md
 
-# Máxima prioridad: la devolución de M4, completa
-
-**Va antes que cualquier otro frente** (dueño, 2026-12-18): [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md),
-D-113. Son las filas `G*` de [`ROADMAP.md`](ROADMAP.md), en este orden: `G0` (que lo ya afirmado sea
-cierto) → `GV` (devnet y una wallet real) → `G1` (porcentajes, plazos, liberaciones) → `G2` (firmantes
-reales) → `G3` (la firma de cada acto) → `GM` (huecos de M2) → `G4` (ensayo en testnet) → `G5` (mainnet).
-
-- **Toda sesión nueva toma la primera fila `G*` libre.** Los otros frentes solo avanzan si no la frenan.
-- **v2 en mainnet es el último paso:** hasta `G5` no se crea ningún proyecto ahí.
-- **Se prueba en local antes de pushear:** emulador, devnet y la app contra Preprod.
-- **La vara es el texto de los cuatro milestones y las tres observaciones del revisor**, sin relecturas.
-
----
-
 Lo transversal. Lo de cada frente vive en `apps/web/CLAUDE.md`, `apps/api/CLAUDE.md`,
 `packages/cardano/CLAUDE.md` y `contracts/CLAUDE.md`, y se carga solo cuando tocás ese subárbol.
 
 **Acá solo hay información vigente.** El porqué de cada decisión está en `DECISIONS.md`; el
 argumento largo, en `specs/archive/`.
 
-# Estado
+# Pendiente
 
-**Lo que se está haciendo vive en [`ROADMAP.md`](ROADMAP.md), y solo ahí**: la devolución de M4, Better
-Auth, Effect HttpApi y MCP, con quién tiene cada fila. Ahí se anotan los avances. `specs/README.md` queda como
-historia (los 16 criterios del SOM, lo de M3 y M4, lo de antes de mainnet) y solo se toca si cambia
-algo de eso.
+**Todo lo que falta, en un solo lugar** (dueño, 2026-12-28), en tareas de un commit para **dos
+desarrolladores en paralelo**. Lo entregado está en [`ROADMAP.md`](ROADMAP.md); el detalle, en la spec de
+cada parte. Si una spec o un plan dice otra cosa sobre qué falta, vale esta lista.
+
+- **Carril A**, la obra: etapas, evidencia, cadena, certifier, notario. **Carril B**, lo comercial: contratos,
+  liberaciones, disputas, comprador, métricas. Dentro de una parte, A y B no comparten archivos propios; los
+  comunes (diccionarios, `port.ts`, los generados) están en `ROADMAP.md` §Archivos comunes.
+- **Tomar una:** la primera libre de tu carril con lo que espera ya hecho. Su estado pasa a `▶ <nombre>` en
+  un commit de solo este archivo. **Al cerrarla se borra de acá** y se anota en `ROADMAP.md`, en el mismo commit.
+- **Una migración abierta por vez:** se avisa al tomarla y se numera al hacer el rebase.
+- 🟡 y 🔴, según §Niveles de autonomía. Las 🔴 las lidera el dueño.
+
+## 1 · Post M4
+
+**Va antes que las otras partes** (dueño, 2026-12-18; D-113, [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md)).
+Lo que respondía la devolución de M4 ya está entregado (`ROADMAP.md`); esto lo lleva hasta la persona que firma.
+**Hasta `G5` no se crea ningún proyecto en mainnet.** Se prueba en local antes de pushear: emulador, devnet y la
+app contra Preprod. La vara es el texto de los cuatro milestones y las tres observaciones del revisor.
+
+### 1.1 · Un proyecto se opera entero desde la web
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G1-2a | A | Alta: el peso de cada etapa, que suma 100 % | `developer.project.new.tsx` | — | libre |
+| G1-2b | A | Alta: la fecha límite de cada etapa | `developer.project.new.tsx` | G1-2a | libre |
+| G1-3 | A | Avisar 7 días antes del plazo y al vencer | `domain/` (nuevo), `evidence.routes.ts` | — | libre |
+| G3-1 | A | Perfil: ver, sumar y revocar passkeys (la API ya está) | `ProfileScreen.tsx` | — | libre |
+| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | `developer-evidencia.routes.ts`, una migración | — | libre |
+| GM-2b | A | Mostrarlos como "declarado por la foto" | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
+| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | `evidence.routes.ts`, `developer.project.$projectId.upload.tsx` | G3-1 | libre |
+| G1-4a | B | Contrato del developer: cronograma `peso × total` | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-4b | B | El mismo cronograma en el contrato del comprador | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G1-4a | libre |
+| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | `developer.project.$projectId.contracts.tsx` | G1-4a | libre |
+| G1-5a | B | Abrir una disputa (la API ya está) | las dos pantallas de contrato | — | libre |
+| G1-5b | B | Resolver una disputa | `certifier.stage.$stageId.tsx` | — | libre |
+| G1-5c | B | El contador "En disputa" de los contratos | `developer.project.$projectId.contracts.tsx` | — | libre |
+| GM-3 | B | El comprador ve sus propios eventos | `investor.routes.ts`, una pantalla | — | libre |
+| G3-3a | B | La invitación se ancla también al enviarla 🔴 | `developer-comercial.routes.ts` | — | libre |
+
+### 1.2 · Una firma por cada acto
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | `platform/webauthn.ts`, una migración | G3-1 | libre |
+| G3-2b | A | Passkey al certificar y al observar 🔴 | `certifier.routes.ts`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | libre |
+| G3-2c | A | Passkey al firmar el dossier 🔴 | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | libre |
+| G3-4a | A | El hash de la firma viaja en el anclaje 🔴 | `domain/anchoring.ts` | G3-2a | libre |
+| G3-4b | A | El dossier muestra las firmas | `modules/dossier`, `investor.unit.$unitId.dossier.tsx` | G3-2b, G3-2c | libre |
+| G3-4c | A | Las firmas en el PDF del dossier | `modules/dossier` | G3-4b | libre |
+| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | `modules/dossier`, una migración | G3-3b | libre |
+| GM-1b | A | La pantalla de esas secciones | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
+| G3-2d | B | Passkey al registrar una liberación 🔴 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a, G1-4c | libre |
+| G3-3b | B | Subir el PDF del contrato y guardar su hash 🔴 | `developer-comercial.routes.ts`, una migración | — | libre |
+| G3-3c | B | El developer y el comprador firman ese PDF 🔴 | `investor.routes.ts`, las dos pantallas de contrato | G3-3b, G3-2a | libre |
+| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | `investor.routes.ts` | G3-3c | libre |
+
+### 1.3 · Cada persona firma con su wallet
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G2-2a | A | Armar una transacción sin enviarla 🔴 | `packages/cardano` | GV-2, EFF-ESP | libre |
+| G2-2b | A | Juntar las firmas y enviarla 🔴 | `packages/cardano` | G2-2a | libre |
+| G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | `packages/cardano` | G2-2a | libre |
+| G2-4a | A | API: las firmas pendientes y recibir una 🟡 | un módulo nuevo, una migración | G2-2b | libre |
+| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | `domain/stage-transition.ts`, `developer.routes.ts` | G2-1a, G2-2b | libre |
+| G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
+| G2-1a | B | API: vincular y revocar una wallet 🟡 | un módulo nuevo, una migración | GV-2 | libre |
+| G2-1b | B | Perfil: vincular y revocar la wallet | `ProfileScreen.tsx` | G2-1a, G3-1 | libre |
+| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
+| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | `developer.progress.tsx` | G2-4a, G2-1b, ERR-2 | libre |
+| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | `notary.index.tsx` | G2-4a, G2-1b | libre |
+| G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | `modules/metricas` | G2-4a | libre |
+| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | `investor.routes.ts` | G3-3c, G2-2b | libre |
+
+### 1.4 · Ensayo y mainnet
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G4-1 | A | El guion del ensayo: 2 proyectos con el volumen de M4 | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-3 | A | Correrlo entero en testnet y anotar el resultado | — | G4-1, G4-2 | libre |
+| G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
+| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1, LEX-V2 | libre |
+| G5-3 | B | Los números, los videos y los documentos de entrega | `specs/evidencia-m4*` | PILOTO-2 | libre |
+
+## 2 · Plataforma
+
+### 2.1 · Arreglos chicos
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| ERR-1 | A | Una consulta que falla se ve como error, no como lista vacía: proyecto | `project.$projectId.{developer,index,progress,stage.$stageId}.tsx`, `certifier.issued.tsx` | — | libre |
+| ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | libre |
+| ERR-3 | B | Lo mismo en lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
+| ERR-4 | B | Lo mismo en el comprador | `investor.{buy,units}.tsx`, `investor.unit.$unitId.contract.tsx` | — | libre |
+| SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | un aviso del dueño | libre |
+| TST-1 | B | El e2e local levanta la API sin `watch` | `apps/web/playwright.config.ts` | — | libre |
+| TST-2 | A | El typecheck de `shared` incluye sus tests | `packages/shared` | — | libre |
+| TST-3 | A | `test:s3` con una imagen de MinIO que se siga publicando | `compose.dev.yml` | — | libre |
+| EFF-ESP | A | Las esperas a la cadena con Effect: plazo total al leer, y un solo camino de reenvío 🟡 | `domain/reconcile.ts`, `packages/cardano/src/real.ts` | — | ▶ effect-esperas |
+
+### 2.2 · La API en HttpApi
+
+El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md). Una fila, un módulo.
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| E4-encuestas | A | `encuestas` a HttpApi | `modules/encuestas` | — | libre |
+| E4-notificaciones | A | `notificaciones` a HttpApi | `modules/notificaciones` | — | libre |
+| E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | libre |
+| E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | libre |
+| E4-metricas | B | `metricas` a HttpApi | `modules/metricas` | — | libre |
+| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4, G3-5 | libre |
+| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4, G3-2b | libre |
+| E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
+| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | E4, 1.2 | libre |
+| E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
+| E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |
+| R4-a | A | La API sobre el servidor de Effect, sin Express 🟡 | `app.ts`, `server.ts` | todo E5, R0-2 | libre |
+| R4-b | B | OTel y el entorno en Effect 🟡 | `instrumentation.ts`, `platform/config.ts` | R4-a | libre |
+| BA4 | B | La sesión en una cookie de primera parte 🔴 | `auth/session.ts`, `platform/better-auth.ts` | R0-2, R4-a | libre |
+
+### 2.3 · Stack
+
+Medir primero, en una rama que no se mergea ([`PLAN-2026-12-01`](specs/PLAN-2026-12-01-stack-nuevo.md) §5).
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| R0-2 | A | Medir el rewrite y el arranque en Render, con un script | una spec | RENDER-2 | libre |
+| R0-6 | B | Medir Vite+ y TypeScript 7 | una spec | — | libre |
+| R0-8 | A | Comparar dónde vivir con Postgres gratis | una spec | — | libre |
+| R1 | B | pnpm 11, Node 26, TypeScript 7 y Vite+, uno por commit 🟡 | toolchain y CI | R0-6 | libre |
+| R6 | B | La web con React Aria, TanStack Form y Paraglide, uno por commit | `apps/web` | R1, PWA | libre |
+| R7 | A | Pasar a Postgres 🟡 | migraciones, las dos bases | R0-8 y el sí del dueño | libre |
+| PWA | B | Traer `main` a `spec-222-pwa`, probar y mergear ([`SPEC-222`](specs/SPEC-222-la-pwa-que-d-065-decidio.md)) 🟡 | `apps/web` | el sí del dueño | libre |
+
+## 3 · MCP
+
+Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)); falta mainnet.
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| MCP-ESC | A | Probar un alta en Preprod con un token de escritura | — | el sí del dueño | libre |
+| MCP-BUY | B | Probar un token de comprador en Preprod | — | el sí del dueño | libre |
+| MCP-ACE | B | Guardar que la persona aceptó el texto antes de darle el token 🟡 | `db/agente-token.ts` | MCP-LEX | libre |
+| MCP-ON | A | Encenderlo en mainnet, con una decisión escrita | `render.mainnet.yaml`, `render-config.test.ts` | MCP-ACE | libre |
+| MCP-OAUTH | B | Entrar desde claude.ai y ChatGPT: escribir `SPEC-702` | una spec | el sí del dueño | libre |
+| MCP-FX | A | El `McpServer` de Effect en lugar del SDK | `platform/mcp.ts` | R4-a | libre |
+
+## 4 · Lo que solo puede hacer una persona
+
+| ID | Quién | Qué | Destraba |
+|---|---|---|---|
+| GV-2 | dueño | Aprobar una firma con una wallet real, en Preprod. No envía nada ni gasta | toda la 1.3 |
+| MCP-LEX | abogado | Revisar el [texto legal](specs/LEX-2026-12-04-texto-legal-del-mcp.md); antes, el dueño completa lo que está entre corchetes | MCP-ACE |
+| LEX-V2 | abogado | Extender el visto legal al contrato v2 | G5-2 |
+| PILOTO-2 | dueño | El segundo piloto, después de abrir mainnet | G5-3 |
+| RENDER-2 | dueño | Crear dos servicios de prueba en Render | R0-2 |
+| ACC-1 | alguien con VoiceOver | Recorrer el checklist de [`SPEC-112`](specs/SPEC-112-pasada-de-accesibilidad-con-voiceover.md) §5 | cerrar `SPEC-112` |
+| BA2 | dueño | Borrar `JWT_SECRET` de las dos APIs en Render: ya no se usa | — |
+
+## 5 · Sin fecha: se hacen si pasa algo
+
+- **Cuando Catalyst acepte M4:** sacar PostHog.
+- **Si el servicio sale del plan gratis o una pantalla se vuelve lenta por la cadena:** anclar fuera del pedido (`SPEC-605`).
+- **Después de mainnet:** subir los archivos directo a R2, con URLs prefirmadas (D-011).
+- **Si pesa el costo de anclar:** juntar el anclaje de la evidencia con el de la etapa (`PROPUESTA-2026-09-09`).
+- **Por decidir, sin apuro:** verificar una prueba en la web sin tener cuenta · cuánto se guardan los datos · la
+  palabra "certificado" en la UI · los MCP de terceros para el repo (`SPEC-020`) · versionar los deploys (D-015).
+
+---
+
+# Evidencia
 
 **La evidencia de M3** vive en [`specs/evidencia-m3/`](specs/evidencia-m3/README.md), en inglés:
 si cambia un documento de trabajo de `specs/` que tiene versión ahí, se actualiza en el mismo commit
@@ -165,13 +320,14 @@ contracts/        Aiken · Plutus V3       → no se hostea, toolchain aparte
 está en el workspace pnpm a propósito: otro toolchain, otro lockfile, otra caché.
 
 Cuatro `.md` en la raíz: **`README.md`** (entrada humana), **`CLAUDE.md`** (este), **`ROADMAP.md`**
-(lo que se está haciendo) y **`DECISIONS.md`** (las restricciones). El registro de specs en
+(lo entregado) y **`DECISIONS.md`** (las restricciones). El registro de specs en
 `specs/README.md`; los entregables en `docs/`, mapeados
 en `specs/entregables.md`.
 
 | Qué | Dónde |
 |---|---|
-| Lo que se está haciendo y quién | `ROADMAP.md` |
+| Lo que falta y quién lo tiene | §Pendiente |
+| Lo entregado, con su fecha y su commit | `ROADMAP.md` |
 | Obligaciones, la vara de aceptación | `docs/` (inmutable) |
 | Qué archivo de `docs/` es qué entregable | `specs/entregables.md` |
 | Qué obliga una decisión | `DECISIONS.md` |
@@ -224,7 +380,7 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
 - **Hasta tres sesiones en paralelo, una por carril** (§Sesiones en paralelo). Dentro de una
   sesión, sin subagentes ni skills que el dueño no haya pedido: cada uno arranca en frío y relee.
 - **Un hecho, un lugar.** El resultado y el detalle van a la spec del tema; `ROADMAP.md` lleva
-  una línea de estado con el enlace; `DECISIONS.md` solo si obliga algo nuevo; `stack.md`, el RUNBOOK
+  una línea de lo entregado con el enlace; `DECISIONS.md` solo si obliga algo nuevo; `stack.md`, el RUNBOOK
   o un `CLAUDE.md` solo si cambia cómo se opera o aparece una trampa. Repetir lo mismo en cinco
   `.md` cuesta en cada commit y se desincroniza.
 - **Lo que falla en un test, una prueba o CI se anota** apenas se ve en
@@ -334,7 +490,7 @@ Los comandos por frente (`db:migrate`, `db:seed`, `e2e`) están en el `CLAUDE.md
 
 # Sesiones en paralelo
 
-**Hasta tres sesiones a la vez, una por carril** (dueño, 2026-12-04). Qué fila tiene cada una y
+**Hasta tres sesiones a la vez, una por carril** (dueño, 2026-12-04). Qué tarea tiene cada una, en §Pendiente;
 qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
 
 - **El checkout principal es de una sola sesión.** Las demás, en su worktree:
@@ -342,8 +498,7 @@ qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
   copia `apps/api/.env`, corre los puertos `n×100` (API en `8787+n×100`, web en `3000+n×100`) y
   siembra su propia base. Dos sesiones en un mismo árbol se pisan: Biome reescribe todo y el
   typecheck ve lo que la otra tiene a medio hacer.
-- **Tomar una fila de `ROADMAP.md` es un commit de solo ese archivo**: su `Estado`
-  pasa a `▶ <carril>`. Antes, `git pull`: si ya dice `▶`, es de otra sesión.
+- **Tomar una tarea** y cerrarla: §Pendiente. Antes, `git pull`: si ya dice `▶`, es de otra sesión.
 - **Push:** `git pull --rebase origin main` justo antes; si trajo algo, `precommit` otra vez. Desde un
   worktree, `git push origin HEAD:main`. Dos pushes seguidos cancelan el CI del primero
   (`cancel-in-progress`): sale con el segundo, que lo incluye.

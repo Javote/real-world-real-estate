@@ -551,7 +551,7 @@ Emitido con el comando de `RUNBOOK-deploy.md` §1.6 para la cuenta demo de devel
 
 **No se probó `escritura` contra Preprod:** el alta con anclajes sigue probada solo en local (§P5). Y la
 prueba mostró algo que no es del MCP: ese día la API había arrancado sin anclaje (`MCP-ANC` en
-`ROADMAP.md`), y por eso tres etapas ya confirmadas en la cadena salían `Pending`.
+`ROADMAP.md`, resuelto el mismo día), y por eso tres etapas ya confirmadas en la cadena salían `Pending`.
 
 ### R8 — v1, y lo que no entra
 

@@ -9,10 +9,13 @@ estimado**: cada número de acá salió de un `grep` o de una suite, no de una i
 - El **cómo se trabaja**, en [`../CLAUDE.md`](../CLAUDE.md).
 - El **argumento largo** de decisiones pasadas, en [`archive/`](archive/).
 
+> **Lo que falta de todo el proyecto está en [`CLAUDE.md`](../CLAUDE.md) §Pendiente, y lo entregado desde
+> diciembre, en [`ROADMAP.md`](../ROADMAP.md)** (dueño, 2026-12-28). Las tablas de pendientes de acá abajo quedan
+> como historia: §Lo prioritario, §En paralelo, §Fuera de alcance y §Antes de mainnet.
+
 ## Lo prioritario: Effect + Better Auth, y el MCP (dueño, 2026-12-03)
 
-> **Desde el 2026-12-04 esta tabla no se actualiza: el estado de los tres frentes vive en
-> [`ROADMAP.md`](../ROADMAP.md).** Queda como historia.
+> **No se actualiza desde el 2026-12-04.** Queda como historia.
 
 **Son los dos frentes que más importan.** Esta tabla tiene solo eso: lo hecho en una línea por
 frente y lo que falta paso por paso. **▶ ya** quiere decir que arranca hoy, en paralelo con los
