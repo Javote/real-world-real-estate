@@ -1,6 +1,6 @@
 import type { Network } from "@lucid-evolution/lucid";
 import type { LedgerStore } from "./ledger";
-import { ANCHOR_MODES, type AnchorMode, type AnchorPort } from "./port";
+import { ANCHOR_MODES, AnchorConfigError, type AnchorMode, type AnchorPort } from "./port";
 import type { LucidAnchorAdapter, ReferenceScriptPublication } from "./real";
 import { SimulatedAnchorAdapter } from "./simulated";
 
@@ -37,7 +37,7 @@ export interface AnchorPortOptions {
 function requerida(valor: string | undefined, nombre: string): string {
   const limpio = valor?.trim();
   if (!limpio) {
-    throw new Error(`ANCHOR_MODE=real exige ${nombre}, y no está definida`);
+    throw new AnchorConfigError(`ANCHOR_MODE=real exige ${nombre}, y no está definida`);
   }
   return limpio;
 }
@@ -45,7 +45,7 @@ function requerida(valor: string | undefined, nombre: string): string {
 function validarRed(valor: string | undefined): RedPermitida {
   const network = (valor ?? "Preprod") as RedPermitida;
   if (!REDES_PERMITIDAS.includes(network)) {
-    throw new Error(
+    throw new AnchorConfigError(
       `CARDANO_NETWORK="${network}" no está permitida. Valores posibles: ` +
         `${REDES_PERMITIDAS.join(" | ")}.`
     );
@@ -56,7 +56,7 @@ function validarRed(valor: string | undefined): RedPermitida {
 function urlDeBlockfrost(explicita: string | undefined, network: RedPermitida): string {
   const url = explicita?.trim() || BLOCKFROST_URL[network];
   if (!url) {
-    throw new Error(
+    throw new AnchorConfigError(
       `No hay URL de Blockfrost para la red "${network}". Pasá blockfrostUrl explícita.`
     );
   }
@@ -66,7 +66,7 @@ function urlDeBlockfrost(explicita: string | undefined, network: RedPermitida): 
 function validarProveedor(valor: string | undefined): Proveedor {
   const proveedor = (valor ?? "blockfrost") as Proveedor;
   if (!PROVEEDORES.includes(proveedor)) {
-    throw new Error(
+    throw new AnchorConfigError(
       `CARDANO_PROVIDER="${proveedor}" no existe. Valores posibles: ${PROVEEDORES.join(" | ")}.`
     );
   }
@@ -75,7 +75,7 @@ function validarProveedor(valor: string | undefined): Proveedor {
 
 function urlDeKoios(network: RedPermitida): string {
   const url = KOIOS_URL[network];
-  if (!url) throw new Error(`No hay URL de Koios para la red "${network}".`);
+  if (!url) throw new AnchorConfigError(`No hay URL de Koios para la red "${network}".`);
   return url;
 }
 
@@ -83,7 +83,7 @@ export async function createAnchorPort(options: AnchorPortOptions): Promise<Anch
   const mode = (options.mode ?? "simulated") as AnchorMode;
 
   if (!ANCHOR_MODES.includes(mode)) {
-    throw new Error(
+    throw new AnchorConfigError(
       `ANCHOR_MODE inválido: "${mode}". Valores posibles: ${ANCHOR_MODES.join(" | ")}`
     );
   }

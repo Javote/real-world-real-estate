@@ -75,6 +75,30 @@ export interface AnchorPort {
   confirmedAt(txid: string): Promise<number | null>;
 }
 
+/** La configuración del anclaje está mal: reintentar no la arregla, al revés que una falla de la red. */
+export class AnchorConfigError extends Error {
+  override readonly name = "AnchorConfigError";
+}
+
+const CAUSA_DE_FIBER_FAILURE = Symbol.for("effect/Runtime/FiberFailure/Cause");
+
+/**
+ * El error de más adentro. Lucid envuelve el de la red en causas de Effect, y su mensaje dice
+ * "Transport error" sin decir cuál fue (`ECONNRESET`, un DNS que no resuelve).
+ */
+export function causaDeFondo(error: unknown): string {
+  let fondo = String(error);
+  let actual = error as Record<PropertyKey, unknown> | null | undefined;
+  for (let nivel = 0; nivel < 10 && actual && typeof actual === "object"; nivel++) {
+    if (actual instanceof Error) {
+      const { code } = actual as NodeJS.ErrnoException;
+      fondo = code ? `${code}: ${actual.message}` : actual.message;
+    }
+    actual = (actual[CAUSA_DE_FIBER_FAILURE] ?? actual.cause ?? actual.error) as typeof actual;
+  }
+  return fondo;
+}
+
 export class AnchorRejectedError extends Error {
   constructor(
     message: string,

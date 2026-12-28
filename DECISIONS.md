@@ -751,6 +751,14 @@ arranque (`AnchorPort listo en modo "disabled"` más el motivo), el motivo adent
 y un producto que sigue funcionando. `"disabled"` no es un valor de `ANCHOR_MODE`: no se elige, se
 cae en él.
 
+**De una falla de la red se sale solo (2026-12-28).** El puerto se construía una vez por proceso, y un
+corte o un 429 de Koios en ese momento dejaba la instancia sin anclar hasta el próximo reinicio: pasó en
+2 de 41 arranques, uno en cada red. Ahora el arranque prueba de nuevo a 1, 2 y 4 segundos, y si no
+alcanzó, cada uso prueba otra vez: quien ancla espera ese intento (`anchorPortListo`), quien lee no
+(`anchorPortParaLeer`). Los simultáneos comparten uno solo. La configuración rota (`AnchorConfigError`)
+no se reintenta. Lo hace Effect (`repeat` con `Schedule` y `cachedWithTTL`), sin cron ni temporizador propio
+(D-003). `/health` no cambia: el anclaje no decide si la API está viva.
+
 ## D-076 — `render.yaml` tiene contrato y lo verifica la suite
 
 `apps/api/test/render-config.test.ts` carga el Blueprint y (a) ejecuta las reglas de arranque de la

@@ -298,8 +298,11 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 - **Render free duerme a los 15 min sin requests y mata también el deploy en curso** ("Timed Out"):
   no es el código (`specs/RUNBOOK-deploy.md` §2).
 - **`app.listen()` va antes que `initAnchorPort()`**: el puerto HTTP no espera a Blockfrost, y el
-  `AnchorPort` tarda ~25 s más en estar listo. El dominio lo pide con `await anchorPortListo()`;
-  `anchorPort()` tira hasta entonces y queda para los tests.
+  `AnchorPort` tarda unos segundos más en estar listo. Quien ancla lo pide con `await anchorPortListo()`;
+  quien solo lee, con `await anchorPortParaLeer()`, que no espera los reintentos (D-075). `anchorPort()`
+  tira hasta entonces y queda para los tests.
+- **Un error de configuración del anclaje es `AnchorConfigError`** (`packages/cardano`): cualquier otro se
+  toma como de la red y se reintenta en cada uso.
 - **Todo paso del `startCommand` anuncia que empieza y que termina**, y `migrate` tiene techo de 120 s.
 - **`--import` necesita `./`**: sin él se busca como paquete. Probá el comando literal del deploy.
 - **Un cambio del `startCommand` en `render.yaml` llega en un deploy aparte**: el push dispara el

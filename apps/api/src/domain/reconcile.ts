@@ -1,6 +1,7 @@
+import type { AnchorPort } from "@plataforma/cardano";
 import { MAQUINA_ANCLAJE, type StageState } from "@plataforma/shared";
 import type { OnChainEventRow } from "../db/types.js";
-import { anchorPort, anchorPortListo } from "../lib/anchor.js";
+import { anchorPortListo, anchorPortParaLeer } from "../lib/anchor.js";
 import { db, type IdsDeProyectos } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
 import { transicionar } from "../platform/transicion.js";
@@ -23,22 +24,23 @@ export interface AlcanceReconciliacion {
 const TOPE_POR_LECTURA = 5;
 
 export async function reconciliarAnclajes(limite = 50): Promise<ResultadoReconciliacion> {
-  return reconciliar({}, limite);
+  return reconciliar(await anchorPortListo(), {}, limite);
 }
 
 export async function reconciliarParaLectura(alcance: AlcanceReconciliacion): Promise<void> {
   try {
-    await reconciliar(alcance, TOPE_POR_LECTURA);
+    await reconciliar(await anchorPortParaLeer(), alcance, TOPE_POR_LECTURA);
   } catch (error) {
     console.error("[reconcile] la reconciliación por lectura falló", { alcance, error });
   }
 }
 
 async function reconciliar(
+  puerto: AnchorPort,
   alcance: AlcanceReconciliacion,
   limite: number
 ): Promise<ResultadoReconciliacion> {
-  if ((await anchorPortListo()).mode === "disabled") return { revisados: 0, confirmados: 0 };
+  if (puerto.mode === "disabled") return { revisados: 0, confirmados: 0 };
 
   let query = db
     .selectFrom("OnChainEvent")
@@ -61,7 +63,7 @@ async function reconciliar(
   for (const evento of pendientes) {
     let blockTimestamp: number | null = null;
     try {
-      blockTimestamp = await anchorPort().confirmedAt(evento.txid);
+      blockTimestamp = await puerto.confirmedAt(evento.txid);
     } catch {
       continue;
     }
