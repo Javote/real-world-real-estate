@@ -30,8 +30,9 @@ abrir)
 
   api=$((8787 + n * 100))
   web=$((3000 + n * 100))
-  grep -v '^PORT=' "$raiz/apps/api/.env" > apps/api/.env
-  echo "PORT=$api" >> apps/api/.env
+  # `WEB_ORIGIN` también: las passkeys se verifican contra él, y el default es el puerto 3000.
+  grep -vE '^(PORT|WEB_ORIGIN)=' "$raiz/apps/api/.env" > apps/api/.env
+  printf 'PORT=%s\nWEB_ORIGIN=http://localhost:%s\n' "$api" "$web" >> apps/api/.env
   printf 'WEB_PORT=%s\nAPI_ORIGIN=http://localhost:%s\n' "$web" "$api" > apps/web/.env
 
   (cd apps/api && pnpm -s db:migrate > /dev/null && pnpm -s db:seed > /dev/null)
