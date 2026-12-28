@@ -536,6 +536,23 @@ contrato, del developer del proyecto y del admin: antes alcanzaba con ser miembr
 abogado revise el texto (D-107), y `render-config.test.ts` fija los dos valores. Cómo se emite un
 token y se conecta un cliente, en `RUNBOOK-deploy.md` §1.6.
 
+#### El primer token de Preprod, el 2026-12-28 (MCP-TOK)
+
+Emitido con el comando de `RUNBOOK-deploy.md` §1.6 para la cuenta demo de developer, con alcance
+`lectura`, y revocado al terminar. Contra `https://propnexus-api.onrender.com/mcp`:
+
+| Qué | Resultado |
+|---|---|
+| Claude Code (`claude -p` con `--strict-mcp-config`) | listó los 7 proyectos de la cuenta y leyó las 10 etapas de `Torre Contrato v2 (test)` con sus TXID |
+| `tools/list` | 31 tools, todas `readOnlyHint` |
+| Una mutación por tool, y la misma directo contra la API | `Tool … not found` · 403 |
+| Emails en la lista de proyectos | ninguno |
+| Con `Origin` · sin token · con el token revocado | 403 · 401 · 401 |
+
+**No se probó `escritura` contra Preprod:** el alta con anclajes sigue probada solo en local (§P5). Y la
+prueba mostró algo que no es del MCP: ese día la API había arrancado sin anclaje (`MCP-ANC` en
+`ROADMAP.md`), y por eso tres etapas ya confirmadas en la cadena salían `Pending`.
+
 ### R8 — v1, y lo que no entra
 
 **v1 = developer, primero en Preprod y después en mainnet (D-107): `lectura` + `libre`, más el alta de proyecto como única `ancla`**, con

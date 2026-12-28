@@ -75,7 +75,8 @@ sobre el commit ya pusheado (`CLAUDE.md` §Niveles de autonomía).
 | MCP-BF | Mainnet fuera de Blockfrost antes del **2027-01-31** (cierra), con backup verificado 🟡 | `render.mainnet.yaml` | MCP-K andando | ✅ 2026-12-04 · backup en `~/Backups/propnexus/2026-12-04_mcp-bf` · falta el primer anclaje por Koios |
 | MCP-P6 | *(Opcional)* el buyer de solo lectura: `buyer` en `ROLES_DE_V1` | `platform/agente.ts` y su test | — | ✅ 2026-12-16 `6dbb7b0` · 24 tools, ninguna muta. Mostró una fuga de la API, cerrada en `d656dae` y `8c44240`: los datos de un comprador los ven él, su developer y el admin ([SPEC-701 §P6](specs/SPEC-701-el-mcp-de-la-app.md)) |
 | MCP-PRE | `/mcp` encendido en Preprod: `MCP_HABILITADO=true` en `render.yaml` (esperaba a P5, que pasó) 🟡 | `render.yaml` | MCP-K, P5 | ✅ 2026-12-16 `6dbb7b0` |
-| MCP-TOK | El primer `pnx_` de Preprod, y Claude Code entrando con él: hasta hoy con token se probó solo en local ([RUNBOOK §1.6](specs/RUNBOOK-deploy.md)) | — | MCP-PRE | ▶ mcp |
+| MCP-TOK | El primer `pnx_` de Preprod, y Claude Code entrando con él ([RUNBOOK §1.6](specs/RUNBOOK-deploy.md)) | — | MCP-PRE | ✅ 2026-12-28 · de `lectura`, 31 tools y ninguna muta; revocado al terminar ([SPEC-701](specs/SPEC-701-el-mcp-de-la-app.md) §El primer token de Preprod) |
+| MCP-ANC | Si Koios no contesta al arrancar, la API queda sin anclar hasta que se reinicia, y `/health` sigue en `ok`: que reintente. Un alta por MCP o por la web dejaría sus anclajes `Failed` ([FALLAS](specs/FALLAS-de-tests-y-ci.md), 2026-12-28) 🟡 | `apps/api/src/lib/anchor.ts` y su test | — | libre |
 | MCP-LEX | El texto legal: borrador en `specs/LEX-2026-12-04-texto-legal-del-mcp.md` | — | — | espera al abogado |
 | MCP-ON | `/mcp` en mainnet: `MCP_HABILITADO=true` en `render.mainnet.yaml`, con decisión escrita | `render.mainnet.yaml`, `render-config.test.ts` (fija que está apagado) | MCP-LEX, MCP-BF | dueño |
 | M4-F1 | Validador v2: `StagePolicy` (firmantes M-de-N, `deadline`, `weight_bps`) en `fsm.ak` y `stage.ak`; `plutus-v1.json` congelado y `cardano` todavía en v1 🟡 | `contracts/`, `packages/cardano/src/blueprint.ts` | — | ✅ 2026-12-04 · aceptada por el dueño con los tests en verde, 2026-12-09 |
@@ -103,4 +104,4 @@ R4 (la API sin Express), BA4 (sesión en cookie, si R0.2 lo confirma) y el `McpS
 **Las sesiones, al 2026-12-18:** el checkout principal tiene `G0`. Una sesión nueva toma la primera fila
 `G*` libre que no dependa de otra; los cinco E4 quedan detrás. Para abrirla:
 `bash scripts/carril.sh abrir <nombre> 1`. Ninguno pide migración. Lo demás espera al
-dueño (MCP-TOK, MCP-ON, BA2) o al abogado (MCP-LEX).
+dueño (MCP-ON, BA2) o al abogado (MCP-LEX).

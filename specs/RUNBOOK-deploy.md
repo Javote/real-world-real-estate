@@ -300,7 +300,7 @@ emite el dueño con un comando, contra Turso como el seed (§1.3), y los entrega
 
 ```bash
 DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
-DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west)" \
+DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west --expiration 1d)" \
 pnpm --filter @plataforma/api agente:token emitir <email> <nombre> <lectura|escritura>
 ```
 
