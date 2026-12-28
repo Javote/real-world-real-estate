@@ -25,73 +25,82 @@ cada parte. Si una spec o un plan dice otra cosa sobre qué falta, vale esta lis
 **Va antes que las otras partes** (dueño, 2026-12-18; D-113, [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md)).
 Lo que respondía la devolución de M4 ya está entregado (`ROADMAP.md`); esto lo lleva hasta la persona que firma.
 **Hasta `G5` no se crea ningún proyecto en mainnet.** Se prueba en local antes de pushear: emulador, devnet y la
-app contra Preprod. La vara es el texto de los cuatro milestones y las tres observaciones del revisor.
+app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres observaciones del revisor: la columna
+"Lo pide" dice cuál, y `nuestro` es lo que agregamos sin que nadie lo pidiera.
 
-### 1.1 · Un proyecto se opera entero desde la web
+### 1.1 · Las pantallas que el diseño pide y faltan
 
-| ID | Carril | Qué | Toca | Espera a | Estado |
-|---|---|---|---|---|---|
-| G1-2a | A | Alta: el peso de cada etapa, que suma 100 % | `developer.project.new.tsx` | — | libre |
-| G1-2b | A | Alta: la fecha límite de cada etapa | `developer.project.new.tsx` | G1-2a | libre |
-| G1-3 | A | Avisar 7 días antes del plazo y al vencer | `domain/` (nuevo), `evidence.routes.ts` | — | libre |
-| G3-1 | A | Perfil: ver, sumar y revocar passkeys (la API ya está) | `ProfileScreen.tsx` | — | libre |
-| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | `developer-evidencia.routes.ts`, una migración | — | libre |
-| GM-2b | A | Mostrarlos como "declarado por la foto" | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
-| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | `evidence.routes.ts`, `developer.project.$projectId.upload.tsx` | G3-1 | libre |
-| G1-4a | B | Contrato del developer: cronograma `peso × total` | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | libre |
-| G1-4b | B | El mismo cronograma en el contrato del comprador | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G1-4a | libre |
-| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | `developer.project.$projectId.contracts.tsx` | G1-4a | libre |
-| G1-5a | B | Abrir una disputa (la API ya está) | las dos pantallas de contrato | — | libre |
-| G1-5b | B | Resolver una disputa | `certifier.stage.$stageId.tsx` | — | libre |
-| G1-5c | B | El contador "En disputa" de los contratos | `developer.project.$projectId.contracts.tsx` | — | libre |
-| GM-3 | B | El comprador ve sus propios eventos | `investor.routes.ts`, una pantalla | — | libre |
-| G3-3a | B | La invitación se ancla también al enviarla 🔴 | `developer-comercial.routes.ts` | — | libre |
+| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
+|---|---|---|---|---|---|---|
+| G1-4a | B | Contrato del developer: cronograma `peso × total` | M2 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | M2, M4 | `developer.project.$projectId.contracts.tsx` | G1-4a | libre |
+| G1-4b | B | El mismo cronograma en el contrato del comprador | M2 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G1-4a | libre |
+| G1-5c | B | El contador "En disputa" de los contratos | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-5a | B | Abrir una disputa (la API ya está) | M4 | las dos pantallas de contrato | — | libre |
+| G1-5b | B | Resolver una disputa | M4 | `certifier.stage.$stageId.tsx` | — | libre |
+| G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |
+| GM-3 | B | El comprador ve sus propios eventos | M2 | `investor.routes.ts`, una pantalla | — | libre |
+| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | libre |
+| GM-2b | A | Mostrarlos como "declarado por la foto" | M2 | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
+| G1-2a | A | Alta: el peso de cada etapa, que suma 100 % (hoy, solo por la API) | M3 | `developer.project.new.tsx` | — | libre |
+| G1-2b | A | Alta: la fecha límite de cada etapa (hoy, solo por la API) | M3 | `developer.project.new.tsx` | G1-2a | libre |
+| G1-3 | A | Avisar 7 días antes del plazo y al vencer | nuestro | `domain/` (nuevo), `evidence.routes.ts` | — | libre |
 
-### 1.2 · Una firma por cada acto
+### 1.2 · Contratos firmados y un dossier completo
 
-| ID | Carril | Qué | Toca | Espera a | Estado |
-|---|---|---|---|---|---|
-| G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | `platform/webauthn.ts`, una migración | G3-1 | libre |
-| G3-2b | A | Passkey al certificar y al observar 🔴 | `certifier.routes.ts`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | libre |
-| G3-2c | A | Passkey al firmar el dossier 🔴 | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | libre |
-| G3-4a | A | El hash de la firma viaja en el anclaje 🔴 | `domain/anchoring.ts` | G3-2a | libre |
-| G3-4b | A | El dossier muestra las firmas | `modules/dossier`, `investor.unit.$unitId.dossier.tsx` | G3-2b, G3-2c | libre |
-| G3-4c | A | Las firmas en el PDF del dossier | `modules/dossier` | G3-4b | libre |
-| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | `modules/dossier`, una migración | G3-3b | libre |
-| GM-1b | A | La pantalla de esas secciones | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
-| G3-2d | B | Passkey al registrar una liberación 🔴 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a, G1-4c | libre |
-| G3-3b | B | Subir el PDF del contrato y guardar su hash 🔴 | `developer-comercial.routes.ts`, una migración | — | libre |
-| G3-3c | B | El developer y el comprador firman ese PDF 🔴 | `investor.routes.ts`, las dos pantallas de contrato | G3-3b, G3-2a | libre |
-| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | `investor.routes.ts` | G3-3c | libre |
+| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
+|---|---|---|---|---|---|---|
+| G3-3b | B | Subir el PDF del contrato, ya firmado por las dos partes, y guardar su hash 🔴 | M4 | `developer-comercial.routes.ts`, una migración | — | libre |
+| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G3-3b | libre |
+| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `investor.routes.ts` | G3-3c | libre |
+| G3-4b | A | El dossier muestra las firmas de la evidencia | M4 | `modules/dossier`, `investor.unit.$unitId.dossier.tsx` | — | libre |
+| G3-4c | A | Esas firmas, en el PDF del dossier | M4 | `modules/dossier` | G3-4b | libre |
+| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | G3-3b | libre |
+| GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
 ### 1.3 · Cada persona firma con su wallet
 
-| ID | Carril | Qué | Toca | Espera a | Estado |
-|---|---|---|---|---|---|
-| G2-2a | A | Armar una transacción sin enviarla 🔴 | `packages/cardano` | GV-2 | libre |
-| G2-2b | A | Juntar las firmas y enviarla 🔴 | `packages/cardano` | G2-2a | libre |
-| G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | `packages/cardano` | G2-2a | libre |
-| G2-4a | A | API: las firmas pendientes y recibir una 🟡 | un módulo nuevo, una migración | G2-2b | libre |
-| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | `domain/stage-transition.ts`, `developer.routes.ts` | G2-1a, G2-2b | libre |
-| G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
-| G2-1a | B | API: vincular y revocar una wallet 🟡 | un módulo nuevo, una migración | GV-2 | libre |
-| G2-1b | B | Perfil: vincular y revocar la wallet | `ProfileScreen.tsx` | G2-1a, G3-1 | libre |
-| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
-| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | `developer.progress.tsx` | G2-4a, G2-1b, ERR-2 | libre |
-| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | `notary.index.tsx` | G2-4a, G2-1b | libre |
-| G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | `modules/metricas` | G2-4a | libre |
-| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | `investor.routes.ts` | G3-3c, G2-2b | libre |
+| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
+|---|---|---|---|---|---|---|
+| G2-2a | A | Armar una transacción sin enviarla 🔴 | M3 | `packages/cardano` | GV-2 | libre |
+| G2-2b | A | Juntar las firmas y enviarla 🔴 | M3 | `packages/cardano` | G2-2a | libre |
+| G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | M3 | `packages/cardano` | G2-2a | libre |
+| G2-4a | A | API: las firmas pendientes y recibir una 🟡 | M3 | un módulo nuevo, una migración | G2-2b | libre |
+| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `developer.routes.ts` | G2-1a, G2-2b | libre |
+| G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | M3 | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
+| G2-1a | B | API: vincular y revocar una wallet 🟡 | M3 | un módulo nuevo, una migración | GV-2 | libre |
+| G2-1b | B | Perfil: vincular y revocar la wallet | M3 | `ProfileScreen.tsx` | G2-1a | libre |
+| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
+| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b, ERR-2 | libre |
+| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a, G2-1b | libre |
+| G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | M4 | `modules/metricas` | G2-4a | libre |
+| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G3-3c, G2-2b | libre |
 
 ### 1.4 · Ensayo y mainnet
 
-| ID | Carril | Qué | Toca | Espera a | Estado |
-|---|---|---|---|---|---|
-| G4-1 | A | El guion del ensayo: 2 proyectos con el volumen de M4 | scripts | 1.1, 1.2, 1.3 | libre |
-| G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | scripts | 1.1, 1.2, 1.3 | libre |
-| G4-3 | A | Correrlo entero en testnet y anotar el resultado | — | G4-1, G4-2 | libre |
-| G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
-| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1, LEX-V2 | libre |
-| G5-3 | B | Los números, los videos y los documentos de entrega | `specs/evidencia-m4*` | PILOTO-2 | libre |
+| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
+|---|---|---|---|---|---|---|
+| G4-1 | A | El guion del ensayo: 2 proyectos con el volumen de M4 | M4 | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | M4 | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-3 | A | Correrlo entero en testnet y anotar el resultado | M4 | — | G4-1, G4-2 | libre |
+| G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | M4 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
+| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | M4 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1, LEX-V2 | libre |
+| G5-3 | B | Los números, los videos y los documentos de entrega | M4 | `specs/evidencia-m4*` | PILOTO-2 | libre |
+
+### 1.5 · Firmar cada acto con passkey
+
+**Opcional y sin prioridad** (dueño, 2026-12-28): ningún milestone lo pide, y nada de lo anterior lo espera. Subir
+evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
+
+| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
+|---|---|---|---|---|---|---|
+| G3-1 | B | Perfil: ver, sumar y revocar passkeys (la API ya está) | nuestro | `ProfileScreen.tsx` | — | opcional |
+| G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | nuestro | `platform/webauthn.ts`, una migración | G3-1 | opcional |
+| G3-2b | A | Passkey al certificar y al observar 🔴 | nuestro | `certifier.routes.ts`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | opcional |
+| G3-2c | A | Passkey al firmar el dossier 🔴 | nuestro | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | opcional |
+| G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a, G1-4c | opcional |
+| G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | nuestro | `domain/anchoring.ts` | G3-2a | opcional |
+| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | nuestro | `evidence.routes.ts`, `developer.project.$projectId.upload.tsx` | G3-1 | opcional |
 
 ## 2 · Plataforma
 
@@ -122,10 +131,10 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 | E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | libre |
 | E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | libre |
 | E4-metricas | B | `metricas` a HttpApi | `modules/metricas` | — | libre |
-| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4, G3-5 | libre |
-| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4, G3-2b | libre |
+| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4, G1-3, GM-2a | libre |
+| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4 | libre |
 | E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
-| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | E4, 1.2 | libre |
+| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | E4, 1.1, 1.2 | libre |
 | E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
 | E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |
 | R4-a | A | La API sobre el servidor de Effect, sin Express 🟡 | `app.ts`, `server.ts` | todo E5, R0-2 | libre |

@@ -305,7 +305,7 @@ migración nueva y la cadena empieza ahí.
 
 ## D-086 — La atestación del revisor deja de ser condición para avanzar
 
-> **D-113:** con `G3-2` construido, certificar u observar lleva la firma de quien lo hace. La revisión de otro
+> **D-113:** certificar u observar podrá llevar la firma de quien lo hace (`G3-2`, opcional). La revisión de otro
 > sigue sin ser condición.
 
 **Se cae la mitad (b) de D-028.** Ya no se exige que un revisor haya atestiguado un bundle para que
@@ -1777,8 +1777,10 @@ tres observaciones del revisor. Las 24 decisiones y las fases, en `SPEC-902`.
 - **El contrato es v2 y no se toca.**
 - **El developer registra la liberación desde la app**, con el monto propuesto por el peso de la etapa. Es un
   registro: D-021 y el resto de D-070 siguen.
-- **Cada acto lleva la firma de quien lo hace** (certificar, observar, liberar, contrato, dossier), también si
-  es el admin.
+- **La passkey en cada acto es opcional y no tiene prioridad** (dueño, 2026-12-28; antes era obligatoria): ningún
+  milestone la pide. M1 pide la firma del profesional **en el documento**, fuera de la plataforma, y el contrato de M4
+  llega ya firmado por las dos partes. Subir evidencia la sigue exigiendo (D-112), y un acto sin passkey nunca se
+  muestra como firmado.
 - **Hasta `G5` no se crea ningún proyecto en mainnet**, y lo de `G2` nace apagado ahí. Lo cierran
   `ALTA_DE_PROYECTOS=false` en la API (403 `PROJECT_CREATION_CLOSED`, también para el admin),
   `VITE_ALTA_DE_PROYECTOS=false` en la web y `HILOS_V2=false`.

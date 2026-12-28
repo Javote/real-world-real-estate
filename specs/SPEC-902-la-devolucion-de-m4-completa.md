@@ -49,8 +49,8 @@ y respaldo, **D3** evidencia con firma verificada.
 |---|---|---|
 | 13 | La prueba trae el hash, el momento y la firma verificable de quien subió, con los hashes del lote en orden | D3 · M3 |
 | 14 | Una evidencia firmada no cambia de etapa: la firma cubre la etapa | D3 |
-| 15 | Certificar, observar, liberar, firmar el contrato y firmar el dossier llevan la passkey de quien lo hace. Sin firma se rechaza, también si es el admin | M1 (no se certifica sin las firmas requeridas) · M4 |
-| 16 | Un contrato firmado es un PDF con su hash, firmado por el developer y por el comprador, y anclado con el monto. Lo ven su comprador, el developer y el notario: no es evidencia de una etapa, que la ve todo el proyecto | M4 (*"signed contracts"*) · M2-D1 |
+| 15 | Certificar, observar, liberar y firmar el dossier **pueden** llevar la passkey de quien lo hace: es opcional y sin prioridad (dueño, 2026-12-28). Sin passkey el acto sigue como hoy y nunca se muestra como firmado. Subir evidencia la sigue exigiendo | criterio propio: ningún milestone la pide. M1 §Signature and Certification Rules pide la firma del profesional o de la autoridad **en el documento**, fuera de la plataforma |
+| 16 | Un contrato firmado es un PDF que el developer y el comprador firmaron fuera de la plataforma, con su hash, confirmado por el comprador desde su cuenta y anclado con el monto. Lo ven su comprador, el developer y el notario: no es evidencia de una etapa, que la ve todo el proyecto | M4 (*"signed contracts"*) · M1 (firmas fuera de la plataforma) · M2-D1 |
 | 17 | La pantalla dice "Firmado por {rol} el {fecha}". Nunca "firma digital" ni un efecto legal. En el dossier público va el rol, sin el nombre | M1 · D-026 |
 | 18 | La identidad del comprador es una constancia del notario; el documento no se guarda | M1 (minimización de datos) |
 
@@ -88,19 +88,19 @@ y respaldo, **D3** evidencia con firma verificada.
 | **G2-3** | El hilo nace con sus firmantes 🟡 | D1 |
 | **G2-4** | Firmar desde la app y ver las firmas pendientes: certifier, developer, respaldo 🟡 | D1, D2 |
 | **G2-5** | `AuditLog` de proponer, firmar, vencer y usar el respaldo; `uniqueWalletsCount` deja de ser `null` | M3, M4 |
-| **G3-1** | Registrar y revocar passkeys desde el perfil | D3 |
-| **G3-2** | Passkey al certificar, observar, liberar y firmar el dossier 🔴 | M1, D3 |
-| **G3-3** | El contrato: documento, hash, dos firmas y la wallet del comprador, opcional. La invitación se ancla también al enviarla (M2-D5 fila 39) 🔴 | M4, M2 |
-| **G3-4** | El hash de la firma en el anclaje; las firmas en el dossier y en su PDF 🔴 | M4 |
-| **G3-5** | Firmar después la evidencia anterior, marcada como posterior | D3 |
+| **G3-1** | *Opcional:* registrar y revocar passkeys desde el perfil | — |
+| **G3-2** | *Opcional:* passkey al certificar, observar, liberar y firmar el dossier 🔴 | — |
+| **G3-3** | El contrato: el PDF firmado por las dos partes, su hash, la confirmación del comprador y su wallet, opcional. La invitación se ancla también al enviarla (M2-D5 fila 39) 🔴 | M4, M2 |
+| **G3-4** | Las firmas de la evidencia en el dossier y en su PDF. *Opcional:* el hash de la firma de un acto en su anclaje 🔴 | M4 |
+| **G3-5** | *Opcional:* firmar después la evidencia anterior, marcada como posterior | — |
 | **GM-1** | El notario revisa por secciones: legal, financiera y constancia de identidad | M2-D1 |
 | **GM-2** | GPS y hora de las fotos, como "declarado por la foto": son editables | M2-D1 |
 | **GM-3** | El comprador ve sus propios eventos | M2-D1 §4 |
 | **G4** | El ensayo en testnet, con los números de M4 como vara | todo |
 | **G5** | Mainnet, con el segundo piloto 🟡 | M4 |
 
-**Dependencias:** GV-2 antes de G2 · G2-1 → G2-2 → G2-3 y G2-4 · G3-1 → G3-2 → G3-4 · G1-4 antes de
-firmar liberaciones en G3-2 · G2-2 antes de la wallet del comprador en G3-3 · G4 al final, y G5 después.
+**Dependencias:** GV-2 antes de G2 · G2-1 → G2-2 → G2-3 y G2-4 · lo opcional
+(G3-1 → G3-2) no frena nada · G2-2 antes de la wallet del comprador en G3-3 · G4 al final, y G5 después.
 
 **G4 ensaya, no cumple:** 2 proyectos, 10 contratos, 20 bundles, 15 liberaciones (≥2 por proyecto), 350
 eventos y 100 hashes, más seis casos: re-inspección, disputa con reembolso, plazo vencido con respaldo,
@@ -133,7 +133,7 @@ está verificado · el visto legal alcanza a v2.
 | GV | El devnet corre v2 con dos claves, y una persona aprobó una firma en su wallet |
 | G1 | Un proyecto con pesos y plazos propios se opera entero desde la web |
 | G2 | Un certifier completa una etapa con su wallet, y el operador solo no puede |
-| G3 | El dossier muestra una firma verificable por cada acto |
+| G3 | Un contrato firmado por las dos partes queda anclado, y el dossier muestra las firmas de su evidencia |
 | G4 | El guion pasa entero |
 
 ## Cómo quedó G0 (2026-12-18)
