@@ -6,7 +6,7 @@ diciembre de 2026, en `specs/README.md`.
 
 ## La devolución de M4
 
-**Entregada en lo construido.** El revisor hizo tres observaciones: firmantes y porcentajes, plazos y respaldo, y
+**Entregada, y con la respuesta enviada a Catalyst** (dueño, 2026-12-28). El revisor hizo tres observaciones: firmantes y porcentajes, plazos y respaldo, y
 evidencia sin firma. Lo que sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 
 ### Las tres observaciones, en el contrato y en la API
