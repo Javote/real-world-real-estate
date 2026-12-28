@@ -32,10 +32,9 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G1-4a | B | Contrato del developer: cronograma `peso × total` | M2 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | — | ▶ principal |
-| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | M2, M4 | `developer.project.$projectId.contracts.tsx` | G1-4a | libre |
-| G1-4b | B | El mismo cronograma en el contrato del comprador | M2 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G1-4a | libre |
-| G1-5c | B | El contador "En disputa" de los contratos | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | M2, M4 | `developer.project.$projectId.contracts.tsx` | — | libre |
+| G1-4b | B | El cronograma (`CronogramaDelContrato`) en el contrato del comprador | M2 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | — | libre |
+| G1-5c | B | El contador "En disputa" de los contratos, y que el monto acordado entre en un celular | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
 | G1-5a | B | Abrir una disputa (la API ya está) | M4 | las dos pantallas de contrato | — | libre |
 | G1-5b | B | Resolver una disputa | M4 | `certifier.stage.$stageId.tsx` | — | libre |
 | G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |

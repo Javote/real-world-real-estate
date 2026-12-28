@@ -426,6 +426,13 @@ export const esAR = {
   'developer.contracts.pendingBadge': 'Pendiente',
   'developer.contracts.txidLabel': 'txid',
   'developer.contracts.empty': 'Todavía no hay contratos en este desarrollo.',
+  'contract.schedule.released': '{released} de {total} etapas liberadas',
+  'contract.schedule.label': 'Cronograma por etapa',
+  'contract.schedule.stage': 'Etapa {number}',
+  'contract.schedule.planned': 'Previsto: {amount}',
+  'contract.schedule.notReleased': 'Sin liberar',
+  'contract.schedule.note':
+    'El monto de cada etapa sale de su peso en la obra. Los pagos se hacen fuera de la plataforma: acá queda su registro.',
   'developer.project.contractsAction': 'Contratos',
   'developer.project.contractsDescription': 'El registro de los acuerdos',
   'developer.capital.title': 'Capital levantado',

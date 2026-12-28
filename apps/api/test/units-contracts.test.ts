@@ -1,3 +1,4 @@
+import { montosPorEtapa } from "@plataforma/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
@@ -254,8 +255,33 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
     expect(contrato.txid).toBeTruthy();
     expect(contrato.commitment).toMatch(/^[0-9a-f]{64}$/);
 
-    expect(contrato.releases).toBeUndefined();
-    expect(contrato.stagesReleased).toBeUndefined();
+    const etapas = await db
+      .selectFrom("Stage")
+      .select(["sequenceOrder", "weightBps"])
+      .where("projectId", "=", projectId)
+      .orderBy("sequenceOrder", "asc")
+      .execute();
+    const montos = montosPorEtapa(
+      contrato.totalMinorUnits,
+      etapas.map((e) => e.weightBps)
+    );
+    type EnElCronograma = { stageNumber: number; amountMinorUnits: number; release: unknown };
+    const cronograma: EnElCronograma[] = contrato.schedule;
+    expect(cronograma.map((e) => [e.stageNumber, e.amountMinorUnits])).toEqual(
+      etapas.map((e, i) => [e.sequenceOrder, montos[i]])
+    );
+    expect(montos.reduce((a, b) => a + b, 0)).toBe(contrato.totalMinorUnits);
+
+    const { body: liberaciones } = await request(app)
+      .get(`/api/v1/contracts/${contractId}/releases`)
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .expect(200);
+    expect(liberaciones).toHaveLength(1);
+    const { stageNumber, ...release } = liberaciones[0];
+    expect(release.txid).toBeTruthy();
+    expect(cronograma.filter((e) => e.release !== null)).toEqual([
+      expect.objectContaining({ stageNumber, release })
+    ]);
   });
 
   it("una segunda invitación aceptada sobre la unidad no duplica ni cruza el anclaje", async () => {

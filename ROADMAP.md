@@ -32,6 +32,12 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GV-1 | v2 en un nodo Cardano local, con firmas de otras personas | 2026-12-18 | `85aed81` |
 | G1-1 | La etapa muestra sus firmantes, su plazo y su peso | 2026-12-22 | `2ce7d98` · proyecto `Torre Contrato v2 (test)` en Preprod |
 
+## Post M4
+
+| ID | Qué | Fecha | Dónde |
+|---|---|---|---|
+| G1-4a | El contrato del developer muestra cuánto le toca a cada etapa por su peso, qué se liberó y su comprobante | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G1-4a |
+
 ## MCP
 
 | ID | Qué | Fecha | Dónde |

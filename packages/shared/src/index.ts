@@ -4,6 +4,7 @@ export * from "./avance";
 export * from "./capital";
 export * from "./certifier";
 export * from "./contract";
+export * from "./cronograma";
 export * from "./descripciones";
 export * from "./disputes";
 export * from "./documents";

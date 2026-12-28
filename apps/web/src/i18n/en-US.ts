@@ -426,6 +426,13 @@ export const enUS = {
   'developer.contracts.pendingBadge': 'Pending',
   'developer.contracts.txidLabel': 'txid',
   'developer.contracts.empty': 'There are no contracts in this development yet.',
+  'contract.schedule.released': '{released} of {total} stages released',
+  'contract.schedule.label': 'Schedule by stage',
+  'contract.schedule.stage': 'Stage {number}',
+  'contract.schedule.planned': 'Planned: {amount}',
+  'contract.schedule.notReleased': 'Not released',
+  'contract.schedule.note':
+    "Each stage's amount comes from its weight in the construction. Payments happen outside the platform: this is their record.",
   'developer.project.contractsAction': 'Contracts',
   'developer.project.contractsDescription': 'The record of the agreements',
   'developer.capital.title': 'Capital raised',

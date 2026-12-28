@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { FileSignature, ShieldCheck, Wallet } from 'lucide-react'
 import { proyectoQueries } from '#/api/queries'
+import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
 import { StatCard } from '#/components/domain/StatCard'
@@ -117,12 +118,22 @@ function ProjectContracts() {
                   />
                 ) : null}
               </div>
+
+              <CronogramaDelContrato
+                schedule={c.schedule}
+                totalMinorUnits={c.totalMinorUnits}
+                currency={c.currency}
+              />
             </article>
           ))
         ) : (
           <p className={CARD_SHELL_EMPTY}>{t('developer.contracts.empty')}</p>
         )}
       </section>
+
+      {lista.length ? (
+        <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+      ) : null}
     </PanelLayout>
   )
 }

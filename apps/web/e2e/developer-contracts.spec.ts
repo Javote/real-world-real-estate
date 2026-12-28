@@ -79,6 +79,12 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
     await expect(tarjeta).toContainText(/vendida|sold/i)
     await expect(tarjeta.getByText(/registrado en cadena|recorded on chain/i)).toBeVisible()
 
+    const cronograma = tarjeta.getByTestId('CONTRACT-SCHEDULE')
+    await expect(cronograma).toContainText(/0 (de|of) \d+ (etapas liberadas|stages released)/)
+    await expect(cronograma.getByRole('listitem').first()).toContainText(
+      /sin liberar|not released/i
+    )
+
     await expect(page.getByRole('button', { name: /liberar|release/i })).toHaveCount(0)
   })
 })

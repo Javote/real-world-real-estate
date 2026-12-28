@@ -11,6 +11,28 @@ export type ReleasePaymentInput = z.infer<typeof releasePaymentSchema>;
 
 export const RELEASE_EXCEEDS_CONTRACT = "RELEASE_EXCEEDS_CONTRACT";
 
+export const contractReleaseSchema = z.strictObject({
+  id: z.string(),
+  stageNumber: z.number().int().positive(),
+  amountMinorUnits: z.number().int().positive(),
+  releasedAt: z.number(),
+  commitment: sha256HexSchema.nullable(),
+  txid: txidSchema.nullable(),
+  anchorStatus: onChainEventStatusSchema.nullable()
+});
+export type ContractRelease = z.infer<typeof contractReleaseSchema>;
+
+/**
+ * Una etapa en el cronograma de un contrato: el monto que le toca por su peso y, si ya se liberó, el
+ * registro con su monto real, que puede ser otro (SPEC-902, decisiones 9 y 10).
+ */
+export const contractScheduleStageSchema = z.strictObject({
+  stageNumber: z.number().int().positive(),
+  amountMinorUnits: z.number().int().nonnegative(),
+  release: contractReleaseSchema.omit({ stageNumber: true }).nullable()
+});
+export type ContractScheduleStage = z.infer<typeof contractScheduleStageSchema>;
+
 export const developerContractSchema = z.strictObject({
   id: z.string(),
   totalMinorUnits: z.number().int().positive(),
@@ -21,7 +43,8 @@ export const developerContractSchema = z.strictObject({
   unitStatus: unitStatusSchema,
   investorName: z.string(),
   txid: txidSchema.nullable(),
-  commitment: sha256HexSchema.nullable()
+  commitment: sha256HexSchema.nullable(),
+  schedule: z.array(contractScheduleStageSchema)
 });
 export type DeveloperContract = z.infer<typeof developerContractSchema>;
 
@@ -66,14 +89,3 @@ export const investorContractSchema = z.strictObject({
   unitReference: z.string()
 });
 export type InvestorContract = z.infer<typeof investorContractSchema>;
-
-export const contractReleaseSchema = z.strictObject({
-  id: z.string(),
-  stageNumber: z.number().int().positive(),
-  amountMinorUnits: z.number().int().positive(),
-  releasedAt: z.number(),
-  commitment: sha256HexSchema.nullable(),
-  txid: txidSchema.nullable(),
-  anchorStatus: onChainEventStatusSchema.nullable()
-});
-export type ContractRelease = z.infer<typeof contractReleaseSchema>;

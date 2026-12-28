@@ -23,6 +23,10 @@ const contrato = (over: Partial<Record<keyof Contrato, unknown>> = {}): Contrato
     investorName: 'Ana Inversora',
     txid: TXID,
     commitment: null,
+    schedule: [
+      { stageNumber: 1, amountMinorUnits: 5_000_000, release: null },
+      { stageNumber: 2, amountMinorUnits: 10_000_000, release: null }
+    ],
     ...over
   }) as unknown as Contrato
 
@@ -69,6 +73,7 @@ describe('/developer/project/$projectId/contracts', () => {
 
     await screen.findByText(t['developer.contracts.empty'])
     await screen.findByText('Torre Alpine')
+    expect(screen.queryByText(t['contract.schedule.note'])).toBeNull()
   })
 
   it('contrato firmado y anclado: fecha de firma, badge anclado y chip del TXID', async () => {
@@ -94,6 +99,17 @@ describe('/developer/project/$projectId/contracts', () => {
     expect(lista.textContent).toContain(t['developer.contracts.pendingBadge'])
     expect(lista.textContent).not.toContain(t['developer.contracts.anchoredBadge'])
     expect(within(lista).queryByRole('button', { name: new RegExp(t['hash.copy']) })).toBeNull()
+  })
+
+  it('cada contrato trae su cronograma, y la pantalla aclara que el pago va por fuera (D-070)', async () => {
+    preparar([contrato(), contrato({ id: 'c2', investorName: 'Beto Inversor', currency: 'ARS' })])
+    montar()
+
+    const cronogramas = await screen.findAllByTestId('CONTRACT-SCHEDULE')
+    expect(cronogramas).toHaveLength(2)
+    expect(cronogramas[0]?.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
+    expect(cronogramas[1]?.textContent).toMatch(/Etapa 1\$\s?50\.000/)
+    expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
   })
 
   it('el botón de volver lleva al detalle del proyecto', async () => {

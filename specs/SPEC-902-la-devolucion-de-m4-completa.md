@@ -164,6 +164,17 @@ está verificado · el visto legal alcanza a v2.
   arrancó por el respaldo en `f4273289…6cbd`, con la cota inferior 10 s después del plazo. Lo ven las
   cuentas demo de developer, buyer y certifier.
 
+## Cómo quedó G1-4a (2026-12-28)
+
+- **El cálculo vive una vez**, en `montosPorEtapa` (`packages/shared/src/cronograma.ts`): el peso de la etapa sobre la
+  suma de los pesos, en unidades mínimas enteras. La última absorbe el redondeo, así que siempre suman el total.
+- `GET /developer/projects/{id}/contracts` trae `schedule`: cada etapa con su monto y, si se liberó, el registro con su
+  monto real y su TXID. Por eso ahora reconcilia al leer (D-077).
+- **La tarjeta sigue la captura 40** (`CronogramaDelContrato`, `CONTRACT-SCHEDULE`), con las diez etapas y no solo las
+  liberadas: las que faltan dicen "Sin liberar". Si se liberó otro monto, se ven el real y el previsto (decisión 10).
+- **El porcentaje es lo liberado sobre el total**, no la cuenta de etapas: con pesos distintos no son lo mismo.
+- La pantalla aclara que los pagos se hacen fuera de la plataforma (D-070). El botón de liberar es `G1-4c`.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

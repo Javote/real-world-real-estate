@@ -38,19 +38,42 @@ describe("releasePaymentSchema", () => {
 });
 
 describe("developerContractSchema", () => {
-  it("signedAt es epoch ms crudo, no un Date coercionado", () => {
-    const fila = {
-      id: "c1",
-      totalMinorUnits: 100_000,
-      currency: "USD",
-      signedAt: 1_700_000_000_000,
-      unitId: "u1",
-      unitReference: "A-101",
-      unitStatus: "sold" as const,
-      investorName: "Inversor Uno",
+  const fila = {
+    id: "c1",
+    totalMinorUnits: 100_000,
+    currency: "USD",
+    signedAt: 1_700_000_000_000,
+    unitId: "u1",
+    unitReference: "A-101",
+    unitStatus: "sold" as const,
+    investorName: "Inversor Uno",
+    txid: null,
+    commitment: null,
+    schedule: [{ stageNumber: 1, amountMinorUnits: 100_000, release: null }]
+  };
+
+  it("el cronograma trae cada etapa con su monto, y la liberación con el suyo", () => {
+    const release = {
+      id: "r1",
+      amountMinorUnits: 90_000,
+      releasedAt: 1_700_000_000_000,
+      commitment: null,
       txid: null,
-      commitment: null
+      anchorStatus: "Pending"
     };
+    const con = (etapa: object) =>
+      developerContractSchema.safeParse({
+        ...fila,
+        schedule: [{ stageNumber: 1, amountMinorUnits: 100_000, ...etapa }]
+      }).success;
+
+    expect(con({ release })).toBe(true);
+    expect(con({ release: { ...release, contractId: "c1" } })).toBe(false);
+    expect(con({})).toBe(false);
+    expect(con({ release: null, amountMinorUnits: 0.5 })).toBe(false);
+  });
+
+  it("signedAt es epoch ms crudo, no un Date coercionado", () => {
     expect(developerContractSchema.safeParse(fila).success).toBe(true);
     expect(
       developerContractSchema.safeParse({ ...fila, signedAt: new Date().toISOString() }).success
