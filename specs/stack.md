@@ -159,7 +159,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | **Free tier — $0/mes**, también mainnet por ahora: su API toma las 750 h con la de Preprod suspendida | ● Preprod — respetada por `render.yaml` · ◐ mainnet, sin alta | D-040 · D-105 |
 | Presupuesto: **750 instance-hours/mes** compartidas · **keep-warm prohibido** | ● — documentado en el YAML y el runbook §5 | D-040 |
 | Cold start ~1 min tras 15 min de inactividad | ● — se calienta a mano antes de demo/grabación | D-040 |
-| Evidencia en **R2**; `UPLOAD_DIR` es solo staging de Multer | ● — la ruta borra el temporal apenas R2 confirma | D-011 |
+| Evidencia en **R2**; `UPLOAD_DIR` es solo donde se baja mientras llega | ● — la ruta borra el temporal apenas R2 confirma | D-011 |
 | Seed de las cuentas demo: desde tu máquina contra Turso (free no da shell) | ● — procedimiento en el runbook §1.3 | D-047 |
 | **Runbook** (deploy / rollback / incidente) | ● — `specs/RUNBOOK-deploy.md` | criterio 14 |
 | Confirmaciones: **reconciliación al leer**, sin cron ni worker (el cron se revirtió) | ● | D-077 · D-003 |

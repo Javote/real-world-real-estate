@@ -3,7 +3,7 @@
   "info": {
     "title": "PropNexus API",
     "version": "1.0.0",
-    "description": "Generated from the mounted router (`pnpm --filter @plataforma/api docs:openapi`), not maintained by hand — see apps/api/src/platform/openapi.ts. The success code is read from the handler's actual `res.status(2xx)` (the creation code when the handler has more than one, the idempotent case). Bodies, queries and 76 of the 85 success responses are the real Zod schema, validated at runtime before responding — the remaining 9 legitimately have no JSON body (`204 No Content` or a binary file)."
+    "description": "Generated from the mounted router (`pnpm --filter @plataforma/api docs:openapi`), not maintained by hand — see apps/api/src/platform/openapi.ts. Bodies, queries and responses are the schemas the API validates against at runtime; a success response without a JSON body is a `204 No Content` or a binary file."
   },
   "servers": [
     {
@@ -1003,419 +1003,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "/api/v1/developer/projects/{id}/stages/{stageId}/evidence": {
-      "post": {
-        "summary": "POST /api/v1/developer/projects/:id/stages/:stageId/evidence",
-        "description": "authenticated + authorize(role(admin|developer) · project(id → developer))",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]{23}$"
-            },
-            "required": true
-          },
-          {
-            "in": "path",
-            "name": "stageId",
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]{23}$"
-            },
-            "required": true
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "evidenceType": {
-                    "type": "string",
-                    "enum": [
-                      "document",
-                      "photo",
-                      "certificate"
-                    ]
-                  },
-                  "category": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 2000
-                  },
-                  "authoritative": {
-                    "type": "string"
-                  },
-                  "issuingAuthority": {
-                    "type": "string",
-                    "maxLength": 200
-                  },
-                  "signature": {
-                    "description": "The WebAuthn assertion (AuthenticationResponseJSON, as JSON) of the uploader's passkey over SHA-256 of `propnexus/evidencia/v1`, the stage id and each file's SHA-256, one per line, in upload order",
-                    "type": "string",
-                    "maxLength": 16384
-                  },
-                  "file": {
-                    "minItems": 1,
-                    "maxItems": 10,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "binary",
-                      "contentEncoding": "binary"
-                    }
-                  }
-                },
-                "required": [
-                  "evidenceType",
-                  "category",
-                  "file"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "evidences": {
-                      "minItems": 1,
-                      "maxItems": 10,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "projectId": {
-                            "type": "string"
-                          },
-                          "stageId": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "uploadedById": {
-                            "type": "string"
-                          },
-                          "evidenceType": {
-                            "type": "string",
-                            "enum": [
-                              "document",
-                              "photo",
-                              "certificate"
-                            ]
-                          },
-                          "category": {
-                            "type": "string"
-                          },
-                          "authoritative": {
-                            "type": "boolean"
-                          },
-                          "originalFilename": {
-                            "type": "string"
-                          },
-                          "storedFilename": {
-                            "type": "string"
-                          },
-                          "mimeType": {
-                            "type": "string"
-                          },
-                          "sizeBytes": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          },
-                          "sha256Hash": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{64}$"
-                          },
-                          "uploadedAt": {
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "updatedAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "projectId",
-                          "stageId",
-                          "uploadedById",
-                          "evidenceType",
-                          "category",
-                          "authoritative",
-                          "originalFilename",
-                          "storedFilename",
-                          "mimeType",
-                          "sizeBytes",
-                          "sha256Hash",
-                          "uploadedAt",
-                          "createdAt",
-                          "updatedAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "rejected": {
-                      "maxItems": 10,
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "index": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
-                          },
-                          "code": {
-                            "type": "string",
-                            "enum": [
-                              "UNSUPPORTED_FILE_TYPE",
-                              "DUPLICATE_FILE_IN_BATCH",
-                              "EVIDENCE_ALREADY_IN_STAGE"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "index",
-                          "code"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "bundleId": {
-                      "type": "string"
-                    },
-                    "merkleRoot": {
-                      "type": "string",
-                      "pattern": "^[0-9a-f]{64}$"
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "projectId": {
-                          "type": "string"
-                        },
-                        "stageId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "evidenceId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "referenceId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "eventIndex": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "eventType": {
-                          "type": "string",
-                          "enum": [
-                            "STAGE_CREATED",
-                            "STAGE_TRANSITION",
-                            "EVIDENCE_ANCHOR",
-                            "INVITATION_ACCEPTED",
-                            "PAYMENT_RELEASE",
-                            "DOSSIER_SIGNATURE",
-                            "DOCUMENT_ANCHOR"
-                          ]
-                        },
-                        "fromState": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "Pending",
-                                "InProgress",
-                                "Observed",
-                                "Completed"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "toState": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "Pending",
-                                "InProgress",
-                                "Observed",
-                                "Completed"
-                              ]
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "commitment": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[0-9a-f]{64}$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "Pending",
-                            "Confirmed",
-                            "Failed"
-                          ]
-                        },
-                        "txid": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[0-9a-fA-F]{64}$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "network": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "outputRef": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "pattern": "^[0-9a-fA-F]{64}#\\d+$"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "blockTimestamp": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "createdAt": {
-                          "type": "string"
-                        },
-                        "updatedAt": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "projectId",
-                        "stageId",
-                        "evidenceId",
-                        "referenceId",
-                        "eventIndex",
-                        "eventType",
-                        "fromState",
-                        "toState",
-                        "commitment",
-                        "status",
-                        "txid",
-                        "network",
-                        "outputRef",
-                        "blockTimestamp",
-                        "createdAt",
-                        "updatedAt"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "stageStartBlocked": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "STAGE_POLICY_DEADLINE_NOT_REACHED",
-                            "STAGE_THREAD_BEHIND"
-                          ]
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "evidences",
-                    "rejected",
-                    "bundleId",
-                    "merkleRoot",
-                    "anchor",
-                    "stageStartBlocked"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Body or query failed schema validation",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No session or invalid token"
-          },
-          "403": {
-            "description": "Insufficient role or project membership"
           }
         }
       }
@@ -15525,7 +15112,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RESOURCE_ALREADY_EXISTSEncoded"
+                  "$ref": "#/components/schemas/RESOURCE_ALREADY_EXISTSEncoded_1"
                 }
               }
             }
@@ -20162,104 +19749,516 @@
           }
         }
       }
+    },
+    "/api/v1/developer/projects/{id}/stages/{stageId}/evidence": {
+      "post": {
+        "tags": [
+          "evidence"
+        ],
+        "operationId": "evidence.subir",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          },
+          {
+            "name": "stageId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  },
+                  "evidenceType": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "photo",
+                      "certificate"
+                    ]
+                  },
+                  "category": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "authoritative": {
+                    "type": "string"
+                  },
+                  "issuingAuthority": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 16384,
+                    "description": "The WebAuthn assertion (AuthenticationResponseJSON, as JSON) of the uploader's passkey over SHA-256 of `propnexus/evidencia/v1`, the stage id and each file's SHA-256, one per line, in upload order"
+                  }
+                },
+                "required": [
+                  "file",
+                  "evidenceType",
+                  "category"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "evidences": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "projectId": {
+                            "type": "string"
+                          },
+                          "stageId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "uploadedById": {
+                            "type": "string"
+                          },
+                          "evidenceType": {
+                            "type": "string",
+                            "enum": [
+                              "document",
+                              "photo",
+                              "certificate"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "authoritative": {
+                            "type": "boolean"
+                          },
+                          "originalFilename": {
+                            "type": "string"
+                          },
+                          "storedFilename": {
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sha256Hash": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "uploadedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "projectId",
+                          "stageId",
+                          "uploadedById",
+                          "evidenceType",
+                          "category",
+                          "authoritative",
+                          "originalFilename",
+                          "storedFilename",
+                          "mimeType",
+                          "sizeBytes",
+                          "sha256Hash",
+                          "uploadedAt",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 10
+                    },
+                    "rejected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "UNSUPPORTED_FILE_TYPE",
+                              "DUPLICATE_FILE_IN_BATCH",
+                              "EVIDENCE_ALREADY_IN_STAGE"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "code"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 10
+                    },
+                    "bundleId": {
+                      "type": "string"
+                    },
+                    "merkleRoot": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "projectId": {
+                          "type": "string"
+                        },
+                        "stageId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "evidenceId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "referenceId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "eventIndex": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "eventType": {
+                          "type": "string",
+                          "enum": [
+                            "STAGE_CREATED",
+                            "STAGE_TRANSITION",
+                            "EVIDENCE_ANCHOR",
+                            "INVITATION_ACCEPTED",
+                            "PAYMENT_RELEASE",
+                            "DOSSIER_SIGNATURE",
+                            "DOCUMENT_ANCHOR"
+                          ]
+                        },
+                        "fromState": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "Pending",
+                                "InProgress",
+                                "Observed",
+                                "Completed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "toState": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "Pending",
+                                "InProgress",
+                                "Observed",
+                                "Completed"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "commitment": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "Pending",
+                            "Confirmed",
+                            "Failed"
+                          ]
+                        },
+                        "txid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9a-fA-F]{64}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "network": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outputRef": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9a-fA-F]{64}#\\d+$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "blockTimestamp": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "projectId",
+                        "stageId",
+                        "evidenceId",
+                        "referenceId",
+                        "eventIndex",
+                        "eventType",
+                        "fromState",
+                        "toState",
+                        "commitment",
+                        "status",
+                        "txid",
+                        "network",
+                        "outputRef",
+                        "blockTimestamp",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stageStartBlocked": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "STAGE_POLICY_DEADLINE_NOT_REACHED",
+                            "STAGE_THREAD_BEHIND"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "evidences",
+                    "rejected",
+                    "bundleId",
+                    "merkleRoot",
+                    "anchor",
+                    "stageStartBlocked"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "LIMIT_FILE_SIZE | EVIDENCE_UNATTRIBUTED | EVIDENCE_UNSIGNED | NingunArchivoAceptado | PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LIMIT_FILE_SIZEEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EVIDENCE_UNATTRIBUTEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EVIDENCE_UNSIGNEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NingunArchivoAceptadoEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STAGE_ALREADY_COMPLETED | EVIDENCE_ALREADY_IN_STAGE | RESOURCE_ALREADY_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/STAGE_ALREADY_COMPLETEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EVIDENCE_ALREADY_IN_STAGEEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RESOURCE_ALREADY_EXISTSEncoded_1"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
-      "PedidoInvalidoEncoded": {
-        "type": "object",
-        "properties": {
-          "defined": {
-            "type": "boolean",
-            "enum": [
-              false
-            ]
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "BAD_REQUEST"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              400
-            ]
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "issues": {
-                    "anyOf": [
-                      {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "path": {
-                              "type": "array",
-                              "items": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "integer",
-                                    "minimum": -9007199254740991,
-                                    "maximum": 9007199254740991
-                                  }
-                                ]
-                              }
-                            },
-                            "message": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "path",
-                            "message"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
       "NoEncontradoPorElGuardEncoded": {
         "type": "object",
         "properties": {
@@ -20542,6 +20541,358 @@
         ],
         "additionalProperties": false
       },
+      "RESOURCE_ALREADY_EXISTSEncoded_1": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "RESOURCE_ALREADY_EXISTS"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "EVIDENCE_ALREADY_IN_STAGEEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVIDENCE_ALREADY_IN_STAGE"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "STAGE_ALREADY_COMPLETEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "STAGE_ALREADY_COMPLETED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "PedidoInvalidoEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "BAD_REQUEST"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issues": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                ]
+                              }
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "NingunArchivoAceptadoEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "NO_FILES_ACCEPTED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "UNSUPPORTED_FILE_TYPE",
+                    "DUPLICATE_FILE_IN_BATCH",
+                    "EVIDENCE_ALREADY_IN_STAGE"
+                  ]
+                }
+              },
+              "required": [
+                "index",
+                "code"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message",
+          "rejected"
+        ],
+        "additionalProperties": false
+      },
+      "EVIDENCE_UNSIGNEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVIDENCE_UNSIGNED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "EVIDENCE_UNATTRIBUTEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "EVIDENCE_UNATTRIBUTED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "LIMIT_FILE_SIZEEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "LIMIT_FILE_SIZE"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
       "EVIDENCE_ANCHOREDEncoded": {
         "type": "object",
         "properties": {
@@ -20759,39 +21110,6 @@
             "type": "number",
             "enum": [
               400
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "RESOURCE_ALREADY_EXISTSEncoded": {
-        "type": "object",
-        "properties": {
-          "defined": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "RESOURCE_ALREADY_EXISTS"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              409
             ]
           },
           "message": {

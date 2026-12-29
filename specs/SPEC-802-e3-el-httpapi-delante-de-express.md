@@ -86,9 +86,7 @@ el handler es una línea, `dossier.leerPorId(params.id)`.
 
 ## Lo que queda para después
 
-- **`maxFileSize`** entra con el primer endpoint del HttpApi que reciba un archivo (`evidence`, E5),
-  como `Storage`: hoy el HttpApi no recibe cuerpos, y configurarlo sería infraestructura para un
-  problema que no existe.
+- **`maxFileSize` y `Storage`** entraron con la subida de `evidence` (E5, `SPEC-803`).
 - **`CurrentUser` de E1a se borró**: no lo usaba ningún caso, y el que vale es el que provee el
   middleware (`@plataforma/shared/http-api`). Los casos de E1b siguen recibiendo el usuario como
   argumento; el handler se lo pasa cuando un caso lo necesite.

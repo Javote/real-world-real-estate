@@ -1,18 +1,23 @@
-import { Schema } from "effect";
+import { Schema, SchemaTransformation } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import type { Guard } from "../contract/guard";
+import { ERROR_CODES } from "../errors";
+import { EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_FILES } from "../evidence-rules";
 import { errorDeclarado } from "./errores";
 import {
   ActualizarEvidencia,
+  ArchivoRechazado,
   ArchivosDelPaquete,
   Cuid,
   Evidencia,
   EvidenciaConDetalle,
+  EvidenciaSubida,
   Hex64,
   OnChainEvent,
   PruebaDeEvidencia,
   Reconciliacion,
-  ROLES
+  ROLES,
+  SubirEvidencia
 } from "./esquemas";
 import { Autorizacion, ClaseDeLaRuta, ReglaDeAcceso } from "./seguridad";
 
@@ -37,7 +42,58 @@ const Archivo = Schema.Uint8Array.pipe(
   HttpApiSchema.asUint8Array({ contentType: "application/octet-stream" })
 );
 
-/** La evidencia ya subida: verla, bajarla, corregirla, anclarla y probarla. */
+const SUBE_EL_DEVELOPER: Guard = {
+  roles: ["admin", "developer"],
+  acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
+};
+
+/** Un lote sin un solo archivo que entre: el único error que dice qué pasó con cada uno. */
+export class NingunArchivoAceptado extends Schema.TaggedError<NingunArchivoAceptado>()(
+  "NingunArchivoAceptado",
+  { rejected: Schema.Array(ArchivoRechazado) }
+) {}
+
+const { status: STATUS_SIN_ARCHIVOS } = ERROR_CODES.NO_FILES_ACCEPTED;
+const CableSinArchivos = Schema.Struct({
+  defined: Schema.Literal(true),
+  code: Schema.Literal("NO_FILES_ACCEPTED"),
+  status: Schema.Literal(STATUS_SIN_ARCHIVOS),
+  message: Schema.String,
+  rejected: Schema.Array(ArchivoRechazado)
+});
+export const SinArchivosEnElCable = CableSinArchivos.pipe(
+  Schema.decodeTo(
+    NingunArchivoAceptado,
+    SchemaTransformation.transform<
+      typeof NingunArchivoAceptado.Encoded,
+      typeof CableSinArchivos.Type
+    >({
+      decode: ({ rejected }) => ({ _tag: "NingunArchivoAceptado", rejected }),
+      encode: ({ rejected }) => ({
+        defined: true,
+        code: "NO_FILES_ACCEPTED",
+        status: STATUS_SIN_ARCHIVOS,
+        message: "No file was accepted",
+        rejected
+      })
+    })
+  )
+).annotate({ httpApiStatus: STATUS_SIN_ARCHIVOS });
+
+/**
+ * El payload llega como stream y no ya guardado: el handler mira la etapa antes de recibir un byte. El
+ * parser cuenta los headers de cada parte, por eso el margen; el tope exacto lo pone `recibirArchivos`.
+ */
+const LoteDeEvidencia = SubirEvidencia.pipe(
+  HttpApiSchema.asMultipartStream({
+    maxParts: EVIDENCE_MAX_FILES + 20,
+    maxFieldSize: 1024 * 1024,
+    maxFileSize: EVIDENCE_MAX_FILE_BYTES + 64 * 1024,
+    maxTotalSize: EVIDENCE_MAX_FILES * EVIDENCE_MAX_FILE_BYTES + 1024 * 1024
+  })
+);
+
+/** La evidencia de una etapa: subirla, verla, bajarla, corregirla, anclarla y probarla. */
 export class EvidenceApi extends HttpApiGroup.make("evidence")
   .add(
     HttpApiEndpoint.get("detalle", "/evidence/:id", {
@@ -103,5 +159,36 @@ export class EvidenceApi extends HttpApiGroup.make("evidence")
     })
       .annotate(ReglaDeAcceso, quienLaVe("EvidenceBundle", "bundleId"))
       .annotate(ClaseDeLaRuta, "lectura")
+  )
+  .add(
+    HttpApiEndpoint.post("subir", "/developer/projects/:id/stages/:stageId/evidence", {
+      params: { id: Cuid, stageId: Cuid },
+      payload: LoteDeEvidencia,
+      success: EvidenciaSubida.pipe(HttpApiSchema.status(201)),
+      error: [
+        errorDeclarado("LIMIT_FILE_SIZE", "File too large"),
+        errorDeclarado(
+          "EVIDENCE_UNATTRIBUTED",
+          "Authoritative evidence must name its issuing authority"
+        ),
+        errorDeclarado(
+          "EVIDENCE_UNSIGNED",
+          "Evidence must be signed by its uploader with a registered passkey"
+        ),
+        SinArchivosEnElCable,
+        errorDeclarado(
+          "STAGE_ALREADY_COMPLETED",
+          "A completed stage does not accept more evidence"
+        ),
+        errorDeclarado(
+          "EVIDENCE_ALREADY_IN_STAGE",
+          "One of the files in this batch was already uploaded to this stage"
+        ),
+        errorDeclarado("RESOURCE_ALREADY_EXISTS", "Resource already exists")
+      ]
+    })
+      .annotate(ReglaDeAcceso, SUBE_EL_DEVELOPER)
+      // La firma una persona, con su passkey (D-112).
+      .annotate(ClaseDeLaRuta, "nunca")
   )
   .middleware(Autorizacion) {}

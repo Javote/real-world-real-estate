@@ -3,7 +3,9 @@ import { Effect } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { conStatus } from "../../platform/con-status.js";
+import { drenarElCuerpo } from "../../platform/recibir-archivos.js";
 import * as casos from "./casos.js";
+import { subir, TOPE_DE_LA_SUBIDA } from "./subir.js";
 
 export const EvidenceLive = HttpApiBuilder.group(Api, "evidence", (handlers) =>
   handlers
@@ -34,4 +36,9 @@ export const EvidenceLive = HttpApiBuilder.group(Api, "evidence", (handlers) =>
     )
     .handle("prueba", ({ params }) => casos.prueba(params))
     .handle("archivos", ({ params }) => casos.archivos(params.bundleId))
+    .handle("subir", ({ params, payload }) =>
+      CurrentUser.use((u) =>
+        subir({ projectId: params.id, stageId: params.stageId, actorId: u.id, partes: payload })
+      ).pipe(Effect.tapCause(() => drenarElCuerpo(TOPE_DE_LA_SUBIDA)))
+    )
 );

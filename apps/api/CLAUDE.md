@@ -165,7 +165,8 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
 **Express, oRPC y errores**
 
 - **El HttpApi (`montarHttpApi`) va detrás de CORS y antes que `express.json()` y Express**:
-  lee su propio cuerpo (100 KB, el 413 de Express por `Content-Length`). Un `/:id` suyo que se trague
+  lee su propio cuerpo (100 KB, el 413 de Express por `Content-Length`; un endpoint con archivos, el
+  `maxTotalSize` de su payload). Un `/:id` suyo que se trague
   un path de Express pone rojo `rutasConGuards` (`SPEC-803`).
 - **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `authenticate` y
   `authorize`, y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
@@ -185,7 +186,9 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
   Un `select` previo no alcanza con requests concurrentes.
 - **oRPC escribe su propio 500 y nunca llama a `next(err)`**: un procedimiento que inserta contra un
   índice único envuelve el insert con `relanzarRestriccionComoOrpc`.
-- **El parser multipart de oRPC bufferea todo sin límite**: las rutas de archivos siguen con Multer.
+- **Un endpoint que recibe archivos declara `asMultipartStream` y los baja con `recibirArchivos`**: con
+  `asMultipart` el cuerpo entero entra antes que el handler. El molde es `modules/evidence/subir.ts`. La
+  portada sigue con Multer hasta que se mude: el parser de oRPC bufferea todo sin límite.
 - **Sentry ve el error antes que `errorHandler`**: filtra con `statusDeError(err) >= 500`, la misma
   clasificación compartida.
 - **Un error del parser del body es del cliente**: `errorDelCliente` lo reconoce por el `expose` de
@@ -262,11 +265,10 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
     resultado del dominio la atrapa el caso y la pasa a su error de `ERRORES`.
   - **`Notify` y `Anchor` son como `Audit`**: `Notify.fila`/`siGano` dan la consulta sin ejecutar
     para el `enLote`, y `Anchor` corre `anchorCommitmentEvent`, `reanclarDe` y
-    `reconciliarAlLeer` de `domain/`. **`Storage` no existe todavía**: entra con el primer caso
-    de Effect que guarde un archivo (`evidence`, E5), no antes.
+    `reconciliarAlLeer` de `domain/`. `Storage` envuelve el de `lib/storage.ts`.
   - **Un caso de Effect se corre con `correr`**, desde su router o desde una ruta Express que todavía
     no se mudó (la liberación de pago dispara así la encuesta): un solo `ManagedRuntime` con
-    `capaDeProduccion` (`Db`, `Audit`, `Notify`, `Anchor`). Un test que llama al caso directo usa
+    `capaDeProduccion` (`Db`, `Audit`, `Notify`, `Anchor`, `Storage`). Un test que llama al caso directo usa
     `correrCaso` o `errorDelCaso` (`test/helpers/caso.ts`). El canal del audit y el contexto de OTel cruzan la fibra porque Effect la
     retoma en el contexto async en que cedió: un caso que mande trabajo a una fibra o una cola
     compartida entre requests lo perdería (`tokens-de-agente.test.ts` lo fija). El usuario sigue

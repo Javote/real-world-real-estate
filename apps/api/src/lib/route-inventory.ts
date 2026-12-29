@@ -22,7 +22,6 @@ export type Montaje = {
   prefijo: string;
   guardsDeRouter: GuardDescriptor[];
   rutas: Map<string, GuardDescriptor[]>;
-  handlers: Map<string, unknown>;
   /** Las rutas que aceptan `Idempotency-Key`: llevan `idempotente` en su stack (SPEC-701 R3). */
   idempotentes: Set<string>;
 };
@@ -82,7 +81,6 @@ export function leerMontaje(): Montaje[] {
   return MONTAJE.map(({ prefijo, router }) => {
     const guardsDeRouter: GuardDescriptor[] = [];
     const rutas = new Map<string, GuardDescriptor[]>();
-    const handlers = new Map<string, unknown>();
     const idempotentes = new Set<string>();
 
     for (const capa of (router as unknown as { stack: Capa[] }).stack) {
@@ -96,18 +94,16 @@ export function leerMontaje(): Montaje[] {
         .map((s) => leerGuard(s.handle))
         .filter((g): g is GuardDescriptor => g !== null);
       const path = `${prefijo}${capa.route.path}`.replace(/\/$/, "") || "/";
-      const terminal = capa.route.stack.at(-1)?.handle;
       const conClave = capa.route.stack.some((s) => s.handle === idempotente);
 
       for (const metodo of Object.keys(capa.route.methods)) {
         const clave = `${metodo.toUpperCase()} ${path}`;
         rutas.set(clave, [...guardsDeRouter, ...propios]);
-        handlers.set(clave, terminal);
         if (conClave) idempotentes.add(clave);
       }
     }
 
-    return { prefijo, guardsDeRouter, rutas, handlers, idempotentes };
+    return { prefijo, guardsDeRouter, rutas, idempotentes };
   });
 }
 

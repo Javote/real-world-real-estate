@@ -88,7 +88,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "GET /api/v1/developer/projects/:id/contracts": "lectura",
   "POST /api/v1/developer/contracts/:id/releases/:stageNum": "ancla",
   // La firma de la evidencia es de una persona con su passkey (D-112): un agente no la sube.
-  "POST /api/v1/developer/projects/:id/stages/:stageId/evidence": "nunca",
   "PUT /api/v1/developer/projects/:id/cover": "libre",
   "GET /api/v1/developer/capital/summary": "lectura",
   "GET /api/v1/developer/capital/monthly": "lectura",

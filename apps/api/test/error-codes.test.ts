@@ -39,6 +39,7 @@ const enElCodigo = new Set([
   ...conStatus.map(([c]) => c),
   ...todos(/new ORPCError\("([A-Z_]+)"/g).map((m) => m[1] as string),
   ...todos(/errorDeclarado\(\s*"([A-Z_]+)"/g).map((m) => m[1] as string),
+  ...todos(/new ERRORES\.([A-Z_]+)\(/g).map((m) => m[1] as string),
   ...todos(/code: "([A-Z][A-Z_]{3,})"/g).map((m) => m[1] as string),
   ...Object.values(STAGE_TRANSITION_ERRORS)
 ]);

@@ -457,6 +457,15 @@ describe("las rutas del HttpApi, como dato", () => {
                 }
               },
               clase: "lectura"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/developer/projects/:id/stages/:stageId/evidence",
+              regla: {
+                roles: ["admin", "developer"],
+                acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
+              },
+              clase: "nunca"
             }
           ] as never[])
       )

@@ -11,7 +11,6 @@ export const montajeCon = (clave: string): Montaje[] => [
         [{ kind: "authenticate" }, { kind: "authorize", roles: ["developer"], acceso: "soloRol" }]
       ]
     ]),
-    handlers: new Map(),
     idempotentes: new Set()
   }
 ];

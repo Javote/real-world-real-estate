@@ -171,7 +171,7 @@ describe("POST /developer/projects/:id/stages/:stageId/evidence — subida de ev
     expect(archivosEnDisco()).toBe(antes);
   }, 60_000);
 
-  it("un body inválido borra el archivo que Multer ya había escrito", async () => {
+  it("un body inválido borra el archivo que ya se había escrito", async () => {
     const antes = archivosEnDisco();
     const res = await subir(
       miembro,

@@ -1,6 +1,6 @@
 import type { Database } from "../../db/types.js";
 import { anclajeDeLaEvidencia } from "../../domain/anchoring.js";
-import { sql, type Updateable } from "../../lib/kysely.js";
+import { type ExpressionBuilder, type Insertable, sql, type Updateable } from "../../lib/kysely.js";
 import type { Ejecutor } from "../../platform/audit.js";
 import { columnasDeProyecto } from "../../platform/estado-del-proyecto.js";
 import { EVIDENCE_SAFE_COLUMNS } from "../../routes/_shared.js";
@@ -36,7 +36,7 @@ export const guardada = (e: Ejecutor, id: string) =>
 export const etapaDelProyecto = (e: Ejecutor, stageId: string, projectId: string) =>
   e
     .selectFrom("Stage")
-    .select("id")
+    .selectAll()
     .where("id", "=", stageId)
     .where("projectId", "=", projectId)
     .executeTakeFirst();
@@ -112,3 +112,72 @@ export async function archivosDelPaquete(e: Ejecutor, bundleId: string) {
   ]);
   return { bundleId: fila.id, merkleRoot: fila.commitmentHash, files };
 }
+
+export const hashesDeLaEtapa = (e: Ejecutor, stageId: string, hashes: readonly string[]) =>
+  e
+    .selectFrom("Evidence")
+    .select("sha256Hash")
+    .where("stageId", "=", stageId)
+    .where("sha256Hash", "in", hashes)
+    .execute();
+
+const sigueAbierta = (stageId: string) => (eb: ExpressionBuilder<Database, never>) =>
+  eb.exists(
+    eb
+      .selectFrom("Stage")
+      .select("Stage.id")
+      .where("Stage.id", "=", stageId)
+      .where("Stage.state", "!=", "Completed")
+  );
+
+/** Un INSERT que entra solo si la etapa sigue abierta: el chequeo y la escritura son la misma sentencia. */
+function insertarSiSigueAbierta<T extends "Evidence" | "EvidenceSignature">(
+  e: Ejecutor,
+  tabla: T,
+  stageId: string,
+  fila: Insertable<Database[T]>
+) {
+  const columnas = Object.keys(fila) as (keyof typeof fila & string)[];
+  return e
+    .insertInto(tabla)
+    .columns(columnas as never)
+    .expression(
+      e
+        .selectNoFrom((eb) => columnas.map((c) => eb.val(fila[c]).as(c)))
+        .where(sigueAbierta(stageId)) as never
+    );
+}
+
+export const insertarFirma = (
+  e: Ejecutor,
+  stageId: string,
+  fila: Insertable<Database["EvidenceSignature"]>
+) => insertarSiSigueAbierta(e, "EvidenceSignature", stageId, fila);
+
+export const insertarEvidencia = (
+  e: Ejecutor,
+  stageId: string,
+  fila: Insertable<Database["Evidence"]>
+) => insertarSiSigueAbierta(e, "Evidence", stageId, fila).returning("id");
+
+export const usarPasskey = (e: Ejecutor, passkey: { id: string; counter: number }, ahora: Date) =>
+  e
+    .updateTable("Passkey")
+    .set({ counter: passkey.counter, lastUsedAt: ahora.getTime() })
+    .where("id", "=", passkey.id);
+
+/** El UNIQUE de `(stageId, sha256Hash)` (SPEC-219): otra subida del mismo archivo ganó la carrera. */
+export const esEvidenciaRepetida = (error: unknown) =>
+  String(error).includes("Evidence.stageId, Evidence.sha256Hash");
+
+export const ultimoPaquete = (e: Ejecutor, stageId: string) =>
+  e
+    .selectFrom("EvidenceBundle")
+    .select(["id", "commitmentHash"])
+    .where("stageId", "=", stageId)
+    .orderBy("createdAt", "desc")
+    .limit(1)
+    .executeTakeFirstOrThrow();
+
+export const visibles = (e: Ejecutor, ids: readonly string[]) =>
+  e.selectFrom("Evidence").select(EVIDENCE_SAFE_COLUMNS).where("id", "in", ids).execute();

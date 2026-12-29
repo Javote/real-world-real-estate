@@ -195,15 +195,21 @@ cambiaron.
 
 ## Lo que falta
 
-E4 está completo; los módulos que quedan en Express son E5. De `evidence` ya se mudaron los ocho endpoints de
-`/evidence` (`modules/evidence`), con esto de nuevo:
+E4 está completo; los módulos que quedan en Express son E5. `evidence` ya se mudó entero (`modules/evidence`), con
+esto de nuevo:
 
 - **La descarga es un stream**: el handler devuelve `HttpServerResponse.raw(readable)`, y Effect lo manda por
   partes y corta la conexión si el storage falla a mitad (`spec-217-download-streaming.test.ts`).
-- **Un 400 con motivo** (`EVIDENCE_UNATTRIBUTED`) es `PedidoInvalido` con `codigo`, que viaja en `data.code` como
-  antes.
-- **Un `:fileHash` mal formado de un paquete que no existe es 404**, no 400: la regla corre antes del decode.
+- **Un 400 con motivo** en el `PATCH` (`EVIDENCE_UNATTRIBUTED`) es `PedidoInvalido` con `codigo`, que viaja en
+  `data.code` como antes.
+- **La subida declara `asMultipartStream`, no `asMultipart`**: con el payload ya guardado, el servidor recibiría
+  2 GB antes de mirar si la etapa está cerrada, y pasarse del tope sería un defecto. Con el stream, el handler mira
+  la etapa primero y `recibirArchivos` (`platform/recibir-archivos.ts`) baja cada archivo a disco y corta en el byte
+  que se pasa. Los temporales se borran al cerrar el scope, salvo lo guardado.
+- **El límite del cuerpo sale del payload**: el montaje usa el `maxTotalSize` que declara el endpoint, y 100 KB si
+  no declara ninguno.
+- **Rechazar antes de recibir pide drenar** (`drenarElCuerpo`): si no, quien está subiendo ve la conexión cortada
+  y no el 409.
 
-**Falta la subida** (`POST /developer/projects/:id/stages/:stageId/evidence`): multipart con `maxFileSize`
-(`SPEC-800`), que cuenta también los headers de la parte y necesita margen; su propio límite de cuerpo, porque el
-montaje corta en 100 KB; y seguir rechazando la etapa antes de recibir los archivos.
+Dos respuestas cambiaron, y ninguna la usa la web: un `:fileHash` mal formado de un paquete que no existe es 404 y
+no 400 (la regla corre antes del decode), y una subida en JSON es 415 y no 400.

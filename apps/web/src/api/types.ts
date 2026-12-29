@@ -31,7 +31,6 @@ import type {
   Serialized,
   StageEventSummary,
   StageEvidenceSummary,
-  StageEvidenceUploadResult,
   StageResponse,
   StageState,
   UnitNewsEvent,
@@ -72,7 +71,7 @@ export type DeveloperProjectDetail = Serialized<DeveloperProjectDetailShared>
 
 export type DeveloperProfile = Serialized<DeveloperProfileShared>
 
-export type StageEvidenceAnchor = Serialized<StageEvidenceUploadResult>
+export type StageEvidenceAnchor = EnElCable<typeof Esquemas.EvidenciaSubida>
 
 export interface AuditEvent {
   id: string

@@ -20,7 +20,7 @@ export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { EncuestasApi } from "./encuestas";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
 export * as Esquemas from "./esquemas";
-export { EvidenceApi } from "./evidence";
+export { EvidenceApi, NingunArchivoAceptado } from "./evidence";
 export { MetricasApi } from "./metricas";
 export { NotificacionesApi } from "./notificaciones";
 export { PasskeysApi } from "./passkeys";

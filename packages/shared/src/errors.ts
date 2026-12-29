@@ -26,7 +26,9 @@ export const ERROR_CODES = {
   DOSSIER_NOT_SIGNABLE: { status: 409, clave: "error.generic" },
   DOSSIER_SIGNED: { status: 409, clave: "error.generic" },
   EVIDENCE_ANCHORED: { status: 409, clave: "error.generic" },
+  EVIDENCE_ALREADY_IN_STAGE: { status: 409, clave: "error.generic" },
   EVIDENCE_SIGNED: { status: 409, clave: "error.generic" },
+  EVIDENCE_UNATTRIBUTED: { status: 400, clave: "error.generic" },
   PROJECT_CREATION_CLOSED: { status: 403, clave: "developer.error.PROJECT_CREATION_CLOSED" },
   GEOCODER_UNAVAILABLE: { status: 503, clave: "error.generic" },
   INVITATION_ALREADY_PENDING: { status: 409, clave: "admin.error.INVITATION_ALREADY_PENDING" },
@@ -58,8 +60,8 @@ export const ERROR_CODES = {
   // Los que devuelve el dominio (`TransitionFailure`) sin pasar por `.errors()`.
   STAGE_NOT_FOUND: { status: 404, clave: "error.notFound" },
 
-  // Los que responde Express: la clave de idempotencia de las altas (SPEC-701 R3), la subida
-  // multipart y su límite de Multer.
+  // La clave de idempotencia de las altas (SPEC-701 R3), la subida de archivos y su límite, que en la
+  // portada pone Multer.
   IDEMPOTENCY_IN_PROGRESS: { status: 409, clave: "error.generic" },
   IDEMPOTENCY_KEY_REUSED: { status: 409, clave: "error.generic" },
   STAGE_ALREADY_COMPLETED: { status: 409, clave: "error.generic" },

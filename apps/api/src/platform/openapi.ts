@@ -2,14 +2,11 @@ import { OpenAPIGenerator } from "@orpc/openapi";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import {
   cuidParamSchema,
-  EVIDENCE_MAX_FILES,
   hex64ParamSchema,
   IDEMPOTENCY_HEADER,
   IDEMPOTENCY_KEY_PATTERN,
   positiveIntParamSchema,
-  projectCoverResultSchema,
-  stageEvidenceUploadResultSchema,
-  stageEvidenceUploadSchema
+  projectCoverResultSchema
 } from "@plataforma/shared";
 import { Api } from "@plataforma/shared/http-api";
 import { OpenApi } from "effect/http-api";
@@ -32,12 +29,6 @@ import { stagesOrpcRouter } from "../routes/stages.routes.js";
 type SchemaEntry = { body: ZodType; bodyContentType: string };
 
 const REQUEST_SCHEMAS: Record<string, SchemaEntry> = {
-  "POST /api/v1/developer/projects/:id/stages/:stageId/evidence": {
-    body: stageEvidenceUploadSchema.extend({
-      file: z.array(z.file()).min(1).max(EVIDENCE_MAX_FILES)
-    }),
-    bodyContentType: "multipart/form-data"
-  },
   "PUT /api/v1/developer/projects/:id/cover": {
     body: z.object({ file: z.file() }),
     bodyContentType: "multipart/form-data"
@@ -45,7 +36,6 @@ const REQUEST_SCHEMAS: Record<string, SchemaEntry> = {
 };
 
 const RESPONSE_SCHEMAS: Record<string, ZodType> = {
-  "POST /api/v1/developer/projects/:id/stages/:stageId/evidence": stageEvidenceUploadResultSchema,
   "PUT /api/v1/developer/projects/:id/cover": projectCoverResultSchema
 };
 
@@ -67,13 +57,6 @@ const zodErrorSchema = z
     fieldErrors: z.record(z.string(), z.array(z.string()))
   })
   .meta({ id: "ValidationError" });
-
-// Las rutas que quedan en Express (A4 las muda) solo responden 200 o 201.
-function codigoDeExito(handler: unknown): string {
-  const codigos = [...String(handler).matchAll(/res\.status\((2\d\d)\)/g)].map((m) => m[1]);
-  if (codigos.includes("201")) return "201";
-  return codigos[0] ?? "200";
-}
 
 const PARAM_SCHEMAS: Record<string, ZodType> = {
   id: cuidParamSchema,
@@ -154,7 +137,7 @@ const ORPC_MIGRADAS = new Set([
 export async function buildOpenApiDocument() {
   const paths: Record<string, Record<string, unknown>> = {};
 
-  for (const { rutas, handlers } of leerMontaje()) {
+  for (const { rutas } of leerMontaje()) {
     for (const [clave, guards] of rutas) {
       if (ORPC_MIGRADAS.has(clave)) continue;
 
@@ -164,7 +147,6 @@ export async function buildOpenApiDocument() {
       const params = parametrosDePath(ruta);
       const entrada = REQUEST_SCHEMAS[clave];
       const autenticado = guards.length > 0;
-      const exito = codigoDeExito(handlers.get(clave));
 
       // Un param sin schema en `PARAM_SCHEMAS` rompe acá: sumarlo es parte de la ruta nueva.
       const requestParams =
@@ -185,7 +167,7 @@ export async function buildOpenApiDocument() {
         }),
         ...(autenticado && { security: [{ bearerAuth: [] }] }),
         responses: {
-          [exito]: {
+          200: {
             description: "OK",
             ...(RESPONSE_SCHEMAS[clave] && {
               content: { "application/json": { schema: RESPONSE_SCHEMAS[clave] } }
@@ -250,11 +232,9 @@ export async function buildOpenApiDocument() {
       version: "1.0.0",
       description:
         "Generated from the mounted router (`pnpm --filter @plataforma/api docs:openapi`), " +
-        "not maintained by hand — see apps/api/src/platform/openapi.ts. The success code " +
-        "is read from the handler's actual `res.status(2xx)` (the creation code when the " +
-        "handler has more than one, the idempotent case). Bodies, queries and 76 of the 85 " +
-        "success responses are the real Zod schema, validated at runtime before responding — " +
-        "the remaining 9 legitimately have no JSON body (`204 No Content` or a binary file)."
+        "not maintained by hand — see apps/api/src/platform/openapi.ts. Bodies, queries and " +
+        "responses are the schemas the API validates against at runtime; a success response " +
+        "without a JSON body is a `204 No Content` or a binary file."
     },
     servers: [{ url: "http://localhost:8787", description: "Local (pnpm dev)" }],
     components: {

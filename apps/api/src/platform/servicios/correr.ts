@@ -3,14 +3,16 @@ import { Anchor } from "./anchor.js";
 import { Audit } from "./audit.js";
 import { Db } from "./db.js";
 import { Notify } from "./notify.js";
+import { Storage } from "./storage.js";
 
 /** Lo que un caso de uso puede pedir. La hora es el `Clock` de Effect, que no hace falta proveer. */
-export type Servicios = Db | Audit | Notify | Anchor;
+export type Servicios = Db | Audit | Notify | Anchor | Storage;
 
 export const capaDeProduccion: Layer.Layer<Servicios> = Layer.mergeAll(
   Audit.layer,
   Notify.layer,
-  Anchor.layer
+  Anchor.layer,
+  Storage.layer
 ).pipe(Layer.provideMerge(Db.layer));
 
 const runtime = ManagedRuntime.make(capaDeProduccion);

@@ -10,10 +10,10 @@ import {
   repararHilosSospechosos,
   retomarEtapasEnEspera
 } from "../../domain/reconcile.js";
-import { storage } from "../../lib/storage.js";
 import { Audit } from "../../platform/servicios/audit.js";
 import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES } from "../../platform/servicios/errores.js";
+import { Storage } from "../../platform/servicios/storage.js";
 import { firmaDeLaEvidencia } from "../../platform/webauthn.js";
 import * as q from "./queries.js";
 import * as reglas from "./rules.js";
@@ -24,12 +24,13 @@ export const detalle = (id: string) => consulta((k) => q.detalle(k, id));
 
 /** El archivo como un stream de Node, con el tipo y el nombre del registro. */
 export const descargar = Effect.fnUntraced(function* (id: string) {
+  const storage = yield* Storage;
   const evidencia = yield* consulta((k) => q.guardada(k, id));
-  if (!(yield* Effect.promise(() => storage.exists(evidencia.storagePath)))) {
+  if (!(yield* storage.existe(evidencia.storagePath))) {
     return yield* noEncontrado("Stored file not found");
   }
   return {
-    contenido: yield* Effect.promise(() => storage.read(evidencia.storagePath)),
+    contenido: yield* storage.leer(evidencia.storagePath),
     mimeType: evidencia.mimeType,
     nombre: evidencia.originalFilename
   };
@@ -120,7 +121,7 @@ export const borrar = Effect.fnUntraced(function* (input: { id: string; actorId:
   if (evidencia.enLaCadena) return yield* new ERRORES.EVIDENCE_ANCHORED();
 
   // Primero el archivo: si el storage falla, la fila queda y se puede reintentar.
-  yield* Effect.promise(() => storage.remove(evidencia.storagePath));
+  yield* (yield* Storage).borrar(evidencia.storagePath);
   yield* db.enLote(
     q.borrar(db.kysely, input.id),
     audit.fila({

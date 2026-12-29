@@ -7,6 +7,7 @@ import { CLASES_DE_AGENTE } from "../contract/index";
 import { ERROR_CODES } from "../errors";
 import { NPS_MINIMUM_RESPONSES } from "../nps";
 import { queryConSuTipo } from "./esquemas";
+import { SinArchivosEnElCable } from "./evidence";
 import {
   Api,
   ClaseDeLaRuta,
@@ -14,6 +15,7 @@ import {
   ERRORES,
   Esquemas,
   esErrorDeApi,
+  NingunArchivoAceptado,
   PedidoInvalido,
   ReglaDeAcceso,
   SinSesion
@@ -109,6 +111,53 @@ describe("los errores del guard: `defined: false`, y `data.issues` solo en el 40
     expect(Schema.decodeUnknownSync(PedidoInvalido.EnElCable)(cable).codigo).toBe(
       "EVIDENCE_UNATTRIBUTED"
     );
+  });
+});
+
+describe("un lote sin un solo archivo que entre", () => {
+  it("lleva el motivo de cada uno, y vuelve", () => {
+    const rejected = [{ index: 0, code: "UNSUPPORTED_FILE_TYPE" }] as const;
+    const cable = Schema.encodeSync(SinArchivosEnElCable)(new NingunArchivoAceptado({ rejected }));
+    expect(cable).toEqual({
+      defined: true,
+      code: "NO_FILES_ACCEPTED",
+      status: 400,
+      message: "No file was accepted",
+      rejected
+    });
+    expect(Schema.decodeUnknownSync(SinArchivosEnElCable)(cable).rejected).toEqual(rejected);
+  });
+});
+
+describe("los campos de la subida: `authoritative` es el de un formulario", () => {
+  const leer = (authoritative?: string) =>
+    Schema.decodeUnknownSync(Esquemas.CamposDeLaSubida)({
+      evidenceType: "document",
+      category: "planos",
+      ...(authoritative !== undefined && { authoritative })
+    }).authoritative;
+
+  it.each(["true", "on", "1", "True", "TRUE", "On", "ON"])("%s se lee como true", (valor) => {
+    expect(leer(valor)).toBe(true);
+  });
+
+  it.each(["false", "off", "0", ""])("%j se lee como false", (valor) => {
+    expect(leer(valor)).toBe(false);
+  });
+
+  it("ausente queda sin decir, y se escribe como texto", () => {
+    expect(leer()).toBeUndefined();
+    expect(
+      Schema.encodeSync(Esquemas.CamposDeLaSubida)({
+        evidenceType: "document",
+        category: "planos",
+        authoritative: true
+      }).authoritative
+    ).toBe("true");
+  });
+
+  it.each(["sí", "maybe", "2"])("%s no es reconocible", (valor) => {
+    expect(() => leer(valor)).toThrow("Valor booleano no reconocido");
   });
 });
 
@@ -324,7 +373,8 @@ describe("el Api", () => {
       "POST /api/v1/evidence/:id/anchor",
       "DELETE /api/v1/evidence/:id",
       "GET /api/v1/evidence/:bundleId/proof/:fileHash",
-      "GET /api/v1/evidence/:bundleId/files"
+      "GET /api/v1/evidence/:bundleId/files",
+      "POST /api/v1/developer/projects/:id/stages/:stageId/evidence"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -356,7 +406,8 @@ describe("el Api", () => {
       "nunca",
       ...Array(2).fill("lectura"),
       ...Array(4).fill("nunca"),
-      ...Array(2).fill("lectura")
+      ...Array(2).fill("lectura"),
+      "nunca"
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

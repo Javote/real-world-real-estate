@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
-import type { Request } from "express";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
@@ -7,6 +8,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
+import { escuchar } from "./helpers/escuchar.js";
 import { firmaPara } from "./helpers/passkey.js";
 import { crearStageMinteado } from "./helpers/stages.js";
 
@@ -15,19 +17,15 @@ vi.mock("@plataforma/shared", async (importOriginal) => ({
   EVIDENCE_MAX_FILE_BYTES: 64 * 1024
 }));
 
-const ganchos = vi.hoisted(() => ({
-  despuesDeMulter: null as null | ((req: Request) => Promise<void>)
-}));
+const disco = vi.hoisted(() => ({ carpeta: null as string | null }));
 
 vi.mock("../src/lib/upload.js", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/lib/upload.js")>();
-  const envuelto: typeof real.uploadEvidenceFiles = (req, res, cb) =>
-    real.uploadEvidenceFiles(req, res, (err?: unknown) => {
-      const gancho = ganchos.despuesDeMulter;
-      if (err || !gancho) return cb(err);
-      gancho(req as Request).then(() => cb(), cb);
-    });
-  return { ...real, uploadEvidenceFiles: envuelto };
+  return {
+    ...real,
+    rutaDeSubida: (nombre: string) =>
+      disco.carpeta ? `${disco.carpeta}/${nombre}` : real.rutaDeSubida(nombre)
+  };
 });
 
 const pdf = () => Buffer.from(`%PDF-1.4\nevidencia ${createId()}\n%%EOF\n`);
@@ -97,7 +95,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  ganchos.despuesDeMulter = null;
+  disco.carpeta = null;
   vi.restoreAllMocks();
 });
 
@@ -105,36 +103,80 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe("rechazarStageAntesDeRecibir — el drenaje del body", () => {
-  it("un body que ya llegó entero (JSON, lo consumió express.json) se rechaza de inmediato con el 409", async () => {
+const LIMITE = "--limite";
+const campo = (nombre: string, valor: string) =>
+  `${LIMITE}\r\ncontent-disposition: form-data; name="${nombre}"\r\n\r\n${valor}\r\n`;
+const cabeceraDelArchivo = (nombre = "a.pdf", clave = "file") =>
+  `${LIMITE}\r\ncontent-disposition: form-data; name="${clave}"; filename="${nombre}"\r\ncontent-type: application/pdf\r\n\r\n`;
+const FIN = `\r\n${LIMITE}--\r\n`;
+
+/** Una subida abierta, por partes: el cliente manda lo que el test le diga, cuando se lo diga. */
+async function subidaPorPartes(sId: string) {
+  const servidor = await escuchar(app);
+  const pedido = http.request({
+    port: (servidor.address() as AddressInfo).port,
+    host: "127.0.0.1",
+    method: "POST",
+    path: url(sId),
+    headers: {
+      authorization: `Bearer ${miembro}`,
+      "content-type": `multipart/form-data; boundary=${LIMITE.slice(2)}`
+    }
+  });
+  const respuesta = new Promise<{ status: number; body: Record<string, unknown> }>((ok, mal) => {
+    pedido.on("error", mal);
+    pedido.on("response", async (res) => {
+      let texto = "";
+      for await (const pedazo of res) texto += pedazo;
+      ok({ status: res.statusCode!, body: JSON.parse(texto) });
+    });
+  });
+  respuesta.catch(() => {});
+  return {
+    pedido,
+    respuesta,
+    cerrar: () =>
+      new Promise((r) => {
+        servidor.close(r);
+        servidor.closeAllConnections();
+      })
+  };
+}
+
+describe("POST .../evidence — una etapa cerrada se rechaza antes de recibir", () => {
+  it("contesta el 409 sin escribir en disco, cuando el cliente terminó de mandar", async () => {
     const sId = await nuevoStage();
     await cerrar(sId);
+    const antes = archivosEnDisco();
+    const { pedido, respuesta, cerrar: apagar } = await subidaPorPartes(sId);
 
-    const res = await request(app)
-      .post(url(sId))
-      .set("Authorization", `Bearer ${miembro}`)
-      .send({ evidenceType: "document", category: "avance" });
+    pedido.write(cabeceraDelArchivo());
+    pedido.write(Buffer.alloc(32 * 1024, 0x42));
+    pedido.end(FIN);
 
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("STAGE_ALREADY_COMPLETED");
+    expect(await respuesta).toMatchObject({
+      status: 409,
+      body: { code: "STAGE_ALREADY_COMPLETED" }
+    });
+    expect(archivosEnDisco()).toBe(antes);
+    await apagar();
   });
 
   it("un cliente que sigue mandando bytes más allá del tope no es una subida: se le corta la conexión", async () => {
     const sId = await nuevoStage();
     await cerrar(sId);
     const antes = archivosEnDisco();
+    const { pedido, respuesta, cerrar: apagar } = await subidaPorPartes(sId);
 
-    const pedido = request(app)
-      .post(url(sId))
-      .set("Authorization", `Bearer ${miembro}`)
-      .set("Content-Type", "application/octet-stream")
-      .send(Buffer.alloc(2 * 1024 * 1024, 0x42));
+    pedido.write(cabeceraDelArchivo());
+    pedido.write(Buffer.alloc(2 * 1024 * 1024, 0x42));
 
-    await expect(pedido).rejects.toThrow();
+    await expect(respuesta).rejects.toThrow();
     expect(archivosEnDisco()).toBe(antes);
+    await apagar();
   });
 
-  it("si mirar el stage falla, el error va a errorHandler (500) sin leer el body", async () => {
+  it("si mirar el stage falla, es 500 y no queda nada", async () => {
     const sId = await nuevoStage();
     const original = db.selectFrom.bind(db);
     vi.spyOn(db, "selectFrom").mockImplementation(((tabla: string) => {
@@ -148,34 +190,130 @@ describe("rechazarStageAntesDeRecibir — el drenaje del body", () => {
   });
 });
 
-describe("POST .../evidence — el pedido que no es multipart", () => {
-  it("un POST en JSON a un stage abierto no trae archivos: 400 File is required", async () => {
-    const sId = await nuevoStage();
-
+describe("POST .../evidence — lo que no es una subida", () => {
+  it("un POST en JSON es 415", async () => {
     const res = await request(app)
-      .post(url(sId))
+      .post(url(await nuevoStage()))
       .set("Authorization", `Bearer ${miembro}`)
       .send({ evidenceType: "document", category: "avance" });
 
-    expect(res.status).toBe(400);
-    expect(res.body.message).toBe("File is required");
-    expect(await evidenciasDe(sId)).toHaveLength(0);
+    expect(res.status).toBe(415);
+  });
+
+  it.each([
+    [
+      "un archivo en otro campo",
+      `${cabeceraDelArchivo("a.pdf", "otro")}%PDF-1.4${FIN}`,
+      "Unexpected file field"
+    ],
+    [
+      "un multipart que termina sin cerrar",
+      `${cabeceraDelArchivo()}%PDF-1.4`,
+      "Malformed multipart body: Parse"
+    ],
+    ["un multipart sin archivos", `${campo("category", "a")}${LIMITE}--\r\n`, "File is required"]
+  ])("%s es 400 y no deja nada", async (_, cuerpo, mensaje) => {
+    const antes = archivosEnDisco();
+    const { pedido, respuesta, cerrar: apagar } = await subidaPorPartes(await nuevoStage());
+
+    pedido.end(cuerpo);
+
+    expect(await respuesta).toMatchObject({ status: 400, body: { message: mensaje } });
+    expect(archivosEnDisco()).toBe(antes);
+    await apagar();
+  });
+
+  it("un campo repetido no se elige: 400 con el campo", async () => {
+    const { pedido, respuesta, cerrar: apagar } = await subidaPorPartes(await nuevoStage());
+
+    pedido.write(campo("category", "a") + campo("category", "b") + campo("category", "c"));
+    pedido.write(campo("evidenceType", "document") + cabeceraDelArchivo());
+    pedido.end(`%PDF-1.4${FIN}`);
+
+    const { status, body } = await respuesta;
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ data: { issues: [{ path: ["category"] }] } });
+    await apagar();
   });
 });
 
-describe("POST .../evidence — el stage se cerró mientras subían los bytes", () => {
-  it("el segundo chequeo lo ve: 409 STAGE_ALREADY_COMPLETED, sin filas y sin temporales", async () => {
+describe("POST .../evidence — mientras suben los bytes", () => {
+  const conUnArchivoAMedias = async (sId: string) => {
+    const antes = archivosEnDisco();
+    const subida = await subidaPorPartes(sId);
+    subida.pedido.write(campo("evidenceType", "document") + campo("category", "avance"));
+    subida.pedido.write(`${cabeceraDelArchivo()}%PDF-1.4\n`);
+    await vi.waitFor(() => expect(archivosEnDisco()).toBe(antes + 1));
+    return { ...subida, antes };
+  };
+
+  it("si el stage se cierra, el segundo chequeo lo ve: 409, sin filas y sin temporales", async () => {
+    const sId = await nuevoStage();
+    const { pedido, respuesta, antes, cerrar: apagar } = await conUnArchivoAMedias(sId);
+
+    await cerrar(sId);
+    pedido.end(FIN);
+
+    expect(await respuesta).toMatchObject({
+      status: 409,
+      body: { code: "STAGE_ALREADY_COMPLETED" }
+    });
+    expect(await evidenciasDe(sId)).toHaveLength(0);
+    expect(archivosEnDisco()).toBe(antes);
+    await apagar();
+  });
+
+  it("si el cliente corta a mitad de un archivo, no queda el temporal ni una fila", async () => {
+    const sId = await nuevoStage();
+    const { pedido, antes, cerrar: apagar } = await conUnArchivoAMedias(sId);
+
+    pedido.destroy();
+
+    await vi.waitFor(() => expect(archivosEnDisco()).toBe(antes));
+    expect(await evidenciasDe(sId)).toHaveLength(0);
+    await apagar();
+  });
+});
+
+describe("POST .../evidence — el nombre del archivo", () => {
+  it("se guarda sin la carpeta y con sus acentos", async () => {
+    const archivo = pdf();
+    const sId = await nuevoStage();
+    const { pedido, respuesta, cerrar: apagar } = await subidaPorPartes(sId);
+
+    pedido.write(campo("evidenceType", "document") + campo("category", "avance"));
+    pedido.write(campo("signature", await firmaPara(miembro, sId, [archivo])));
+    pedido.write(cabeceraDelArchivo("obra/Señalización.pdf"));
+    pedido.write(archivo);
+    pedido.end(FIN);
+
+    expect(await respuesta).toMatchObject({
+      status: 201,
+      body: { evidences: [{ originalFilename: "Señalización.pdf" }] }
+    });
+    await apagar();
+  });
+});
+
+describe("POST .../evidence — con el storage en R2", () => {
+  it("lo guardado no es el temporal: el temporal se borra al confirmar", async () => {
     const sId = await nuevoStage();
     const antes = archivosEnDisco();
-    ganchos.despuesDeMulter = async () => {
-      await cerrar(sId);
-    };
+    const original = storage.put.bind(storage);
+    vi.spyOn(storage, "put").mockImplementation(async (entrada) => ({
+      ...(await original(entrada)),
+      storageRef: entrada.key
+    }));
 
     const res = await subir(sId);
 
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("STAGE_ALREADY_COMPLETED");
-    expect(await evidenciasDe(sId)).toHaveLength(0);
+    expect(res.status).toBe(201);
+    const [fila] = await db
+      .selectFrom("Evidence")
+      .select(["storagePath", "storedFilename"])
+      .where("stageId", "=", sId)
+      .execute();
+    expect(fila?.storagePath).toBe(`evidence/${projectId}/${fila?.storedFilename}`);
     expect(archivosEnDisco()).toBe(antes);
   });
 });
@@ -202,6 +340,16 @@ function insertQueFalla(error: Error) {
 }
 
 describe("POST .../evidence — fallas de infraestructura al confirmar", () => {
+  it("si el disco no deja escribir, es 500 y no queda ninguna fila", async () => {
+    const sId = await nuevoStage();
+    disco.carpeta = "/no-existe";
+
+    const res = await subir(sId);
+
+    expect(res.status).toBe(500);
+    expect(await evidenciasDe(sId)).toHaveLength(0);
+  });
+
   it("un insert que falla por otra cosa que el UNIQUE (stageId, sha256Hash) se relanza (500) y limpia lo subido", async () => {
     const sId = await nuevoStage();
     const antes = archivosEnDisco();
@@ -217,7 +365,7 @@ describe("POST .../evidence — fallas de infraestructura al confirmar", () => {
     expect(archivosEnDisco()).toBe(antes);
   });
 
-  it("un UNIQUE de otro índice no se confunde con el repetido: se relanza y errorHandler da el 409 genérico", async () => {
+  it("un UNIQUE de otro índice no se confunde con el repetido: se relanza y es el 409 genérico", async () => {
     const sId = await nuevoStage();
     const antes = archivosEnDisco();
     const choque = Object.assign(new Error("UNIQUE constraint failed: Evidence.id"), {

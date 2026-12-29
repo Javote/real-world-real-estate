@@ -1,13 +1,19 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
+import { Multipart } from "effect/http";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
 import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { EVIDENCE_TYPES } from "../documents";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
-import { EVIDENCE_MAX_FILES } from "../evidence-rules";
+import { EVIDENCE_MAX_FILES, EVIDENCE_REJECTION_CODES } from "../evidence-rules";
 import type { NotificationId, UnitId } from "../ids";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
 import { PROJECT_STATUSES } from "../project";
-import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
+import {
+  ONCHAIN_EVENT_STATUSES,
+  ONCHAIN_EVENT_TYPES,
+  STAGE_STATES,
+  STAGE_TRANSITION_ERRORS
+} from "../stage";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
 // rechaza, el HttpApi también. La `u` no cambia qué aceptan: sin ella, `isPattern` no lleva el
@@ -635,4 +641,67 @@ export const Reconciliacion = Schema.Struct({
   retomadas: Schema.Array(Schema.Struct({ stageId: Schema.String, txid: Schema.NullOr(Txid) })),
   /** Los avisos de plazo por vencer o vencido que salieron en esta corrida. */
   avisosDePlazo: Natural
+});
+
+const VERDADERO = ["true", "on", "1"];
+const FALSO = ["false", "off", "0", ""];
+
+/** Un booleano de un formulario: `on` es el de un checkbox. */
+const BooleanoDeFormulario = Schema.String.check(
+  Schema.makeFilter(
+    (v) => [...VERDADERO, ...FALSO].includes(v.toLowerCase()) || "Valor booleano no reconocido"
+  )
+).pipe(
+  Schema.decodeTo(
+    Schema.Boolean,
+    SchemaTransformation.transform({
+      decode: (v) => VERDADERO.includes(v.toLowerCase()),
+      encode: String
+    })
+  )
+);
+
+/** Los campos de texto de la subida de evidencia. */
+export const CamposDeLaSubida = Schema.Struct({
+  evidenceType: Schema.Literals(EVIDENCE_TYPES),
+  category: Schema.String.check(Schema.isMinLength(1)),
+  description: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
+  authoritative: Schema.optionalKey(BooleanoDeFormulario),
+  issuingAuthority: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+  // Opcional para que su falta sea `EVIDENCE_UNSIGNED` y no un 400 genérico (D-112).
+  signature: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(16_384)).annotate({
+      description:
+        "The WebAuthn assertion (AuthenticationResponseJSON, as JSON) of the uploader's passkey over SHA-256 of `propnexus/evidencia/v1`, the stage id and each file's SHA-256, one per line, in upload order"
+    })
+  )
+});
+
+export const SubirEvidencia = Schema.Struct({
+  file: Multipart.FilesSchema.check(Schema.isMinLength(1), Schema.isMaxLength(EVIDENCE_MAX_FILES)),
+  ...CamposDeLaSubida.fields
+});
+
+/** El archivo que no entró: su posición en lo que se mandó, y por qué. */
+export const ArchivoRechazado = Schema.Struct({
+  index: Natural,
+  code: Schema.Literals(EVIDENCE_REJECTION_CODES)
+});
+
+/** Por qué una etapa con evidencia nueva sigue `Pending`: la reconciliación la retoma (SPEC-902 G0-3). */
+export const MotivoSinArrancar = Schema.Literals([
+  STAGE_TRANSITION_ERRORS.deadlineNotReached,
+  STAGE_TRANSITION_ERRORS.threadBehind
+]);
+
+export const EvidenciaSubida = Schema.Struct({
+  evidences: Schema.Array(Evidencia).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(EVIDENCE_MAX_FILES)
+  ),
+  rejected: Schema.Array(ArchivoRechazado).check(Schema.isMaxLength(EVIDENCE_MAX_FILES)),
+  bundleId: Schema.String,
+  merkleRoot: Sha256Hex,
+  anchor: OnChainEvent,
+  stageStartBlocked: Schema.NullOr(MotivoSinArrancar)
 });

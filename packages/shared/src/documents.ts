@@ -1,48 +1,10 @@
 import { z } from "zod";
-import { evidenceRejectionSchema } from "./evidence-files";
-import { EVIDENCE_MAX_FILES } from "./evidence-rules";
 import { sha256HexSchema, txidSchema } from "./hashes";
-import { onChainEventSchema, onChainEventStatusSchema, STAGE_TRANSITION_ERRORS } from "./stage";
+import { onChainEventStatusSchema } from "./stage";
 
 export const EVIDENCE_TYPES = ["document", "photo", "certificate"] as const;
 export const evidenceTypeSchema = z.enum(EVIDENCE_TYPES);
 export type EvidenceType = z.infer<typeof evidenceTypeSchema>;
-
-const MULTIPART_BOOLEAN_TRUE = new Set(["true", "on", "1"]);
-const MULTIPART_BOOLEAN_FALSE = new Set(["false", "off", "0", ""]);
-
-const multipartBooleanSchema = z
-  .string()
-  .optional()
-  .transform((v, ctx) => {
-    if (v === undefined) return false;
-    const normalizado = v.toLowerCase();
-    if (MULTIPART_BOOLEAN_TRUE.has(normalizado)) return true;
-    if (MULTIPART_BOOLEAN_FALSE.has(normalizado)) return false;
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Valor booleano no reconocido" });
-    return z.NEVER;
-  });
-
-export const stageEvidenceUploadSchema = z.object({
-  evidenceType: evidenceTypeSchema,
-  category: z.string().min(1),
-  description: z.string().max(2000).optional(),
-  authoritative: multipartBooleanSchema,
-  issuingAuthority: z
-    .string()
-    .max(200)
-    .optional()
-    .transform((v) => v?.trim() || null),
-  // Opcional en el schema para que su falta sea `EVIDENCE_UNSIGNED` y no un 400 genérico (D-112).
-  signature: z
-    .string()
-    .max(16_384)
-    .optional()
-    .describe(
-      "The WebAuthn assertion (AuthenticationResponseJSON, as JSON) of the uploader's passkey over SHA-256 of `propnexus/evidencia/v1`, the stage id and each file's SHA-256, one per line, in upload order"
-    )
-});
-export type StageEvidenceUploadInput = z.infer<typeof stageEvidenceUploadSchema>;
 
 export const EVIDENCE_UNATTRIBUTED = "EVIDENCE_UNATTRIBUTED" as const;
 
@@ -141,19 +103,3 @@ export const developerDocumentSchema = z.strictObject({
   anchorStatus: onChainEventStatusSchema.nullable()
 });
 export type DeveloperDocument = z.infer<typeof developerDocumentSchema>;
-
-/** Por qué una etapa con evidencia nueva sigue `Pending`: la reconciliación la retoma (SPEC-902 G0-3). */
-export const stageStartBlockedSchema = z.enum([
-  STAGE_TRANSITION_ERRORS.deadlineNotReached,
-  STAGE_TRANSITION_ERRORS.threadBehind
-]);
-
-export const stageEvidenceUploadResultSchema = z.strictObject({
-  evidences: z.array(evidenceSchema).min(1).max(EVIDENCE_MAX_FILES),
-  rejected: z.array(evidenceRejectionSchema).max(EVIDENCE_MAX_FILES),
-  bundleId: z.string(),
-  merkleRoot: sha256HexSchema,
-  anchor: onChainEventSchema,
-  stageStartBlocked: stageStartBlockedSchema.nullable()
-});
-export type StageEvidenceUploadResult = z.infer<typeof stageEvidenceUploadResultSchema>;

@@ -14,17 +14,7 @@ import {
   ReglaDeAcceso,
   SinSesion
 } from "@plataforma/shared/http-api";
-import {
-  ByteSize,
-  Cause,
-  Context,
-  Effect,
-  Layer,
-  Option,
-  Predicate,
-  SchemaIssue,
-  Scope
-} from "effect";
+import { ByteSize, Cause, Context, Effect, Layer, Option, Predicate, Scope } from "effect";
 import {
   FindMyWay,
   HttpIncomingMessage,
@@ -33,7 +23,7 @@ import {
   HttpServerRequest,
   HttpServerResponse
 } from "effect/http";
-import { HttpApi, HttpApiBuilder, HttpApiError } from "effect/http-api";
+import { HttpApi, HttpApiBuilder, type HttpApiEndpoint, HttpApiError } from "effect/http-api";
 import type { unhandled } from "effect/Types";
 import type { RequestHandler } from "express";
 import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.js";
@@ -52,6 +42,7 @@ import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
 import { conStatus } from "./con-status.js";
+import { issuesDe } from "./issues.js";
 import { capaDeProduccion } from "./servicios/correr.js";
 
 export type SesionDelPedido = Awaited<ReturnType<typeof sesionDesde>>;
@@ -59,16 +50,6 @@ export type SesionDelPedido = Awaited<ReturnType<typeof sesionDesde>>;
 // La sesión la resuelve el montaje en Express, antes de entrar al handler, para correrlo con el canal
 // del audit a la vista (`conAgente`). El middleware la lee de acá: la fibra arranca en ese contexto.
 const almacen = new AsyncLocalStorage<SesionDelPedido>();
-
-const formatearIssues = SchemaIssue.makeFormatterStandardSchemaV1();
-
-/** Lo que oRPC manda en `data.issues`: dónde y qué, sin los códigos propios de Zod. */
-function issuesDe(error: HttpApiError.HttpApiSchemaError) {
-  return formatearIssues(error.cause.issue).issues.map((issue) => ({
-    path: issue.path as ReadonlyArray<string | number>,
-    message: issue.message
-  }));
-}
 
 /**
  * El `HttpApiSchemaError` del decode de params, query o payload. Un middleware de seguridad lo ve
@@ -92,7 +73,7 @@ const conElDecodeDeOrpc = <A, R>(handler: Effect.Effect<A, unhandled, R>) =>
           : Cause.fail(
               new PedidoInvalido.Clase({
                 message: "Input validation failed",
-                issues: issuesDe(error.value)
+                issues: issuesDe(error.value.cause)
               })
             )
       );
@@ -290,17 +271,33 @@ export function rutasDelHttpApi(): Ruta[] {
   return rutas;
 }
 
-/** Qué pedidos atiende el HttpApi: el montaje los toma, y el inventario lo cruza con los demás. */
-export function atiendeElHttpApi(): (metodo: string, path: string) => boolean {
-  const rutas = FindMyWay.make<true>();
-  for (const { metodo, path } of rutasDelHttpApi()) {
-    rutas.on(metodo as never, path as never, true);
-  }
-  return (metodo, path) => rutas.find(metodo as never, path) !== undefined;
-}
-
 /** El límite de `express.json()`: el HttpApi va antes del parser y lee su propio cuerpo. */
 export const LIMITE_DEL_CUERPO = 100 * 1024;
+
+/** El de un endpoint que recibe archivos es el `maxTotalSize` que declara su payload. */
+function limiteDe(payload: HttpApiEndpoint.PayloadMap): number {
+  for (const { encoding } of payload.values()) {
+    if (encoding._tag === "Multipart" && encoding.limits?.maxTotalSize !== undefined) {
+      return ByteSize.toNumberUnsafe(ByteSize.fromInputUnsafe(encoding.limits.maxTotalSize));
+    }
+  }
+  return LIMITE_DEL_CUERPO;
+}
+
+/**
+ * Qué pedidos atiende el HttpApi, con el límite de su cuerpo: el montaje los toma, y el inventario lo
+ * cruza con los demás.
+ */
+export function atiendeElHttpApi(): (metodo: string, path: string) => number | undefined {
+  const rutas = FindMyWay.make<number>();
+  HttpApi.reflect(Api, {
+    onGroup: () => {},
+    onEndpoint: ({ endpoint }) => {
+      rutas.on(endpoint.method as never, endpoint.path as never, limiteDe(endpoint.payload));
+    }
+  });
+  return (metodo, path) => rutas.find(metodo as never, path)?.handler;
+}
 
 /**
  * El HttpApi montado dentro de Express (R3): atiende lo suyo y deja seguir lo demás. Va antes que
@@ -331,8 +328,9 @@ export function montarHttpApi(): RequestHandler {
   const atiende = atiendeElHttpApi();
 
   return async function routerHttpApi(req, res, next) {
-    if (!atiende(req.method, req.path)) return next();
-    if (Number(req.headers["content-length"]) > LIMITE_DEL_CUERPO) {
+    const limite = atiende(req.method, req.path);
+    if (limite === undefined) return next();
+    if (Number(req.headers["content-length"]) > limite) {
       return res.status(413).json({ message: "request entity too large" });
     }
     const sesion = await sesionDesde(req.headers.authorization);
