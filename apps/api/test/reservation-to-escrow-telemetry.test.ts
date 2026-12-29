@@ -90,6 +90,34 @@ afterAll(async () => {
   await db.deleteFrom("OnChainEvent").where("eventType", "=", "INVITATION_ACCEPTED").execute();
 });
 
+describe("GET /audit-logs", () => {
+  const pedir = (token: string) =>
+    request(app).get("/api/v1/audit-logs").set("Authorization", `Bearer ${token}`);
+
+  it("el admin ve las últimas 200 filas, de la más nueva a la más vieja, sin nombre ni rol", async () => {
+    const { status, body } = await pedir(tokenAdmin);
+    expect(status).toBe(200);
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.length).toBeLessThanOrEqual(200);
+    expect(Object.keys(body[0]).sort()).toEqual([
+      "action",
+      "actorUserId",
+      "createdAt",
+      "entityId",
+      "entityType",
+      "id",
+      "metadataJson"
+    ]);
+    const fechas = body.map((f: { createdAt: string }) => f.createdAt);
+    expect(fechas).toEqual([...fechas].sort().reverse());
+  });
+
+  it("un developer recibe 403, y sin sesión 401", async () => {
+    expect((await pedir(tokenDev)).status).toBe(403);
+    expect((await request(app).get("/api/v1/audit-logs")).status).toBe(401);
+  });
+});
+
 describe("GET /audit-logs/telemetry/reservation-to-escrow", () => {
   it("solo admin — un developer recibe 403", async () => {
     const res = await request(app)

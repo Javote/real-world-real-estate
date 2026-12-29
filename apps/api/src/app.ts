@@ -11,7 +11,6 @@ import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewa
 import { entorno } from "./platform/config.js";
 import { montarHttpApi } from "./platform/http-api.js";
 import { montarRouter, routerRaiz } from "./platform/router.js";
-import auditRoutes from "./routes/audit.routes.js";
 import capitalRoutes from "./routes/capital.routes.js";
 import certifierRoutes from "./routes/certifier.routes.js";
 import contractsRoutes from "./routes/contracts.routes.js";
@@ -108,7 +107,6 @@ export const MONTAJE = [
   { prefijo: "/api/v1/stages", router: stagesRoutes },
   { prefijo: "/api/v1/evidence", router: evidenceRoutes },
   { prefijo: "/api/v1/contracts", router: contractsRoutes },
-  { prefijo: "/api/v1/audit-logs", router: auditRoutes },
   { prefijo: "/api/v1/public", router: publicRoutes },
   { prefijo: "/api/v1/investor", router: investorRoutes },
   { prefijo: "/api/v1/developer", router: developerRoutes },

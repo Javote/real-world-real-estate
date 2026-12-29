@@ -30,6 +30,5 @@ export * from "./project";
 export * from "./serialize";
 export * from "./stage";
 export * from "./stage-datum";
-export * from "./telemetry";
 export * from "./unit";
 export * from "./user";

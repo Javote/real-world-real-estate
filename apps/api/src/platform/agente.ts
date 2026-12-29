@@ -67,9 +67,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
 
   "GET /api/v1/contracts/:contractId/releases": "lectura",
 
-  "GET /api/v1/audit-logs": "nunca",
-  "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "nunca",
-
   "GET /api/v1/public/projects/:id/cover": "nunca",
 
   "GET /api/v1/investor/audit-log": "nunca",

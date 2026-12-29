@@ -38,6 +38,7 @@ import type { unhandled } from "effect/Types";
 import type { RequestHandler } from "express";
 import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.js";
 import { AperturasLive } from "../modules/aperturas/http-api.js";
+import { AuditLive } from "../modules/audit/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
@@ -242,6 +243,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(EncuestasLive),
   Layer.provide(MetricasLive),
   Layer.provide(NotificacionesLive),
+  Layer.provide(AuditLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

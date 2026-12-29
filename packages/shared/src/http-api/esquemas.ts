@@ -433,3 +433,22 @@ export const FiltroDeNotificaciones = Schema.Struct({
 });
 
 export const NoLeidas = Schema.Struct({ unread: Cantidad });
+
+/** Una fila del registro, sin el nombre ni el rol de quien actuó. */
+export const FilaDelAudit = Schema.Struct({
+  id: Schema.String,
+  actorUserId: Schema.NullOr(Schema.String),
+  action: Schema.String,
+  entityType: Schema.String,
+  entityId: Schema.String,
+  metadataJson: Schema.NullOr(Schema.String),
+  createdAt: Fecha
+});
+
+/** Cuánto tarda en llegar a la cadena una aceptación; `null` sin muestras confirmadas. */
+export const DeLaReservaAlEscrow = Schema.Struct({
+  sampleSize: Cantidad,
+  medianMinutes: Schema.NullOr(Schema.Finite),
+  maxMinutes: Schema.NullOr(Schema.Finite),
+  withBlockTimestampCount: Cantidad
+});

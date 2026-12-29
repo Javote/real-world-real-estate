@@ -19,7 +19,6 @@ import { createDocument } from "zod-openapi";
 import { en } from "../lib/arrays.js";
 import { orpc } from "../lib/orpc.js";
 import { describeGuardEn, leerMontaje } from "../lib/route-inventory.js";
-import { auditOrpcRouter } from "../routes/audit.routes.js";
 import { capitalOrpcRouter } from "../routes/capital.routes.js";
 import { certifierOrpcRouter } from "../routes/certifier.routes.js";
 import { contractsOrpcRouter } from "../routes/contracts.routes.js";
@@ -101,8 +100,6 @@ function aPathOpenApi(ruta: string): string {
 
 const ORPC_MIGRADAS = new Set([
   "GET /api/v1/public/projects/:id/cover",
-  "GET /api/v1/audit-logs",
-  "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
   "GET /api/v1/contracts/:contractId/releases",
   "GET /api/v1/stages/:id",
   "PATCH /api/v1/stages/:id",
@@ -234,7 +231,6 @@ export async function buildOpenApiDocument() {
   };
 
   await sumar(orpc.prefix("/api/v1/public").router(publicOrpcRouter));
-  await sumar(orpc.prefix("/api/v1/audit-logs").router(auditOrpcRouter));
   await sumar(orpc.prefix("/api/v1/contracts").router(contractsOrpcRouter));
   await sumar(orpc.prefix("/api/v1/stages").router(stagesOrpcRouter));
   await sumar(orpc.prefix("/api/v1/projects").router(projectsOrpcRouter));

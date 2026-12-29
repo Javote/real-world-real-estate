@@ -336,7 +336,13 @@ describe("las rutas del HttpApi, como dato", () => {
               path: "/api/v1/investor/notifications",
               regla: { ...NOTIFICACIONES, roles: ["admin", "buyer"] },
               clase: "lectura"
-            }
+            },
+            ...["audit-logs", "audit-logs/telemetry/reservation-to-escrow"].map((path) => ({
+              metodo: "GET",
+              path: `/api/v1/${path}`,
+              regla: SOLO_ADMIN,
+              clase: "nunca"
+            }))
           ] as never[])
       )
     );

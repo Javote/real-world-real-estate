@@ -170,6 +170,15 @@ cambiaron; `pilot-metrics.ts` y el resumen del NPS salieron de Zod.
 - **Sus ids siguen llevando marca** (SPEC-616): `idConMarca` (`esquemas.ts`) la pone solo en el tipo.
 - La web los pide con `request()`, y `port.contract.test.ts` compara los tres con el OpenAPI.
 
+### `audit` (2026-12-29)
+
+`GET /audit-logs` y `GET /audit-logs/telemetry/reservation-to-escrow`, los dos `soloRol` del admin. Era una
+ruta de Express: ahora es `modules/audit/`, con la cuenta de los minutos en `rules.ts`.
+
+- **Los rechazos del guard toman la forma de oRPC**, como en `profile`: el `message` es el mismo.
+- El aviso por una duración negativa es uno por pedido, con cuántas se descartaron, y no uno por fila.
+- `CLASE_DE_AGENTE_EN_EXPRESS` y `ORPC_MIGRADAS` pierden sus dos entradas.
+
 ## Lo que falta
 
-- `disputas` y `audit`.
+- `disputas`.

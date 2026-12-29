@@ -278,7 +278,9 @@ describe("el Api", () => {
       "GET /api/v1/admin/pilot-metrics",
       "GET /api/v1/notifications/unread-count",
       "PATCH /api/v1/notifications/:id/read",
-      "GET /api/v1/investor/notifications"
+      "GET /api/v1/investor/notifications",
+      "GET /api/v1/audit-logs",
+      "GET /api/v1/audit-logs/telemetry/reservation-to-escrow"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -300,7 +302,9 @@ describe("el Api", () => {
       ...Array(4).fill("nunca"),
       "lectura",
       "libre",
-      "lectura"
+      "lectura",
+      // El registro entero es del admin.
+      ...Array(2).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

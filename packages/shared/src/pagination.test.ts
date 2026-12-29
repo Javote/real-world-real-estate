@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   auditLogEntrySchema,
   auditLogQuerySchema,
-  auditLogRowSchema,
   cursorPaginationSchema,
   paginatedResponseSchema
 } from "./pagination";
@@ -73,21 +72,5 @@ describe("auditLogEntrySchema", () => {
         actorRole: "superadmin"
       }).success
     ).toBe(false);
-  });
-});
-
-describe("auditLogRowSchema", () => {
-  it("no lleva actorName/actorRole proyectados — sin join con User", () => {
-    const fila = {
-      id: "e1",
-      actorUserId: "u1",
-      action: "CREATE_PROJECT",
-      entityType: "Project",
-      entityId: "p1",
-      metadataJson: null,
-      createdAt: new Date().toISOString()
-    };
-    expect(auditLogRowSchema.safeParse(fila).success).toBe(true);
-    expect(auditLogRowSchema.safeParse({ ...fila, actorName: "Ana" }).success).toBe(false);
   });
 });
