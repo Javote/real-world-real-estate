@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle, FileSignature, ShieldCheck, Wallet } from 'lucide-react'
 import { disputaQueries, proyectoQueries } from '#/api/queries'
+import { AbrirDisputa } from '#/components/AbrirDisputa'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
@@ -146,7 +147,10 @@ function ProjectContracts() {
       </section>
 
       {lista.length ? (
-        <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+        <>
+          <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+          <AbrirDisputa projectId={projectId} etapas={etapas ?? []} />
+        </>
       ) : null}
     </PanelLayout>
   )

@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ApiError } from '#/api/port'
 import { contratoQueries, unidadQueries } from '#/api/queries'
+import { AbrirDisputa } from '#/components/AbrirDisputa'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { Loading } from '#/components/domain/Loading'
 import type { ReleaseRecord } from '#/components/domain/ReleaseProofList'
@@ -150,6 +151,17 @@ function InvestorContract() {
             <p className="text-body-sm text-text-muted">{t('investor.contract.emptyReleases')}</p>
           )}
         </article>
+
+        {contrato && unidad ? (
+          <AbrirDisputa
+            projectId={unidad.projectId}
+            etapas={unidad.stages.map(({ stageId, name, sequenceOrder }) => ({
+              id: stageId,
+              name,
+              sequenceOrder
+            }))}
+          />
+        ) : null}
       </section>
 
       {txid?.txid ? (

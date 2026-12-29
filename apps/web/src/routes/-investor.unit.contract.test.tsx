@@ -56,9 +56,11 @@ function preparar(opciones: {
   vi.spyOn(api, 'getInvestorUnit').mockImplementation(() =>
     opciones.unidad === 'error'
       ? Promise.reject(new ApiError(500, 'boom'))
-      : Promise.resolve({ unitReference: 'Torre A · 4B' } as unknown as Awaited<
-          ReturnType<typeof api.getInvestorUnit>
-        >)
+      : Promise.resolve({
+          unitReference: 'Torre A · 4B',
+          projectId: 'p1',
+          stages: [{ stageId: 's1', name: 'Excavación', sequenceOrder: 1 }]
+        } as unknown as Awaited<ReturnType<typeof api.getInvestorUnit>>)
   )
   const c = opciones.contrato ?? contrato()
   vi.spyOn(api, 'getInvestorContract').mockImplementation(() =>
@@ -94,6 +96,22 @@ describe('/investor/unit/$unitId/contract', () => {
     const cronograma = await screen.findByTestId('CONTRACT-SCHEDULE')
     expect(cronograma.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
     expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
+  })
+
+  it('el comprador puede abrir una disputa sobre una etapa de su unidad', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    fireEvent.click(await screen.findByTestId('DISPUTE-OPEN'))
+    expect(screen.getByRole('option', { name: '1. Excavación' })).toBeTruthy()
+  })
+
+  it('sin la unidad no ofrece abrir una disputa: no hay etapas que elegir', async () => {
+    preparar({ releases: [], unidad: 'error' })
+    montar()
+
+    await screen.findByText(t['investor.contract.summary'])
+    expect(screen.queryByTestId('DISPUTE-OPEN')).toBeNull()
   })
 
   it('contrato sin firmar — dice "sin fecha de firma"', async () => {

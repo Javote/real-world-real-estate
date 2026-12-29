@@ -438,6 +438,15 @@ export const enUS = {
   'contract.schedule.notReleased': 'Not released',
   'contract.schedule.note':
     "Each stage's amount comes from its weight in the construction. Payments happen outside the platform: this is their record.",
+  'dispute.open.action': 'Open a dispute',
+  'dispute.open.helper':
+    'This records that you disagree with a stage. The developer and the certifier can read it, and the certifier resolves it. It is not published on chain.',
+  'dispute.open.stage': 'Stage',
+  'dispute.open.stagePlaceholder': 'Choose the stage',
+  'dispute.open.reason': 'Reason',
+  'dispute.open.submit': 'Open dispute',
+  'dispute.open.done': 'The dispute was recorded. The project certifier resolves it.',
+  'dispute.open.error': 'The dispute could not be opened. Try again.',
   'contract.release.action': 'Record stage {number} release',
   'contract.release.helper':
     'This records and anchors that you released this amount. The payment happens outside the platform.',

@@ -223,6 +223,9 @@ está verificado · el visto legal alcanza a v2.
 - **G1-5c:** la captura 40 cuenta contratos en disputa, pero una disputa se abre sobre una etapa (`SPEC-502`): la
   tarjeta dice "Etapas en disputa" y cuenta etapas distintas con una abierta. Mientras no lo sabe muestra "–", no 0.
   En un celular las cuatro tarjetas van de a dos, y el monto acordado entra.
+- **G1-5a:** un botón por pantalla (`AbrirDisputa`, `DISPUTE-OPEN`), con la etapa y el motivo. El formulario avisa quién
+  lo lee y que lo resuelve el certifier. El comprador no puede listar disputas (`SPEC-502`): ve la confirmación al
+  abrirla, no un historial.
 
 ## Lo que ya se midió
 

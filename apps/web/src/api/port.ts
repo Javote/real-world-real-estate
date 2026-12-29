@@ -20,6 +20,7 @@ import type {
   LoginRequest,
   NotificationQuery,
   ObserveStageInput,
+  OpenDisputeInput,
   PilotMetricsReport,
   Profile,
   ProjectListQuery,
@@ -327,6 +328,8 @@ export const api = {
 
   listOpenDisputes: async (projectId: string) =>
     (await elCliente()).disputas.listar({ projectId, status: 'Open' }),
+
+  openDispute: async (disputa: OpenDisputeInput) => (await elCliente()).disputas.abrir(disputa),
 
   getCertifierStage: (stageId: string) =>
     request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),

@@ -438,6 +438,15 @@ export const esAR = {
   'contract.schedule.notReleased': 'Sin liberar',
   'contract.schedule.note':
     'El monto de cada etapa sale de su peso en la obra. Los pagos se hacen fuera de la plataforma: acá queda su registro.',
+  'dispute.open.action': 'Abrir una disputa',
+  'dispute.open.helper':
+    'Queda registrado que no estás de acuerdo con una etapa. Lo leen el desarrollador y el certificador, que es quien la resuelve. No se publica en la cadena.',
+  'dispute.open.stage': 'Etapa',
+  'dispute.open.stagePlaceholder': 'Elegí la etapa',
+  'dispute.open.reason': 'Motivo',
+  'dispute.open.submit': 'Abrir disputa',
+  'dispute.open.done': 'La disputa quedó registrada. La resuelve el certificador del proyecto.',
+  'dispute.open.error': 'No se pudo abrir la disputa. Probá de nuevo.',
   'contract.release.action': 'Registrar liberación de la etapa {number}',
   'contract.release.helper':
     'Queda registrado y anclado que liberaste este monto. El pago se hace fuera de la plataforma.',

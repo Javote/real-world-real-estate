@@ -305,6 +305,11 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       ]
     ],
     [
+      'abrir o resolver una disputa',
+      invalidaciones.disputaCambiada('p1'),
+      ['disputa.abiertas', ...KPIS, 'auditoria.lista']
+    ],
+    [
       'registrar una liberación',
       invalidaciones.liberacionRegistrada('p1'),
       [
