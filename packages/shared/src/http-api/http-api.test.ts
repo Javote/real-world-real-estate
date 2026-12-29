@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { passwordSchema } from "../auth";
 import { ERROR_CODES } from "../errors";
+import { NPS_MINIMUM_RESPONSES } from "../nps";
 import { queryConSuTipo } from "./esquemas";
 import {
   Api,
@@ -176,7 +177,7 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
         responseCount: 0,
         sentCount: 0,
         score: null,
-        minimumResponses: 30,
+        minimumResponses: NPS_MINIMUM_RESPONSES,
         belowMinimum: true
       }
     };

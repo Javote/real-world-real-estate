@@ -9,6 +9,7 @@ si no se sabe, dice "sin confirmar". Sin datos de personas ni claves: el repo es
 
 | Fecha | Dónde | Qué falló | Causa | Estado |
 |---|---|---|---|---|
+| 2026-12-29 | CI, coverage de `shared` (`9f78db0`) | 99,33 % de líneas, por debajo del 100 % que se exige | Se borró `nps.test.ts` con el schema que probaba, y era el único test que cargaba `nps.ts`. `precommit` no mide coverage | resuelta: al borrar un test de `shared`, correr su `test:coverage` (3 s) |
 | 2026-12-29 | `test:s3`, local | Docker Desktop abre y no responde nunca; en su log, *"unmarshaling start request: unexpected EOF"* | Se abrió desde `pnpm`: `open` le pasa ese entorno a la app y Docker no puede lanzar sus procesos. Con un entorno mínimo, anda | resuelta: `scripts/con-docker.sh` lo abre así |
 | 2026-12-29 | `test:s3`, local | *"No such container"* al levantar MinIO, y `docker info` colgado sin límite | Docker Desktop se cerró con un contenedor andando y se reabrió antes de que terminara de cerrarse | resuelta: `con-docker.sh` espera el cierre y la suite usa un proyecto de compose propio (`propnexus-test`) |
 | 2026-12-28 | `test:s3`, local | La imagen `minio/minio` no se puede bajar | La retiraron de Docker Hub | resuelta: `pgsty/silo`, el fork que la sigue publicando, fijada por versión |
