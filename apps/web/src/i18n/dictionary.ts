@@ -501,10 +501,15 @@ export const esAR = {
   'developer.newProject.stageTemplate.stage9': 'Terminaciones',
   'developer.newProject.stageTemplate.stage10': 'Final de obra y subdivisión',
   'developer.newProject.stages.toggle': 'Configurar cada etapa',
-  'developer.newProject.stages.hint': 'Opcional. Si no, las diez etapas pesan lo mismo.',
+  'developer.newProject.stages.hint':
+    'Opcional. Si no, las diez etapas pesan lo mismo y no tienen fecha límite.',
   'developer.newProject.stages.weight': 'Peso (%)',
   'developer.newProject.stages.weightInvalid':
     'Escribí un porcentaje mayor que 0, con hasta dos decimales.',
+  'developer.newProject.stages.deadline': 'Fecha límite (opcional)',
+  'developer.newProject.stages.deadlineHint':
+    'La fecha límite vence al terminar ese día. Una vez creado el proyecto, no se puede cambiar.',
+  'developer.newProject.stages.deadlineInvalid': 'Elegí una fecha de hoy en adelante.',
   'developer.newProject.stages.total': 'Los pesos suman {total}.',
   'developer.newProject.stages.totalInvalid':
     'Los pesos suman {total}. Para crear el proyecto tienen que sumar {expected}.',
@@ -516,6 +521,8 @@ export const esAR = {
     'Llegaste al tope de registros en la cadena de las últimas 24 horas. Probá de nuevo más tarde.',
   'developer.error.PROJECT_CREATION_CLOSED':
     'Por ahora no se pueden crear proyectos nuevos en esta red.',
+  'developer.error.STAGE_POLICY_INVALID':
+    'Por ahora no se pueden registrar fechas límite en esta red. Sacalas y volvé a crear el proyecto.',
   'developer.newProject.cover': 'Portada',
   'developer.newProject.coverDropzone': 'Arrastrá una imagen o tocá para elegir',
   'developer.newProject.coverHint':

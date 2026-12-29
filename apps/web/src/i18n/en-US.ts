@@ -501,10 +501,15 @@ export const enUS = {
   'developer.newProject.stageTemplate.stage9': 'Finishes',
   'developer.newProject.stageTemplate.stage10': 'Final works and subdivision',
   'developer.newProject.stages.toggle': 'Configure each stage',
-  'developer.newProject.stages.hint': 'Optional. Otherwise, all ten stages weigh the same.',
+  'developer.newProject.stages.hint':
+    'Optional. Otherwise, all ten stages weigh the same and have no deadline.',
   'developer.newProject.stages.weight': 'Weight (%)',
   'developer.newProject.stages.weightInvalid':
     'Enter a percentage greater than 0, with up to two decimals.',
+  'developer.newProject.stages.deadline': 'Deadline (optional)',
+  'developer.newProject.stages.deadlineHint':
+    'A deadline expires at the end of that day. Once the project is created, it cannot be changed.',
+  'developer.newProject.stages.deadlineInvalid': 'Choose today or a later date.',
   'developer.newProject.stages.total': 'The weights add up to {total}.',
   'developer.newProject.stages.totalInvalid':
     'The weights add up to {total}. They must add up to {expected} to create the project.',
@@ -516,6 +521,8 @@ export const enUS = {
     'You reached the limit of on-chain records for the last 24 hours. Try again later.',
   'developer.error.PROJECT_CREATION_CLOSED':
     'New projects cannot be created on this network for now.',
+  'developer.error.STAGE_POLICY_INVALID':
+    'Deadlines cannot be registered on this network for now. Remove them and create the project again.',
   'developer.newProject.cover': 'Cover image',
   'developer.newProject.coverDropzone': 'Drag an image or tap to select',
   'developer.newProject.coverHint':

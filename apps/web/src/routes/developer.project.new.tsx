@@ -41,7 +41,8 @@ const ETAPAS_DEL_TEMPLATE: readonly TranslationKey[] = [
 
 const ETAPAS_IGUALES = ETAPAS_DEL_TEMPLATE.map((clave) => ({
   clave,
-  peso: String(100 / ETAPAS_DEL_TEMPLATE.length)
+  peso: String(100 / ETAPAS_DEL_TEMPLATE.length),
+  plazo: ''
 }))
 
 /** Lo escrito, con coma o con punto, en puntos básicos; `null` si no es un peso que la API acepte. */
@@ -51,6 +52,12 @@ function pesoEnBps(escrito: string): number | null {
   const [, enteros, decimales = ''] = partes
   const bps = Number(`${enteros}${decimales.padEnd(2, '0')}`)
   return bps >= 1 && bps <= TOTAL_WEIGHT_BPS ? bps : null
+}
+
+/** El final de ese día para quien lo elige, en UTC; `null` si ya pasó o no es una fecha. */
+function plazoEnUtc(fecha: string): string | null {
+  const vence = new Date(`${fecha}T23:59:59`)
+  return vence.getTime() > Date.now() ? vence.toISOString() : null
 }
 
 export const ESPERA_BUSQUEDA_MS = 900
@@ -115,12 +122,18 @@ function NuevoProyecto() {
     }
   }, [direccion])
 
-  const cambiarEtapa = (clave: TranslationKey, cambio: { peso: string }) =>
+  const cambiarEtapa = (clave: TranslationKey, cambio: { peso?: string; plazo?: string }) =>
     setEtapas((antes) => antes.map((e) => (e.clave === clave ? { ...e, ...cambio } : e)))
 
-  const pesosValidos = etapas.map((e) => pesoEnBps(e.peso)).filter((peso) => peso !== null)
-  const sumaDePesos = pesosValidos.reduce((suma, peso) => suma + peso, 0)
-  const pesosCompletos = pesosValidos.length === etapas.length
+  const configuradas = etapas.flatMap(({ peso, plazo }) => {
+    const weightBps = pesoEnBps(peso)
+    if (weightBps === null) return []
+    const deadline = plazoEnUtc(plazo)
+    return [{ weightBps, ...(deadline ? { deadline } : {}) }]
+  })
+  const sumaDePesos = configuradas.reduce((suma, e) => suma + e.weightBps, 0)
+  const pesosCompletos = configuradas.length === etapas.length
+  const plazoInvalido = (plazo: string) => plazo !== '' && plazoEnUtc(plazo) === null
   const suman100 = pesosCompletos && sumaDePesos === TOTAL_WEIGHT_BPS
 
   const idempotencia = useClaveDeIdempotencia()
@@ -135,7 +148,7 @@ function NuevoProyecto() {
         ...(direccion.trim() ? { address: direccion.trim() } : {}),
         ...(unidades !== null ? { totalUnits: unidades } : {}),
         ...(entrega ? { estimatedDelivery: entrega } : {}),
-        ...(configuraEtapas ? { stages: pesosValidos.map((weightBps) => ({ weightBps })) } : {})
+        ...(configuraEtapas ? { stages: configuradas } : {})
       }
       const projectId = creadoId ?? (await api.createProject(alta, idempotencia.claveDe(alta))).id
       setCreadoId(projectId)
@@ -153,7 +166,7 @@ function NuevoProyecto() {
   })
 
   const altaCerrada = import.meta.env.VITE_ALTA_DE_PROYECTOS === 'false'
-  const etapasListas = !configuraEtapas || suman100
+  const etapasListas = !configuraEtapas || (suman100 && !etapas.some((e) => plazoInvalido(e.plazo)))
   const lote =
     slugify(nombre).length > 0 && etapasListas && !crear.isPending && !altaCerrada ? punto : null
 
@@ -264,8 +277,11 @@ function NuevoProyecto() {
           />
           {configuraEtapas ? (
             <>
-              {etapas.map(({ clave, peso }, i) => (
-                <fieldset key={clave} className="flex min-w-0 flex-col gap-s2">
+              <p className="text-body-sm text-text-secondary">
+                {t('developer.newProject.stages.deadlineHint')}
+              </p>
+              {etapas.map(({ clave, peso, plazo }, i) => (
+                <fieldset key={clave} className="grid min-w-0 grid-cols-2 items-start gap-s3">
                   <legend className="mb-s1 text-body-sm font-medium text-text-primary">
                     {i + 1}. {t(clave)}
                   </legend>
@@ -276,6 +292,15 @@ function NuevoProyecto() {
                     inputMode="decimal"
                     {...(pesoEnBps(peso) === null
                       ? { error: t('developer.newProject.stages.weightInvalid') }
+                      : {})}
+                  />
+                  <TextInput
+                    label={t('developer.newProject.stages.deadline')}
+                    value={plazo}
+                    onChange={(nuevo) => cambiarEtapa(clave, { plazo: nuevo })}
+                    type="date"
+                    {...(plazoInvalido(plazo)
+                      ? { error: t('developer.newProject.stages.deadlineInvalid') }
                       : {})}
                   />
                 </fieldset>
@@ -348,7 +373,8 @@ function NuevoProyecto() {
                   claveDeError(crear.error, {
                     porCodigo: {
                       ANCHOR_QUOTA_EXCEEDED: 'developer.error.ANCHOR_QUOTA_EXCEEDED',
-                      PROJECT_CREATION_CLOSED: 'developer.error.PROJECT_CREATION_CLOSED'
+                      PROJECT_CREATION_CLOSED: 'developer.error.PROJECT_CREATION_CLOSED',
+                      STAGE_POLICY_INVALID: 'developer.error.STAGE_POLICY_INVALID'
                     },
                     generica: 'developer.newProject.error'
                   })

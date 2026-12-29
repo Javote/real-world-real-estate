@@ -190,6 +190,13 @@ está verificado · el visto legal alcanza a v2.
 - **El peso se escribe en porcentaje**, con coma o con punto y hasta dos decimales, y se manda en puntos básicos
   enteros, sin pasar por un decimal. Arranca en partes iguales. Si no suman 100 % dice cuánto suman y no se envía.
 - El 100 % (`TOTAL_WEIGHT_BPS`) vive en `packages/shared/src/avance.ts`, sin dependencias: lo usan la API y la pantalla.
+- **La fecha límite es un día y vence cuando ese día termina** en la hora de quien la elige; viaja en UTC. Una sola
+  alcanza: sin firmantes ajenos, el respaldo es el operador (la decisión 6 pide dos claves solo con firmantes ajenos).
+- **La pantalla no deja elegir un día que ya pasó**, aunque la API lo acepta: la política no se puede cambiar después, y
+  un año a medio escribir (`0027`) queda antes de 1970, que el datum no admite.
+- Sin hilos v2 la API responde `STAGE_POLICY_INVALID` y la pantalla pide sacar las fechas. Los pesos solos entran igual.
+- Probado en el navegador, en un celular, contra la API local con anclaje simulado: 201 con los pesos y el plazo guardados,
+  y el 400 con v2 apagado. Contra Preprod no se probó.
 
 ## Lo que ya se midió
 

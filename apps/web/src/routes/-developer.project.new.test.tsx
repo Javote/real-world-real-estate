@@ -421,7 +421,7 @@ describe('/developer/project/new', () => {
     expect(screen.getByText(`10. ${t('developer.newProject.stageTemplate.stage10')}`)).toBeTruthy()
   })
 
-  describe('el peso de cada etapa (SPEC-902 G1-2)', () => {
+  describe('el peso y la fecha límite de cada etapa (SPEC-902 G1-2)', () => {
     const configurar = async () =>
       userEvent.click(
         await screen.findByRole('switch', { name: t('developer.newProject.stages.toggle') })
@@ -432,6 +432,10 @@ describe('/developer/project/new', () => {
     const decima = () => etapa(10, 'developer.newProject.stageTemplate.stage10')
     const escribirPeso = (en: typeof primera, valor: string) =>
       fireEvent.change(en().getByLabelText(t('developer.newProject.stages.weight')), {
+        target: { value: valor }
+      })
+    const elegirPlazo = (en: typeof primera, valor: string) =>
+      fireEvent.change(en().getByLabelText(t('developer.newProject.stages.deadline')), {
         target: { value: valor }
       })
     const bloqueado = () => (boton() as HTMLButtonElement).disabled
@@ -494,6 +498,58 @@ describe('/developer/project/new', () => {
         expect(bloqueado()).toBe(true)
       }
     )
+
+    it('la fecha límite vence al terminar ese día, viaja en UTC y solo en la etapa que la tiene', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(decima, '2099-12-01')
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      const stages = crear.mock.calls[0]?.[0].stages
+      expect(stages?.[0]).toEqual({ weightBps: 1000 })
+      expect(stages?.[9]).toEqual({
+        weightBps: 1000,
+        deadline: new Date(2099, 11, 1, 23, 59, 59).toISOString()
+      })
+    })
+
+    it('una fecha límite que ya pasó no se envía, y borrarla lo destraba', async () => {
+      autenticarComo(DEVELOPER_USER)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(primera, '0027-12-01')
+      expect(primera().getByText(t('developer.newProject.stages.deadlineInvalid'))).toBeTruthy()
+      expect(bloqueado()).toBe(true)
+
+      elegirPlazo(primera, '')
+      expect(primera().queryByText(t('developer.newProject.stages.deadlineInvalid'))).toBeNull()
+      expect(bloqueado()).toBe(false)
+    })
+
+    it('si la API no puede aplicar las fechas límite dice eso, no el error genérico', async () => {
+      autenticarComo(DEVELOPER_USER)
+      vi.spyOn(api, 'createProject').mockRejectedValue(
+        new ApiError(400, 'policy', { code: 'STAGE_POLICY_INVALID' })
+      )
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(primera, '2099-12-01')
+      await userEvent.click(boton())
+
+      await screen.findByText(t('developer.error.STAGE_POLICY_INVALID'))
+    })
 
     it('apagar la sección deja el alta como si no se hubiera tocado', async () => {
       autenticarComo(DEVELOPER_USER)
