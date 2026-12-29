@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { sha256HexSchema, txidSchema } from "./hashes";
-import { onChainEventStatusSchema } from "./stage";
+import { sha256HexSchema } from "./hashes";
 
 export const EVIDENCE_TYPES = ["document", "photo", "certificate"] as const;
 export const evidenceTypeSchema = z.enum(EVIDENCE_TYPES);
@@ -38,23 +37,3 @@ export const evidenceSchema = z.strictObject({
   updatedAt: z.coerce.date()
 });
 export type EvidenceResponse = z.infer<typeof evidenceSchema>;
-
-export const anchorDocumentSchema = z.strictObject({ evidenceId: z.string().min(1) });
-export type AnchorDocumentInput = z.infer<typeof anchorDocumentSchema>;
-
-export const developerDocumentListQuerySchema = z.object({
-  status: z.enum(["anchored", "pending"]).optional()
-});
-export type DeveloperDocumentListQuery = z.infer<typeof developerDocumentListQuerySchema>;
-
-export const developerDocumentSchema = z.strictObject({
-  id: z.string(),
-  filename: z.string(),
-  category: z.string(),
-  authoritative: z.boolean(),
-  sha256Hash: sha256HexSchema.nullable(),
-  uploadedAt: z.coerce.date(),
-  txid: txidSchema.nullable(),
-  anchorStatus: onChainEventStatusSchema.nullable()
-});
-export type DeveloperDocument = z.infer<typeof developerDocumentSchema>;

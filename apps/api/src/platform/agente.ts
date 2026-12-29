@@ -37,8 +37,6 @@ export function claseDeRutaExpress(req: Request): ClaseDeAgente {
 export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>> = {
   "GET /api/v1/contracts/:contractId/releases": "lectura",
 
-  "GET /api/v1/public/projects/:id/cover": "nunca",
-
   "GET /api/v1/investor/audit-log": "nunca",
   "GET /api/v1/investor/favorites": "lectura",
   "POST /api/v1/investor/favorites/:projectId": "libre",
@@ -51,15 +49,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "POST /api/v1/investor/invitations/:id/decline": "nunca",
   "GET /api/v1/investor/contracts/:unitId": "lectura",
 
-  "GET /api/v1/developer/projects": "lectura",
-  "GET /api/v1/developer/projects/:id": "lectura",
-  "POST /api/v1/developer/projects": "ancla",
-  "GET /api/v1/developer/progress": "lectura",
-  "GET /api/v1/developer/documents": "lectura",
-  "GET /api/v1/developer/audit-log": "lectura",
-  "POST /api/v1/developer/documents": "ancla",
-  "GET /api/v1/developer/kpis": "lectura",
-  "GET /api/v1/developer/geocode": "lectura",
   "GET /api/v1/developer/projects/:id/units": "lectura",
   "POST /api/v1/developer/projects/:id/units": "libre",
   "PATCH /api/v1/developer/units/:id": "libre",
@@ -67,7 +56,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "POST /api/v1/developer/projects/:id/invitations": "libre",
   "GET /api/v1/developer/projects/:id/contracts": "lectura",
   "POST /api/v1/developer/contracts/:id/releases/:stageNum": "ancla",
-  "PUT /api/v1/developer/projects/:id/cover": "libre",
   "GET /api/v1/developer/capital/summary": "lectura",
   "GET /api/v1/developer/capital/monthly": "lectura",
   "GET /api/v1/developer/capital/by-project": "lectura",

@@ -86,6 +86,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | E4-disputas | `disputas` en HttpApi, con reglas que leen el cuerpo y el query; se retira el contrato de oRPC | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E5-evidence | `evidence` en HttpApi: verla, bajarla, corregirla, anclarla, probarla y subirla, con el multipart de Effect en lugar de Multer | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E5-stage | `stage` y `certifier` en HttpApi: la etapa, sus transiciones y todo lo del certifier | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
+| E5-project | `project` en HttpApi: `/projects`, `/developer` y la portada; la API deja Multer, y una escritura termina aunque el cliente corte | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
 
 ## Arreglos chicos

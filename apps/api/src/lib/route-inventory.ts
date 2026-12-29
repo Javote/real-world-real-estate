@@ -124,6 +124,14 @@ export function leerHttpApi(): Map<string, { guards: GuardDescriptor[]; clase: C
   );
 }
 
+/** Las rutas que aceptan `Idempotency-Key`, en Express y en el HttpApi (SPEC-701 R3). */
+export const rutasIdempotentes = (): string[] => [
+  ...leerMontaje().flatMap((m) => [...m.idempotentes]),
+  ...rutasDelHttpApi()
+    .filter((r) => r.idempotente)
+    .map((r) => `${r.metodo} ${r.path}`)
+];
+
 /**
  * Las rutas de Express y del HttpApi, juntas. Una ruta con dos dueños es un error, y también una de
  * Express que el HttpApi atendería por ella.

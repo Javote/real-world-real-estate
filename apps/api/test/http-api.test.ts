@@ -219,6 +219,19 @@ describe("las rutas del HttpApi, como dato", () => {
       ...PERFIL,
       acceso: { proyecto: { param: "id" }, membresias: ["developer", "buyer", "verifier"] }
     };
+    const DEVELOPERS = { roles: ["admin", "developer"], acceso: "soloRol" };
+    const delDeveloper = (acceso: object) => ({ ...DEVELOPERS, acceso });
+    const SUS_PROYECTOS_DEV = delDeveloper({ scopeEnQuery: "projectScope(developer)" });
+    const DEL_PROYECTO_DEV = delDeveloper({
+      proyecto: { param: "id" },
+      membresias: ["developer"]
+    });
+    const SU_DOCUMENTO = delDeveloper({
+      proyecto: { via: "Evidence", param: "evidenceId", en: "body", nombre: "Document" },
+      membresias: ["developer"]
+    });
+    const SU_HISTORIAL = delDeveloper({ scopeEnQuery: "auditScope(developer)" });
+    const TODO_LO_SUYO = delDeveloper({ scopeEnQuery: "projectScope(cualquier membresía)" });
     const REINTENTO = { ...MIEMBRO, roles: ["admin"] };
     const SU_DEVELOPER = {
       roles: ["admin", "developer"],
@@ -237,7 +250,7 @@ describe("las rutas del HttpApi, como dato", () => {
       scopeEnQuery: "CertifierInvitation.certifierId = usuario"
     });
     const SU_INVITACION = delCertifier({ dueño: { via: "CertifierInvitation", param: "id" } });
-    expect(rutasDelHttpApi()).toEqual(
+    expect(rutasDelHttpApi().map(({ idempotente: _, ...ruta }) => ruta)).toEqual(
       (
         [
           {
@@ -522,7 +535,18 @@ describe("las rutas del HttpApi, como dato", () => {
               ["GET", "/api/v1/projects/:id/developer", MIEMBRO, "lectura"],
               ["GET", "/api/v1/projects/:id/stages", MIEMBRO, "lectura"],
               ["GET", "/api/v1/projects/:id/stages/:stageId", MIEMBRO, "lectura"],
-              ["POST", "/api/v1/projects/:id/stages/:stageId/retry-anchor", REINTENTO, "nunca"]
+              ["POST", "/api/v1/projects/:id/stages/:stageId/retry-anchor", REINTENTO, "nunca"],
+              ["GET", "/api/v1/developer/projects", SUS_PROYECTOS_DEV, "lectura"],
+              ["POST", "/api/v1/developer/projects", DEVELOPERS, "ancla"],
+              ["GET", "/api/v1/developer/projects/:id", DEL_PROYECTO_DEV, "lectura"],
+              ["GET", "/api/v1/developer/progress", SUS_PROYECTOS_DEV, "lectura"],
+              ["GET", "/api/v1/developer/documents", SUS_PROYECTOS_DEV, "lectura"],
+              ["POST", "/api/v1/developer/documents", SU_DOCUMENTO, "ancla"],
+              ["GET", "/api/v1/developer/audit-log", SU_HISTORIAL, "lectura"],
+              ["GET", "/api/v1/developer/kpis", TODO_LO_SUYO, "lectura"],
+              ["GET", "/api/v1/developer/geocode", DEVELOPERS, "lectura"],
+              ["PUT", "/api/v1/developer/projects/:id/cover", DEL_PROYECTO_DEV, "libre"],
+              ["GET", "/api/v1/public/projects/:id/cover", { sinSesion: true }, "nunca"]
             ].map(([metodo, path, regla, clase]) => ({ metodo, path, regla, clase })) as never[]
           )
       )

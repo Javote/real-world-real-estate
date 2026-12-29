@@ -1,7 +1,8 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { Multipart } from "effect/http";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
-import { INSTANTE } from "../descripciones";
+import { TOTAL_WEIGHT_BPS } from "../avance";
+import { FECHA_O_INSTANTE, INSTANTE, UNIDADES_DECLARADAS } from "../descripciones";
 import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { EVIDENCE_TYPES } from "../documents";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
@@ -12,6 +13,7 @@ import { INVITATION_STATUSES } from "../invitation";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
 import { MEMBERSHIP_ROLES, PROJECT_STATUSES } from "../project";
 import {
+  DEFAULT_STAGE_CATALOG,
   ONCHAIN_EVENT_STATUSES,
   ONCHAIN_EVENT_TYPES,
   STAGE_STATES,
@@ -1019,3 +1021,161 @@ export const EtapaDelProyecto = Schema.Struct({
     })
   )
 });
+
+/** Una lista del developer: el proyecto con sus etapas y cuánta evidencia tiene. */
+export const ProyectoDelDeveloper = Schema.Struct({
+  ...ProyectoConEtapas.fields,
+  evidenceCount: Natural
+});
+
+/** Un conjunto de firmantes que se puede cumplir: espejo de `signerSetSchema` y de `fsm.ak`. */
+const FirmantesPedidos = Firmantes.check(
+  Schema.makeFilter(
+    ({ keys, threshold }) =>
+      threshold <= keys.length || {
+        path: ["threshold"],
+        issue: "el umbral no puede pasar la cantidad de claves"
+      }
+  ),
+  Schema.makeFilter(
+    ({ keys }) =>
+      new Set(keys).size === keys.length || {
+        path: ["keys"],
+        issue: "una clave repetida inflaría el umbral"
+      }
+  )
+);
+
+/**
+ * Cómo nace cada etapa del catálogo (D-112): su peso en el avance, su plazo y quién firma. Lo que no
+ * se dice queda en el valor por defecto: el peso del catálogo, sin plazo, el operador.
+ */
+export const ConfiguracionDeEtapa = Schema.Struct({
+  start: Schema.optionalKey(FirmantesPedidos),
+  review: Schema.optionalKey(FirmantesPedidos),
+  fallback: Schema.optionalKey(FirmantesPedidos),
+  weightBps: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: TOTAL_WEIGHT_BPS })),
+  deadline: Schema.optionalKey(Instante)
+});
+
+const FechaSola = Schema.String.annotate({ format: "date" }).check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u, { message: "Invalid ISO date" }),
+  Schema.makeFilter(
+    (v: string) =>
+      (!Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v) ||
+      "Invalid ISO date"
+  )
+);
+
+export const CrearProyectoDelDeveloper = Schema.Struct({
+  name: NoVacio,
+  slug: NoVacio,
+  address: Schema.optionalKey(Schema.String),
+  city: Schema.optionalKey(Schema.String),
+  country: Schema.optionalKey(Schema.String),
+  latitude: Latitud,
+  longitude: Longitud,
+  totalUnits: Schema.optionalKey(Natural.annotate({ description: UNIDADES_DECLARADAS })),
+  estimatedDelivery: Schema.optionalKey(
+    Schema.Union([FechaSola, Instante]).annotate({ description: FECHA_O_INSTANTE })
+  ),
+  stages: Schema.optionalKey(
+    Schema.Array(ConfiguracionDeEtapa)
+      .annotate({
+        description: "Una por etapa del catálogo, en orden: peso, plazo y firmantes (D-112)"
+      })
+      .check(
+        Schema.isMinLength(DEFAULT_STAGE_CATALOG.length),
+        Schema.isMaxLength(DEFAULT_STAGE_CATALOG.length),
+        Schema.makeFilter(
+          (etapas) =>
+            etapas.reduce((suma, e) => suma + e.weightBps, 0) === TOTAL_WEIGHT_BPS ||
+            "los pesos de las etapas suman 10000 (100 %)"
+        )
+      )
+  )
+});
+
+/** El proyecto recién creado: cada etapa con su anclaje, también si salió `Failed` (D-059). */
+export const ProyectoCreado = Schema.Struct({
+  ...Proyecto.fields,
+  stages: Schema.Array(EtapaAnclada)
+});
+
+export const AvanceDeLaEtapa = Schema.Struct({
+  stageId: Schema.String,
+  stageName: Schema.String,
+  sequenceOrder: Schema.Int.check(Schema.isGreaterThan(0)),
+  state: Schema.Literals(STAGE_STATES),
+  weightBps: Natural,
+  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
+  policy: Schema.NullOr(PoliticaDeLaEtapa),
+  certifiedAt: Schema.NullOr(Fecha),
+  projectId: Schema.String,
+  projectName: Schema.String,
+  estimatedDelivery: Schema.NullOr(Fecha),
+  /** Lo que escribió el certifier, mientras la etapa siga `Observed`. */
+  observationNote: Schema.NullOr(Schema.String),
+  /** Los avisos sin leer de quien pregunta sobre esta etapa. */
+  noticeIds: Schema.Array(Schema.String)
+});
+
+export const FiltroDeDocumentos = Schema.Struct({
+  status: Schema.optionalKey(Schema.Literals(["anchored", "pending"]))
+});
+
+export const DocumentoDelDeveloper = Schema.Struct({
+  id: Schema.String,
+  filename: Schema.String,
+  category: Schema.String,
+  authoritative: Schema.Boolean,
+  sha256Hash: Schema.NullOr(Sha256Hex),
+  uploadedAt: Fecha,
+  txid: Schema.NullOr(Txid),
+  anchorStatus: Schema.NullOr(Schema.Literals(ONCHAIN_EVENT_STATUSES))
+});
+
+export const AnclarDocumento = Schema.Struct({ evidenceId: NoVacio });
+
+export const FiltroDelHistorial = Schema.Struct({
+  ...PorCursor,
+  category: Schema.optionalKey(Schema.String)
+});
+
+export const PaginaDelHistorial = Pagina(
+  Schema.Struct({
+    id: Schema.String,
+    action: Schema.String,
+    entityType: Schema.String,
+    entityId: Schema.String,
+    metadataJson: Schema.NullOr(Schema.String),
+    createdAt: Fecha,
+    actorName: Schema.NullOr(Schema.String),
+    actorRole: Schema.NullOr(Rol)
+  })
+);
+
+export const KpisDelDeveloper = Schema.Struct({
+  activeProjects: Natural,
+  totalUnits: Schema.NullOr(Natural),
+  capitalRaisedMinorUnits: Schema.NullOr(Natural),
+  averageProgress: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+  verifiedDocuments: Natural
+});
+
+/** Una dirección a buscar: los espacios de los bordes no cuentan para el largo. */
+export const BuscarDireccion = Schema.Struct({
+  // `isMinLength` cuenta unidades UTF-16 y el OpenAPI, caracteres: saldría `minLength: 2`.
+  q: Schema.Trim.check(Schema.isMinCodePoints(3), Schema.isMaxLength(200))
+});
+
+export const PuntoEncontrado = Schema.Struct({
+  match: Schema.NullOr(
+    Schema.Struct({ latitude: Latitud, longitude: Longitud, label: Schema.String })
+  )
+});
+
+export const SubirPortada = Schema.Struct({ file: Multipart.SingleFileSchema });
+
+/** La versión nueva de la portada: la referencia de almacenamiento no sale. */
+export const PortadaCargada = Schema.Struct({ coverUpdatedAt: Fecha });

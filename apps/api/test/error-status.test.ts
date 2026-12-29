@@ -1,4 +1,3 @@
-import { MulterError } from "multer";
 import { describe, expect, it } from "vitest";
 import { statusDeError } from "../src/lib/error-status.js";
 import { HttpError } from "../src/lib/http-error.js";
@@ -7,10 +6,6 @@ describe("statusDeError — la misma clasificación que errorHandler, un paso an
   it("un HttpError devuelve su propio status", () => {
     expect(statusDeError(new HttpError(422, "mensaje para el cliente"))).toBe(422);
     expect(statusDeError(new HttpError(400, "otro"))).toBe(400);
-  });
-
-  it("un MulterError es 400", () => {
-    expect(statusDeError(new MulterError("LIMIT_FILE_SIZE"))).toBe(400);
   });
 
   it("SQLITE_CONSTRAINT_UNIQUE es 409, no 500 — el caso que Sentry marcaba mal", () => {

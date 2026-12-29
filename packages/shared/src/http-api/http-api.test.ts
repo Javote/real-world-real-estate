@@ -6,6 +6,7 @@ import { passwordSchema } from "../auth";
 import { CLASES_DE_AGENTE } from "../contract/index";
 import { ERROR_CODES } from "../errors";
 import { NPS_MINIMUM_RESPONSES } from "../nps";
+import { SinCuotaEnElCable } from "./developer";
 import { queryConSuTipo } from "./esquemas";
 import { SinArchivosEnElCable } from "./evidence";
 import {
@@ -308,6 +309,62 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(Schema.is(Esquemas.ActualizarProyecto)({})).toBe(true);
   });
 
+  it("el alta del developer: el punto, sin estado, y diez etapas que suman 10000 (D-097, D-112)", () => {
+    const vale = (extra: object) =>
+      Schema.decodeUnknownExit(Esquemas.CrearProyectoDelDeveloper, { onExcessProperty: "error" })({
+        name: "Torre Norte",
+        slug: "torre-norte",
+        latitude: -34.6,
+        longitude: -58.4,
+        ...extra
+      })._tag === "Success";
+    const etapas = (extra: object = {}, pesos: number[] = Array(10).fill(1000)) => ({
+      stages: pesos.map((weightBps) => ({ weightBps, ...extra }))
+    });
+    const clave = "a".repeat(56);
+
+    expect(vale({})).toBe(true);
+    expect(vale({ latitude: undefined })).toBe(false);
+    expect(vale({ longitude: 181 })).toBe(false);
+    expect(vale({ status: "planning" })).toBe(false);
+
+    expect(vale({ estimatedDelivery: "2028-02-29" })).toBe(true);
+    expect(vale({ estimatedDelivery: "2028-02-29T00:00:00Z" })).toBe(true);
+    expect(vale({ estimatedDelivery: "2027-02-29" })).toBe(false);
+    expect(vale({ estimatedDelivery: "2028-13-01" })).toBe(false);
+    expect(vale({ estimatedDelivery: "marzo 2028" })).toBe(false);
+
+    expect(vale(etapas())).toBe(true);
+    expect(vale(etapas({}, [...Array(9).fill(1000), 900]))).toBe(false);
+    expect(vale(etapas({}, Array(9).fill(1000)))).toBe(false);
+    expect(vale(etapas({ review: { keys: [clave], threshold: 1 } }))).toBe(true);
+    expect(vale(etapas({ review: { keys: [clave], threshold: 2 } }))).toBe(false);
+    expect(vale(etapas({ review: { keys: [clave, clave], threshold: 1 } }))).toBe(false);
+  });
+
+  it("sin cuota de anclajes, el error dice el tope, de ida y de vuelta", () => {
+    const cable = {
+      defined: true,
+      code: "ANCHOR_QUOTA_EXCEEDED",
+      status: 429,
+      message: "Daily anchoring quota exceeded",
+      data: { quota: 50 }
+    };
+    const error = Schema.decodeUnknownSync(SinCuotaEnElCable)(cable);
+    expect(error.quota).toBe(50);
+    expect(Schema.encodeSync(SinCuotaEnElCable)(error)).toEqual(cable);
+  });
+
+  it("una dirección se busca sin los espacios de los bordes, y tiene de 3 a 200 caracteres", () => {
+    const decodificar = Schema.decodeUnknownExit(Esquemas.BuscarDireccion);
+    expect(decodificar({ q: "  Libertador 7200 " })).toMatchObject({
+      _tag: "Success",
+      value: { q: "Libertador 7200" }
+    });
+    expect(decodificar({ q: " ab " })._tag).toBe("Failure");
+    expect(decodificar({ q: "x".repeat(201) })._tag).toBe("Failure");
+  });
+
   it("un instante es el que aceptaba Zod, y de un día que existe", () => {
     const vale = Schema.is(Esquemas.Instante);
     for (const v of [
@@ -507,7 +564,18 @@ describe("el Api", () => {
       "GET /api/v1/projects/:id/developer",
       "GET /api/v1/projects/:id/stages",
       "GET /api/v1/projects/:id/stages/:stageId",
-      "POST /api/v1/projects/:id/stages/:stageId/retry-anchor"
+      "POST /api/v1/projects/:id/stages/:stageId/retry-anchor",
+      "GET /api/v1/developer/projects",
+      "POST /api/v1/developer/projects",
+      "GET /api/v1/developer/projects/:id",
+      "GET /api/v1/developer/progress",
+      "GET /api/v1/developer/documents",
+      "POST /api/v1/developer/documents",
+      "GET /api/v1/developer/audit-log",
+      "GET /api/v1/developer/kpis",
+      "GET /api/v1/developer/geocode",
+      "PUT /api/v1/developer/projects/:id/cover",
+      "GET /api/v1/public/projects/:id/cover"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -557,6 +625,14 @@ describe("el Api", () => {
       "lectura",
       ...Array(3).fill("nunca"),
       ...Array(5).fill("lectura"),
+      "nunca",
+      // El developer: dar de alta y anclar un documento gastan de la wallet; la portada, no.
+      "lectura",
+      "ancla",
+      ...Array(3).fill("lectura"),
+      "ancla",
+      ...Array(3).fill("lectura"),
+      "libre",
       "nunca"
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });

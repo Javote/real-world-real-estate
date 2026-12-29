@@ -12,7 +12,7 @@ import {
   NoEncontradoPorElGuard,
   PedidoInvalido
 } from "@plataforma/shared/http-api";
-import { DateTime, Effect, Exit, Schema, type Stream } from "effect";
+import { DateTime, Effect, Schema, type Stream } from "effect";
 import type { Multipart } from "effect/http";
 import { createId } from "../../db/id.js";
 import { notifyProjectInvestors } from "../../domain/notify.js";
@@ -26,7 +26,7 @@ import { Anchor } from "../../platform/servicios/anchor.js";
 import { Audit } from "../../platform/servicios/audit.js";
 import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES } from "../../platform/servicios/errores.js";
-import { Storage } from "../../platform/servicios/storage.js";
+import { guardarSiSale } from "../../platform/servicios/storage.js";
 import { verificarFirmaDelLote } from "../../platform/webauthn.js";
 import * as q from "./queries.js";
 import * as reglas from "./rules.js";
@@ -65,23 +65,13 @@ const alStorage = Effect.fnUntraced(function* (
   tipo: EvidenceMime,
   sha256: string
 ) {
-  const storage = yield* Storage;
-  const guardado = yield* Effect.acquireRelease(
-    storage.guardar({
+  const guardado = yield* guardarSiSale(
+    {
       localPath: path.resolve(archivo.ruta),
       key: `evidence/${projectId}/${archivo.nombreOpaco}`,
       contentType: tipo
-    }),
-    ({ storageRef }, salida) =>
-      Exit.isSuccess(salida)
-        ? Effect.void
-        : storage
-            .borrar(storageRef)
-            .pipe(
-              Effect.catchDefect((defecto) =>
-                Effect.sync(() => console.error("[upload] no se pudo limpiar", defecto))
-              )
-            )
+    },
+    "[upload] no se pudo limpiar"
   );
   if (guardado.sha256 !== sha256) {
     return yield* Effect.die(

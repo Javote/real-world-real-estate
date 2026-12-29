@@ -1,4 +1,4 @@
-import type { DeveloperDocument } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -9,13 +9,15 @@ import { Route } from './developer.documentation'
 
 const t = (clave: TranslationKey) => esAR[clave]
 
-const documento = (sobre: Partial<DeveloperDocument>): DeveloperDocument => ({
+type Documento = EnElCable<typeof Esquemas.DocumentoDelDeveloper>
+
+const documento = (sobre: Partial<Documento>): Documento => ({
   id: 'd-1',
   filename: 'plano.pdf',
   category: 'plano',
   authoritative: false,
   sha256Hash: 'b'.repeat(64),
-  uploadedAt: new Date('2026-06-01T12:00:00.000Z'),
+  uploadedAt: '2026-06-01T12:00:00.000Z',
   txid: null,
   anchorStatus: null,
   ...sobre

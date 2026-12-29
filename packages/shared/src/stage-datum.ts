@@ -117,9 +117,15 @@ export const firmantesDeLaEtapaSchema = z.strictObject({
 
 export type FirmantesDeLaEtapa = z.infer<typeof firmantesDeLaEtapaSchema>;
 
+type FirmantesPedidos = {
+  readonly [C in keyof FirmantesDeLaEtapa]?:
+    | { readonly keys: readonly string[]; readonly threshold: number }
+    | undefined;
+};
+
 /** La política del datum: los firmantes guardados, con el operador donde no se dijo nada. */
 export function politicaDeLaEtapa(
-  firmantes: FirmantesDeLaEtapa,
+  firmantes: FirmantesPedidos,
   operador: string,
   { weightBps, deadline = 0 }: { weightBps: number; deadline?: number }
 ): StagePolicy {

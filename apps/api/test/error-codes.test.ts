@@ -44,9 +44,8 @@ const enElCodigo = new Set([
   ...Object.values(STAGE_TRANSITION_ERRORS)
 ]);
 
-// No están escritos en `src/`: uno lo pone Multer y `errorHandler` lo pasa tal cual; el otro lo pone
-// oRPC cuando un procedimiento falla sin decir por qué.
-const DE_AFUERA = new Set<string>(["LIMIT_FILE_SIZE", "INTERNAL_SERVER_ERROR"]);
+// No está escrito en `src/`: lo pone oRPC cuando un procedimiento falla sin decir por qué.
+const DE_AFUERA = new Set<string>(["INTERNAL_SERVER_ERROR"]);
 
 // Viajan como rechazo de un archivo adentro de una respuesta, no como el error de la request.
 const SOLO_RECHAZO_POR_ARCHIVO = new Set<string>(
@@ -74,7 +73,8 @@ describe("ERROR_CODES es el inventario de lo que la API manda hoy (SPEC-613)", (
   });
 
   it("encuentra lo que busca: el cruce no pasa en vacío", () => {
-    expect(conStatus.length).toBeGreaterThan(20);
+    // Baja con cada módulo que se muda: el HttpApi toma el status de `ERROR_CODES`, y no lo escribe.
+    expect(conStatus.length).toBeGreaterThan(0);
     expect(enElCodigo.size).toBeGreaterThan(25);
   });
 });

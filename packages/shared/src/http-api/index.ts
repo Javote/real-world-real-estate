@@ -3,6 +3,7 @@ import { AperturasApi } from "./aperturas";
 import { AuditApi } from "./audit";
 import { AuthApi } from "./auth";
 import { CertifierApi } from "./certifier";
+import { DeveloperApi } from "./developer";
 import { DisputasApi } from "./disputas";
 import { DossierApi } from "./dossier";
 import { EncuestasApi } from "./encuestas";
@@ -19,6 +20,7 @@ export { AperturasApi } from "./aperturas";
 export { AuditApi } from "./audit";
 export { AuthApi } from "./auth";
 export { CertifierApi } from "./certifier";
+export { CuotaDeAnclajesAgotada, DeveloperApi, TOPE_DE_LA_PORTADA } from "./developer";
 export { DisputasApi } from "./disputas";
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { EncuestasApi } from "./encuestas";
@@ -39,6 +41,7 @@ export {
   Autorizacion,
   ClaseDeLaRuta,
   CurrentUser,
+  Idempotencia,
   NoEncontradoPorElGuard,
   PedidoInvalido,
   Prohibido,
@@ -67,6 +70,7 @@ export class Api extends HttpApi.make("propnexus")
   .add(StageApi)
   .add(CertifierApi)
   .add(ProjectApi)
+  .add(DeveloperApi)
   // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

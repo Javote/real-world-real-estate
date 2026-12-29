@@ -4,10 +4,6 @@ import type {
   AuditEntityType,
   ContractRelease as ContractReleaseShared,
   DeveloperContract as DeveloperContractShared,
-  DeveloperProgressItem,
-  DeveloperProjectCreateResult,
-  DeveloperProjectDetail as DeveloperProjectDetailShared,
-  DeveloperProjectListItem,
   DeveloperUnitDirectoryEntry,
   EvidenceResponse,
   EvidenceType as EvidenceTypeShared,
@@ -18,7 +14,6 @@ import type {
   InvestorUnitStage as InvestorUnitStageShared,
   InvitationResponse,
   PaymentAttestationResponse,
-  ProjectCoverResult,
   ProjectStatus as ProjectStatusShared,
   Serialized,
   StageResponse,
@@ -40,9 +35,9 @@ export type Stage = Serialized<StageResponse>
 
 export type Project = EnElCable<typeof Esquemas.ProyectoConEtapas>
 
-export type ProjectCreated = Serialized<DeveloperProjectCreateResult>
+export type ProjectCreated = EnElCable<typeof Esquemas.ProyectoCreado>
 
-export type ProjectCover = Serialized<ProjectCoverResult>
+export type ProjectCover = EnElCable<typeof Esquemas.PortadaCargada>
 
 export type ProjectDetail = EnElCable<typeof Esquemas.ProyectoConDetalle>
 
@@ -55,9 +50,9 @@ export type Evidence = Serialized<EvidenceResponse> & {
   uploadedBy?: { id: string; email: string; fullName: string }
 }
 
-export type DeveloperProject = Serialized<DeveloperProjectListItem>
+export type DeveloperProject = EnElCable<typeof Esquemas.ProyectoConAvance>
 
-export type DeveloperProjectDetail = Serialized<DeveloperProjectDetailShared>
+export type DeveloperProjectDetail = EnElCable<typeof Esquemas.ProyectoDelDeveloper>
 
 export type DeveloperProfile = EnElCable<typeof Esquemas.PerfilDelDeveloper>
 
@@ -110,4 +105,4 @@ export type InvestorInvitation = Serialized<InvestorInvitationDetail>
 
 export type InvitationAcceptResult = Serialized<AcceptInvitationResult>
 
-export type ProgressRow = Serialized<DeveloperProgressItem>
+export type ProgressRow = EnElCable<typeof Esquemas.AvanceDeLaEtapa>

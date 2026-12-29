@@ -1,16 +1,10 @@
 import type {
-  AnchorDocumentInput,
   AuditLogQuery,
   CapitalByProject,
   CapitalMonthlyPoint,
   CapitalSummary,
-  CreateDeveloperProjectInput,
   CreateInvitationInput,
   CreateUnitInput,
-  DeveloperDocument,
-  DeveloperDocumentListQuery,
-  DeveloperKpis,
-  GeocodeResult,
   InvestorDirectoryEntry,
   LoginRequest,
   Profile,
@@ -123,7 +117,8 @@ export const api = {
     return request<Project[]>(`/api/v1/projects${qs ? `?${qs}` : ''}`)
   },
 
-  getDeveloperKpis: () => request<DeveloperKpis>('/api/v1/developer/kpis'),
+  getDeveloperKpis: () =>
+    request<EnElCable<typeof Esquemas.KpisDelDeveloper>>('/api/v1/developer/kpis'),
   getCertifierKpis: () =>
     request<EnElCable<typeof Esquemas.KpisDelCertifier>>('/api/v1/certifier/kpis'),
   getCertifierAssignments: () =>
@@ -203,12 +198,14 @@ export const api = {
   getCapitalByProject: () => request<CapitalByProject[]>('/api/v1/developer/capital/by-project'),
 
   geocodeAddress: (q: string) =>
-    request<GeocodeResult>(`/api/v1/developer/geocode?${new URLSearchParams({ q })}`),
+    request<EnElCable<typeof Esquemas.PuntoEncontrado>>(
+      `/api/v1/developer/geocode?${new URLSearchParams({ q })}`
+    ),
 
-  createProject: (proyecto: CreateDeveloperProjectInput, clave: string) =>
+  createProject: (proyecto: EnElCable<typeof Esquemas.CrearProyectoDelDeveloper>, clave: string) =>
     request<ProjectCreated>(
       '/api/v1/developer/projects',
-      altaInit<CreateDeveloperProjectInput>(proyecto, clave)
+      altaInit<EnElCable<typeof Esquemas.CrearProyectoDelDeveloper>>(proyecto, clave)
     ),
 
   uploadProjectCover: (projectId: string, archivo: File) => {
@@ -220,15 +217,17 @@ export const api = {
     })
   },
 
-  listDeveloperDocuments: (status?: DeveloperDocumentListQuery['status']) => {
+  listDeveloperDocuments: (status?: (typeof Esquemas.FiltroDeDocumentos.Type)['status']) => {
     const qs = status ? `?status=${status}` : ''
-    return request<DeveloperDocument[]>(`/api/v1/developer/documents${qs}`)
+    return request<EnElCable<typeof Esquemas.DocumentoDelDeveloper>[]>(
+      `/api/v1/developer/documents${qs}`
+    )
   },
 
   anchorDocument: (evidenceId: string) =>
     request<StageEvidenceAnchor>(
       '/api/v1/developer/documents',
-      jsonInit<AnchorDocumentInput>('POST', { evidenceId })
+      jsonInit<EnElCable<typeof Esquemas.AnclarDocumento>>('POST', { evidenceId })
     ),
 
   listInvestorUnits: () => request<InvestorUnit[]>('/api/v1/investor/units'),

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
-import { leerMontaje } from "../src/lib/route-inventory.js";
+import { rutasIdempotentes } from "../src/lib/route-inventory.js";
 import { RECLAMO_DE_IDEMPOTENCIA_MS } from "../src/platform/idempotencia.js";
 import { compuerta } from "./helpers/compuerta.js";
 import { usuarioConSesion } from "./helpers/sesion.js";
@@ -53,11 +53,7 @@ afterAll(async () => {
 
 describe("qué rutas aceptan Idempotency-Key", () => {
   it("son las tres altas: sumar otra es la revisión de que su respuesta se puede repetir", () => {
-    const rutas = leerMontaje()
-      .flatMap((m) => [...m.idempotentes])
-      .sort();
-
-    expect(rutas).toEqual([
+    expect(rutasIdempotentes().sort()).toEqual([
       "POST /api/v1/developer/projects",
       "POST /api/v1/developer/projects/:id/invitations",
       "POST /api/v1/developer/projects/:id/units"
@@ -97,6 +93,48 @@ describe("POST /developer/projects con Idempotency-Key", () => {
       .where("slug", "=", body.slug)
       .execute();
     expect(proyectos).toHaveLength(1);
+  });
+});
+
+describe("POST /developer/projects con Idempotency-Key: los bordes del HttpApi", () => {
+  const alta = (clave: string, cuerpo: object | string) =>
+    request(app)
+      .post("/api/v1/developer/projects")
+      .set("Authorization", `Bearer ${dev.token}`)
+      .set("Idempotency-Key", clave)
+      .set("Content-Type", "application/json")
+      .send(cuerpo);
+  const cuerpoDe = (slug: string) => ({
+    name: "Bordes",
+    slug: `${slug}-${dev.id}`,
+    latitude: -34.6,
+    longitude: -58.4
+  });
+
+  it("una clave con forma inválida es 400", async () => {
+    const res = await alta("con espacio", cuerpoDe("invalida"));
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe("Invalid Idempotency-Key header");
+  });
+
+  it("un cuerpo que no entra, o un JSON roto, suelta la clave", async () => {
+    expect((await alta("borde-1", { name: "sin slug" })).status).toBe(400);
+    expect((await alta("borde-1", "{roto")).status).toBe(400);
+    const buena = await alta("borde-1", cuerpoDe("suelta"));
+    expect(buena.status).toBe(201);
+    expect(buena.headers["idempotent-replayed"]).toBeUndefined();
+  });
+
+  it("mientras la primera corre, la segunda es 409 IDEMPOTENCY_IN_PROGRESS", async () => {
+    const guardar = compuerta("updateTable", "IdempotencyKey");
+    const primera = alta("borde-2", cuerpoDe("en-curso")).then((r) => r);
+    await guardar.llego;
+    const segunda = await alta("borde-2", cuerpoDe("en-curso"));
+    guardar.soltar();
+
+    expect(segunda.status).toBe(409);
+    expect(segunda.body.code).toBe("IDEMPOTENCY_IN_PROGRESS");
+    expect((await primera).status).toBe(201);
   });
 });
 

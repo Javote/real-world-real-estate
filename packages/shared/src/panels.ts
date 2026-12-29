@@ -3,15 +3,6 @@ import { dossierIdSchema } from "./ids";
 
 const kpiPendiente = z.number().int().nonnegative().nullable();
 
-export const developerKpisSchema = z.strictObject({
-  activeProjects: z.number().int().nonnegative(),
-  totalUnits: kpiPendiente,
-  capitalRaisedMinorUnits: kpiPendiente,
-  averageProgress: z.number().int().min(0).max(100),
-  verifiedDocuments: z.number().int().nonnegative()
-});
-export type DeveloperKpis = z.infer<typeof developerKpisSchema>;
-
 export const notaryKpisSchema = z.strictObject({
   pendingDossiers: kpiPendiente,
   verified: kpiPendiente,

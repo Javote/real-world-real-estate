@@ -3,7 +3,7 @@
 > Se carga solo al tocar este subárbol. Las reglas duras (Zod, dos capas de auth, `AuditLog`,
 > bcrypt, uploads, idempotencia, claves de traducción) están en el `CLAUDE.md` de la raíz.
 
-Express 5 + oRPC + Zod + Better Auth + bcrypt(10) + Multer 2.x + Kysely/SQLite (`@libsql/client`), base
+Express 5 + oRPC + Zod + Better Auth + bcrypt(10) + Kysely/SQLite (`@libsql/client`), base
 `/api/v1`. ESM (D-102). Los paths van **scopeados por rol** y salen de M2-D5 §4-6; fuera del
 backlog quedan el CRUD de `/projects` y `/users` (admin, `SPEC-221`).
 
@@ -112,8 +112,9 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
 - **Toda lectura que devuelve `anchorStatus` reconcilia su alcance** (`reconciliarParaLectura`, D-077)
   y entra en `test/reconcile-on-read.test.ts`, que se mantiene a mano. Espera a la cadena 3 s en total
   (`PLAZO_POR_LECTURA`): lo que no entra sale "Pendiente". Un caso de Effect usa `reconciliarAlLeer`.
-- **Un alta que un agente puede reintentar lleva `idempotente`** (`platform/idempotencia.ts`, SPEC-701
-  R3) entre `authorize` y el handler, y entra al literal de `test/idempotencia.test.ts`: sumarla es
+- **Un alta que un agente puede reintentar es idempotente** (`platform/idempotencia.ts`, SPEC-701 R3): en el
+  HttpApi, con `.middleware(Idempotencia)` en el endpoint; en Express, con `idempotente` entre `authorize` y el
+  handler. Entra al literal de `test/idempotencia.test.ts`: sumarla es
   revisar que su respuesta se pueda repetir. Guarda el 2xx antes de mandarlo y suelta la clave ante
   un error, así que el handler responde con un solo `end` (oRPC y `res.json` lo hacen); un stream no
   se guarda entero. El OpenAPI declara el header solo.
@@ -188,8 +189,8 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
 - **oRPC escribe su propio 500 y nunca llama a `next(err)`**: un procedimiento que inserta contra un
   índice único envuelve el insert con `relanzarRestriccionComoOrpc`.
 - **Un endpoint que recibe archivos declara `asMultipartStream` y los baja con `recibirArchivos`**: con
-  `asMultipart` el cuerpo entero entra antes que el handler. El molde es `modules/evidence/subir.ts`. La
-  portada sigue con Multer hasta que se mude: el parser de oRPC bufferea todo sin límite.
+  `asMultipart` el cuerpo entero entra antes que el handler. El molde es `modules/evidence/subir.ts`,
+  que marca qué parte se puede cortar: lo demás de una escritura termina aunque el cliente se vaya.
 - **Sentry ve el error antes que `errorHandler`**: filtra con `statusDeError(err) >= 500`, la misma
   clasificación compartida.
 - **Un error del parser del body es del cliente**: `errorDelCliente` lo reconoce por el `expose` de

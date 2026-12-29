@@ -196,7 +196,7 @@ export type Veredicto =
   | { ok: true }
   | { ok: false; status: 400 | 403 | 404 | 500; message: string };
 
-/** De dónde lee la regla sus params: de `req` en Express, del pedido crudo en el HttpApi. */
+/** De dónde lee la regla sus params: del path en Express, del pedido crudo en el HttpApi. */
 export type LectorDeParam = (param: string, en: "path" | "query" | "body") => string | Veredicto;
 
 const PASA: Veredicto = { ok: true };
@@ -204,19 +204,7 @@ const PROHIBIDO: Veredicto = { ok: false, status: 403, message: "Forbidden" };
 
 export const paramsDeRequest =
   (req: Request): LectorDeParam =>
-  (param, en) => {
-    if (en === "body") {
-      const valor = (req.body as Record<string, unknown> | undefined)?.[param];
-      if (typeof valor !== "string" || !valor) {
-        return {
-          ok: false,
-          status: 400,
-          message: `Missing or invalid "${param}"`
-        };
-      }
-      return valor;
-    }
-
+  (param) => {
     const key = req.params[param];
     if (typeof key !== "string" || !key) {
       return {

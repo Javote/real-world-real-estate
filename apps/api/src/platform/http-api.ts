@@ -7,6 +7,7 @@ import {
   ClaseDeLaRuta,
   CurrentUser,
   Esquemas,
+  Idempotencia,
   NoEncontradoPorElGuard,
   PedidoInvalido,
   Prohibido,
@@ -31,6 +32,7 @@ import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuditLive } from "../modules/audit/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import { CertifierLive } from "../modules/certifier/http-api.js";
+import { DeveloperLive } from "../modules/developer/http-api.js";
 import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
@@ -45,6 +47,7 @@ import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
 import { conStatus } from "./con-status.js";
+import { IdempotenciaLive } from "./idempotencia.js";
 import { issuesDe } from "./issues.js";
 import { capaDeProduccion } from "./servicios/correr.js";
 
@@ -280,11 +283,19 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(StageLive),
   Layer.provide(CertifierLive),
   Layer.provide(ProjectLive),
+  Layer.provide(DeveloperLive),
+  Layer.provide(IdempotenciaLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );
 
-type Ruta = { metodo: string; path: string; regla: Guard; clase: ClaseDeAgente };
+type Ruta = {
+  metodo: string;
+  path: string;
+  regla: Guard;
+  clase: ClaseDeAgente;
+  idempotente: boolean;
+};
 
 /** Los endpoints del HttpApi, con su regla y su clase: los lee el inventario de rutas. */
 export function rutasDelHttpApi(): Ruta[] {
@@ -296,7 +307,8 @@ export function rutasDelHttpApi(): Ruta[] {
         metodo: endpoint.method,
         path: endpoint.path,
         regla: reglaDe(mergedAnnotations),
-        clase: claseDe(mergedAnnotations)
+        clase: claseDe(mergedAnnotations),
+        idempotente: endpoint.middlewares.has(Idempotencia)
       });
     }
   });

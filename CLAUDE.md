@@ -52,7 +52,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G2-2b | A | Juntar las firmas y enviarla 🔴 | M3 | `packages/cardano` | G2-2a | libre |
 | G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | M3 | `packages/cardano` | G2-2a | libre |
 | G2-4a | A | API: las firmas pendientes y recibir una 🟡 | M3 | un módulo nuevo, una migración | G2-2b | libre |
-| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `developer.routes.ts` | G2-1a, G2-2b | libre |
+| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `modules/developer/alta.ts` | G2-1a, G2-2b | libre |
 | G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | M3 | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
 | G2-1a | B | API: vincular y revocar una wallet 🟡 | M3 | un módulo nuevo, una migración | GV-2 | libre |
 | G2-1b | B | Perfil: vincular y revocar la wallet | M3 | `ProfileScreen.tsx` | G2-1a | libre |
@@ -104,7 +104,6 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E5-project | A | `project` a HttpApi 🟡 — `/projects` ya está; falta `/developer` | `developer.routes.ts`, `project-cover.routes.ts` | — | ▶ carril-a |
 | E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | libre |
 | E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
 | E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |

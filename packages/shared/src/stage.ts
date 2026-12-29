@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { politicaVisibleSchema } from "./firmantes";
 import { outputRefSchema, sha256HexSchema, txidSchema } from "./hashes";
 
 export const STAGE_STATES = ["Pending", "InProgress", "Observed", "Completed"] as const;
@@ -101,25 +100,6 @@ export const onChainEventSchema = z.strictObject({
   updatedAt: z.coerce.date()
 });
 export type OnChainEventResponse = z.infer<typeof onChainEventSchema>;
-
-export const developerProgressItemSchema = z.strictObject({
-  stageId: z.string(),
-  stageName: z.string(),
-  sequenceOrder: z.number().int().positive(),
-  state: stageStateSchema,
-  weightBps: z.number().int().nonnegative(),
-  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
-  policy: politicaVisibleSchema.nullable(),
-  certifiedAt: z.coerce.date().nullable(),
-  projectId: z.string(),
-  projectName: z.string(),
-  estimatedDelivery: z.coerce.date().nullable(),
-  /** Lo que escribió el certifier, mientras la etapa siga `Observed`. */
-  observationNote: z.string().nullable(),
-  /** Los avisos sin leer de quien pregunta sobre esta etapa. */
-  noticeIds: z.array(z.string())
-});
-export type DeveloperProgressItem = z.infer<typeof developerProgressItemSchema>;
 
 export const unitNewsEventSchema = z.strictObject({
   id: z.string(),

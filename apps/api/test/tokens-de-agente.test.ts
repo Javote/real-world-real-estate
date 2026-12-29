@@ -316,7 +316,7 @@ describe("el canal del audit", () => {
     expect(deLaWeb.metadataJson ?? "").not.toContain("agente");
   });
 
-  it("sobrevive a la subida de archivos (Multer)", async () => {
+  it("sobrevive a la subida de archivos", async () => {
     const png = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.from(createId())

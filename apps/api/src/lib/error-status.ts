@@ -1,4 +1,3 @@
-import { MulterError } from "multer";
 import {
   CONSTRAINT_ERRORS,
   codigoDeRestriccion,
@@ -8,7 +7,6 @@ import { HttpError } from "./http-error.js";
 
 export function statusDeError(err: unknown): number {
   if (err instanceof HttpError) return err.status;
-  if (err instanceof MulterError) return 400;
 
   const delCliente = errorDelCliente(err);
   if (delCliente) return delCliente.status;

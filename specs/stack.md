@@ -64,7 +64,6 @@ por qué se conserva y qué se borra.
 | MCP SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`) | `2.4.0` / `2.1.2` | ● | `SPEC-701` §P3: `/mcp` en Express con `createMcpHandler` + `toNodeHandler`, sin estado, encendido en Preprod y apagado en mainnet por `MCP_HABILITADO`. Solo `platform/mcp.ts` los importa. No xmcp; el `McpServer` de `effect/ai` se revisa con R4 |
 | Effect (`effect`, `@effect/platform-node`) | `4.1.7` | ◐ | D-108. En la API: los casos de `modules/` (E2, E1b) sobre los servicios de `platform/servicios/`, y el HttpApi montado delante de Express (E3, `SPEC-802`), con los módulos de `SPEC-803`. En `shared`, solo por `@plataforma/shared/http-api`: el índice sigue sin `effect`. En `cardano`, solo en `real.ts`: los plazos y el reenvío (`SPEC-804`); Lucid trae aparte su `effect` 3.x. `@effect/platform-node` se importa por módulo (`NodeHttpServer`): el barrel carga `NodeRedis` |
 | **bcrypt** (módulo nativo) | `6.0.0` | ● | cost 10. Bumpeado el 2026-09-10: la 5.1.1 traía `@mapbox/node-pre-gyp` (origen del warning de `url.parse()`), la 6.0.0 lo reemplazó por `node-gyp-build` — el warning ya no aparece. El costo de "toolchain en la imagen" **murió con D-041**: no hay imagen |
-| Multer | `2.3.0` | ● | D-036. `2.3.0` desde el 2026-09-10, parcha GHSA-qvfw-j98x-7q72 |
 | helmet | `8.3.0` | ● | D-054. Cero dependencias transitivas. Con `x-powered-by` desactivado y 404 en JSON |
 | `express-rate-limit` | `8.6.2` | ● | D-045. Solo sobre `POST /auth/login`. Store en memoria: alcanza con **una** instancia, que es lo que da el free tier (D-040) |
 | dotenv | `16.6.1` | ● | `import "dotenv/config"` como primer import, nunca `dotenv.config()` intercalado |
@@ -359,12 +358,10 @@ a 1440×900. No corre en CI, por decisión.
 | `helmet` | `^8.3.0` | `8.3.0` | D-054 |
 | `jsonwebtoken` | `^9.0.2` | **`9.0.3`** | HS256, 7 días |
 | `kysely` | `^0.29.5` | `0.29.5` | ESM puro |
-| `multer` | `^2.3.0` | `2.3.0` | D-036. Bumpeado el 2026-09-10 (era 2.2.0) — parcha un bypass del límite de tamaño vía race condition en `fileFilter` async (GHSA-qvfw-j98x-7q72) |
 | `zod` | `^4.6.7` | `4.6.7` | |
 | *dev* `@types/bcrypt` | `^5.0.2` | `5.0.2` | |
 | *dev* `@types/express` | `^5.0.6` | `5.0.6` | v5, alineado con `express` |
 | *dev* `@types/jsonwebtoken` | `^9.0.9` | **`9.0.10`** | |
-| *dev* `@types/multer` | `^2.2.0` | `2.2.0` | |
 | *dev* `@types/node` | `^22.13.14` | **`22.20.1`** | |
 | *dev* `@types/supertest` | `^6.0.2` | **`6.0.3`** | |
 | *dev* `supertest` | `^7.0.0` | **`7.2.2`** | |
@@ -417,7 +414,6 @@ No están declaradas por nosotros, pero cada una explica un comportamiento del s
 | `lightningcss` | `1.32.0` · `@tailwindcss/oxide` `4.3.2` | binarios nativos de Tailwind v4 |
 | ~~`@mapbox/node-pre-gyp`~~ | ya no está en el árbol | traía `bcrypt@5.1.1` — **fue el origen real del warning de `url.parse()`** (atribuido a Multer durante meses, D-036). Se fue al bumpear a `bcrypt@6.0.0` (2026-09-10), que usa `node-gyp-build` en su lugar |
 | `body-parser` `1.20.6` · `qs` `6.15.3` | | vía Express 4 |
-| `busboy` | `1.6.0` | vía Multer |
 | `libsql` (binario nativo) | `0.5.29` | motor de `@libsql/client` |
 | `playwright-core` | `1.62.0` | |
 | `db0` | `0.3.4` | capa de base de Nitro. **Nada la usa** y arrastra §12.7 |

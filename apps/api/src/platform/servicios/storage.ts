@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Exit, Layer } from "effect";
 import { type StoragePort, storage } from "../../lib/storage.js";
 
 /** El storage de `lib/storage.ts`, como efectos: una falla del disco o de R2 es un defecto. */
@@ -22,3 +22,22 @@ export class Storage extends Context.Service<Storage, ServicioStorage>()(
     borrar: (ref) => Effect.promise(() => storage.remove(ref))
   });
 }
+
+/** Guarda un archivo que se borra al cerrar el scope si lo que lo pidió falló. */
+export const guardarSiSale = Effect.fnUntraced(function* (
+  entrada: Parameters<StoragePort["put"]>[0],
+  alFallarLaLimpieza: string
+) {
+  const storage = yield* Storage;
+  return yield* Effect.acquireRelease(storage.guardar(entrada), ({ storageRef }, salida) =>
+    Exit.isSuccess(salida)
+      ? Effect.void
+      : storage
+          .borrar(storageRef)
+          .pipe(
+            Effect.catchDefect((defecto) =>
+              Effect.sync(() => console.error(alFallarLaLimpieza, defecto))
+            )
+          )
+  );
+});

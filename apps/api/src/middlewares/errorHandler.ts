@@ -1,5 +1,4 @@
 import type { NextFunction, Request, Response } from "express";
-import { MulterError } from "multer";
 import { HttpError } from "../lib/http-error.js";
 
 export type ConstraintCode =
@@ -65,10 +64,6 @@ export function errorHandler(err: unknown, _req: Request, res: Response, next: N
 
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message });
-  }
-
-  if (err instanceof MulterError) {
-    return res.status(400).json({ message: err.message, code: err.code });
   }
 
   const delCliente = errorDelCliente(err);

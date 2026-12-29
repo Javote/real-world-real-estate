@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import app from "../src/app.js";
 import { db } from "../src/lib/db.js";
 import { capitalOrpcRouter } from "../src/routes/capital.routes.js";
-import { developerOrpcRouter } from "../src/routes/developer.routes.js";
 import { developerComercialOrpcRouter } from "../src/routes/developer-comercial.routes.js";
 import { FIXTURES } from "./global-setup.js";
 import { escuchar } from "./helpers/escuchar.js";
@@ -32,38 +31,6 @@ afterAll(async () => {
 });
 
 describe("cliente oRPC tipado de developer, contra el servidor real (SPEC-212 §D)", () => {
-  it("kpisProcedure (developer.routes.ts): el cliente tipado recibe la misma forma que devuelve el handler", async () => {
-    const link = new OpenAPILink(developerOrpcRouter, {
-      url: baseUrl,
-      headers: () => ({ Authorization: `Bearer ${tokenDev}` })
-    });
-    const client = createORPCClient<RouterClient<typeof developerOrpcRouter>>(link);
-
-    const kpis = await client.kpisProcedure();
-
-    expect(typeof kpis.activeProjects).toBe("number");
-    expect(typeof kpis.averageProgress).toBe("number");
-  });
-
-  it("projectByIdProcedure: un id inexistente es 403 de `authorize` (D-043) — oRPC nunca corre", async () => {
-    const link = new OpenAPILink(developerOrpcRouter, {
-      url: baseUrl,
-      headers: () => ({ Authorization: `Bearer ${tokenDev}` })
-    });
-    const client = createORPCClient<RouterClient<typeof developerOrpcRouter>>(link);
-
-    await expect(
-      client.projectByIdProcedure({ id: "aaaaaaaaaaaaaaaaaaaaaaaa" })
-    ).rejects.toMatchObject({ status: 403 });
-  });
-
-  it("sin token, `authorize` rechaza ANTES de que el cliente vea una respuesta de oRPC", async () => {
-    const link = new OpenAPILink(developerOrpcRouter, { url: baseUrl });
-    const client = createORPCClient<RouterClient<typeof developerOrpcRouter>>(link);
-
-    await expect(client.kpisProcedure()).rejects.toMatchObject({ status: 401 });
-  });
-
   it("unitsProcedure (developer-comercial.routes.ts): el mismo prefijo, otro router oRPC", async () => {
     const link = new OpenAPILink(developerComercialOrpcRouter, {
       url: baseUrl,

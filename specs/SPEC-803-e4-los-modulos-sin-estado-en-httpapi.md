@@ -227,7 +227,8 @@ certifier. `mover` es la única puerta a `transitionStage`, para el developer y 
 - Un cuerpo en `certify`, `accept` o `decline` se ignora: no lo declaran.
 
 `project` va en dos cortes. El primero (`modules/project`, 2026-12-29) son las quince rutas de `/projects`: el alta y
-los miembros del admin, los documentos, el edificio, el perfil del developer y la obra. Falta `/developer`.
+los miembros del admin, los documentos, el edificio, el perfil del developer y la obra. El segundo
+(`modules/developer`) son las diez de `/developer` que no son de unidades, invitaciones ni capital, y la portada pública.
 
 - **Una restricción de la base que es un resultado del dominio se nombra con `siChoca`**
   (`platform/servicios/restricciones.ts`): `repetido` es un índice único y `sinReferencia`, una clave foránea. La que
@@ -237,3 +238,12 @@ los miembros del admin, los documentos, el edificio, el perfil del developer y l
 - **Una escritura termina aunque el cliente corte** (`enteraSiEscribe`), para todos los módulos: Effect interrumpe el
   handler al cerrarse la conexión, y Express no lo hacía. Lo que se puede cortar es leer el cuerpo. Un endpoint que
   recibe archivos lo lee adentro del handler y marca él qué parte es: `subir` es entera salvo `recibirArchivos`.
+- **La idempotencia es un middleware del endpoint** (`Idempotencia`, en `seguridad.ts`), adentro de `Autorizacion`: la
+  clave es de cada usuario. Un solo núcleo (`reclamar`, `platform/idempotencia.ts`) sirve a los dos bordes mientras
+  queden altas en Express; sus dos 409 ahora salen en el OpenAPI.
+- **La cuota agotada es un error con datos** (`CuotaDeAnclajesAgotada`): `errorDeclarado` no los lleva, y el agente
+  necesita el tope. El alta audita en su lote.
+- **La portada entra por `recibirArchivos` y la API deja Multer.** Pasarse por más de 1 MB del tope es 413 y no 400;
+  la web valida el tamaño antes de mandar.
+- **Un mínimo de caracteres se escribe con `isMinCodePoints`**: con `isMinLength(3)` el OpenAPI dice 2, porque cuenta
+  unidades UTF-16 y JSON Schema, caracteres.

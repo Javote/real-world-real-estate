@@ -2,6 +2,7 @@ import { Context, Schema, SchemaTransformation } from "effect";
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api";
 import type { UserRole } from "../auth";
 import type { ClaseDeAgente, Guard } from "../contract/guard";
+import { errorDeclarado } from "./errores";
 
 /** Lo que hoy es `meta.guard`: la regla de D-088, como anotación del endpoint. */
 export class ReglaDeAcceso extends Context.Service<ReglaDeAcceso, Guard>()(
@@ -111,6 +112,28 @@ export class Autorizacion extends HttpApiMiddleware.Service<
     Prohibido.EnElCable,
     NoEncontradoPorElGuard.EnElCable,
     PedidoInvalido.EnElCable
+  ]
+}) {}
+
+/**
+ * El alta acepta `Idempotency-Key` (SPEC-701 R3): la misma clave con el mismo cuerpo devuelve la primera
+ * respuesta en vez de crear otra vez. Va en el endpoint, adentro de `Autorizacion`: la clave es de cada
+ * usuario.
+ */
+export class Idempotencia extends HttpApiMiddleware.Service<
+  Idempotencia,
+  { provides: never; requires: CurrentUser }
+>()("@plataforma/shared/Idempotencia", {
+  error: [
+    PedidoInvalido.EnElCable,
+    errorDeclarado(
+      "IDEMPOTENCY_KEY_REUSED",
+      "Idempotency-Key was already used for another request"
+    ),
+    errorDeclarado(
+      "IDEMPOTENCY_IN_PROGRESS",
+      "A request with this Idempotency-Key is still in progress"
+    )
   ]
 }) {}
 

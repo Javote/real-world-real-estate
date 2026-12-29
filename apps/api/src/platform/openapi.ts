@@ -1,39 +1,15 @@
 import { OpenAPIGenerator } from "@orpc/openapi";
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
-import {
-  cuidParamSchema,
-  hex64ParamSchema,
-  IDEMPOTENCY_HEADER,
-  IDEMPOTENCY_KEY_PATTERN,
-  positiveIntParamSchema,
-  projectCoverResultSchema
-} from "@plataforma/shared";
+import { IDEMPOTENCY_HEADER, IDEMPOTENCY_KEY_PATTERN } from "@plataforma/shared";
 import { Api } from "@plataforma/shared/http-api";
 import { OpenApi } from "effect/http-api";
-import { type ZodType, z } from "zod";
 import { createDocument } from "zod-openapi";
-import { en } from "../lib/arrays.js";
 import { orpc } from "../lib/orpc.js";
-import { describeGuardEn, leerMontaje } from "../lib/route-inventory.js";
+import { rutasIdempotentes } from "../lib/route-inventory.js";
 import { capitalOrpcRouter } from "../routes/capital.routes.js";
 import { contractsOrpcRouter } from "../routes/contracts.routes.js";
-import { developerOrpcRouter } from "../routes/developer.routes.js";
 import { developerComercialOrpcRouter } from "../routes/developer-comercial.routes.js";
 import { investorOrpcRouter } from "../routes/investor.routes.js";
-import { publicOrpcRouter } from "../routes/public.routes.js";
-
-type SchemaEntry = { body: ZodType; bodyContentType: string };
-
-const REQUEST_SCHEMAS: Record<string, SchemaEntry> = {
-  "PUT /api/v1/developer/projects/:id/cover": {
-    body: z.object({ file: z.file() }),
-    bodyContentType: "multipart/form-data"
-  }
-};
-
-const RESPONSE_SCHEMAS: Record<string, ZodType> = {
-  "PUT /api/v1/developer/projects/:id/cover": projectCoverResultSchema
-};
 
 const PARAMETRO_DE_IDEMPOTENCIA = {
   name: IDEMPOTENCY_HEADER,
@@ -47,121 +23,12 @@ const PARAMETRO_DE_IDEMPOTENCIA = {
   schema: { type: "string", pattern: IDEMPOTENCY_KEY_PATTERN }
 };
 
-const zodErrorSchema = z
-  .object({
-    formErrors: z.array(z.string()),
-    fieldErrors: z.record(z.string(), z.array(z.string()))
-  })
-  .meta({ id: "ValidationError" });
-
-const PARAM_SCHEMAS: Record<string, ZodType> = {
-  id: cuidParamSchema,
-  projectId: cuidParamSchema,
-  stageId: cuidParamSchema,
-  contractId: cuidParamSchema,
-  unitId: cuidParamSchema,
-  bundleId: cuidParamSchema,
-  fileHash: hex64ParamSchema,
-  shareToken: hex64ParamSchema,
-  stageNum: positiveIntParamSchema
-};
-
-function parametrosDePath(ruta: string): string[] {
-  return [...ruta.matchAll(/:([A-Za-z0-9_]+)/g)].map((m) => en(m, 1));
-}
-
 function aPathOpenApi(ruta: string): string {
   return ruta.replace(/:([A-Za-z0-9_]+)/g, "{$1}");
 }
 
-const ORPC_MIGRADAS = new Set([
-  "GET /api/v1/public/projects/:id/cover",
-  "GET /api/v1/contracts/:contractId/releases",
-  "GET /api/v1/investor/audit-log",
-  "GET /api/v1/investor/favorites",
-  "POST /api/v1/investor/favorites/:projectId",
-  "DELETE /api/v1/investor/favorites/:projectId",
-  "GET /api/v1/investor/units",
-  "GET /api/v1/investor/units/:id",
-  "GET /api/v1/investor/units/:id/news",
-  "GET /api/v1/investor/invitations/:id",
-  "POST /api/v1/investor/invitations/:id/accept",
-  "POST /api/v1/investor/invitations/:id/decline",
-  "GET /api/v1/investor/contracts/:unitId",
-  "GET /api/v1/developer/projects",
-  "GET /api/v1/developer/projects/:id",
-  "POST /api/v1/developer/projects",
-  "GET /api/v1/developer/progress",
-  "GET /api/v1/developer/documents",
-  "GET /api/v1/developer/audit-log",
-  "POST /api/v1/developer/documents",
-  "GET /api/v1/developer/kpis",
-  "GET /api/v1/developer/projects/:id/units",
-  "POST /api/v1/developer/projects/:id/units",
-  "PATCH /api/v1/developer/units/:id",
-  "GET /api/v1/developer/units",
-  "POST /api/v1/developer/projects/:id/invitations",
-  "GET /api/v1/developer/projects/:id/contracts",
-  "POST /api/v1/developer/contracts/:id/releases/:stageNum",
-  "GET /api/v1/developer/capital/summary",
-  "GET /api/v1/developer/capital/monthly",
-  "GET /api/v1/developer/capital/by-project",
-  "GET /api/v1/developer/investors"
-]);
-
 export async function buildOpenApiDocument() {
   const paths: Record<string, Record<string, unknown>> = {};
-
-  for (const { rutas } of leerMontaje()) {
-    for (const [clave, guards] of rutas) {
-      if (ORPC_MIGRADAS.has(clave)) continue;
-
-      const partesClave = clave.split(" ");
-      const metodo = en(partesClave, 0);
-      const ruta = en(partesClave, 1);
-      const params = parametrosDePath(ruta);
-      const entrada = REQUEST_SCHEMAS[clave];
-      const autenticado = guards.length > 0;
-
-      // Un param sin schema en `PARAM_SCHEMAS` rompe acá: sumarlo es parte de la ruta nueva.
-      const requestParams =
-        params.length > 0
-          ? { path: z.object(Object.fromEntries(params.map((p) => [p, PARAM_SCHEMAS[p]!]))) }
-          : undefined;
-
-      const pathOpenApi = aPathOpenApi(ruta);
-      paths[pathOpenApi] ??= {};
-      paths[pathOpenApi][metodo.toLowerCase()] = {
-        summary: clave,
-        description: guards.map(describeGuardEn).join(" + "),
-        ...(requestParams && { requestParams }),
-        ...(entrada && {
-          requestBody: {
-            content: { [entrada.bodyContentType]: { schema: entrada.body } }
-          }
-        }),
-        ...(autenticado && { security: [{ bearerAuth: [] }] }),
-        responses: {
-          200: {
-            description: "OK",
-            ...(RESPONSE_SCHEMAS[clave] && {
-              content: { "application/json": { schema: RESPONSE_SCHEMAS[clave] } }
-            })
-          },
-          ...(entrada && {
-            "400": {
-              description: "Body or query failed schema validation",
-              content: { "application/json": { schema: zodErrorSchema } }
-            }
-          }),
-          ...(autenticado && {
-            "401": { description: "No session or invalid token" },
-            "403": { description: "Insufficient role or project membership" }
-          })
-        }
-      };
-    }
-  }
 
   const generadorOrpc = new OpenAPIGenerator({
     schemaConverters: [new ZodToJsonSchemaConverter()]
@@ -176,10 +43,8 @@ export async function buildOpenApiDocument() {
     }
   };
 
-  await sumar(orpc.prefix("/api/v1/public").router(publicOrpcRouter));
   await sumar(orpc.prefix("/api/v1/contracts").router(contractsOrpcRouter));
   await sumar(orpc.prefix("/api/v1/investor").router(investorOrpcRouter));
-  await sumar(orpc.prefix("/api/v1/developer").router(developerOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(developerComercialOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(capitalOrpcRouter));
 
@@ -188,12 +53,12 @@ export async function buildOpenApiDocument() {
   const documentoHttpApi = OpenApi.fromApi(Api);
   Object.assign(paths, documentoHttpApi.paths);
 
-  for (const clave of leerMontaje().flatMap((m) => [...m.idempotentes])) {
+  for (const clave of rutasIdempotentes()) {
     const [metodo, ruta] = clave.split(" ") as [string, string];
     const operacion = paths[aPathOpenApi(ruta)]![metodo.toLowerCase()] as {
-      parameters?: unknown[];
+      parameters: unknown[];
     };
-    operacion.parameters = [...(operacion.parameters ?? []), PARAMETRO_DE_IDEMPOTENCIA];
+    operacion.parameters = [...operacion.parameters, PARAMETRO_DE_IDEMPOTENCIA];
   }
 
   return createDocument({
