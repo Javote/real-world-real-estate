@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Building2, CalendarClock, KeyRound, Users } from 'lucide-react'
 import { useState } from 'react'
-import { projectCoverUrl } from '#/api/port'
+import { claveDeError } from '#/api/claveDeError'
+import { ApiError, projectCoverUrl } from '#/api/port'
 import { proyectoQueries } from '#/api/queries'
 import type { DeveloperProfile } from '#/api/types'
 import { Loading } from '#/components/domain/Loading'
@@ -12,7 +13,7 @@ import { StatCard } from '#/components/domain/StatCard'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatCurrency } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
-import { CARD_SHELL } from '#/lib/cardShell'
+import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { useAbrirConPrecarga } from '#/lib/intencion'
 import { reintentarSiNoEsAusencia } from '#/lib/investor'
 import { TONO_PROYECTO } from '#/lib/stageProgress'
@@ -38,7 +39,20 @@ function InvestorProjectDeveloper() {
 
   const volver = () => void navigate({ to: '/project/$projectId', params: { projectId } })
 
-  if (error || (!isPending && !data?.organization)) {
+  if (error && !data && !(error instanceof ApiError && error.status === 404)) {
+    return (
+      <PanelLayout
+        title={t('investor.developer.title')}
+        back={{ label: t('investor.developer.back'), onClick: volver }}
+      >
+        <p role="alert" className={CARD_SHELL_EMPTY} data-testid="INV-DEVELOPER-PROFILE-001">
+          {t(claveDeError(error))}
+        </p>
+      </PanelLayout>
+    )
+  }
+
+  if (!isPending && !data?.organization) {
     return (
       <PanelLayout
         title={t('investor.developer.title')}

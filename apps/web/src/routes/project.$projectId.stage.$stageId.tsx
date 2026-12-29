@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { FileText, Images } from 'lucide-react'
 import { useState } from 'react'
-import { ApiError } from '#/api/port'
+import { claveDeError } from '#/api/claveDeError'
 import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
@@ -19,6 +19,7 @@ import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
+import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { etiquetasDeDocumento, etiquetasDeGaleria, etiquetasDeTxid } from '#/lib/etiquetas'
 import {
   anclajeVigenteDelStage,
@@ -70,7 +71,7 @@ function InvestorStageDetail() {
     enabled: hito && Boolean(stage?.bundle?.id)
   })
 
-  const { data: documentosDelProyecto } = useQuery({
+  const { data: documentosDelProyecto, error: errorDocumentos } = useQuery({
     ...proyectoQueries.documentos(projectId),
     retry: reintentarSiNoEsAusencia
   })
@@ -96,11 +97,11 @@ function InvestorStageDetail() {
     setHito(true)
   }
 
-  if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+  if (error && !stage) {
     return (
       <PanelLayout title={t('investor.project.stages')}>
-        <p data-testid="INV-STAGE-DETAIL-001">
-          {error.status === 403 ? t('error.forbidden') : t('error.notFound')}
+        <p role="alert" className={CARD_SHELL_EMPTY} data-testid="INV-STAGE-DETAIL-001">
+          {t(claveDeError(error))}
         </p>
       </PanelLayout>
     )
@@ -225,6 +226,11 @@ function InvestorStageDetail() {
                 <FileText className="size-icon-inline text-primary" aria-hidden="true" />
                 {t('investor.stage.docs')}
               </h2>
+              {errorDocumentos && !documentosDelProyecto ? (
+                <p role="alert" className={CARD_SHELL_EMPTY}>
+                  {t(claveDeError(errorDocumentos))}
+                </p>
+              ) : null}
               {docs.length ? (
                 docs.map((d) => (
                   <DocumentCard

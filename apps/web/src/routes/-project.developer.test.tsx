@@ -69,13 +69,24 @@ describe('/project/:projectId/developer (investor)', () => {
     expect(screen.queryByText(t['investor.developer.notFound'])).toBeNull()
   })
 
-  it('INV-DEVELOPER-PROFILE-001: un error de la API muestra que la obra no tiene desarrollador', async () => {
+  it('INV-DEVELOPER-PROFILE-001: un 404 de la API muestra que la obra no tiene desarrollador', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'getProjectDeveloper').mockRejectedValue(new ApiError(404, 'no'))
     montar()
 
     const p = await screen.findByText(t['investor.developer.notFound'])
     expect(p.getAttribute('data-testid')).toBe('INV-DEVELOPER-PROFILE-001')
+  })
+
+  it('INV-DEVELOPER-PROFILE-001: si la API falla dice el error, no que la obra no tiene desarrollador', async () => {
+    autenticarComo(INVESTOR_USER)
+    vi.spyOn(api, 'getProjectDeveloper').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    const p = await screen.findByRole('alert')
+    expect(p.textContent).toBe(t['error.generic'])
+    expect(p.getAttribute('data-testid')).toBe('INV-DEVELOPER-PROFILE-001')
+    expect(screen.queryByText(t['investor.developer.notFound'])).toBeNull()
   })
 
   it('INV-DEVELOPER-PROFILE-001: sin organización también es la pantalla de error', async () => {

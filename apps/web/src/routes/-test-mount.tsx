@@ -112,7 +112,9 @@ export function montarRuta(
   const opciones = esRuta ? opcionesDe(componente) : {}
   if (!Componente) throw new Error(`montarRuta: la ruta de "${path}" no declara un component`)
 
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 0 } }
+  })
   const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     component: () => (
       <QueryClientProvider client={queryClient}>

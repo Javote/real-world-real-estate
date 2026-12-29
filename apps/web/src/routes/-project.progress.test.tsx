@@ -79,6 +79,16 @@ describe('/project/:projectId/progress (investor)', () => {
     expect(p.getAttribute('data-testid')).toBe('INV-PROJECT-STAGES-001')
   })
 
+  it('si las etapas no llegan dice el error, no que no hay ninguna', async () => {
+    mockear()
+    vi.spyOn(api, 'listProjectStages').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    const seccion = await screen.findByTestId('INV-PROJECT-STAGES-001')
+    expect((await within(seccion).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(seccion.textContent).not.toContain(t['developer.progress.empty'])
+  })
+
   it('mientras carga: spinner, sin lista ni aviso de vacío', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'getProject').mockReturnValue(new Promise(() => {}))

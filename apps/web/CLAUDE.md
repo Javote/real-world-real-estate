@@ -100,6 +100,9 @@ unidad.
 
 ## Trampas
 
+- **Una pantalla sin Suspense distingue los tres casos por el dato**: sin `data` y con `error`,
+  `<p role="alert" className={CARD_SHELL_EMPTY}>{t(claveDeError(error))}</p>`; sin `data`, `<Loading />`; con
+  `data`, la lista o el vacío. Con `isPending` solo, una consulta que falla se ve como vacía.
 - **Leaflet da `z-index` 400–1000 a sus capas**: todo contenedor de mapa lleva `isolate` o tapa los
   diálogos.
 - **Un token nuevo de texto, espaciado o sombra va también a `lib/cn.ts`**: `tailwind-merge` no lee el

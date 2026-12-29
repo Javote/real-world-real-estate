@@ -73,6 +73,12 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | E4-dossier | `dossier` entero en HttpApi, con el PDF y el link público | 2026-12-04 | `cc78c6f` · `15405c3` · `341f59f` · [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
 
+## Arreglos chicos
+
+| ID | Qué | Fecha | Dónde |
+|---|---|---|---|
+| ERR-1 | En las pantallas de un proyecto y en los certificados emitidos, una consulta que falla dice el error y no una lista vacía | 2026-12-28 | `apps/web/CLAUDE.md` §Trampas |
+
 ## Archivos comunes: solo se agrega, y rebase antes del push
 
 - `packages/shared/src/http-api/index.ts` (el `.add(<Grupo>)` de `Api`) y `apps/api/src/platform/http-api.ts`

@@ -11,6 +11,7 @@ import {
   PencilRuler
 } from 'lucide-react'
 import { useState } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { ApiError, projectCoverUrl } from '#/api/port'
 import { archivoQueries, favoritoQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
@@ -26,7 +27,7 @@ import { formatDate, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { descargarEvidencia } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
-import { CARD_SHELL } from '#/lib/cardShell'
+import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { etiquetasDeDocumento, etiquetasDeGaleria } from '#/lib/etiquetas'
 import { useFavoritos } from '#/lib/favoritos'
@@ -75,7 +76,7 @@ function InvestorProjectDetail() {
     retry: reintentarSiNoEsAusencia
   })
 
-  const { data: documentos, isPending: documentosPending } = useQuery({
+  const { data: documentos, error: errorDocumentos } = useQuery({
     ...proyectoQueries.documentos(projectId),
     enabled: isSuccess,
     retry: reintentarSiNoEsAusencia
@@ -137,7 +138,13 @@ function InvestorProjectDetail() {
     >
       <section className="flex flex-col gap-s4" data-testid="INV-PROJECT-DETAIL-001">
         {!proyecto ? (
-          <Loading />
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
         ) : (
           <>
             <div className="relative overflow-hidden rounded-xl bg-surface-alt">
@@ -232,8 +239,14 @@ function InvestorProjectDetail() {
 
             <section className="flex flex-col gap-s3" data-testid="INV-PROJECT-DOCS-002">
               <h2 className="text-h2 font-bold text-text-primary">{t('investor.project.docs')}</h2>
-              {documentosPending ? (
-                <Loading />
+              {!documentos ? (
+                errorDocumentos ? (
+                  <p role="alert" className={CARD_SHELL_EMPTY}>
+                    {t(claveDeError(errorDocumentos))}
+                  </p>
+                ) : (
+                  <Loading />
+                )
               ) : docs.length ? (
                 <div className="grid grid-cols-2 gap-s3">
                   {docs.map((d) => (

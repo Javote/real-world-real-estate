@@ -121,6 +121,32 @@ describe('/project/:projectId (investor)', () => {
     expect(p.getAttribute('data-testid')).toBe('INV-PROJECT-DETAIL-001')
   })
 
+  it.each([
+    [404, t['error.notFound']],
+    [500, t['error.generic']]
+  ])(
+    'INV-PROJECT-DETAIL-001: un %i dice el error en vez de cargar para siempre',
+    async (status, texto) => {
+      autenticarComo(INVESTOR_USER)
+      vi.spyOn(api, 'getProject').mockRejectedValue(new ApiError(status, 'no'))
+      vi.spyOn(api, 'listFavorites').mockResolvedValue([])
+      montarRuta(Route, '/project/$projectId', RUTAS, '/project/p1')
+
+      const detalle = await screen.findByTestId('INV-PROJECT-DETAIL-001')
+      expect((await within(detalle).findByRole('alert')).textContent).toBe(texto)
+      expect(within(detalle).queryByRole('status')).toBeNull()
+    }
+  )
+
+  it('INV-PROJECT-DOCS-002: si los documentos no llegan dice el error, no que no hay', async () => {
+    montarConDatos()
+    vi.spyOn(api, 'listProjectDocuments').mockRejectedValue(new ApiError(500, 'no'))
+
+    const docs = await screen.findByTestId('INV-PROJECT-DOCS-002')
+    expect((await within(docs).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(docs.textContent).not.toContain(t['investor.project.docsEmpty'])
+  })
+
   it('mientras carga: título genérico e indicador de carga, sin estado, favorito ni link al desarrollador', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'getProject').mockReturnValue(new Promise(() => {}))

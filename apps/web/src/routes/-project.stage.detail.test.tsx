@@ -139,6 +139,24 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
     expect(p.getAttribute('data-testid')).toBe('INV-STAGE-DETAIL-001')
   })
 
+  it('INV-STAGE-DETAIL-001: si la etapa no llega dice el error, no que no tiene fotos ni documentos', async () => {
+    montarConDatos()
+    vi.spyOn(api, 'getProjectStage').mockRejectedValue(new ApiError(500, 'no'))
+
+    const p = await screen.findByRole('alert')
+    expect(p.textContent).toBe(t['error.generic'])
+    expect(p.getAttribute('data-testid')).toBe('INV-STAGE-DETAIL-001')
+    expect(screen.queryByText(t['investor.stage.noDocs'])).toBeNull()
+  })
+
+  it('si los TXID de los documentos no llegan lo dice: "Pendiente" solo no alcanza', async () => {
+    montarConDatos()
+    vi.spyOn(api, 'listProjectDocuments').mockRejectedValue(new ApiError(500, 'no'))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.getByRole('button', { name: 'd1.pdf' })).toBeTruthy()
+  })
+
   it('mientras carga: spinner, título genérico y sin sello de verificado ni botón de hito', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'listProjectStages').mockReturnValue(new Promise(() => {}))

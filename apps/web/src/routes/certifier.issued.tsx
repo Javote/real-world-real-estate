@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { claveDeError } from '#/api/claveDeError'
 import { certificadoQueries } from '#/api/queries'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
@@ -20,14 +21,20 @@ export const Route = createFileRoute('/certifier/issued')({
 function IssuedCertificates() {
   const { t, locale } = useTranslation()
 
-  const { data, isPending } = useQuery(certificadoQueries.lista())
+  const { data, error } = useQuery(certificadoQueries.lista())
 
   return (
     <PanelLayout title={t('certifier.issued.title')} context={t('certifier.issued.context')}>
       <section data-testid="CER-ISSUED-LIST-001">
-        {isPending ? (
-          <Loading />
-        ) : data?.items.length ? (
+        {!data ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
+        ) : data.items.length ? (
           <ul className="flex flex-col gap-s3">
             {data.items.map((c) => {
               const anclado = c.txid !== null
