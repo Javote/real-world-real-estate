@@ -104,10 +104,10 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E4-notificaciones | A | `notificaciones` a HttpApi | `modules/notificaciones` | — | libre |
-| E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | libre |
-| E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | libre |
-| E4-metricas | B | `metricas` a HttpApi | `modules/metricas` | — | libre |
+| E4-notificaciones | A | `notificaciones` a HttpApi | `modules/notificaciones` | — | ▶ carril-a |
+| E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | ▶ carril-a |
+| E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | ▶ carril-b |
+| E4-metricas | B | `metricas` a HttpApi | `modules/metricas` | — | ▶ carril-b |
 | E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4 | libre |
 | E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4 | libre |
 | E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
