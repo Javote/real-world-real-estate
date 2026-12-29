@@ -10,6 +10,7 @@ import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill, type StatusTone } from '#/components/domain/StatusPill'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
+import { RegistrarLiberacion } from '#/components/RegistrarLiberacion'
 import { formatCurrency, formatCurrencyCompact, formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
@@ -19,6 +20,7 @@ export const Route = createFileRoute('/developer/project/$projectId/contracts')(
   loader: ({ context: { queryClient }, params: { projectId } }) => {
     void queryClient.prefetchQuery(proyectoQueries.detalleDelDeveloper(projectId))
     void queryClient.prefetchQuery(proyectoQueries.contratos(projectId))
+    void queryClient.prefetchQuery(proyectoQueries.etapas(projectId))
   },
   component: ProjectContracts
 })
@@ -38,6 +40,8 @@ function ProjectContracts() {
   const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
   const { data: contratos, isPending } = useQuery(proyectoQueries.contratos(projectId))
+
+  const { data: etapas } = useQuery(proyectoQueries.etapas(projectId))
 
   const lista = contratos ?? []
   const total = lista.reduce((acc, c) => acc + c.totalMinorUnits, 0)
@@ -124,6 +128,7 @@ function ProjectContracts() {
                 totalMinorUnits={c.totalMinorUnits}
                 currency={c.currency}
               />
+              <RegistrarLiberacion projectId={projectId} contrato={c} etapas={etapas ?? []} />
             </article>
           ))
         ) : (

@@ -433,6 +433,16 @@ export const esAR = {
   'contract.schedule.notReleased': 'Sin liberar',
   'contract.schedule.note':
     'El monto de cada etapa sale de su peso en la obra. Los pagos se hacen fuera de la plataforma: acá queda su registro.',
+  'contract.release.action': 'Registrar liberación de la etapa {number}',
+  'contract.release.helper':
+    'Queda registrado y anclado que liberaste este monto. El pago se hace fuera de la plataforma.',
+  'contract.release.submit': 'Registrar liberación',
+  'contract.release.sending': 'Registrando…',
+  'contract.release.exceeds': 'Supera lo que queda del contrato: {amount}.',
+  'contract.release.error': 'No se pudo registrar la liberación. Probá de nuevo.',
+  'contract.release.error.STAGE_NOT_CERTIFIED': 'La etapa todavía no está certificada.',
+  'contract.release.error.RELEASE_EXCEEDS_CONTRACT':
+    'La suma de lo liberado superaría el total del contrato.',
   'developer.project.contractsAction': 'Contratos',
   'developer.project.contractsDescription': 'El registro de los acuerdos',
   'developer.capital.title': 'Capital levantado',

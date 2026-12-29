@@ -23,6 +23,7 @@ import type {
   PilotMetricsReport,
   Profile,
   ProjectListQuery,
+  ReleasePaymentInput,
   RespondNpsSurveyInput,
   StageTransitionInput,
   UpdateNotificationPrefsInput,
@@ -59,6 +60,7 @@ import type {
   LoginResponse,
   MeResponse,
   MerkleProof,
+  PaymentAttestation,
   ProgressRow,
   Project,
   ProjectCover,
@@ -271,6 +273,12 @@ export const api = {
 
   listContractReleases: (contractId: string) =>
     request<ContractRelease[]>(`/api/v1/contracts/${contractId}/releases`),
+
+  releasePayment: (contractId: string, stageNumber: number, amountMinorUnits: number) =>
+    request<PaymentAttestation>(
+      `/api/v1/developer/contracts/${contractId}/releases/${stageNumber}`,
+      jsonInit<ReleasePaymentInput>('POST', { amountMinorUnits })
+    ),
 
   getUnitDossier: (id: string) =>
     request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/investor/units/${id}/dossier`),

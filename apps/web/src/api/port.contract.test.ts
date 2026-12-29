@@ -156,6 +156,7 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   getInvestorUnitNews: [() => api.getInvestorUnitNews('u1')],
   getInvestorContract: [() => api.getInvestorContract('u1')],
   listContractReleases: [() => api.listContractReleases('c1')],
+  releasePayment: [() => api.releasePayment('c1', 1, 100)],
   exportUnitDossier: [() => api.exportUnitDossier('u1')],
   respondNpsSurvey: [
     () => api.respondNpsSurvey('tok', { score: 9 }),

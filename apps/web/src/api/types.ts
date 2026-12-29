@@ -23,6 +23,7 @@ import type {
   InvestorUnitListItem,
   InvestorUnitStage as InvestorUnitStageShared,
   InvitationResponse,
+  PaymentAttestationResponse,
   PoliticaVisible,
   ProjectCoverResult,
   ProjectDetail as ProjectDetailShared,
@@ -115,6 +116,8 @@ export type InvestorUnitNews = Serialized<UnitNewsEvent>
 export type InvestorContract = Serialized<InvestorContractShared>
 
 export type ContractRelease = Serialized<ContractReleaseShared>
+
+export type PaymentAttestation = Serialized<PaymentAttestationResponse>
 
 export type BundleFiles = Serialized<BundleFilesShared>
 

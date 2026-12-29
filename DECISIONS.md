@@ -377,7 +377,7 @@ prerenderizada cuando haga falta; no bloquea M3.
 
 ## D-070 — La plataforma no administra fondos: el "ciclo de dinero" de M2-D1 §6 no se transcribe
 
-> **D-113:** desde `G1-4a` (2026-12-28) los contratos muestran su cronograma y lo liberado, y con `G1-4c` el
+> **D-113:** desde `G1-4a` (2026-12-28) los contratos muestran su cronograma y lo liberado, y desde `G1-4c` el
 > developer **registra** una liberación desde la app. Sigue sin ejecutar ni administrar pagos.
 
 **Desvío legítimo por la causal (c)** de la jerarquía de precedencia: *seguir el entregable al pie

@@ -301,6 +301,20 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         'capital.porProyecto'
       ]
     ],
+    [
+      'registrar una liberación',
+      invalidaciones.liberacionRegistrada('p1'),
+      [
+        ...PROYECTO_P1,
+        'contrato.deUnidad',
+        'contrato.liberaciones',
+        'capital.resumen',
+        'capital.mensual',
+        'capital.porProyecto',
+        ...KPIS,
+        'auditoria.lista'
+      ]
+    ],
     ['guardar el perfil', invalidaciones.perfilGuardado(), ['usuario.perfil']]
   ])('%s', (_caso, llaves, esperadas) => {
     expect(ordenado(invalidadas(llaves))).toEqual(ordenado(esperadas))

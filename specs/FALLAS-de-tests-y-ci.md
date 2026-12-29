@@ -9,6 +9,8 @@ si no se sabe, dice "sin confirmar". Sin datos de personas ni claves: el repo es
 
 | Fecha | Dónde | Qué falló | Causa | Estado |
 |---|---|---|---|---|
+| 2026-12-28 | deploy de Render, API de Preprod (`e8f9b38`) | El deploy quedó 11 minutos clonando el repo, con los otros tres servicios ya `live` | sin confirmar | se convive: se canceló y se pidió otro, que quedó `live` en 3 minutos |
+| 2026-12-28 | `apps/web`, local, test de `RegistrarLiberacion` | 6 de 16: el click en enviar no disparaba el submit | happy-dom valida `step` más estricto que un navegador (`apps/web/CLAUDE.md` §Trampas) | resuelta: el formulario valida solo y lleva `noValidate` |
 | 2026-12-28 | e2e local, `developer-contracts` en `mobile` | Falló una vez, en la primera corrida contra una base nueva | sin confirmar: a la vez un script de prueba escribía en la misma base con `sqlite3`. Después, 7 de 7 en verde, también con cuatro a la vez | se convive |
 | 2026-12-28 | CI, Semgrep (`c469b1b`) | El job quedó más de 20 minutos en el `checkout`, con los otros 13 en verde, y sin su final Render no despliega | sin confirmar: el runner de GitHub, que ese día no informaba problemas. El job no tiene `timeout-minutes` | se convive: el push siguiente cancela la corrida e incluye el commit |
 | 2026-12-28 | e2e local, en un carril | Los 2 tests de subir evidencia de `evidence-flow.spec.ts`, en móvil y escritorio: *"No se pudo subir. Probá de nuevo."* | La passkey se verifica contra `WEB_ORIGIN`, que por defecto es el puerto 3000, y la web del carril corre en otro. Con el origen del carril, 10 de 10 | resuelta: `scripts/carril.sh` escribe `WEB_ORIGIN` |

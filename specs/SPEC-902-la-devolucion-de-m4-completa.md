@@ -175,6 +175,15 @@ está verificado · el visto legal alcanza a v2.
 - **El porcentaje es lo liberado sobre el total**, no la cuenta de etapas: con pesos distintos no son lo mismo.
 - La pantalla aclara que los pagos se hacen fuera de la plataforma (D-070). El botón de liberar es `G1-4c`.
 
+## Cómo quedó G1-4c (2026-12-28)
+
+- **Un botón por contrato, como la captura 40** (`RegistrarLiberacion`, `DEV-RELEASE-EXECUTE-002`): el de la primera
+  etapa certificada sin liberar. Sin ninguna, o con el total ya liberado, no aparece.
+- El monto propuesto es el del cronograma, sin pasarse de lo que queda del contrato. Si se cambia, se ve también el
+  previsto; un monto que supera lo que queda no se envía.
+- Al registrar, la etapa muestra su TXID o "Pendiente" (regla 17). La API no cambió.
+- Probado en el navegador contra la API local con anclaje simulado: 201, y el cronograma pasa a 1 de 10.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

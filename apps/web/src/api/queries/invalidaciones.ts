@@ -52,6 +52,13 @@ export const invalidaciones = {
     ['usuario', 'inversores'],
     ['kpi']
   ],
+  liberacionRegistrada: (projectId: string): QueryKey[] => [
+    ['proyecto', projectId],
+    ['contrato'],
+    ['capital'],
+    ['kpi'],
+    ['auditoria']
+  ],
   proyectoCreado: (): QueryKey[] => [['proyecto', 'lista'], ['unidad'], ['kpi'], ['capital']],
   perfilGuardado: (): QueryKey[] => [['usuario', 'perfil']]
 }

@@ -179,7 +179,11 @@ const CASOS: Caso[] = [
     DevProjectContracts,
     { projectId: 'p1' },
     undefined,
-    [proyectoQueries.detalleDelDeveloper('p1'), proyectoQueries.contratos('p1')]
+    [
+      proyectoQueries.detalleDelDeveloper('p1'),
+      proyectoQueries.contratos('p1'),
+      proyectoQueries.etapas('p1')
+    ]
   ],
   [
     '/developer/project/$projectId/invite',

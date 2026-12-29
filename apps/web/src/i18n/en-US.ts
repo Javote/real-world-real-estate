@@ -433,6 +433,16 @@ export const enUS = {
   'contract.schedule.notReleased': 'Not released',
   'contract.schedule.note':
     "Each stage's amount comes from its weight in the construction. Payments happen outside the platform: this is their record.",
+  'contract.release.action': 'Record stage {number} release',
+  'contract.release.helper':
+    'This records and anchors that you released this amount. The payment happens outside the platform.',
+  'contract.release.submit': 'Record release',
+  'contract.release.sending': 'Recording…',
+  'contract.release.exceeds': 'It exceeds what is left of the contract: {amount}.',
+  'contract.release.error': 'The release could not be recorded. Try again.',
+  'contract.release.error.STAGE_NOT_CERTIFIED': 'The stage is not certified yet.',
+  'contract.release.error.RELEASE_EXCEEDS_CONTRACT':
+    'The released amounts would exceed the contract total.',
   'developer.project.contractsAction': 'Contracts',
   'developer.project.contractsDescription': 'The record of the agreements',
   'developer.capital.title': 'Capital raised',

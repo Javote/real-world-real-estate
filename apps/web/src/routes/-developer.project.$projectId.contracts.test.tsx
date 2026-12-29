@@ -47,6 +47,10 @@ function preparar(contratos: Contrato[] | 'cargando', proyecto = true) {
         >)
       : new Promise(() => {})
   )
+  vi.spyOn(api, 'listProjectStages').mockResolvedValue([
+    { sequenceOrder: 1, state: 'Completed' },
+    { sequenceOrder: 2, state: 'InProgress' }
+  ] as Awaited<ReturnType<typeof api.listProjectStages>>)
   return vi
     .spyOn(api, 'listProjectContracts')
     .mockImplementation(() =>
@@ -110,6 +114,24 @@ describe('/developer/project/$projectId/contracts', () => {
     expect(cronogramas[0]?.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
     expect(cronogramas[1]?.textContent).toMatch(/Etapa 1\$\s?50\.000/)
     expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
+  })
+
+  it('cada contrato ofrece registrar la liberación de su próxima etapa certificada', async () => {
+    const release = { id: 'r1', amountMinorUnits: 5_000_000, txid: TXID }
+    preparar([
+      contrato(),
+      contrato({
+        id: 'c2',
+        schedule: [
+          { stageNumber: 1, amountMinorUnits: 5_000_000, release },
+          { stageNumber: 2, amountMinorUnits: 10_000_000, release: null }
+        ]
+      })
+    ])
+    montar()
+
+    const botones = await screen.findAllByTestId('DEV-RELEASE-EXECUTE-002')
+    expect(botones.map((b) => b.textContent)).toEqual(['Registrar liberación de la etapa 1'])
   })
 
   it('el botón de volver lleva al detalle del proyecto', async () => {

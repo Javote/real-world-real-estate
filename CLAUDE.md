@@ -32,7 +32,6 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G1-4c | B | Botón "Registrar liberación", con el monto propuesto (la API ya está) | M2, M4 | `developer.project.$projectId.contracts.tsx` | — | ▶ principal |
 | G1-4b | B | El cronograma (`CronogramaDelContrato`) en el contrato del comprador | M2 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | — | libre |
 | G1-5c | B | El contador "En disputa" de los contratos, y que el monto acordado entre en un celular | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
 | G1-5a | B | Abrir una disputa (la API ya está) | M4 | las dos pantallas de contrato | — | libre |
@@ -97,7 +96,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 | G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | nuestro | `platform/webauthn.ts`, una migración | G3-1 | opcional |
 | G3-2b | A | Passkey al certificar y al observar 🔴 | nuestro | `certifier.routes.ts`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | opcional |
 | G3-2c | A | Passkey al firmar el dossier 🔴 | nuestro | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | opcional |
-| G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a, G1-4c | opcional |
+| G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a | opcional |
 | G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | nuestro | `domain/anchoring.ts` | G3-2a | opcional |
 | G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | nuestro | `evidence.routes.ts`, `developer.project.$projectId.upload.tsx` | G3-1 | opcional |
 

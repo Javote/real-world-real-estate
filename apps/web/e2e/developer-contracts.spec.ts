@@ -13,7 +13,9 @@ async function cambiarDeRol(page: import('@playwright/test').Page, rol: string) 
 }
 
 test.describe('Filas 40-41 — los contratos como registro', () => {
-  test('DEV ve el acuerdo con su anclaje, y ningún botón de liberar', async ({ page }) => {
+  test('DEV ve el acuerdo con su anclaje, y sin etapa certificada no puede liberar', async ({
+    page
+  }) => {
     await loginConSolapa(page, 'Developer')
 
     const tokenDev = await token(page)
@@ -85,6 +87,6 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
       /sin liberar|not released/i
     )
 
-    await expect(page.getByRole('button', { name: /liberar|release/i })).toHaveCount(0)
+    await expect(page.getByTestId('DEV-RELEASE-EXECUTE-002')).toHaveCount(0)
   })
 })
