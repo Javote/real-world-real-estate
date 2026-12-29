@@ -1,7 +1,7 @@
 # SPEC-804 — Las esperas y los reintentos de la API, con Effect
 
 > Pedido del dueño, 2026-12-28: buscar en toda la API las esperas fijas a otra API y los "intentar N
-> veces", y pasar a Effect lo que convenga. Lo que falta está en [`CLAUDE.md`](../CLAUDE.md)
+> veces", y pasar a Effect lo que convenga. Lo que falta está en [`ROADMAP.md`](../ROADMAP.md)
 > §Pendiente.
 
 ## Qué se encontró
