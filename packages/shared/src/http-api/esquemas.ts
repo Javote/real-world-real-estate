@@ -1,5 +1,6 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
+import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
 import type { NotificationId, UnitId } from "../ids";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
@@ -451,4 +452,38 @@ export const DeLaReservaAlEscrow = Schema.Struct({
   medianMinutes: Schema.NullOr(Schema.Finite),
   maxMinutes: Schema.NullOr(Schema.Finite),
   withBlockTimestampCount: Cantidad
+});
+
+/** Texto obligatorio de hasta 2000 caracteres, medido sin los espacios de las puntas. */
+const TextoLibre = Schema.String.pipe(
+  Schema.decodeTo(
+    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+    SchemaTransformation.trim()
+  )
+);
+
+export const AbrirDisputa = Schema.Struct({ stageId: Cuid, reason: TextoLibre });
+
+export const ResolverDisputa = Schema.Struct({
+  resolution: TextoLibre,
+  outcome: Schema.Literals(DISPUTE_OUTCOMES)
+});
+
+export const FiltroDeDisputas = Schema.Struct({
+  projectId: Cuid,
+  status: Schema.optionalKey(Schema.Literals(DISPUTE_STATUSES))
+});
+
+export const Disputa = Schema.Struct({
+  id: Schema.String,
+  stageId: Schema.String,
+  projectId: Schema.String,
+  openedById: Schema.String,
+  reason: Schema.String,
+  status: Schema.Literals(DISPUTE_STATUSES),
+  outcome: Schema.NullOr(Schema.Literals(DISPUTE_OUTCOMES)),
+  resolution: Schema.NullOr(Schema.String),
+  resolvedById: Schema.NullOr(Schema.String),
+  createdAt: Fecha,
+  resolvedAt: Schema.NullOr(Fecha)
 });

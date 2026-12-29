@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import type { ClaseDeAgente, Guard } from "@plataforma/shared/contract";
+import type { ClaseDeAgente, Guard, ReglaDeAutorizacion } from "@plataforma/shared/contract";
 import {
   Api,
   Autorizacion,
@@ -31,6 +31,7 @@ import {
   HttpIncomingMessage,
   HttpRouter,
   HttpServer,
+  HttpServerRequest,
   HttpServerResponse
 } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiError } from "effect/http-api";
@@ -40,6 +41,7 @@ import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.
 import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuditLive } from "../modules/audit/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
+import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
 import { MetricasLive } from "../modules/metricas/http-api.js";
@@ -107,15 +109,28 @@ export const reglaDe = (anotaciones: Context.Context<never>): Guard =>
 export const claseDe = (anotaciones: Context.Context<never>): ClaseDeAgente =>
   Option.getOrElse(Context.getOption(anotaciones, ClaseDeLaRuta), () => "nunca" as const);
 
+/** De dónde lee la regla sus params: el path y el query crudos, y el cuerpo, que se pide una sola vez. */
+export type EntradaDelGuard = {
+  readonly params: Readonly<Record<string, string | undefined>>;
+  readonly query: Readonly<Record<string, string | readonly string[] | undefined>>;
+  readonly cuerpo: Effect.Effect<unknown>;
+};
+
+const leeElCuerpo = ({ acceso }: ReglaDeAutorizacion): boolean =>
+  (typeof acceso !== "string" && "alguna" in acceso ? acceso.alguna : [acceso]).some(
+    (r) => typeof r !== "string" && "proyecto" in r && r.proyecto.en === "body"
+  );
+
 /**
- * El guard de un endpoint, como `guardOrpc`: la sesión, el alcance del token contra la clase de la
- * ruta, y `autorizar` con la regla y los params crudos. Los mismos status y mensajes que Express.
+ * El guard de un endpoint: la sesión, el alcance del token contra la clase de la
+ * ruta, y `autorizar` con la regla y los params crudos. Los mismos status y mensajes que Express. El
+ * cuerpo se lee solo si la regla lo pide, y después de la sesión.
  */
 export const guardar = Effect.fnUntraced(function* (
   regla: Guard,
   clase: ClaseDeAgente,
   sesion: SesionDelPedido | undefined,
-  params: Readonly<Record<string, string | undefined>>
+  entrada: EntradaDelGuard
 ) {
   if ("sinSesion" in regla) {
     return yield* Effect.die(new Error("Route misconfiguration: public endpoint behind auth"));
@@ -127,18 +142,22 @@ export const guardar = Effect.fnUntraced(function* (
     return yield* new Prohibido.Clase({ message: FUERA_DEL_ALCANCE });
   }
 
-  // El guard corre antes del decode del payload: una regla que lee el body no tiene qué leer.
-  const leer: LectorDeParam = (param, en) =>
-    en === "body"
-      ? { ok: false, status: 500, message: `Route misconfiguration: "${param}" read from the body` }
-      : (params[param] ?? { ok: false, status: 400, message: `Missing or invalid "${param}"` });
+  const cuerpo = leeElCuerpo(regla) ? yield* entrada.cuerpo : undefined;
+  const fuentes = { path: entrada.params, query: entrada.query, body: cuerpo };
+  const leer: LectorDeParam = (param, en) => {
+    const fuente = fuentes[en];
+    const valor = Predicate.hasProperty(fuente, param) ? fuente[param] : undefined;
+    return typeof valor === "string" && valor
+      ? valor
+      : { ok: false, status: 400, message: `Missing or invalid "${param}"` };
+  };
   const { usuario, veredicto } = yield* Effect.promise(() => autorizar(sesion, leer, regla));
   if (!veredicto.ok) {
     const { status, message } = veredicto;
     if (status === 403) return yield* new Prohibido.Clase({ message });
     if (status === 404) return yield* new NoEncontradoPorElGuard.Clase({ message });
-    if (status === 400) return yield* new PedidoInvalido.Clase({ message });
-    return yield* Effect.die(new Error(message));
+    // Queda el 400: el 500 es de `paramsDeRequest`, el lector de Express.
+    return yield* new PedidoInvalido.Clase({ message });
   }
   return { id: usuario.id, role: usuario.role };
 });
@@ -151,11 +170,18 @@ const AutorizacionLive = Layer.succeed(Autorizacion)({
   bearerAuth: (handler, { endpoint }) =>
     Effect.gen(function* () {
       const ruta = yield* HttpRouter.RouteContext;
+      const pedido = yield* HttpServerRequest.HttpServerRequest;
       const usuario = yield* guardar(
         reglaDe(endpoint.annotations),
         claseDe(endpoint.annotations),
         yield* Effect.sync(() => almacen.getStore()),
-        ruta.params
+        {
+          params: ruta.params,
+          query: yield* HttpServerRequest.ParsedSearchParams,
+          // Queda guardado en el pedido: el decode del payload no lo vuelve a leer. Un JSON roto no
+          // tiene params que leer.
+          cuerpo: Effect.orElseSucceed(pedido.json, () => undefined)
+        }
       );
       return yield* conElDecodeDeOrpc(handler.pipe(Effect.provideService(CurrentUser, usuario)));
     })
@@ -244,6 +270,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(MetricasLive),
   Layer.provide(NotificacionesLive),
   Layer.provide(AuditLive),
+  Layer.provide(DisputasLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );
@@ -281,8 +308,8 @@ export const LIMITE_DEL_CUERPO = 100 * 1024;
 
 /**
  * El HttpApi montado dentro de Express (R3): atiende lo suyo y deja seguir lo demás. Va antes que
- * `express.json()`, que se comería el cuerpo, y por eso antes que oRPC: que ningún `/:id` suyo se
- * trague un path de otro router lo cuida `rutasConGuards`. Del parser hereda el límite: un
+ * `express.json()`, que se comería el cuerpo, y por eso antes que Express: que ningún `/:id` suyo se
+ * trague un path de Express lo cuida `rutasConGuards`. Del parser hereda el límite: un
  * `Content-Length` de más es el 413 de Express, y el cuerpo se lee con `MaxBodySize`. La sesión se
  * resuelve acá y no en el middleware, para correr el handler con el canal del audit a la vista
  * (`conAgente`): sin Express (R4), el canal pasa a ser un servicio.

@@ -4,11 +4,11 @@ import { db } from "../src/lib/db.js";
 import {
   claseDeAgente,
   clasesDeAgenteDeclaradas,
-  leerRouterOrpc,
+  leerHttpApi,
   rutasConGuards
 } from "../src/lib/route-inventory.js";
 import { CLASE_DE_AGENTE_EN_EXPRESS } from "../src/platform/agente.js";
-import { routerRaiz } from "../src/platform/router.js";
+import { montajeCon } from "./helpers/montaje.js";
 
 afterAll(async () => {
   await db.destroy();
@@ -23,10 +23,9 @@ describe("la clase de agente de cada ruta (SPEC-701 R2)", () => {
     expect(sinClase).toEqual([]);
   });
 
-  it("el literal de Express no nombra rutas que no existen ni que ya declaran su clase en la meta", () => {
-    const deExpress = new Set(
-      [...rutasConGuards().keys()].filter((clave) => !leerRouterOrpc(routerRaiz).has(clave))
-    );
+  it("el literal de Express no nombra rutas que no existen ni que ya la declaran en el HttpApi", () => {
+    const httpApi = leerHttpApi();
+    const deExpress = new Set([...rutasConGuards().keys()].filter((clave) => !httpApi.has(clave)));
     const sobrantes = Object.keys(CLASE_DE_AGENTE_EN_EXPRESS).filter((c) => !deExpress.has(c));
     expect(sobrantes).toEqual([]);
   });
@@ -88,22 +87,16 @@ describe("la clase de agente de cada ruta (SPEC-701 R2)", () => {
     ]);
   });
 
-  it("la clase de la meta gana sobre la ausencia en el literal", () => {
+  it("la clase del HttpApi gana sobre la ausencia en el literal", () => {
     expect(claseDeAgente("PATCH /api/v1/notifications/:id/read")).toBe("libre");
     expect(claseDeAgente("GET /api/v1/disputes")).toBe("lectura");
   });
 
-  it("es fail-closed: una ruta que no existe, o un procedimiento sin clase, es nunca", () => {
+  it("es fail-closed: una ruta que no existe, o una sin clase, es nunca", () => {
     expect(claseDeAgente("POST /api/v1/no-existe")).toBe("nunca");
 
-    const sinClase = {
-      "~orpc": {
-        route: { method: "POST", path: "/sin-clase" },
-        meta: { guard: { roles: ["developer"], acceso: "soloRol" } },
-        handler: () => undefined
-      }
-    };
-    expect(claseDeAgente("POST /api/v1/sin-clase", { sinClase })).toBe("nunca");
-    expect(clasesDeAgenteDeclaradas({ sinClase }).get("POST /api/v1/sin-clase")).toBeUndefined();
+    const sinClase = "POST /api/v1/sin-clase";
+    expect(claseDeAgente(sinClase, montajeCon(sinClase))).toBe("nunca");
+    expect(clasesDeAgenteDeclaradas(montajeCon(sinClase)).get(sinClase)).toBeUndefined();
   });
 });

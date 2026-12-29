@@ -320,9 +320,10 @@ corta, se reintenta.
 
 **Producción corre siempre el último commit de `main`** (dueño, 2026-12-15): todo push corre CI y,
 en verde, despliega los cuatro servicios. No hay `buildFilter`. **El checklist después de cada push**
-(el porqué de cada paso, abajo):
+(el porqué de cada paso, abajo) **lo corre `bash scripts/seguir-deploy.sh`**, que solo mira: pedir un deploy que no se
+creó sigue siendo a mano (paso 3).
 
-1. **Apenas termina CI, `curl -s https://propnexus-api.onrender.com/health`.** El deploy arranca ahí,
+1. **Apenas termina CI, `curl` a `/health` de las dos APIs**, Preprod y mainnet. El deploy arranca ahí,
    y si la API lleva 13-15 min sin requests el free tier la duerme en medio y lo cuelga. Mirar sin
    este paso puede causar lo que se busca: el 2026-10-07 lo causó el chequeo mismo.
 2. **Seguir los cuatro servicios hasta `live` con el commit del push**: `live` solo no alcanza

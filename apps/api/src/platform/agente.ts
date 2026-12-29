@@ -30,9 +30,9 @@ export function claseDeRutaExpress(req: Request): ClaseDeAgente {
 }
 
 /**
- * La clase de agente de las rutas que todavía viven en Express (SPEC-701 R2). Las del router oRPC la
- * declaran en `meta.agente`, en el contrato; A4 muda cada entrada de acá a su `meta` con el módulo.
- * Una ruta que no está ni acá ni en su `meta` es `nunca`.
+ * La clase de agente de las rutas que todavía viven en Express (SPEC-701 R2). Las del HttpApi la
+ * declaran con `ClaseDeLaRuta`, y cada entrada de acá se muda ahí con su módulo. Una ruta que no la
+ * declara en ningún lado es `nunca`.
  */
 export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>> = {
   "GET /api/v1/projects": "lectura",

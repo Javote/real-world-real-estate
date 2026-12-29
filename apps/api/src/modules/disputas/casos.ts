@@ -1,4 +1,5 @@
-import type { Dispute, DisputeOutcome, DisputeStatus } from "@plataforma/shared";
+import type { DisputeOutcome, DisputeStatus } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import { Audit } from "../../platform/servicios/audit.js";
@@ -7,9 +8,10 @@ import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import * as q from "./queries.js";
 import type { ConteoDeDisputas } from "./rules.js";
 
+type Disputa = typeof Esquemas.Disputa.Type;
 type Proyectos = readonly string[] | undefined;
 
-function aDisputa(fila: q.FilaDeDisputa): Dispute {
+function aDisputa(fila: q.FilaDeDisputa): Disputa {
   return { ...fila, resolvedAt: fila.resolvedAt === null ? null : new Date(fila.resolvedAt) };
 }
 
@@ -18,7 +20,7 @@ export const abrir = Effect.fnUntraced(function* (input: {
   stageId: string;
   reason: string;
   actorId: string;
-}): Effect.fn.Return<Dispute, never, Db | Audit> {
+}): Effect.fn.Return<Disputa, never, Db | Audit> {
   const db = yield* Db;
   const audit = yield* Audit;
   const { projectId } = yield* db.consulta((k) => q.proyectoDelStage(k, input.stageId));
@@ -54,7 +56,7 @@ export const resolver = Effect.fnUntraced(function* (input: {
   resolution: string;
   actorId: string;
 }): Effect.fn.Return<
-  Dispute,
+  Disputa,
   ErrorDeApi<"NOT_FOUND" | "DISPUTE_ALREADY_RESOLVED" | "REFUND_WITHOUT_RELEASE">,
   Db | Audit
 > {

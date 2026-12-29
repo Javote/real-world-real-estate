@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# El filtro corto antes de cada commit (unos 25 s). Lo demás —coverage, build, smoke del arranque,
+# El filtro corto antes de cada commit (unos 25 s). Lo demás —el coverage de la API, la web y cardano, build, smoke del arranque,
 # audit, Semgrep y e2e— lo decide CI, y Render no despliega sin su verde (`checksPass`).
 # Va antes del `git add`: Biome reescribe archivos.
 #
@@ -19,7 +19,7 @@ paso() {
     echo "✓ $nombre ($((SECONDS - inicio)) s)"
   else
     echo "✗ $nombre ($((SECONDS - inicio)) s) — log completo: $log"
-    grep -E "FAIL|×|error|Error|✖" "$log" | grep -v "^\s*at " | tail -25 || true
+    grep -E "FAIL|×|ERROR|error|Error|✖" "$log" | grep -v "^\s*at " | tail -25 || true
     return 1
   fi
 }
@@ -63,15 +63,32 @@ tests_de_lo_que_cambio() {
 }
 
 
+# CI exige 100 de coverage en `shared`, y borrar un test puede dejar sin probar un archivo que no cambió:
+# eso no lo ve ningún test elegido por archivo. La suite entera son segundos, así que va con coverage.
+tests_de_shared() {
+  [ -n "$(git diff --name-only "${PRECOMMIT_DESDE:-HEAD}" -- packages/shared)" ] ||
+    [ -n "$(git ls-files --others --exclude-standard -- packages/shared)" ] || return 0
+  pnpm --filter @plataforma/shared test:coverage --maxWorkers=3
+}
+
+# pnpm 9 con `--offline` o `--prefer-offline` le borra la lista `cpu` a paquetes que siguen en el
+# lockfile, y el diff parece propio. Un paquete que se fue de verdad borra también su línea `os`.
+lockfile_entero() {
+  if git diff -U1 "${PRECOMMIT_DESDE:-HEAD}" -- pnpm-lock.yaml | grep -A1 '^-    cpu:' | grep '^     os:'; then
+    echo "Error: pnpm-lock.yaml perdió una lista \`cpu\`: restaurala, o repetí el install sin --offline"
+    return 1
+  fi
+}
+
 # Primero Biome, que reescribe archivos; después, todo a la vez. El typecheck y los tests de la API y de
 # la web leen el `dist` de `shared`, y lo esperan.
 paso "biome" pnpm lint:fix
 
 pids=()
 paso "test IDs" pnpm testids & pids+=($!)
-for pkg in packages/shared packages/cardano; do
-  paso "tests de $(basename "$pkg")" tests_de_lo_que_cambio "$pkg" & pids+=($!)
-done
+paso "lockfile" lockfile_entero & pids+=($!)
+paso "tests y coverage de shared" tests_de_shared & pids+=($!)
+paso "tests de cardano" tests_de_lo_que_cambio packages/cardano & pids+=($!)
 if ! paso "build de shared" pnpm --filter @plataforma/shared build; then
   wait
   exit 1

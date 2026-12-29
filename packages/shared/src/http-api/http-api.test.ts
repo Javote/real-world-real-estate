@@ -3,6 +3,7 @@ import { HttpApi } from "effect/http-api";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { passwordSchema } from "../auth";
+import { CLASES_DE_AGENTE } from "../contract/index";
 import { ERROR_CODES } from "../errors";
 import { NPS_MINIMUM_RESPONSES } from "../nps";
 import { queryConSuTipo } from "./esquemas";
@@ -215,6 +216,22 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(filtro({ category: "otra" })).toBe(false);
   });
 
+  it("una disputa: el motivo se mide sin sus espacios, y el desenlace es un enum cerrado", () => {
+    const stageId = "a".repeat(24);
+    const abrir = Schema.decodeUnknownSync(Esquemas.AbrirDisputa);
+    expect(abrir({ stageId, reason: " No corresponde " }).reason).toBe("No corresponde");
+    expect(() => abrir({ stageId, reason: "   " })).toThrow();
+    expect(() => abrir({ stageId, reason: "a".repeat(2001) })).toThrow();
+
+    const resolver = Schema.is(Esquemas.ResolverDisputa);
+    expect(resolver({ resolution: "x", outcome: "RefundAgreed" })).toBe(true);
+    expect(resolver({ resolution: "x", outcome: "Ganó" })).toBe(false);
+
+    const filtro = Schema.is(Esquemas.FiltroDeDisputas);
+    expect(filtro({})).toBe(false);
+    expect(filtro({ projectId: stageId, status: "Open" })).toBe(true);
+  });
+
   it("una lista de ids va separada por comas, sin espacios", () => {
     const id = "a".repeat(24);
     const vale = Schema.is(Esquemas.ListaDeIds);
@@ -280,9 +297,13 @@ describe("el Api", () => {
       "PATCH /api/v1/notifications/:id/read",
       "GET /api/v1/investor/notifications",
       "GET /api/v1/audit-logs",
-      "GET /api/v1/audit-logs/telemetry/reservation-to-escrow"
+      "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
+      "POST /api/v1/disputes",
+      "GET /api/v1/disputes",
+      "POST /api/v1/disputes/:id/resolve"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
+    expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
     expect(endpoints.map((e) => e.clase)).toEqual([
       "nunca",
       "lectura",
@@ -304,7 +325,11 @@ describe("el Api", () => {
       "libre",
       "lectura",
       // El registro entero es del admin.
-      ...Array(2).fill("nunca")
+      ...Array(2).fill("nunca"),
+      // Reclamar y resolver son de una persona; leer lo abierto, no.
+      "nunca",
+      "lectura",
+      "nunca"
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

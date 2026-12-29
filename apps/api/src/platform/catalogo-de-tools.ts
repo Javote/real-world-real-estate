@@ -1,7 +1,7 @@
 import type { UserRole } from "@plataforma/shared";
 import type { ClaseDeAgente } from "@plataforma/shared/contract";
+import { PREFIJO_API } from "./prefijo.js";
 import { errorParaAgente, type IdiomaDeAgente, paraAgente } from "./respuesta-de-agente.js";
-import { PREFIJO_API } from "./router.js";
 
 type JsonSchema = Record<string, unknown>;
 

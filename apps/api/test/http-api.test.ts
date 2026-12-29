@@ -10,6 +10,7 @@ import type { Sesion } from "../src/middlewares/auth.js";
 import * as casos from "../src/modules/dossier/casos.js";
 import {
   claseDe,
+  type EntradaDelGuard,
   guardar,
   LIMITE_DEL_CUERPO,
   reglaDe,
@@ -342,7 +343,40 @@ describe("las rutas del HttpApi, como dato", () => {
               path: `/api/v1/${path}`,
               regla: SOLO_ADMIN,
               clase: "nunca"
-            }))
+            })),
+            {
+              metodo: "POST",
+              path: "/api/v1/disputes",
+              regla: {
+                roles: ["developer", "buyer"],
+                acceso: {
+                  proyecto: { via: "Stage", param: "stageId", en: "body" },
+                  membresias: ["developer", "buyer"]
+                }
+              },
+              clase: "nunca"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/disputes",
+              regla: {
+                roles: ["admin", "developer", "verifier"],
+                acceso: {
+                  proyecto: { param: "projectId", en: "query" },
+                  membresias: ["developer", "verifier"]
+                }
+              },
+              clase: "lectura"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/disputes/:id/resolve",
+              regla: {
+                roles: ["admin", "verifier"],
+                acceso: { proyecto: { via: "Dispute", param: "id" }, membresias: ["verifier"] }
+              },
+              clase: "nunca"
+            }
           ] as never[])
       )
     );
@@ -360,11 +394,13 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
     usuario: { id: createId(), email: "x@example.com", role },
     ...(agente && { agente })
   });
+  // Sin nada que leer, y con un cuerpo que rompe si alguien lo pide.
+  const VACIA: EntradaDelGuard = { params: {}, query: {}, cuerpo: Effect.die("leyó el cuerpo") };
   const correrGuard = (
     regla: Parameters<typeof guardar>[0],
     sesion: SesionDelPedido | undefined,
-    params: Record<string, string | undefined> = {}
-  ) => Effect.runPromiseExit(guardar(regla, "lectura", sesion, params));
+    entrada: Partial<EntradaDelGuard> = {}
+  ) => Effect.runPromiseExit(guardar(regla, "lectura", sesion, { ...VACIA, ...entrada }));
   const errorDe = async (exit: Promise<Exit.Exit<unknown, unknown>>) => {
     const resultado = await exit;
     if (Exit.isSuccess(resultado)) throw new Error("pasó el guard");
@@ -387,7 +423,7 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
   it("un token de lectura no entra a una ruta de otra clase", async () => {
     const sesion = sesionDe("notary", { tokenId: "t", nombre: "n", alcance: "lectura" });
     const exit = await Effect.runPromiseExit(
-      guardar({ roles: [...SOLO_NOTARY.roles], acceso: "soloRol" }, "libre", sesion, {})
+      guardar({ roles: [...SOLO_NOTARY.roles], acceso: "soloRol" }, "libre", sesion, VACIA)
     );
     expect(Exit.isFailure(exit) && String(exit.cause)).toContain("scope does not allow");
   });
@@ -415,7 +451,9 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
         membresias: ["developer" as const]
       }
     };
-    const noExiste = await errorDe(correrGuard(regla, sesionDe("developer"), { id: createId() }));
+    const noExiste = await errorDe(
+      correrGuard(regla, sesionDe("developer"), { params: { id: createId() } })
+    );
     expect(Cause.findErrorOption(noExiste)).toEqual(
       Option.some(expect.objectContaining({ _tag: "NoEncontradoPorElGuard" }))
     );
@@ -423,7 +461,7 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
     expect(String(sinParam)).toContain('Missing or invalid "id"');
   });
 
-  it("una regla que lee el body es un defecto: el guard corre antes del decode del payload", async () => {
+  describe("una regla que lee el cuerpo", () => {
     const regla = {
       roles: ["developer" as const],
       acceso: {
@@ -431,7 +469,54 @@ describe("guardar: el guard de un endpoint, sin HTTP", () => {
         membresias: ["developer" as const]
       }
     };
-    const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { stageId: createId() }));
-    expect(String(causa)).toContain('"stageId" read from the body');
+
+    it("lo lee: una etapa que no existe es el 404 del guard", async () => {
+      const cuerpo = Effect.succeed({ stageId: createId() });
+      const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { cuerpo }));
+      expect(Cause.findErrorOption(causa)).toEqual(
+        Option.some(expect.objectContaining({ _tag: "NoEncontradoPorElGuard" }))
+      );
+    });
+
+    it("un cuerpo que no es un objeto, o sin ese campo como texto, es 400", async () => {
+      for (const valor of [undefined, null, "texto", [], {}, { stageId: 7 }, { stageId: "" }]) {
+        const cuerpo = Effect.succeed(valor);
+        const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { cuerpo }));
+        expect(String(causa)).toContain('Missing or invalid "stageId"');
+      }
+    });
+
+    it("sin sesión no lo lee", async () => {
+      const causa = await errorDe(correrGuard(regla, undefined));
+      expect(String(causa)).toContain("Missing or invalid token");
+    });
+
+    it("dentro de un `alguna`, también lo lee", async () => {
+      const alguna = {
+        ...regla,
+        acceso: { alguna: [regla.acceso, "soloRol"] as [typeof regla.acceso, "soloRol"] }
+      };
+      const cuerpo = Effect.succeed({ stageId: createId() });
+      expect(Exit.isSuccess(await correrGuard(alguna, sesionDe("developer"), { cuerpo }))).toBe(
+        true
+      );
+    });
+  });
+
+  it("una regla que lee el query: sin el filtro, o repetido, es 400", async () => {
+    const regla = {
+      roles: ["developer" as const],
+      acceso: {
+        proyecto: { param: "projectId", en: "query" as const },
+        membresias: ["developer" as const]
+      }
+    };
+    for (const query of [{}, { projectId: [createId(), createId()] }]) {
+      const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { query }));
+      expect(String(causa)).toContain('Missing or invalid "projectId"');
+    }
+    const ajeno = { projectId: createId() };
+    const causa = await errorDe(correrGuard(regla, sesionDe("developer"), { query: ajeno }));
+    expect(String(causa)).toContain("Forbidden");
   });
 });

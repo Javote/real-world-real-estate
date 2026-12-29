@@ -7,8 +7,8 @@
  * por status (`claveDeError`).
  */
 export const ERROR_CODES = {
-  // Los de `ORPCError` con nombre. `FORBIDDEN` e `INTERNAL_SERVER_ERROR` los manda el guard de los
-  // procedimientos oRPC (`guard-orpc.ts`), con los mismos status y mensajes que `authorize`.
+  // Los de `ORPCError` con nombre. `FORBIDDEN` e `INTERNAL_SERVER_ERROR` los manda el guard del
+  // HttpApi (`platform/http-api.ts`), con los mismos status y mensajes que `authorize`.
   BAD_REQUEST: { status: 400, clave: "error.generic" },
   UNAUTHORIZED: { status: 401, clave: "error.generic" },
   FORBIDDEN: { status: 403, clave: "error.forbidden" },

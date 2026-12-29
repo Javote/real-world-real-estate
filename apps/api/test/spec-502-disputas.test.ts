@@ -158,6 +158,33 @@ describe("POST /disputes (SPEC-502)", () => {
     expect((await abrir("investor", { stageId: createId(), reason: "x" })).status).toBe(404);
     expect((await abrir("investor", { stageId: completado, reason: "   " })).status).toBe(400);
   });
+
+  it("sin sesión es 401 aunque el cuerpo sea inválido, y con un rol que no abre, 403", async () => {
+    expect((await request(app).post("/api/v1/disputes").send({ x: 1 })).status).toBe(401);
+    expect((await abrir("certificador", { x: 1 })).status).toBe(403);
+  });
+
+  it("sin stageId, o con un JSON roto, es 400", async () => {
+    const sinEtapa = await abrir("investor", { reason: "x" });
+    expect(sinEtapa.status).toBe(400);
+    expect(sinEtapa.body).toMatchObject({ code: "BAD_REQUEST", status: 400 });
+    const roto = await request(app)
+      .post("/api/v1/disputes")
+      .set("Authorization", `Bearer ${token.investor}`)
+      .set("Content-Type", "application/json")
+      .send("{");
+    expect(roto.status).toBe(400);
+  });
+
+  it("es estricto: no acepta un status del cliente", async () => {
+    const { status, body } = await abrir("investor", {
+      stageId: completado,
+      reason: "x",
+      status: "Resolved"
+    });
+    expect(status).toBe(400);
+    expect(body.data.issues[0].path).toEqual(["status"]);
+  });
 });
 
 describe("POST /disputes/:id/resolve", () => {

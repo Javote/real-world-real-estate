@@ -13,7 +13,6 @@ import {
 } from "@plataforma/shared";
 import type { Esquemas } from "@plataforma/shared/http-api";
 import { describe, expectTypeOf, it } from "vitest";
-import { procedimiento } from "../src/platform/procedimiento.js";
 import { ERRORES, type ErrorDeApi } from "../src/platform/servicios/errores.js";
 
 // Las garantías de tipos de A1 (SPEC-613). Viven acá porque `packages/shared` no typechequea sus
@@ -31,12 +30,6 @@ describe("cimientos de A1 — lo que verifica tsc", () => {
 
   it("Serialized deja un id con marca como está", () => {
     expectTypeOf<Serialized<{ unitId: UnitId }>>().toEqualTypeOf<{ unitId: UnitId }>();
-  });
-
-  it("un procedimiento oRPC no nace sin guard (SPEC-607)", () => {
-    // @ts-expect-error — `procedimiento` exige el guard
-    const sinGuard = () => procedimiento();
-    expectTypeOf(sinGuard).toBeFunction();
   });
 
   it("un caso solo falla con un ErrorCode del inventario", () => {

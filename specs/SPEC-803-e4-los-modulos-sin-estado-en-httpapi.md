@@ -179,6 +179,20 @@ ruta de Express: ahora es `modules/audit/`, con la cuenta de los minutos en `rul
 - El aviso por una duración negativa es uno por pedido, con cuántas se descartaron, y no uno por fila.
 - `CLASE_DE_AGENTE_EN_EXPRESS` y `ORPC_MIGRADAS` pierden sus dos entradas.
 
+### `disputas`, y el final del contrato de oRPC (2026-12-29)
+
+`POST /disputes` (`nunca`), `GET /disputes` (`lectura`) y `POST /disputes/:id/resolve` (`nunca`). Los casos no
+cambiaron.
+
+- **Una regla puede leer el cuerpo o el query** (`en: "body"`, `en: "query"`): abrir una disputa se autoriza por el
+  `stageId` que viaja en el cuerpo. `guardar` lee el cuerpo solo si la regla lo pide y después de la sesión, así que
+  el orden sigue siendo 401, 403 y 400. El pedido lo deja guardado y el decode no lo vuelve a leer. Un JSON roto, o
+  un param que falta o que no es texto, es 400 `Missing or invalid "x"`.
+- La matriz de guards dice de dónde sale: `Stage:stageId@body`, `projectId@query`.
+- **Era el último módulo del contrato de oRPC, y con él se fue todo lo que lo servía:** `contract.min.json`, el
+  cliente de la web, el router raíz, `procedimiento`, `Contexto` y `guardOrpc`. En `contract/` quedan los tipos de la
+  regla (`guard.ts`). oRPC sigue adentro de las rutas de Express hasta E5.
+
 ## Lo que falta
 
-- `disputas`.
+Nada: E4 está completo. Los módulos que quedan en Express son E5.

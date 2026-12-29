@@ -91,7 +91,7 @@ export const PedidoInvalido = errorDelGuard("PedidoInvalido", "BAD_REQUEST", 400
 export type Issues = ReadonlyArray<Issue>;
 
 /**
- * `authenticate` + `authorize` + el guard de oRPC, para un endpoint del HttpApi. Corre antes del
+ * `authenticate` + `authorize`, para un endpoint del HttpApi. Corre antes del
  * decode de params y payload: 401 antes que 403, y 403 antes que 400.
  */
 export class Autorizacion extends HttpApiMiddleware.Service<

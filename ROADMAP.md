@@ -83,6 +83,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | E4-metricas | `metricas` en HttpApi: el panel del piloto y la completitud documental | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E4-notificaciones | `notificaciones` en HttpApi: la campana, marcar leída y el listado del comprador | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E4-audit | `audit` en HttpApi: el registro completo y la medición de reserva a cadena | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
+| E4-disputas | `disputas` en HttpApi, con reglas que leen el cuerpo y el query; se retira el contrato de oRPC | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
 
 ## Arreglos chicos
@@ -107,5 +108,4 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 - `apps/web/src/api/port.ts` y `port.contract.test.ts`; `apps/api/test/http-api.test.ts` y
   `packages/shared/src/http-api/http-api.test.ts` (las listas de rutas esperadas).
 - **Generados: no se mergean, se regeneran después del rebase**: `apps/api/api-docs/propnexus.openapi.json`
-  (`pnpm --filter @plataforma/api docs:openapi`) y `packages/shared/src/contract/contract.min.json`
-  (`pnpm --filter @plataforma/shared contract:min`).
+  (`pnpm --filter @plataforma/api docs:openapi`).

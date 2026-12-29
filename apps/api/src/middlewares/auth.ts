@@ -164,7 +164,7 @@ async function accesoPorEntidad(
   key: string,
   user: Usuario,
   allowedMemberships: MembershipRole[]
-): Promise<{ permitido: boolean; proyectoId: string | null } | undefined> {
+): Promise<{ permitido: boolean } | undefined> {
   const permitido = (eb: ExpressionBuilder<Database, "Project">) =>
     eb
       .and([
@@ -179,26 +179,25 @@ async function accesoPorEntidad(
           .selectFrom("Contract")
           .innerJoin("Unit", "Unit.id", "Contract.unitId")
           .leftJoin("Project", "Project.id", "Unit.projectId")
-          .select((eb) => [permitido(eb), "Project.id as proyectoId"])
+          .select((eb) => permitido(eb))
           .where("Contract.id", "=", key)
           .executeTakeFirst()
       : await db
           .selectFrom(via)
           .leftJoin("Project", "Project.id", `${via}.projectId`)
-          .select((eb) => [permitido(eb), "Project.id as proyectoId"])
+          .select((eb) => permitido(eb))
           .where(`${via}.id`, "=", key)
           .executeTakeFirst();
 
-  return fila && { permitido: Boolean(fila.permitido), proyectoId: fila.proyectoId };
+  return fila && { permitido: Boolean(fila.permitido) };
 }
 
-// Si la regla pasó por un proyecto, cuál: el procedimiento oRPC lo recibe en el contexto.
 export type Veredicto =
-  | { ok: true; proyectoId?: string }
+  | { ok: true }
   | { ok: false; status: 400 | 403 | 404 | 500; message: string };
 
-/** De dónde lee la regla sus params: de `req` en Express, del `input` crudo en oRPC. */
-export type LectorDeParam = (param: string, en: "path" | "body") => string | Veredicto;
+/** De dónde lee la regla sus params: de `req` en Express, del pedido crudo en el HttpApi. */
+export type LectorDeParam = (param: string, en: "path" | "query" | "body") => string | Veredicto;
 
 const PASA: Veredicto = { ok: true };
 const PROHIBIDO: Veredicto = { ok: false, status: 403, message: "Forbidden" };
@@ -235,7 +234,7 @@ async function evaluarProyecto(
   source: ProjectSource,
   allowedMemberships: MembershipRole[]
 ): Promise<Veredicto> {
-  const key = leer(source.param, "via" in source ? (source.en ?? "path") : "path");
+  const key = leer(source.param, source.en ?? "path");
   if (typeof key !== "string") return key;
 
   if ("via" in source) {
@@ -245,12 +244,11 @@ async function evaluarProyecto(
       return { ok: false, status: 404, message: `${source.nombre ?? source.via} not found` };
     }
 
-    // Permitido implica proyecto: `permitido` exige `Project.id is not null`.
-    return acceso.permitido ? { ok: true, proyectoId: acceso.proyectoId as string } : PROHIBIDO;
+    return acceso.permitido ? PASA : PROHIBIDO;
   }
 
   const allowed = await canAccessProject(user.id, user.role, key, allowedMemberships);
-  return allowed ? { ok: true, proyectoId: key } : PROHIBIDO;
+  return allowed ? PASA : PROHIBIDO;
 }
 
 const NOMBRE_DE_ENTIDAD: Record<OwnerSource["via"], string> = {
@@ -362,7 +360,7 @@ function veredictoPara(
   return evaluarRegla(user, leer, regla.acceso);
 }
 
-/** La regla, con el usuario que leyó la sesión. Lo usan `authorize` y `guardOrpc`. */
+/** La regla, con el usuario que leyó la sesión. Lo usan `authorize` y `guardar`. */
 export async function autorizar(
   sesion: Sesion,
   leer: LectorDeParam,

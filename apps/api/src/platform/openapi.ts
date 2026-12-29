@@ -11,7 +11,6 @@ import {
   stageEvidenceUploadResultSchema,
   stageEvidenceUploadSchema
 } from "@plataforma/shared";
-import { contrato } from "@plataforma/shared/contract";
 import { Api } from "@plataforma/shared/http-api";
 import { OpenApi } from "effect/http-api";
 import { type ZodType, z } from "zod";
@@ -30,7 +29,6 @@ import { projectsOrpcRouter } from "../routes/projects.routes.js";
 import { projectsObraOrpcRouter } from "../routes/projects-obra.routes.js";
 import { publicOrpcRouter } from "../routes/public.routes.js";
 import { stagesOrpcRouter } from "../routes/stages.routes.js";
-import { PREFIJO_API } from "./router.js";
 
 type SchemaEntry = { body: ZodType; bodyContentType: string };
 
@@ -221,12 +219,12 @@ export async function buildOpenApiDocument() {
     schemaConverters: [new ZodToJsonSchemaConverter()]
   });
 
-  const sumar = async (router: Parameters<typeof generadorOrpc.generate>[0], prefijo = "") => {
+  const sumar = async (router: Parameters<typeof generadorOrpc.generate>[0]) => {
     const documento = await generadorOrpc.generate(router, {
       info: { title: "PropNexus API", version: "1.0.0" }
     });
     for (const [ruta, operaciones] of Object.entries(documento.paths!)) {
-      paths[`${prefijo}${ruta}`] = operaciones as Record<string, unknown>;
+      paths[ruta] = operaciones as Record<string, unknown>;
     }
   };
 
@@ -236,8 +234,6 @@ export async function buildOpenApiDocument() {
   await sumar(orpc.prefix("/api/v1/projects").router(projectsOrpcRouter));
   await sumar(orpc.prefix("/api/v1/projects").router(projectsObraOrpcRouter));
   await sumar(orpc.prefix("/api/v1/evidence").router(evidenceOrpcRouter));
-  // Los módulos que ya implementan el contrato de `shared` (SPEC-607): el documento sale del contrato.
-  await sumar(contrato, PREFIJO_API);
   await sumar(orpc.prefix("/api/v1/certifier").router(certifierOrpcRouter));
   await sumar(orpc.prefix("/api/v1/investor").router(investorOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(developerOrpcRouter));

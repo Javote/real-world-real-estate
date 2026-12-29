@@ -19,17 +19,14 @@ import type {
   InviteCertifierInput,
   LoginRequest,
   ObserveStageInput,
-  OpenDisputeInput,
   Profile,
   ProjectListQuery,
   ReleasePaymentInput,
-  ResolveDisputeInput,
   StageTransitionInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateUnitInput
 } from '@plataforma/shared'
-import type { ApiClient } from '@plataforma/shared/contract'
 import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { IDEMPOTENCY_HEADER } from '@plataforma/shared/idempotencia'
 import type {
@@ -74,10 +71,6 @@ import type {
 } from './types'
 
 export { ApiError }
-
-// El cliente del contrato baja la primera vez que una pantalla lo usa, no con el JS inicial.
-let clientePendiente: Promise<ApiClient> | undefined
-const elCliente = () => (clientePendiente ??= import('./cliente').then((m) => m.cliente))
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetchConSesion(`${API_BASE}${path}`, init)
@@ -332,13 +325,22 @@ export const api = {
   getUnreadCount: () =>
     request<EnElCable<typeof Esquemas.NoLeidas>>('/api/v1/notifications/unread-count'),
 
-  listOpenDisputes: async (projectId: string) =>
-    (await elCliente()).disputas.listar({ projectId, status: 'Open' }),
+  listOpenDisputes: (projectId: string) =>
+    request<EnElCable<typeof Esquemas.Disputa>[]>(
+      `/api/v1/disputes?${new URLSearchParams({ projectId, status: 'Open' })}`
+    ),
 
-  openDispute: async (disputa: OpenDisputeInput) => (await elCliente()).disputas.abrir(disputa),
+  openDispute: (disputa: EnElCable<typeof Esquemas.AbrirDisputa>) =>
+    request<EnElCable<typeof Esquemas.Disputa>>('/api/v1/disputes', jsonInit('POST', disputa)),
 
-  resolveDispute: async (resolucion: ResolveDisputeInput & { id: string }) =>
-    (await elCliente()).disputas.resolver(resolucion),
+  resolveDispute: ({
+    id,
+    ...resolucion
+  }: EnElCable<typeof Esquemas.ResolverDisputa> & { id: string }) =>
+    request<EnElCable<typeof Esquemas.Disputa>>(
+      `/api/v1/disputes/${id}/resolve`,
+      jsonInit('POST', resolucion)
+    ),
 
   getCertifierStage: (stageId: string) =>
     request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),

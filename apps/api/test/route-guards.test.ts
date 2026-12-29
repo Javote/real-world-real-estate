@@ -8,6 +8,7 @@ import {
   rutasConGuards
 } from "../src/lib/route-inventory.js";
 import type { ReglaDeAcceso } from "../src/middlewares/auth.js";
+import { montajeCon } from "./helpers/montaje.js";
 
 afterAll(async () => {
   await db.destroy();
@@ -38,7 +39,7 @@ const MATRIZ: Record<string, string> = {
   "POST /api/v1/disputes":
     "auth + autoriza(rol(developer|buyer) · proyecto(Stage:stageId@body → developer|buyer))",
   "GET /api/v1/disputes":
-    "auth + autoriza(rol(admin|developer|verifier) · proyecto(projectId → developer|verifier))",
+    "auth + autoriza(rol(admin|developer|verifier) · proyecto(projectId@query → developer|verifier))",
   "POST /api/v1/investor/surveys/:token/respond": "—",
   "GET /api/v1/admin/nps": "auth + autoriza(rol(admin) · soloRol)",
   "POST /api/v1/disputes/:id/resolve":
@@ -271,5 +272,19 @@ describe("los routers que comparten prefijo", () => {
       .map(([prefijo, firmas]) => `${prefijo}: ${[...new Set(firmas)].join("  ≠  ")}`);
 
     expect(divergentes).toEqual([]);
+  });
+});
+
+describe("una ruta tiene un solo dueño", () => {
+  it("la misma en Express y en el HttpApi es un error", () => {
+    expect(() => rutasConGuards(montajeCon("GET /api/v1/notary/dossiers/:id"))).toThrow(
+      "GET /api/v1/notary/dossiers/:id está en el HttpApi y en Express"
+    );
+  });
+
+  it("una de Express que un `/:id` del HttpApi se tragaría es un error", () => {
+    expect(() => rutasConGuards(montajeCon("GET /api/v1/notary/dossiers/historial"))).toThrow(
+      "GET /api/v1/notary/dossiers/historial lo atiende el HttpApi antes que Express"
+    );
   });
 });

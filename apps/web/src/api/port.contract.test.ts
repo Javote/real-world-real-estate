@@ -74,14 +74,7 @@ afterAll(() => {
   vi.unstubAllGlobals()
 })
 
-// Salen del cliente del contrato (SPEC-609): verbo, path y cuerpo los fija el contrato al compilar.
-const DEL_CONTRATO = [
-  'listOpenDisputes',
-  'openDispute',
-  'resolveDispute'
-] as const satisfies readonly (keyof Api)[]
-
-const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
+const CASOS: Record<keyof Api, Caso> = {
   login: [() => api.login('a@b.co', 'x')],
   me: [() => api.me()],
   listProjects: [
@@ -108,6 +101,11 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   ],
   markNotificationRead: [() => api.markNotificationRead('n1')],
   getUnreadCount: [() => api.getUnreadCount()],
+  listOpenDisputes: [() => api.listOpenDisputes('p1')],
+  openDispute: [() => api.openDispute({ stageId: 's1', reason: 'No corresponde' })],
+  resolveDispute: [
+    () => api.resolveDispute({ id: 'd1', outcome: 'Dismissed', resolution: 'Listo' })
+  ],
   getProject: [() => api.getProject('p1')],
   getProjectDeveloper: [() => api.getProjectDeveloper('p1')],
   setMilestoneState: [() => api.setMilestoneState('s1', 'InProgress')],
@@ -205,8 +203,8 @@ async function capturar(llamada: () => unknown): Promise<Captura> {
 }
 
 describe('ApiPort contra el OpenAPI de la API', () => {
-  it('CASOS cubre exactamente los métodos de `api` que no salen del contrato', () => {
-    expect([...Object.keys(CASOS), ...DEL_CONTRATO].sort()).toEqual(Object.keys(api).sort())
+  it('CASOS cubre exactamente los métodos de `api`', () => {
+    expect(Object.keys(CASOS).sort()).toEqual(Object.keys(api).sort())
   })
 
   for (const [metodo, llamadas] of Object.entries(CASOS)) {

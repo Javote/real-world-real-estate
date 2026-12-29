@@ -1,3 +1,4 @@
+import { availableParallelism, loadavg } from 'node:os'
 import { defineConfig, devices } from '@playwright/test'
 
 import { API_ORIGIN, WEB_PORT } from './ports.ts'
@@ -11,14 +12,17 @@ const SOBRE_EL_BUILD = process.env.E2E_BUILD === '1'
 // proyecto suma 10 anclajes a la cuota de 24 h (SPEC-701 R4).
 const ENTORNO = { LOGIN_RATE_LIMIT_MAX: '100000', ANCHOR_DAILY_QUOTA: '100000' }
 
+const MAQUINA_CARGADA = (loadavg()[0] ?? 0) > availableParallelism()
+
 export default defineConfig({
   testDir: './e2e',
   outputDir: './e2e/.artifacts/test-results',
   // Test por test, así los shards de CI se reparten parejo. En CI, un worker por runner (lo que
   // recomienda Playwright: un test inestable frena el deploy); en local, 4: con 6 la CPU se satura
-  // y a11y vence por timeout (medido el 2026-10-07).
+  // y a11y vence por timeout (medido el 2026-10-07). Con más carga que núcleos ya antes de empezar,
+  // 1: con 4 vencían tests que solos pasan en 16 s (medido el 2026-12-29).
   fullyParallel: true,
-  workers: process.env.CI ? 1 : 4,
+  workers: process.env.CI || MAQUINA_CARGADA ? 1 : 4,
   reporter: [['list'], ['html', { outputFolder: './e2e/.artifacts/report', open: 'never' }]],
   use: {
     baseURL: BASE_URL,

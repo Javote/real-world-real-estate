@@ -11,6 +11,7 @@ import {
   type ToolDelCatalogo
 } from "../src/platform/catalogo-de-tools.js";
 import { buildOpenApiDocument } from "../src/platform/openapi.js";
+import { montajeCon } from "./helpers/montaje.js";
 
 afterAll(async () => {
   await db.destroy();
@@ -241,15 +242,9 @@ describe("los roles de cada ruta para el catálogo", () => {
     });
   });
 
-  it("un procedimiento sin clase es nunca", () => {
-    const sinClase = {
-      "~orpc": {
-        route: { method: "POST", path: "/sin-clase" },
-        meta: { guard: { roles: ["developer"], acceso: "soloRol" } },
-        handler: () => undefined
-      }
-    };
-    expect(rutasParaAgente({ sinClase }).get("POST /api/v1/sin-clase")).toEqual({
+  it("una ruta sin clase es nunca", () => {
+    const sinClase = "POST /api/v1/sin-clase";
+    expect(rutasParaAgente(montajeCon(sinClase)).get(sinClase)).toEqual({
       clase: "nunca",
       roles: ["developer"]
     });

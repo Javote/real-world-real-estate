@@ -10,19 +10,15 @@
     "prepare": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
     "typecheck": "tsc -p tsconfig.test.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck-test.tsbuildinfo",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "contract:min": "tsx scripts/contrato-min.ts"
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@orpc/client": "1.15.2",
-    "@orpc/contract": "1.15.2",
     "effect": "4.1.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.14",
     "@vitest/coverage-v8": "4.1.10",
-    "tsx": "^4.19.3",
     "typescript": "^6.0.2",
     "vitest": "^4.1.5"
   },
@@ -58,7 +54,6 @@
     "./http-api": {
       "types": "./src/http-api/index.ts",
       "default": "./dist/http-api/index.js"
-    },
-    "./contract.min.json": "./src/contract/contract.min.json"
+    }
   }
 }

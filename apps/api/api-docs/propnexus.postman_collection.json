@@ -1093,7 +1093,7 @@
                 "disputes"
               ]
             },
-            "description": "authenticated + authorize(role(admin|developer|verifier) · project(projectId → developer|verifier))"
+            "description": "authenticated + authorize(role(admin|developer|verifier) · project(projectId@query → developer|verifier))"
           }
         },
         {

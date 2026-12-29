@@ -9,22 +9,15 @@ backlog quedan el CRUD de `/projects` y `/users` (admin, `SPEC-221`).
 
 ## Checklist de un endpoint nuevo
 
-Desde A3 (SPEC-615), un módulo vive en `modules/<módulo>/` e implementa su contrato de
-`packages/shared/src/contract/` (path, input, output, errores y `meta.guard`): `rules.ts` puro,
-`queries.ts` con el ejecutor, `casos.ts` con efectos sobre los servicios de `platform/servicios/`
-que fallan con `ERRORES`, y `router.ts`, una línea por procedimiento y sin importar `db`, que corre
-cada caso con `correr` (`platform/servicios/correr.ts`): el error con tag sale como el del contrato
-con el mismo código. Se monta en `routerRaiz` (`platform/router.ts`) y `route-guards.test.ts` lo lee
-de la `meta`. El molde son los cinco módulos de `modules/` (`dossier`, el piloto de E2; `disputas`,
-`encuestas`, `metricas` y `notificaciones`, E1b). Ya no hay `Result`: un caso que falla lo dice en su
-tipo. Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (A4, `SPEC-616`).
+Un módulo vive en `modules/<módulo>/`: `rules.ts` puro, `queries.ts` con el ejecutor, `casos.ts` con
+efectos sobre los servicios de `platform/servicios/` que fallan con `ERRORES`, y `http-api.ts`, una línea
+por endpoint y sin importar `db`. El endpoint se declara en `packages/shared/src/http-api/`: su grupo, con
+`.annotate(ReglaDeAcceso, …)` y `.annotate(ClaseDeLaRuta, …)`, el middleware `Autorizacion` y sus errores
+con `errorDeclarado`. El grupo se suma a `Api` (`http-api/index.ts`) y su `Live` a `platform/http-api.ts`. El
+inventario de rutas, el OpenAPI y el catálogo del MCP lo leen solos. Un query numérico lleva
+`queryConSuTipo` o su OpenAPI dice `string`. El molde es `disputas`; el detalle, en `SPEC-803`.
 
-**El destino es el HttpApi de Effect** (E3, `SPEC-802`): el endpoint se declara en
-`packages/shared/src/http-api/` (su grupo, con `.annotate(ReglaDeAcceso, …)` y
-`.annotate(ClaseDeLaRuta, …)`, el middleware `Autorizacion` y sus errores con `errorDeclarado`), se
-implementa con una línea en `platform/http-api.ts` (`HttpApiBuilder.group`) y sale del contrato de
-oRPC en el mismo commit. El inventario de rutas, el OpenAPI y el catálogo del MCP lo leen solos. Un
-query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mudó: `SPEC-803`.
+Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (E5).
 
 1. Schema Zod en `packages/shared` **antes** que el endpoint (regla 6).
 2. **`authorize({ roles, acceso })`**, los dos obligatorios (D-088): `"soloRol"`,
@@ -38,7 +31,7 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 6. Test del camino feliz y de cada rechazo.
 7. Path y test ID **idénticos** a los de M2-D5.
 8. La ruta entra en el literal de `test/route-guards.test.ts`: sumarla es la revisión de sus guards.
-   Y declara su clase de agente (SPEC-701 R2): `meta.agente` en el contrato, o
+   Y declara su clase de agente (SPEC-701 R2): `ClaseDeLaRuta` en el HttpApi, o
    `CLASE_DE_AGENTE_EN_EXPRESS` (`platform/agente.ts`) si es de Express. Sin clase es `nunca`, y
    `test/clase-de-agente.test.ts` se pone rojo. Si no es `nunca`, cada campo de texto nuevo de su
    respuesta entra en `TRATO_DE_CAMPOS` (`platform/respuesta-de-agente.ts`): ¿es un dato de contacto,
@@ -156,7 +149,7 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
 - **Sin `BETTER_AUTH_SECRET` no arranca ni la API ni la migración** (D-042).
 - **Un `Bearer pnx_…` es un token de agente, no una sesión** (SPEC-701 R5): `sesionDesde` lo verifica
   con `verifyApiKey` y la `Sesion` lleva `agente`. Su alcance se cruza con la clase de la ruta
-  (`alcancePermite`) en `authorize` y en `guardOrpc`, antes que el rol: por eso una ruta nueva
+  (`alcancePermite`) en `authorize` y en `guardar`, antes que el rol: por eso una ruta nueva
   declara su clase, o para un token es `nunca`. Los tokens se emiten y revocan con
   `pnpm --filter @plataforma/api agente:token`.
 - **`/mcp` es solo para un `pnx_` de developer o de buyer (este, solo lectura)**, encendido en Preprod
@@ -164,22 +157,21 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   `express.json()`, rechaza todo `Origin`, y sus tools llaman a la API por loopback con el mismo
   `Authorization`, así que pasan por los guards de siempre. El catálogo se arma en el primer pedido y
   queda para todo el proceso: una ruta nueva aparece en `/mcp` al reiniciar.
-- **El canal del audit sale del contexto, no del handler**: `authenticate` y `guardOrpc` corren el
+- **El canal del audit sale del contexto, no del handler**: `authenticate` y `montarHttpApi` corren el
   resto de la request con `conAgente` (`platform/canal.ts`), y `filaDeAudit` pone `canal` y
   `{ tokenId, nombre }`. Un audit que no pasa por `platform/audit.ts` queda `web` aunque lo haga un
   agente: un `INSERT` condicional usa `auditDonde`, no un `insertInto("AuditLog")` a mano.
 
 **Express, oRPC y errores**
 
-- **El router oRPC raíz atiende antes que Express**: lo que no conoce sigue de largo con `next()`, y
-  cada request suma un span `routerOrpc`. Una ruta en los dos lados es un error de `rutasConGuards`.
-- **El HttpApi (`montarHttpApi`) va detrás de CORS y antes que `express.json()`, oRPC y Express**:
+- **El HttpApi (`montarHttpApi`) va detrás de CORS y antes que `express.json()` y Express**:
   lee su propio cuerpo (100 KB, el 413 de Express por `Content-Length`). Un `/:id` suyo que se trague
-  un path de otro router pone rojo `rutasConGuards` (`SPEC-803`).
-- **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `guardOrpc`
-  y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
+  un path de Express pone rojo `rutasConGuards` (`SPEC-803`).
+- **El guard del HttpApi es `guardar`** (`platform/http-api.ts`), los mismos pasos que `authenticate` y
+  `authorize`, y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
   montaje, para correr el handler adentro de `conAgente`; el middleware la lee de un
-  `AsyncLocalStorage`. Corre antes del decode del payload: una regla que lee el body es un 500.
+  `AsyncLocalStorage`. Corre antes del decode del payload; una regla que lee el cuerpo lo
+  pide con `en: "body"`, y una del query con `en: "query"`.
 - **El `HttpApiSchemaError` del decode no está en el tipo del handler**, y `Autorizacion` lo recibe
   envuelto en el `HandlerError` privado del builder (`Publico`, crudo): sin `errorDelDecode`, el 400
   sale vacío.
@@ -187,9 +179,6 @@ query numérico lleva `queryConSuTipo` o su OpenAPI dice `string`. Qué ya se mu
   limitador va en `app.ts` delante de `montarHttpApi()` (el login, `SPEC-803`). Un error que también
   declara un middleware no se repite en el endpoint: el OpenAPI lo nombra distinto según lea `dist`
   o el fuente.
-- **El guard de un procedimiento corre antes de validar el input** (`guardOrpc`): sin sesión es 401
-  aunque el body sea inválido. Un middleware que se agregue antes de `.input()` corre con el input
-  crudo; `test/guard-orpc.test.ts` fija el orden.
 - **El orden de montaje en `app.ts` es semántico**: un `router.use(guard)` corre para todo lo que le
   entra. Cada router con guard va bajo su prefijo, y los que lo comparten declaran los mismos guards.
 - **Una restricción de la base es 409/400, no 500**: lo mapea `errorHandler` (`codigoDeRestriccion`).

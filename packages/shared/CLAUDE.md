@@ -21,8 +21,8 @@ falla el typecheck de los dos lados.
 | typecheck de api y web | `dist/index.d.ts` (`types`) |
 | runtime de la API (CJS) | `dist/index.js` (`main`) |
 | tests de la API | el fuente, por alias en `vitest.config.mts` |
-| runtime del front | nada (solo tipos), salvo las entradas sin dependencias como `@plataforma/shared/evidence-rules`, `@plataforma/shared/errors` y `@plataforma/shared/idempotencia`, que apuntan al `.ts`, y `@plataforma/shared/contract.min.json` |
-| el contrato de oRPC | `@plataforma/shared/contract` (`dist/contract/`), una entrada aparte del índice: `cardano` no lo carga nunca |
+| runtime del front | nada (solo tipos), salvo las entradas sin dependencias como `@plataforma/shared/evidence-rules`, `@plataforma/shared/errors` y `@plataforma/shared/idempotencia`, que apuntan al `.ts` |
+| los tipos de la regla de acceso | `@plataforma/shared/contract` (`dist/contract/`), una entrada aparte del índice |
 | el contrato del HttpApi (E3) | `@plataforma/shared/http-api`: tipos del **fuente** (`src/http-api/index.ts`), runtime de `dist/http-api/`. Es la única entrada con `effect`; la web importa de acá solo tipos |
 
 `pnpm typecheck` reconstruye este package antes de verificar, y `prepare` lo compila en cada
@@ -40,14 +40,8 @@ falla el typecheck de los dos lados.
 - **El package es CommonJS** (D-102; la API es ESM y lo importa igual): el front no puede importar
   valores por el índice. Un valor que el front necesite va en un módulo sin dependencias con su propia entrada en
   `exports`.
-- **Compila con `module: nodenext`, sin dejar de ser CommonJS**: `@orpc/contract` y `@orpc/client`
-  son solo ESM, y `node16` rechaza hasta un `import type` de ellos (TS1541). `nodenext` lo acepta
-  porque Node 22 hace `require()` de un ESM; el JS que emite es el mismo. Pasar el package a ESM de
-  verdad (`"type": "module"` y `.js` en los imports relativos, también en `cardano`) queda para
-  después.
-- **`contract.min.json` se commitea**: después de tocar el contrato,
-  `pnpm --filter @plataforma/shared contract:min`. `contract.test.ts` lo compara con lo que generaría,
-  y Biome no lo formatea.
+- **Compila con `module: nodenext`, sin dejar de ser CommonJS.** Pasar el package a ESM de verdad
+  (`"type": "module"` y `.js` en los imports relativos, también en `cardano`) queda para después.
 - **`src/http-api/` compila aparte y sin `.d.ts`** (`tsconfig.http-api.json`; `tsconfig.json` la
   excluye): tsc no sabe nombrar en una declaración el `unique symbol` que `effect` pone en sus clases
   (TS4023), y ningún import lo arregla. Por eso su `types` apunta al fuente. Un script con `tsx`
@@ -58,6 +52,6 @@ falla el typecheck de los dos lados.
   (`HttpApi.PayloadParseOptions`, `errors: "all"`). Un cuerpo que en Zod era `strictObject` anota en
   su grupo también `onExcessProperty: "error"` (`profile.ts`): el `Struct` solo, la clave de más la
   ignora.
-- **El tipo del guard vive en `contract/guard.ts`** (`ReglaDeAutorizacion`, `Guard`): la `meta` de
-  cada procedimiento lo declara y `apps/api/src/middlewares/auth.ts` lo evalúa. En los tests de la
+- **El tipo del guard vive en `contract/guard.ts`** (`ReglaDeAutorizacion`, `Guard`): cada
+  endpoint lo declara con `ReglaDeAcceso` y `apps/api/src/middlewares/auth.ts` lo evalúa. En los tests de la
   API, `@plataforma/shared/contract` tiene su propio alias, antes que el del índice.

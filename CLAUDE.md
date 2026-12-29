@@ -104,11 +104,10 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | ▶ carril-b |
-| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4 | libre |
-| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4 | libre |
+| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | — | libre |
+| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | — | libre |
 | E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
-| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | E4, 1.1, 1.2 | libre |
+| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | libre |
 | E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
 | E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |
 | R4-a | A | La API sobre el servidor de Effect, sin Express 🟡 | `app.ts`, `server.ts` | todo E5, R0-2 | libre |
@@ -297,7 +296,7 @@ pasó decidir contra una transcripción errónea (ver Trampas).
 ```
 apps/api          Express 5 + Kysely      → servicio en Render
 apps/web          TanStack Router + Vite  → static site en Render (SPA; la PWA, sin hacer: SPEC-222)
-packages/shared   contrato Zod (oRPC)     → lo importan los dos
+packages/shared   el contrato API↔web     → lo importan los dos
 packages/cardano  AnchorPort              → lo importa la API
 contracts/        Aiken · Plutus V3       → no se hostea, toolchain aparte
 ```
@@ -422,13 +421,14 @@ verde, despliega los cuatro servicios de Render (sin `buildFilter`).
 
 1. **`pnpm precommit && git add <archivos> && git commit … && git push`**, en un solo comando, con
    `&&` y **sin pipes ni `;`**: un `| tail` se come el código de salida y ya dejó commitear un rojo.
-   `precommit` (Biome, test IDs, typecheck, los tests de lo que cambió y Aiken si se tocó `contracts/`) imprime
+   `precommit` (Biome, test IDs, typecheck, los tests de lo que cambió, el coverage de `shared` si se tocó, el lockfile
+   y Aiken si se tocó `contracts/`) imprime
    una línea por paso y, si falla, solo los errores. Va antes del `git add` porque Biome reescribe. Corre a la vez
    lo que no depende entre sí y tarda unos 25 s: **un paso nuevo se suma ahí en paralelo, y se mide**.
 2. **La suite entera corre una vez por cambio, y es en CI** (dueño, 2026-12-18). Mientras trabajás, solo
    el archivo de test que tocás (`pnpm --filter <paquete> exec vitest run <archivo>`). `precommit` corre
    los tests que cambiaron y los que importan directo lo cambiado, una vez: no se repite a mano.
-   **Coverage, build, audit, Semgrep y el e2e completo son de CI**; en local
+   **El coverage de la API, la web y cardano, build, audit, Semgrep y el e2e completo son de CI**; en local
    solo para reproducir un rojo de CI. El e2e local, solo si el cambio toca `apps/web` o un endpoint
    que la web usa, y filtrado: `pnpm e2e -g "<TEST-ID>"`.
 3. **CI hasta el verde** (`gh run watch <id> --exit-status`, en background). **Si queda rojo,
@@ -436,7 +436,8 @@ verde, despliega los cuatro servicios de Render (sin `buildFilter`).
    commitee encima tampoco sale.
 4. **El deploy hasta `live` con el commit, en los cuatro servicios y en cada push**: el checklist (el
    `curl` a `/health` apenas termina CI, seguir cada servicio por commit, el deploy que no se creó)
-   está en `specs/RUNBOOK-deploy.md` §2. **El trabajo termina cuando producción corre el commit.**
+   está en `specs/RUNBOOK-deploy.md` §2, y lo corre entero `bash scripts/seguir-deploy.sh` (en background,
+   apenas se pushea). **El trabajo termina cuando producción corre el commit.**
 
 **Al arrancar una sesión, lo primero es la última corrida de `main`**
 (`gh run list --workflow ci.yml --limit 1`): si está roja, se arregla antes de empezar otra cosa.

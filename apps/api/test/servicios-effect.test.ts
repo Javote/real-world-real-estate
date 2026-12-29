@@ -373,20 +373,12 @@ describe("Audit", () => {
   });
 });
 
-describe("correr: el puente de oRPC a Effect", () => {
-  const delContrato = { NOT_FOUND: () => new Error("el NOT_FOUND del contrato") };
-
+describe("correr: el puente de Express a Effect", () => {
   it("devuelve el valor, con los servicios de producción", async () => {
     const leerProyecto = Db.use((db) =>
       db.consulta((k) => k.selectFrom("Project").select("id").where("id", "=", proyecto).execute())
     );
     expect(await correr(leerProyecto)).toEqual([{ id: proyecto }]);
-  });
-
-  it("un error de ERRORES sale como el error del contrato con su mismo código", async () => {
-    await expect(correr(Effect.fail(new ERRORES.NOT_FOUND()), delContrato)).rejects.toThrow(
-      "el NOT_FOUND del contrato"
-    );
   });
 
   it("un defecto, como una falla de la base, sale tal cual: el mismo objeto", async () => {

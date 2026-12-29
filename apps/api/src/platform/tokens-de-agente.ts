@@ -25,7 +25,7 @@ export function rolPermite(rol: UserRole, alcance: AlcanceDeAgente): boolean {
 
 /**
  * La clave, contra su hash en `ApiKey`: vencida, revocada, inexistente o con permisos que no son un
- * alcance, es `null`. El 403 por alcance no es de acá: lo deciden `authorize` y `guardOrpc` con la
+ * alcance, es `null`. El 403 por alcance no es de acá: lo deciden `authorize` y `guardar` con la
  * clase de la ruta.
  */
 export async function verificarToken(clave: string): Promise<TokenVerificado | null> {

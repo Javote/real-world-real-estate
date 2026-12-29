@@ -2,6 +2,7 @@ import { HttpApi } from "effect/http-api";
 import { AperturasApi } from "./aperturas";
 import { AuditApi } from "./audit";
 import { AuthApi } from "./auth";
+import { DisputasApi } from "./disputas";
 import { DossierApi } from "./dossier";
 import { EncuestasApi } from "./encuestas";
 import { MetricasApi } from "./metricas";
@@ -13,6 +14,7 @@ import { UsersApi } from "./users";
 export { AperturasApi } from "./aperturas";
 export { AuditApi } from "./audit";
 export { AuthApi } from "./auth";
+export { DisputasApi } from "./disputas";
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { EncuestasApi } from "./encuestas";
 export { ERRORES, type ErrorDeApi, errorDeclarado, esErrorDeApi } from "./errores";
@@ -39,7 +41,7 @@ export {
 
 /**
  * El contrato en Effect (R3 del `PLAN-2026-12-01-stack-nuevo`), módulo por módulo: lo que está acá
- * lo sirve el HttpApi, y deja de estar en el de oRPC. Entrada aparte del índice, que sigue sin `effect`.
+ * lo sirve el HttpApi, y lo demás sigue en Express. Entrada aparte del índice, que sigue sin `effect`.
  */
 export class Api extends HttpApi.make("propnexus")
   .add(AuthApi)
@@ -52,6 +54,7 @@ export class Api extends HttpApi.make("propnexus")
   .add(MetricasApi)
   .add(NotificacionesApi)
   .add(AuditApi)
+  .add(DisputasApi)
   // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

@@ -38,6 +38,10 @@ const comun = {
   },
   test: {
     setupFiles: ["./test/setup-db.ts"],
+    // El tope corta un test colgado, no uno lento: con la máquina cargada, los de 5 s por defecto
+    // vencían en tests que solos tardan menos de uno.
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
     env: {
       DATABASE_URL: "file:./.data/test.template.db",
       BETTER_AUTH_SECRET: "test-secret-de-better-auth-jamas-en-produccion",

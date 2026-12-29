@@ -4,7 +4,6 @@ import { Effect } from "effect";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import app from "../src/app.js";
 import { agenteToken, emitir, listar, main, revocar } from "../src/db/agente-token.js";
 import { createId } from "../src/db/id.js";
@@ -13,8 +12,7 @@ import { authenticate, authorize } from "../src/middlewares/auth.js";
 import { FUERA_DEL_ALCANCE } from "../src/platform/agente.js";
 import { audit } from "../src/platform/audit.js";
 import { auth } from "../src/platform/better-auth.js";
-import { procedimiento } from "../src/platform/procedimiento.js";
-import { montarRouter } from "../src/platform/router.js";
+import { conAgente } from "../src/platform/canal.js";
 import { Audit } from "../src/platform/servicios/audit.js";
 import { correr } from "../src/platform/servicios/correr.js";
 import { alcanceDe, rolPermite } from "../src/platform/tokens-de-agente.js";
@@ -148,15 +146,15 @@ describe("emitir", () => {
 });
 
 describe("la sesión de un token", () => {
-  it("entra con el usuario del token, también por oRPC", async () => {
+  it("entra con el usuario del token, también por el HttpApi", async () => {
     const res = await request(app).get("/api/v1/developer/projects").set(bearer(lectura));
     expect(res.status).toBe(200);
 
     const comprador = await emitir(FIXTURES.investor.email, "lector", "lectura");
-    const orpc = await request(app)
+    const porHttpApi = await request(app)
       .get("/api/v1/notifications/unread-count")
       .set(bearer(comprador.token));
-    expect(orpc.status).toBe(200);
+    expect(porHttpApi.status).toBe(200);
   });
 
   it("revocado da 401, y revocarlo de nuevo no hace nada", async () => {
@@ -251,24 +249,13 @@ describe("el alcance contra la clase de la ruta", () => {
     expect(metricas.body.message).toBe(FUERA_DEL_ALCANCE);
   });
 
-  it("por oRPC, lectura tampoco muta", async () => {
-    const comprador = await emitir(FIXTURES.investor.email, "lector-orpc", "lectura");
+  it("por el HttpApi, lectura tampoco muta", async () => {
+    const comprador = await emitir(FIXTURES.investor.email, "lector-http-api", "lectura");
     const res = await request(app)
       .patch(`/api/v1/notifications/${createId()}/read`)
       .set(bearer(comprador.token));
     expect(res.status).toBe(403);
     expect(res.body.message).toBe(FUERA_DEL_ALCANCE);
-  });
-
-  it("un procedimiento sin clase es `nunca`", async () => {
-    const sinClase = procedimiento({ roles: ["developer"], acceso: "soloRol" })
-      .route({ method: "GET", path: "/prueba/sin-clase" })
-      .handler(() => ({ ok: true }));
-    const servidor = express().use(montarRouter({ sinClase }));
-
-    expect(
-      (await request(servidor).get("/api/v1/prueba/sin-clase").set(bearer(escritura))).status
-    ).toBe(403);
   });
 
   it("una ruta de Express que no declara clase es `nunca`", async () => {
@@ -371,27 +358,6 @@ describe("el canal del audit", () => {
     expect(res.status).toBe(403);
   });
 
-  it("por oRPC también", async () => {
-    const audita = procedimiento({ roles: ["developer"], acceso: "soloRol" })
-      .meta({ agente: "libre" })
-      .route({ method: "POST", path: "/prueba/audita" })
-      .handler(async ({ context }) => {
-        await audit(db, {
-          actorUserId: context.usuario?.id as string,
-          action: "UPDATE_PROFILE",
-          entityType: "User",
-          entityId: "por-orpc"
-        }).execute();
-        return { ok: true };
-      });
-    const servidor = express().use(express.json()).use(montarRouter({ audita }));
-
-    expect(
-      (await request(servidor).post("/api/v1/prueba/audita").set(bearer(escritura))).status
-    ).toBe(200);
-    expect((await ultimoAudit("UPDATE_PROFILE", "por-orpc")).canal).toBe("agente");
-  });
-
   it("a través de un caso de Effect, sin cruzarse con la request de la web que corre a la vez", async () => {
     // Las dos fibras ceden a la vez antes de auditar: cada una tiene que volver con su canal.
     let llegaron = 0;
@@ -399,44 +365,27 @@ describe("el canal del audit", () => {
     const ambas = new Promise<void>((r) => {
       soltar = r;
     });
-    const audita = procedimiento({ roles: ["developer"], acceso: "soloRol" })
-      .meta({ agente: "libre" })
-      .route({ method: "POST", path: "/prueba/audita-con-effect" })
-      .input(z.object({ entityId: z.string() }))
-      .handler(({ context, input }) =>
-        correr(
-          Effect.gen(function* () {
-            if (++llegaron === 2) soltar();
-            yield* Effect.promise(() => ambas);
-            yield* Effect.yieldNow;
-            yield* (yield* Audit).registrar({
-              actorUserId: context.usuario!.id,
-              action: "UPDATE_PROFILE",
-              entityType: "User",
-              entityId: input.entityId
-            });
-            return { ok: true };
-          })
-        )
+    const audita = (entityId: string) =>
+      correr(
+        Effect.gen(function* () {
+          if (++llegaron === 2) soltar();
+          yield* Effect.promise(() => ambas);
+          yield* Effect.yieldNow;
+          yield* (yield* Audit).registrar({
+            actorUserId: devId,
+            action: "UPDATE_PROFILE",
+            entityType: "User",
+            entityId
+          });
+        })
       );
-    const servidor = express().use(express.json()).use(montarRouter({ audita }));
-    const web = (
-      await request(app)
-        .post("/api/v1/auth/login")
-        .send({ email: FIXTURES.activo.email, password: FIXTURES.activo.password })
-    ).body.token as string;
-    const pedir = (token: string, entityId: string) =>
-      request(servidor)
-        .post("/api/v1/prueba/audita-con-effect")
-        .set(bearer(token))
-        .send({ entityId });
+    const agente = { tokenId: "t", nombre: "n", alcance: "escritura" as const };
 
-    const respuestas = await Promise.all([
-      pedir(escritura, "effect-agente"),
-      pedir(web, "effect-web")
+    await Promise.all([
+      conAgente(agente, () => audita("effect-agente")),
+      conAgente(undefined, () => audita("effect-web"))
     ]);
 
-    expect(respuestas.map((r) => r.status)).toEqual([200, 200]);
     expect((await ultimoAudit("UPDATE_PROFILE", "effect-agente")).canal).toBe("agente");
     expect((await ultimoAudit("UPDATE_PROFILE", "effect-web")).canal).toBe("web");
   });

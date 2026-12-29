@@ -10,7 +10,6 @@ import { errorHandler } from "./middlewares/errorHandler.js";
 import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
 import { entorno } from "./platform/config.js";
 import { montarHttpApi } from "./platform/http-api.js";
-import { montarRouter, routerRaiz } from "./platform/router.js";
 import capitalRoutes from "./routes/capital.routes.js";
 import certifierRoutes from "./routes/certifier.routes.js";
 import contractsRoutes from "./routes/contracts.routes.js";
@@ -85,7 +84,7 @@ const limitadorDeEncuestas = dossierRateLimiter();
 const limiteDeEncuestas: RequestHandler = (req, res, next) => limitadorDeEncuestas(req, res, next);
 app.use("/api/v1/investor/surveys", limiteDeEncuestas);
 
-// Antes del parser, que se comería el cuerpo, y por eso antes que oRPC y Express (E4, SPEC-803).
+// Antes del parser, que se comería el cuerpo, y por eso antes que Express (E4, SPEC-803).
 app.use(montarHttpApi());
 
 app.use(express.json());
@@ -116,9 +115,6 @@ export const MONTAJE = [
   { prefijo: "/api/v1/developer", router: projectCoverRoutes },
   { prefijo: "/api/v1/certifier", router: certifierRoutes }
 ] as const;
-
-// Antes que las rutas de Express: lo que el router oRPC no conoce sigue de largo (SPEC-607).
-app.use(montarRouter(routerRaiz));
 
 for (const { prefijo, router } of MONTAJE) {
   app.use(prefijo, router);
