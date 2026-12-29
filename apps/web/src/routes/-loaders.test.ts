@@ -7,6 +7,7 @@ import {
   capitalQueries,
   certificadoQueries,
   contratoQueries,
+  disputaQueries,
   dossierQueries,
   etapaQueries,
   evidenciaQueries,
@@ -182,7 +183,8 @@ const CASOS: Caso[] = [
     [
       proyectoQueries.detalleDelDeveloper('p1'),
       proyectoQueries.contratos('p1'),
-      proyectoQueries.etapas('p1')
+      proyectoQueries.etapas('p1'),
+      disputaQueries.abiertas('p1')
     ]
   ],
   [

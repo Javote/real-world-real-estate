@@ -32,9 +32,8 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G1-5c | B | El contador "En disputa" de los contratos, y que el monto acordado entre en un celular | M2 | `developer.project.$projectId.contracts.tsx` | — | libre |
-| G1-5a | B | Abrir una disputa (la API ya está) | M4 | las dos pantallas de contrato | — | libre |
-| G1-5b | B | Resolver una disputa | M4 | `certifier.stage.$stageId.tsx` | — | libre |
+| G1-5a | B | Abrir una disputa (la API ya está) | M4 | las dos pantallas de contrato | — | ▶ principal |
+| G1-5b | B | Resolver una disputa | M4 | `certifier.stage.$stageId.tsx` | — | ▶ principal |
 | G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |
 | GM-3 | B | El comprador ve sus propios eventos | M2 | `investor.routes.ts`, una pantalla | — | libre |
 | GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | libre |

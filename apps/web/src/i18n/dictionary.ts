@@ -423,6 +423,7 @@ export const esAR = {
   'developer.contracts.count': 'Contratos',
   'developer.contracts.total': 'Monto acordado',
   'developer.contracts.anchored': 'Anclados',
+  'developer.contracts.disputed': 'Etapas en disputa',
   'developer.contracts.unitLine': 'Unidad {unit} · {amount}',
   'developer.contracts.signedOn': 'Firmado el {date}',
   'developer.contracts.unsigned': 'Sin fecha de firma',

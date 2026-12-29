@@ -423,6 +423,7 @@ export const enUS = {
   'developer.contracts.count': 'Contracts',
   'developer.contracts.total': 'Agreed amount',
   'developer.contracts.anchored': 'Anchored',
+  'developer.contracts.disputed': 'Stages in dispute',
   'developer.contracts.unitLine': 'Unit {unit} · {amount}',
   'developer.contracts.signedOn': 'Signed on {date}',
   'developer.contracts.unsigned': 'No signature date',

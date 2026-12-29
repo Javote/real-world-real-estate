@@ -51,6 +51,7 @@ function preparar(contratos: Contrato[] | 'cargando', proyecto = true) {
     { sequenceOrder: 1, state: 'Completed' },
     { sequenceOrder: 2, state: 'InProgress' }
   ] as Awaited<ReturnType<typeof api.listProjectStages>>)
+  vi.spyOn(api, 'listOpenDisputes').mockResolvedValue([])
   return vi
     .spyOn(api, 'listProjectContracts')
     .mockImplementation(() =>
@@ -141,6 +142,29 @@ describe('/developer/project/$projectId/contracts', () => {
 
     await screen.findByTestId('CONTRACT-SCHEDULE')
     expect(screen.queryByTestId('DEV-RELEASE-EXECUTE-002')).toBeNull()
+  })
+
+  it('mientras no sabe cuántas etapas están en disputa no dice cero', async () => {
+    preparar([contrato()])
+    const listar = vi.spyOn(api, 'listOpenDisputes').mockReturnValue(new Promise(() => {}))
+    montar()
+
+    const etiqueta = await screen.findByText(t['developer.contracts.disputed'])
+    expect(etiqueta.parentElement?.textContent).toMatch(/^–/)
+    expect(listar).toHaveBeenCalledWith('p1')
+  })
+
+  it('dos reclamos sobre la misma etapa son una etapa en disputa', async () => {
+    preparar([contrato()])
+    vi.spyOn(api, 'listOpenDisputes').mockResolvedValue([
+      { id: 'd1', stageId: 's1' },
+      { id: 'd2', stageId: 's1' },
+      { id: 'd3', stageId: 's2' }
+    ] as Awaited<ReturnType<typeof api.listOpenDisputes>>)
+    montar()
+
+    const etiqueta = await screen.findByText(t['developer.contracts.disputed'])
+    await waitFor(() => expect(etiqueta.parentElement?.textContent).toMatch(/^2/))
   })
 
   it('el botón de volver lleva al detalle del proyecto', async () => {

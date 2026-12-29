@@ -325,6 +325,9 @@ export const api = {
 
   getUnreadCount: async () => (await elCliente()).notificaciones.noLeidas(),
 
+  listOpenDisputes: async (projectId: string) =>
+    (await elCliente()).disputas.listar({ projectId, status: 'Open' }),
+
   getCertifierStage: (stageId: string) =>
     request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),
 

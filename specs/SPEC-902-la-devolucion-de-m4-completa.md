@@ -218,6 +218,12 @@ está verificado · el visto legal alcanza a v2.
 - Un plazo de 1970 o anterior es 400 `STAGE_POLICY_INVALID`. Antes, uno negativo daba 500, y el 1/1/1970 exacto creaba
   el proyecto sin plazo, porque en el datum el 0 es "sin plazo".
 
+## Cómo quedó G1-5 (2026-12-28)
+
+- **G1-5c:** la captura 40 cuenta contratos en disputa, pero una disputa se abre sobre una etapa (`SPEC-502`): la
+  tarjeta dice "Etapas en disputa" y cuenta etapas distintas con una abierta. Mientras no lo sabe muestra "–", no 0.
+  En un celular las cuatro tarjetas van de a dos, y el monto acordado entra.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

@@ -1,8 +1,8 @@
 import type { UnitStatus } from '@plataforma/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { FileSignature, ShieldCheck, Wallet } from 'lucide-react'
-import { proyectoQueries } from '#/api/queries'
+import { AlertCircle, FileSignature, ShieldCheck, Wallet } from 'lucide-react'
+import { disputaQueries, proyectoQueries } from '#/api/queries'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
@@ -21,6 +21,7 @@ export const Route = createFileRoute('/developer/project/$projectId/contracts')(
     void queryClient.prefetchQuery(proyectoQueries.detalleDelDeveloper(projectId))
     void queryClient.prefetchQuery(proyectoQueries.contratos(projectId))
     void queryClient.prefetchQuery(proyectoQueries.etapas(projectId))
+    void queryClient.prefetchQuery(disputaQueries.abiertas(projectId))
   },
   component: ProjectContracts
 })
@@ -43,6 +44,8 @@ function ProjectContracts() {
 
   const { data: etapas } = useQuery(proyectoQueries.etapas(projectId))
 
+  const { data: disputas } = useQuery(disputaQueries.abiertas(projectId))
+
   const lista = contratos ?? []
   const total = lista.reduce((acc, c) => acc + c.totalMinorUnits, 0)
   const anclados = lista.filter((c) => c.txid !== null).length
@@ -61,7 +64,7 @@ function ProjectContracts() {
           })
       }}
     >
-      <section className="grid grid-cols-3 gap-s3">
+      <section className="grid grid-cols-2 gap-s3 sm:grid-cols-4">
         <StatCard
           value={String(lista.length)}
           label={t('developer.contracts.count')}
@@ -79,6 +82,12 @@ function ProjectContracts() {
           label={t('developer.contracts.anchored')}
           icon={ShieldCheck}
           tone="verification"
+        />
+        <StatCard
+          value={disputas ? String(new Set(disputas.map((d) => d.stageId)).size) : '–'}
+          label={t('developer.contracts.disputed')}
+          icon={AlertCircle}
+          tone="trend"
         />
       </section>
 
