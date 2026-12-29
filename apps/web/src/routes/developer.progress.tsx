@@ -1,4 +1,5 @@
 import type { StageState } from '@plataforma/shared'
+import { AVISO_DEL_PLAZO_MS } from '@plataforma/shared/avance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle } from 'lucide-react'
@@ -12,6 +13,7 @@ import { ProgressTimeline, type TimelineStage } from '#/components/domain/Progre
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
+import type { TranslationKey } from '#/i18n/dictionary'
 import { formatDate, formatMonthYear, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
@@ -31,6 +33,13 @@ function nodoDe(state: string): TimelineStage['state'] {
   if (state === 'Completed') return 'completed'
   if (state === 'InProgress' || state === 'Observed') return 'current'
   return 'pending'
+}
+
+/** Lo mismo que avisa la campana, dicho en la etapa; una completada ya no espera nada. */
+function claveDelPlazo(deadline: string, state: StageState): TranslationKey {
+  const falta = Date.parse(deadline) - Date.now()
+  if (state === 'Completed' || falta > AVISO_DEL_PLAZO_MS) return 'stage.rules.summaryDeadline'
+  return falta < 0 ? 'stage.rules.summaryOverdue' : 'stage.rules.summaryDueSoon'
 }
 
 interface DetalleStage {
@@ -236,7 +245,7 @@ function DeveloperProgress() {
                             {t('stage.rules.summary', {
                               percent: formatPercent(s.weightBps / 10_000, locale, 2),
                               deadline: s.policy?.deadline
-                                ? t('stage.rules.summaryDeadline', {
+                                ? t(claveDelPlazo(s.policy.deadline, s.state), {
                                     date: formatDate(s.policy.deadline, locale)
                                   })
                                 : t('stage.rules.noDeadline')

@@ -22,6 +22,7 @@ import {
   anclarEvidenciaUnaVez,
   reanclarVencidos
 } from "../domain/anchoring.js";
+import { avisarPlazos } from "../domain/plazos.js";
 import {
   hilosSospechosos,
   reconciliarAnclajes,
@@ -217,7 +218,8 @@ const reconcileEvidenceProcedure = os
     const reanclados = await reanclarVencidos();
     const resultado = await reconciliarAnclajes();
     const sospechosos = await hilosSospechosos();
-    return { ...resultado, sospechosos, reparados, reanclados, retomadas };
+    const avisosDePlazo = await avisarPlazos();
+    return { ...resultado, sospechosos, reparados, reanclados, retomadas, avisosDePlazo };
   });
 const reconcileEvidenceHandler = new OpenAPIHandler({ reconcileEvidenceProcedure });
 

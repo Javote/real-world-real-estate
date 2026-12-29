@@ -150,6 +150,10 @@ async function politicaInaplicable(
   const conFirmas = configuradas.filter(configuraFirmas);
   if (conFirmas.length === 0) return null;
   if (!entorno().HILOS_V2) return "Signers and deadlines need v2 threads, which are off here";
+  // El datum guarda el plazo en milisegundos desde 1970, y el 0 es "sin plazo".
+  if (conFirmas.some((c) => c.deadline && Date.parse(c.deadline) <= 0)) {
+    return "A stage deadline must be later than 1970-01-01T00:00:00Z";
+  }
   const operador = (await anchorPortListo()).operatorKeyHash;
   if (operador === null) return "Anchoring is disabled: the signers cannot be checked";
   const trabada = conFirmas.some(

@@ -229,7 +229,7 @@ describe('/developer/progress', () => {
           start: { keys: ['a'.repeat(56)], threshold: 1 },
           review: null,
           fallback: null,
-          deadline: '2027-06-01T15:00:00.000Z'
+          deadline: '2099-06-01T15:00:00.000Z'
         }
       }),
       fila({ stageId: 'v1', stageName: 'Sin reglas', sequenceOrder: 2 })
@@ -238,12 +238,42 @@ describe('/developer/progress', () => {
 
     // El nombre sale también en el recorrido: la fila del detalle es la que cuenta "Etapa 1/2".
     const conReglas = (await screen.findByText(/Etapa 1\/2/)).closest('li')!
-    expect(conReglas.textContent).toMatch(/Peso: 25\s?% · Plazo: .*2027/)
+    expect(conReglas.textContent).toMatch(/Peso: 25\s?% · Plazo: .*2099/)
     expect(conReglas.textContent).toContain(`${t('stage.rules.start')}: Claves necesarias: 1 de 1`)
     expect(conReglas.textContent).not.toContain(t('stage.rules.review'))
 
     const sinReglas = screen.getByText(/Etapa 2\/2/).closest('li')!
     expect(sinReglas.textContent).toContain(t('stage.rules.noDeadline'))
     expect(sinReglas.textContent).not.toContain(t('stage.rules.start'))
+  })
+
+  it('un plazo a menos de 7 días o vencido lo dice, salvo que la etapa esté completada (SPEC-902 G1-3)', async () => {
+    autenticarComo(DEVELOPER_USER)
+    const DIA = 24 * 60 * 60 * 1000
+    const conPlazo = (stageId: string, dias: number, sobre: Partial<ProgressRow> = {}) =>
+      fila({
+        stageId,
+        policy: {
+          start: null,
+          review: null,
+          fallback: null,
+          deadline: new Date(Date.now() + dias * DIA).toISOString()
+        },
+        ...sobre
+      })
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      conPlazo('lejos', 8),
+      conPlazo('cerca', 6),
+      conPlazo('vencida', -1),
+      conPlazo('completada', -1, { state: 'Completed' })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    const texto = async (n: number) =>
+      (await screen.findByText(new RegExp(`Etapa ${n}/4`))).closest('li')?.textContent
+    expect(await texto(1)).toContain('· Plazo: ')
+    expect(await texto(2)).toContain('· El plazo vence pronto: ')
+    expect(await texto(3)).toContain('· El plazo venció: ')
+    expect(await texto(4)).toContain('· Plazo: ')
   })
 })

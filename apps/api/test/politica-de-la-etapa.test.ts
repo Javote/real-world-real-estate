@@ -114,6 +114,18 @@ describe("POST /developer/projects · la política del hilo (D-112)", () => {
     expect(res.body.code).toBe("STAGE_POLICY_INVALID");
   });
 
+  it.each(["0027-12-01T00:00:00Z", "1970-01-01T00:00:00Z"])(
+    "un plazo que el datum no admite (%s) es 400 STAGE_POLICY_INVALID y no crea nada",
+    async (deadline) => {
+      vi.stubEnv("HILOS_V2", "true");
+      const res = await alta(configuradas(Array(10).fill(1000), { deadline }));
+      expect({ status: res.status, code: res.body.code }).toEqual({
+        status: 400,
+        code: "STAGE_POLICY_INVALID"
+      });
+    }
+  );
+
   it("con HILOS_V2, cada etapa nace v2: el datum lleva el operador en los tres conjuntos", async () => {
     vi.stubEnv("HILOS_V2", "true");
     const res = await alta(configuradas(PESOS));

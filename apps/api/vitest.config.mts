@@ -42,6 +42,8 @@ const comun = {
       DATABASE_URL: "file:./.data/test.template.db",
       BETTER_AUTH_SECRET: "test-secret-de-better-auth-jamas-en-produccion",
       NODE_ENV: "test",
+      // El origen con que firma `test/helpers/passkey.ts`; el `.env` de un carril trae otro puerto.
+      WEB_ORIGIN: "http://localhost:3000",
       UPLOAD_DIR: "./test-uploads",
       LOGIN_RATE_LIMIT_MAX: "100000",
       ANCHOR_DAILY_QUOTA: "100000"

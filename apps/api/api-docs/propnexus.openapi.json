@@ -6985,6 +6985,11 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "avisosDePlazo": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -6993,7 +6998,8 @@
                     "sospechosos",
                     "reparados",
                     "reanclados",
-                    "retomadas"
+                    "retomadas",
+                    "avisosDePlazo"
                   ],
                   "additionalProperties": false
                 }

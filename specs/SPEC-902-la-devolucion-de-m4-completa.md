@@ -205,6 +205,19 @@ está verificado · el visto legal alcanza a v2.
 - `GET /investor/contracts/{unitId}` trae `schedule`, armado por la misma función que el del developer
   (`domain/cronograma.ts`): los dos ven los mismos montos. Muestra anclajes, así que reconcilia al leer (D-077).
 
+## Cómo quedó G1-3 (2026-12-28)
+
+- `POST /evidence/reconcile` avisa el plazo por vencer (7 días o menos) y el vencido (`domain/plazos.ts`), y dice
+  cuántos salieron en `avisosDePlazo`. Una etapa completada no avisa.
+- **Cada aviso sale una vez por etapa y persona**, leído o no: el `INSERT` mira la notificación anterior en la misma
+  sentencia, así que no hizo falta una columna ni una migración.
+- **Le llega a los developers del proyecto.** El certifier no: no tiene dónde leer ni marcar leído un aviso, y su
+  campana quedaría prendida para siempre. En Avance, la etapa dice "El plazo vence pronto" o "El plazo venció".
+- **La corrida diaria (`reconcile.yml`) va contra mainnet**, donde v2 está apagado hasta G5: hasta entonces no hay
+  plazos que avisar ahí, y en Preprod los avisos salen solo si alguien corre la reconciliación a mano.
+- Un plazo de 1970 o anterior es 400 `STAGE_POLICY_INVALID`. Antes, uno negativo daba 500, y el 1/1/1970 exacto creaba
+  el proyecto sin plazo, porque en el datum el 0 es "sin plazo".
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

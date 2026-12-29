@@ -152,7 +152,9 @@ export const reconciliationResultSchema = z.strictObject({
   sospechosos: z.array(hiloSospechosoSchema),
   reparados: z.array(hiloReparadoSchema),
   reanclados: z.array(reancladoSchema),
-  retomadas: z.array(etapaRetomadaSchema)
+  retomadas: z.array(etapaRetomadaSchema),
+  /** Los avisos de plazo por vencer o vencido que salieron en esta corrida. */
+  avisosDePlazo: z.number().int().nonnegative()
 });
 export type ReconciliationResult = z.infer<typeof reconciliationResultSchema>;
 

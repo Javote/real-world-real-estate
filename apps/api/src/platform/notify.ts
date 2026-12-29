@@ -42,6 +42,39 @@ export function notifySiGano(ejecutor: Ejecutor, entrada: EntradaDeNotificacion)
     );
 }
 
+/** Una, solo si esa persona no recibió ya la misma clave por la misma etapa, leída o no. */
+export function notifyUnaVezPorEtapa(
+  ejecutor: Ejecutor,
+  entrada: EntradaDeNotificacion & { params: { stageId: string } }
+) {
+  const fila = filaDeNotificacion(entrada);
+  const columnas = Object.keys(fila) as (keyof typeof fila)[];
+  return ejecutor
+    .insertInto("Notification")
+    .columns(columnas)
+    .expression(
+      ejecutor
+        .selectNoFrom((eb) => columnas.map((c) => eb.val(fila[c]).as(c)))
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("Notification as previa")
+                .select("previa.id")
+                .where("previa.userId", "=", entrada.userId)
+                .where("previa.titleKey", "=", entrada.titleKey)
+                .where(
+                  sql<string>`json_extract("previa"."paramsJson", '$.stageId')`,
+                  "=",
+                  entrada.params.stageId
+                )
+            )
+          )
+        )
+    )
+    .returning("id");
+}
+
 function filaDeNotificacion(e: EntradaDeNotificacion) {
   return {
     id: createId(),
