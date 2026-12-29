@@ -102,7 +102,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | libre |
+| ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | ▶ carril-a |
 | ERR-3 | B | Lo mismo en lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
 | ERR-4 | B | Lo mismo en el comprador | `investor.{buy,units}.tsx`, `investor.unit.$unitId.contract.tsx` | — | libre |
 | SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | — | libre |
