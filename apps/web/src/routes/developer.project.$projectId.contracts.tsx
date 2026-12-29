@@ -5,8 +5,8 @@ import { AlertCircle, FileSignature, ShieldCheck, Wallet } from 'lucide-react'
 import { disputaQueries, proyectoQueries } from '#/api/queries'
 import { AbrirDisputa } from '#/components/AbrirDisputa'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { HashChip } from '#/components/domain/HashChip'
-import { Loading } from '#/components/domain/Loading'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill, type StatusTone } from '#/components/domain/StatusPill'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
@@ -41,9 +41,9 @@ function ProjectContracts() {
 
   const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
-  const { data: contratos, isPending } = useQuery(proyectoQueries.contratos(projectId))
+  const { data: contratos, error } = useQuery(proyectoQueries.contratos(projectId))
 
-  const { data: etapas } = useQuery(proyectoQueries.etapas(projectId))
+  const { data: etapas, error: errorEtapas } = useQuery(proyectoQueries.etapas(projectId))
 
   const { data: disputas } = useQuery(disputaQueries.abiertas(projectId))
 
@@ -67,25 +67,27 @@ function ProjectContracts() {
     >
       <section className="grid grid-cols-2 gap-s3 sm:grid-cols-4">
         <StatCard
-          value={String(lista.length)}
+          value={contratos ? String(lista.length) : t('panel.emptyValue')}
           label={t('developer.contracts.count')}
           icon={FileSignature}
           tone="entity"
         />
         <StatCard
-          value={formatCurrencyCompact(total, moneda, locale)}
+          value={contratos ? formatCurrencyCompact(total, moneda, locale) : t('panel.emptyValue')}
           label={t('developer.contracts.total')}
           icon={Wallet}
           tone="financial"
         />
         <StatCard
-          value={String(anclados)}
+          value={contratos ? String(anclados) : t('panel.emptyValue')}
           label={t('developer.contracts.anchored')}
           icon={ShieldCheck}
           tone="verification"
         />
         <StatCard
-          value={disputas ? String(new Set(disputas.map((d) => d.stageId)).size) : '–'}
+          value={
+            disputas ? String(new Set(disputas.map((d) => d.stageId)).size) : t('panel.emptyValue')
+          }
           label={t('developer.contracts.disputed')}
           icon={AlertCircle}
           tone="trend"
@@ -93,8 +95,8 @@ function ProjectContracts() {
       </section>
 
       <section className="flex flex-col gap-s3" data-testid="DEV-CONTRACTS-LIST-001">
-        {isPending ? (
-          <Loading />
+        {!contratos ? (
+          <CargandoOError error={error} />
         ) : lista.length ? (
           lista.map((c) => (
             <article key={c.id} className={cn('flex flex-col gap-s2', CARD_SHELL)}>
@@ -149,7 +151,11 @@ function ProjectContracts() {
       {lista.length ? (
         <>
           <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
-          <AbrirDisputa projectId={projectId} etapas={etapas ?? []} />
+          {etapas ? (
+            <AbrirDisputa projectId={projectId} etapas={etapas} />
+          ) : (
+            <CargandoOError error={errorEtapas} />
+          )}
         </>
       ) : null}
     </PanelLayout>

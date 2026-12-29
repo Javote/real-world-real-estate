@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.project.$projectId.contracts'
@@ -70,6 +70,26 @@ describe('/developer/project/$projectId/contracts', () => {
     expect(within(lista).queryByRole('article')).toBeNull()
     expect(screen.queryByText(t['developer.contracts.empty'])).toBeNull()
     expect(screen.queryByText('Torre Alpine')).toBeNull()
+  })
+
+  it('si los contratos no llegan dice el error, y ningún contador dice cero', async () => {
+    preparar([])
+    vi.spyOn(api, 'listProjectContracts').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    const lista = await screen.findByTestId('DEV-CONTRACTS-LIST-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByText(t['developer.contracts.empty'])).toBeNull()
+    expect(screen.getAllByText(t['panel.emptyValue'])).toHaveLength(3)
+  })
+
+  it('si las etapas no llegan dice el error en lugar de ofrecer una disputa sin etapas', async () => {
+    preparar([contrato()])
+    vi.spyOn(api, 'listProjectStages').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByTestId('DISPUTE-OPEN')).toBeNull()
   })
 
   it('sin contratos: mensaje de vacío, nombre del proyecto como contexto', async () => {
@@ -150,7 +170,7 @@ describe('/developer/project/$projectId/contracts', () => {
     montar()
 
     const etiqueta = await screen.findByText(t['developer.contracts.disputed'])
-    expect(etiqueta.parentElement?.textContent).toMatch(/^–/)
+    expect(etiqueta.parentElement?.textContent).toMatch(/^—/)
     expect(listar).toHaveBeenCalledWith('p1')
   })
 

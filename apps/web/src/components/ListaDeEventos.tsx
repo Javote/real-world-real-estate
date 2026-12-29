@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { claveDeError } from '#/api/claveDeError'
 import type { AuditEvent } from '#/api/types'
 import {
   type ActorRole,
   type AuditCategory,
   AuditEventCard
 } from '#/components/domain/AuditEventCard'
-import { Loading } from '#/components/domain/Loading'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { TxidModal } from '#/components/domain/TxidModal'
 import { formatDateTime } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
@@ -39,15 +38,7 @@ export function ListaDeEventos({
   const { t, locale } = useTranslation()
   const [verTxid, setVerTxid] = useState<{ txid: string; label: string; at: string } | null>(null)
 
-  if (!eventos) {
-    return error ? (
-      <p role="alert" className={CARD_SHELL_EMPTY}>
-        {t(claveDeError(error))}
-      </p>
-    ) : (
-      <Loading />
-    )
-  }
+  if (!eventos) return <CargandoOError error={error} />
 
   if (!eventos.length) return <p className={CARD_SHELL_EMPTY}>{vacio}</p>
 

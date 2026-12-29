@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { DollarSign, FileText, Home, TrendingUp, Upload, Users } from 'lucide-react'
 import { capitalQueries, proyectoQueries } from '#/api/queries'
 import { ActionCard } from '#/components/domain/ActionCard'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
@@ -25,7 +26,7 @@ function DeveloperProjectDetail() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
+  const { data: proyecto, error } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
   const { data: capitalPorProyecto } = useQuery(capitalQueries.porProyecto())
 
@@ -54,7 +55,9 @@ function DeveloperProjectDetail() {
               {t(`project.status.${proyecto.status}`)}
             </StatusPill>
           </article>
-        ) : null}
+        ) : (
+          <CargandoOError error={error} />
+        )}
 
         <div className="grid grid-cols-2 gap-s3">
           <ActionCard
@@ -105,7 +108,7 @@ function DeveloperProjectDetail() {
 
         <div className="grid grid-cols-3 gap-s3">
           <StatCard
-            value={`${avanceDeStages(proyecto?.stages ?? [])}%`}
+            value={proyecto ? `${avanceDeStages(proyecto.stages)}%` : t('panel.emptyValue')}
             label={t('developer.project.progress')}
             icon={TrendingUp}
             tone="trend"
@@ -121,7 +124,7 @@ function DeveloperProjectDetail() {
             tone="financial"
           />
           <StatCard
-            value={String(capital?.investors ?? 0)}
+            value={capitalPorProyecto ? String(capital?.investors ?? 0) : t('panel.emptyValue')}
             label={t('developer.project.investors')}
             icon={Users}
             tone="people"

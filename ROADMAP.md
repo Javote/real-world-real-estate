@@ -84,6 +84,8 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 |---|---|---|---|
 | ERR-1 | En las pantallas de un proyecto y en los certificados emitidos, una consulta que falla dice el error y no una lista vacía | 2026-12-28 | `apps/web/CLAUDE.md` §Trampas |
 | ERR-2 | Lo mismo en el panel, el avance, los documentos y el registro del developer; sin datos, los contadores van en guión y no en cero | 2026-12-28 | `apps/web/CLAUDE.md` §Trampas |
+| ERR-3 | Lo comercial del developer (proyectos, unidades, inversores, capital y contratos) dice el error en vez de una lista vacía o un cero | 2026-12-28 | `CargandoOError`, en `apps/web/CLAUDE.md` §Trampas |
+| ERR-4 | Lo mismo en el comprador (comprar, unidades y contrato); si el contrato fallaba, las liberaciones quedaban cargando para siempre | 2026-12-28 | `CargandoOError` |
 
 ## Archivos comunes: solo se agrega, y rebase antes del push
 

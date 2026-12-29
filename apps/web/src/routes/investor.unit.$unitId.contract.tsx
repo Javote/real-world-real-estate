@@ -5,7 +5,7 @@ import { ApiError } from '#/api/port'
 import { contratoQueries, unidadQueries } from '#/api/queries'
 import { AbrirDisputa } from '#/components/AbrirDisputa'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
-import { Loading } from '#/components/domain/Loading'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import type { ReleaseRecord } from '#/components/domain/ReleaseProofList'
 import { ReleaseProofList } from '#/components/domain/ReleaseProofList'
 import { TxidModal } from '#/components/domain/TxidModal'
@@ -31,7 +31,7 @@ function InvestorContract() {
   const navigate = useNavigate()
   const [txid, setTxid] = useState<ReleaseRecord | null>(null)
 
-  const { data: unidad } = useQuery({
+  const { data: unidad, error: errorUnidad } = useQuery({
     ...unidadQueries.detalle(unitId),
     retry: reintentarSiNoEsAusencia
   })
@@ -41,7 +41,7 @@ function InvestorContract() {
     retry: reintentarSiNoEsAusencia
   })
 
-  const { data: releases, isPending: releasesPending } = useQuery({
+  const { data: releases, error: errorReleases } = useQuery({
     ...contratoQueries.liberaciones(contrato?.id ?? ''),
     enabled: Boolean(contrato?.id)
   })
@@ -70,16 +70,6 @@ function InvestorContract() {
     )
   }
 
-  const filas: ReleaseRecord[] = contrato
-    ? (releases ?? []).map((r) => ({
-        stageNumber: r.stageNumber,
-        amountMinorUnits: r.amountMinorUnits,
-        currency: contrato.currency,
-        releasedAt: String(r.releasedAt),
-        txid: r.txid
-      }))
-    : []
-
   return (
     <PanelLayout
       title={t('investor.contract.title')}
@@ -91,77 +81,91 @@ function InvestorContract() {
     >
       <section className="flex flex-col gap-s4" data-testid="INV-CONTRACT-VIEW-001">
         {contrato ? (
-          <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
-            <h2 className="text-label font-bold uppercase text-text-muted">
-              {t('investor.contract.summary')}
-            </h2>
-            <dl className="flex flex-col gap-s3">
-              <div className="flex justify-between gap-s2">
-                <dt className="text-body-sm text-text-muted">{t('investor.contract.total')}</dt>
-                <dd className="font-bold text-text-primary">
-                  {formatCurrency(contrato.totalMinorUnits, contrato.currency, locale)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-s2">
-                <dt className="text-body-sm text-text-muted">{t('investor.contract.signedAt')}</dt>
-                <dd className="text-text-primary">
-                  {contrato.signedAt
-                    ? formatDate(String(contrato.signedAt), locale)
-                    : t('investor.contract.unsigned')}
-                </dd>
-              </div>
-            </dl>
-          </article>
-        ) : null}
+          <>
+            <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
+              <h2 className="text-label font-bold uppercase text-text-muted">
+                {t('investor.contract.summary')}
+              </h2>
+              <dl className="flex flex-col gap-s3">
+                <div className="flex justify-between gap-s2">
+                  <dt className="text-body-sm text-text-muted">{t('investor.contract.total')}</dt>
+                  <dd className="font-bold text-text-primary">
+                    {formatCurrency(contrato.totalMinorUnits, contrato.currency, locale)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-s2">
+                  <dt className="text-body-sm text-text-muted">
+                    {t('investor.contract.signedAt')}
+                  </dt>
+                  <dd className="text-text-primary">
+                    {contrato.signedAt
+                      ? formatDate(String(contrato.signedAt), locale)
+                      : t('investor.contract.unsigned')}
+                  </dd>
+                </div>
+              </dl>
+            </article>
 
-        {contrato ? (
-          <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
-            <h2 className="text-label font-bold uppercase text-text-muted">
-              {t('investor.contract.schedule')}
-            </h2>
-            <CronogramaDelContrato
-              schedule={contrato.schedule}
-              totalMinorUnits={contrato.totalMinorUnits}
-              currency={contrato.currency}
-            />
-            <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
-          </article>
-        ) : null}
+            <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
+              <h2 className="text-label font-bold uppercase text-text-muted">
+                {t('investor.contract.schedule')}
+              </h2>
+              <CronogramaDelContrato
+                schedule={contrato.schedule}
+                totalMinorUnits={contrato.totalMinorUnits}
+                currency={contrato.currency}
+              />
+              <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+            </article>
 
-        <article className="flex flex-col gap-s3" data-testid="INV-RELEASES-LIST-002">
-          <h2 className="text-label font-bold uppercase text-text-muted">
-            {t('investor.contract.releases')}
-          </h2>
-          {releasesPending ? (
-            <Loading />
-          ) : filas.length ? (
-            <ReleaseProofList
-              releases={filas}
-              onOpenTxid={(release) => setTxid(release)}
-              formatCurrency={(minor, currency) => formatCurrency(minor, currency, locale)}
-              formatDate={(iso) => formatDate(iso, locale)}
-              labels={{
-                stage: t('investor.contract.stage'),
-                pending: t('status.pending'),
-                copy: t('hash.copy'),
-                copied: t('hash.copied')
-              }}
-            />
-          ) : (
-            <p className="text-body-sm text-text-muted">{t('investor.contract.emptyReleases')}</p>
-          )}
-        </article>
+            <article className="flex flex-col gap-s3" data-testid="INV-RELEASES-LIST-002">
+              <h2 className="text-label font-bold uppercase text-text-muted">
+                {t('investor.contract.releases')}
+              </h2>
+              {!releases ? (
+                <CargandoOError error={errorReleases} />
+              ) : releases.length ? (
+                <ReleaseProofList
+                  releases={releases.map((r) => ({
+                    stageNumber: r.stageNumber,
+                    amountMinorUnits: r.amountMinorUnits,
+                    currency: contrato.currency,
+                    releasedAt: String(r.releasedAt),
+                    txid: r.txid
+                  }))}
+                  onOpenTxid={(release) => setTxid(release)}
+                  formatCurrency={(minor, currency) => formatCurrency(minor, currency, locale)}
+                  formatDate={(iso) => formatDate(iso, locale)}
+                  labels={{
+                    stage: t('investor.contract.stage'),
+                    pending: t('status.pending'),
+                    copy: t('hash.copy'),
+                    copied: t('hash.copied')
+                  }}
+                />
+              ) : (
+                <p className="text-body-sm text-text-muted">
+                  {t('investor.contract.emptyReleases')}
+                </p>
+              )}
+            </article>
 
-        {contrato && unidad ? (
-          <AbrirDisputa
-            projectId={unidad.projectId}
-            etapas={unidad.stages.map(({ stageId, name, sequenceOrder }) => ({
-              id: stageId,
-              name,
-              sequenceOrder
-            }))}
-          />
-        ) : null}
+            {unidad ? (
+              <AbrirDisputa
+                projectId={unidad.projectId}
+                etapas={unidad.stages.map(({ stageId, name, sequenceOrder }) => ({
+                  id: stageId,
+                  name,
+                  sequenceOrder
+                }))}
+              />
+            ) : (
+              <CargandoOError error={errorUnidad} />
+            )}
+          </>
+        ) : (
+          <CargandoOError error={error} />
+        )}
       </section>
 
       {txid?.txid ? (

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { InvestorUnit } from '#/api/types'
 import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
@@ -34,6 +34,16 @@ describe('/investor/units', () => {
 
     const lista = await screen.findByTestId('INV-UNITS-LIST-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('investor.units.empty'))).toBeNull()
+  })
+
+  it('si la consulta falla dice el error, no que no hay ninguno', async () => {
+    autenticarComo(INVESTOR_USER)
+    vi.spyOn(api, 'listInvestorUnits').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/investor/units')
+
+    const lista = await screen.findByTestId('INV-UNITS-LIST-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
     expect(screen.queryByText(t('investor.units.empty'))).toBeNull()
   })
 

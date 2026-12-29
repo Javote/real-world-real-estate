@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.project.$projectId.index'
@@ -68,13 +68,25 @@ function preparar(p: Proyecto | 'cargando', cap: Capital[]) {
 describe('/developer/project/$projectId (hub)', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('cargando: sin tarjeta del proyecto, avance 0% y capital vacío', async () => {
+  it('si el proyecto y el capital no llegan dice el error, y ningún contador dice cero', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProject').mockRejectedValue(new ApiError(500, 'no'))
+    vi.spyOn(api, 'getCapitalByProject').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    const hub = await screen.findByTestId('DEV-PROJECT-DETAIL-001')
+    expect((await within(hub).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(within(hub).getAllByText(t['panel.emptyValue'])).toHaveLength(3)
+  })
+
+  it('cargando: sin tarjeta del proyecto, y el avance no dice 0%', async () => {
     preparar('cargando', [])
     montar()
 
     const hub = await screen.findByTestId('DEV-PROJECT-DETAIL-001')
     expect(hub.querySelector('article')).toBeNull()
-    expect(hub.textContent).toContain('0%')
+    expect(within(hub).getByRole('status')).toBeTruthy()
+    expect(hub.textContent).not.toContain('0%')
     expect(hub.textContent).toContain(t['panel.emptyValue'])
   })
 

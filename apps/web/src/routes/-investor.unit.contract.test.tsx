@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
@@ -157,22 +157,40 @@ describe('/investor/unit/$unitId/contract', () => {
     expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
   })
 
-  it('un error que no es de ausencia no reemplaza la pantalla: sin resumen, con cronograma', async () => {
+  it('si el contrato no llega (500) dice el error, y no deja las liberaciones cargando', async () => {
     preparar({ contrato: new ApiError(500, 'boom'), unidad: 'error' })
     montar()
 
-    await screen.findByText(t['investor.contract.releases'])
-    expect(screen.queryByTestId('CONTRACT-SCHEDULE')).toBeNull()
-    expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByTestId('INV-RELEASES-LIST-002')).toBeNull()
   })
 
-  it('mientras el contrato carga no hay resumen ni cronograma vacío definitivo', async () => {
+  it('si la unidad no llega, el contrato se ve igual y se dice el error', async () => {
+    preparar({ unidad: 'error' })
+    montar()
+
+    await screen.findByText(t['investor.contract.summary'])
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+  })
+
+  it('si las liberaciones no llegan dice el error, no que no hay ninguna', async () => {
+    preparar({})
+    vi.spyOn(api, 'listContractReleases').mockRejectedValue(new ApiError(500, 'boom'))
+    montar()
+
+    const seccion = await screen.findByTestId('INV-RELEASES-LIST-002')
+    expect((await within(seccion).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByText(t['investor.contract.emptyReleases'])).toBeNull()
+  })
+
+  it('mientras el contrato carga no hay resumen, cronograma ni liberaciones', async () => {
     preparar({ contrato: 'cargando' })
     montar()
 
-    await screen.findByText(t['investor.contract.releases'])
+    await screen.findByRole('status')
     expect(screen.queryByTestId('CONTRACT-SCHEDULE')).toBeNull()
-    expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
+    expect(screen.queryByTestId('INV-RELEASES-LIST-002')).toBeNull()
   })
 
   it('sin liberaciones muestra el vacío del cronograma', async () => {

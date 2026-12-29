@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Home } from 'lucide-react'
 import { proyectoQueries, unidadQueries } from '#/api/queries'
 import type { DeveloperUnit } from '#/api/types'
-import { Loading } from '#/components/domain/Loading'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { ProgressBar } from '#/components/domain/ProgressBar'
 import { StatCard } from '#/components/domain/StatCard'
 import { PanelLayout } from '#/components/PanelLayout'
@@ -22,23 +22,27 @@ export const Route = createFileRoute('/developer/units')({
 function DeveloperUnits() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const sinDato = t('panel.emptyValue')
 
-  const { data: unidades, isPending } = useQuery(unidadQueries.delDeveloper())
+  const { data: unidades, error } = useQuery(unidadQueries.delDeveloper())
 
   const { data: proyectos } = useQuery(proyectoQueries.delDeveloper())
 
-  const vendidas =
-    unidades?.filter((u) => u.status === 'sold' || u.status === 'delivered').length ?? 0
-  const disponibles = unidades?.filter((u) => u.status === 'available').length ?? 0
+  const vendidas = unidades?.filter((u) => u.status === 'sold' || u.status === 'delivered').length
+  const disponibles = unidades?.filter((u) => u.status === 'available').length
   const porProyecto = agrupar(unidades ?? [])
 
   return (
     <PanelLayout
       title={t('developer.units.title')}
-      context={t('developer.units.context', {
-        sold: String(vendidas),
-        total: String(unidades?.length ?? 0)
-      })}
+      context={
+        unidades
+          ? t('developer.units.context', {
+              sold: String(vendidas),
+              total: String(unidades.length)
+            })
+          : null
+      }
       back={{
         label: t('nav.backToPanel'),
         onClick: () => void navigate({ to: '/developer' })
@@ -46,16 +50,22 @@ function DeveloperUnits() {
     >
       <section className="grid grid-cols-3 gap-s3">
         <StatCard
-          value={String(unidades?.length ?? 0)}
+          value={String(unidades?.length ?? sinDato)}
           label={t('developer.projectUnits.countTotal')}
         />
-        <StatCard value={String(vendidas)} label={t('developer.projectUnits.countSold')} />
-        <StatCard value={String(disponibles)} label={t('developer.projectUnits.countAvailable')} />
+        <StatCard
+          value={String(vendidas ?? sinDato)}
+          label={t('developer.projectUnits.countSold')}
+        />
+        <StatCard
+          value={String(disponibles ?? sinDato)}
+          label={t('developer.projectUnits.countAvailable')}
+        />
       </section>
 
       <section className="flex flex-col gap-s3" data-testid="DEV-UNITS-INVENTORY-001">
-        {isPending ? (
-          <Loading />
+        {!unidades ? (
+          <CargandoOError error={error} />
         ) : porProyecto.length ? (
           porProyecto.map((grupo) => {
             const proyecto = proyectos?.find((p) => p.id === grupo.projectId)

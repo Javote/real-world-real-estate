@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Building2, DollarSign } from 'lucide-react'
 import { capitalQueries } from '#/api/queries'
-import { Loading } from '#/components/domain/Loading'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { ProgressBar } from '#/components/domain/ProgressBar'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatCurrency, formatCurrencyCompact } from '#/i18n/format'
@@ -25,15 +25,11 @@ function DeveloperCapital() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: resumen, isPending: resumenPending } = useQuery(capitalQueries.resumen())
+  const { data: resumen, error: errorResumen } = useQuery(capitalQueries.resumen())
 
-  const { data: mensual, isPending: mensualPending } = useQuery(capitalQueries.mensual())
+  const { data: mensual, error: errorMensual } = useQuery(capitalQueries.mensual())
 
-  const { data: porProyecto, isPending: porProyectoPending } = useQuery(
-    capitalQueries.porProyecto()
-  )
-
-  const cargando = resumenPending || mensualPending || porProyectoPending
+  const { data: porProyecto, error: errorPorProyecto } = useQuery(capitalQueries.porProyecto())
 
   const moneda = resumen?.currency
   const total = resumen?.raisedMinorUnits ?? 0
@@ -47,8 +43,8 @@ function DeveloperCapital() {
         onClick: () => void navigate({ to: '/developer' })
       }}
     >
-      {cargando ? (
-        <Loading />
+      {!resumen || !mensual || !porProyecto ? (
+        <CargandoOError error={errorResumen ?? errorMensual ?? errorPorProyecto} />
       ) : (
         <>
           <section
@@ -73,7 +69,7 @@ function DeveloperCapital() {
               <h2 className="text-body font-bold text-text-primary">
                 {t('developer.capital.monthly')}
               </h2>
-              {mensual?.length ? (
+              {mensual.length ? (
                 <BarrasMensuales serie={mensual} moneda={moneda ?? null} locale={locale} />
               ) : (
                 <p className="text-body-sm text-text-muted">
@@ -88,7 +84,7 @@ function DeveloperCapital() {
               {t('developer.capital.byProject')}
             </h2>
 
-            {porProyecto?.length ? (
+            {porProyecto.length ? (
               porProyecto.map((p) => (
                 <article key={p.projectId} className={cn('flex flex-col gap-s3', CARD_SHELL)}>
                   <div className="flex items-center gap-s3">

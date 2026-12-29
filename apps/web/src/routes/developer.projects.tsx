@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { projectCoverUrl } from '#/api/port'
 import { proyectoQueries } from '#/api/queries'
-import { Loading } from '#/components/domain/Loading'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { SecondaryButton } from '#/components/domain/PrimaryButton'
 import { ProjectCard } from '#/components/domain/ProjectCard'
 import { PanelLayout } from '#/components/PanelLayout'
@@ -25,12 +25,14 @@ function DeveloperProjects() {
   const navigate = useNavigate()
   const abrir = useAbrirConPrecarga()
 
-  const { data: proyectos, isPending } = useQuery(proyectoQueries.delDeveloper())
+  const { data: proyectos, error } = useQuery(proyectoQueries.delDeveloper())
 
   return (
     <PanelLayout
       title={t('developer.projects.title')}
-      context={t('developer.projects.context', { count: String(proyectos?.length ?? 0) })}
+      context={
+        proyectos ? t('developer.projects.context', { count: String(proyectos.length) }) : null
+      }
       back={{
         label: t('developer.projects.backToPanel'),
         onClick: () => void navigate({ to: '/developer' })
@@ -43,9 +45,9 @@ function DeveloperProjects() {
       }
     >
       <section className="flex flex-col gap-s3" data-testid="DEV-PROJECTS-LIST-001">
-        {isPending ? (
-          <Loading />
-        ) : proyectos?.length ? (
+        {!proyectos ? (
+          <CargandoOError error={error} />
+        ) : proyectos.length ? (
           proyectos.map((p) => {
             const entregado = p.status === 'completed'
             const dateLabel = p.estimatedDelivery

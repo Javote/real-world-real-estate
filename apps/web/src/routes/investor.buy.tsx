@@ -4,8 +4,8 @@ import { MapPin, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { favoritoQueries, proyectoQueries } from '#/api/queries'
 import type { Project } from '#/api/types'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { FilterPill } from '#/components/domain/Chips'
-import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
 import { TextInput } from '#/components/domain/TextInput'
@@ -92,7 +92,7 @@ function InvestorBuy() {
 
   const {
     data: proyectos,
-    isPending,
+    error,
     isPlaceholderData
   } = useQuery({
     ...proyectoQueries.lista(params),
@@ -185,9 +185,9 @@ function InvestorBuy() {
       data-testid="INV-BUY-LIST-001"
       aria-busy={isPlaceholderData}
     >
-      {isPending ? (
-        <Loading />
-      ) : proyectos?.length ? (
+      {!proyectos ? (
+        <CargandoOError error={error} />
+      ) : proyectos.length ? (
         proyectos.map((p) => cardDe(p))
       ) : (
         <p className="text-body-sm text-text-muted">
@@ -246,6 +246,7 @@ function InvestorBuy() {
             placeholder={t('buy.searchZone')}
             className="w-full rounded-full border border-border bg-card px-s4 py-s3 text-body shadow-e1 focus:outline-none focus:ring-2 focus:ring-primary"
           />
+          {error && !proyectos ? <CargandoOError error={error} /> : null}
           <LocationMapModal
             open
             variant="browse"

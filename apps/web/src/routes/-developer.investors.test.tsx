@@ -2,7 +2,7 @@ import type { InvestorDirectoryEntry } from '@plataforma/shared'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { formatCurrency } from '#/i18n/format'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
@@ -31,6 +31,16 @@ describe('/developer/investors', () => {
 
     const lista = await screen.findByTestId('DEV-INVESTORS-LIST-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('developer.investors.empty'))).toBeNull()
+  })
+
+  it('si la consulta falla dice el error, no que no hay ninguno', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'listInvestors').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/investors')
+
+    const lista = await screen.findByTestId('DEV-INVESTORS-LIST-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
     expect(screen.queryByText(t('developer.investors.empty'))).toBeNull()
   })
 

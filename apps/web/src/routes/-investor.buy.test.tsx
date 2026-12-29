@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { Project } from '#/api/types'
 import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { dispararMoveend, marker } from '#/test/leaflet-falso'
@@ -81,6 +81,18 @@ describe('/investor/buy', () => {
       expect(within(lista).getAllByRole('article')).toHaveLength(2)
       expect(within(lista).getByText('Rosario, Argentina')).toBeTruthy()
       expect(within(lista).getByText(t('project.status.planning'))).toBeTruthy()
+    })
+
+    it.each([
+      ['el listado', RUTA],
+      ['el mapa', `${RUTA}?view=map`]
+    ])('si los proyectos no llegan, %s dice el error', async (_, entrada) => {
+      preparar()
+      vi.spyOn(api, 'listProjects').mockRejectedValue(new ApiError(500, 'no'))
+      montar(entrada)
+
+      expect((await screen.findByRole('alert')).textContent).toBe(t('error.generic'))
+      expect(screen.queryByText(t('panel.investor.empty'))).toBeNull()
     })
 
     it('sin proyectos y sin búsqueda muestra el vacío del panel', async () => {
