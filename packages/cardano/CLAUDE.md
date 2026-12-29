@@ -98,7 +98,7 @@ que pondría la tx (`ahora − TIP_LAG_MARGIN_MS`): la API lo pregunta antes de 
 ```bash
 pnpm --filter @plataforma/cardano test        # códec, blueprint, simulador y Emulator
 pnpm --filter @plataforma/cardano ref:publish # publica v1 y v2 como reference scripts (🟡), una vez por red; el que ya está no gasta
-pnpm --filter @plataforma/cardano test:yaci   # el flujo completo contra el devnet; levanta y baja compose solo
+pnpm --filter @plataforma/cardano test:yaci   # el flujo completo contra el devnet; abre y cierra Docker solo
 ```
 
 `test:yaci` no corre en CI ni en el `test` normal.

@@ -185,6 +185,7 @@ unidad.
 pnpm --filter web dev             # SPA en :3000 (puertos en ports.ts), con proxy a la API
 pnpm --filter web test            # vitest
 pnpm --filter web build           # dist/ — lo que se publica como static site
+pnpm e2e:aislado <archivo o -g "TEST-ID">  # lo normal en local: base sembrada y puertos propios, y limpia al salir
 pnpm --filter web e2e:ui          # playwright interactivo
 pnpm --filter web e2e:evidencia   # la suite con video de cada test (sin esto, solo lo que falla)
 E2E_BUILD=1 pnpm --filter web e2e # sobre el build (`pnpm build` antes), como en CI; no reusa un `pnpm dev`

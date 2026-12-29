@@ -94,7 +94,6 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| TST-3 | A | `test:s3` con una imagen de MinIO que se siga publicando | `compose.dev.yml` | — | libre |
 | EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
 | EFF-CONF | A | No preguntar por la hora del bloque apenas se envía la transacción; medirlo primero ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `domain/anchoring.ts`, `domain/stage-transition.ts` | — | libre |
 | EFF-COLA | A | Comprobar si varios reenvíos seguidos hacen dar por abandonado a un anclaje que espera su turno ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `packages/cardano`, `domain/stage-transition.ts` | — | libre |
@@ -389,6 +388,10 @@ aprende se escribe en el `.md` que corresponde, en el mismo commit que lo causa.
 - **Nada de infraestructura para problemas futuros.** Antes de un cron, un worker, un servicio o un
   secreto nuevo: ¿el problema existe hoy?, ¿qué secreto permanente pide?, ¿despierta el free tier?
   Si es futuro, alcanza con documentar el comando a mano.
+- **Docker y el entorno del e2e no se arman a mano** (dueño, 2026-12-29): `test:s3`, `test:yaci`,
+  `pnpm e2e:aislado` y `scripts/con-docker.sh` abren lo que falta y lo cierran. Varias pruebas con Docker van en
+  **una** llamada a `con-docker.sh`. Si una prueba pide un paso manual o falla dos veces por el entorno, se arregla
+  el script y no se repite el intento; la salida va a un archivo, no a un `grep` que puede comerse el error.
 - **Al terminar las pruebas se cierra todo lo que se abrió** (dueño, 2026-12-18): contenedores, Docker
   Desktop, servidores locales, navegadores y procesos en segundo plano. Se comprueba que cerró, por
   proceso y por puerto, antes de dar el trabajo por terminado: `docker info` falla aunque la app siga
@@ -423,7 +426,7 @@ verde, despliega los cuatro servicios de Render (sin `buildFilter`).
 
 1. **`pnpm precommit && git add <archivos> && git commit … && git push`**, en un solo comando, con
    `&&` y **sin pipes ni `;`**: un `| tail` se come el código de salida y ya dejó commitear un rojo.
-   `precommit` (Biome, typecheck, los tests de lo que cambió y Aiken si se tocó `contracts/`) imprime
+   `precommit` (Biome, test IDs, typecheck, los tests de lo que cambió y Aiken si se tocó `contracts/`) imprime
    una línea por paso y, si falla, solo los errores. Va antes del `git add` porque Biome reescribe.
 2. **La suite entera corre una vez por cambio, y es en CI** (dueño, 2026-12-18). Mientras trabajás, solo
    el archivo de test que tocás (`pnpm --filter <paquete> exec vitest run <archivo>`). `precommit` corre
@@ -462,8 +465,10 @@ pnpm verify:all                   # las dos, encadenadas
 pnpm lint:fix                     # Biome arregla lo mecánico
 
 pnpm --filter web test:a11y                   # axe después de cada test de apps/web (SPEC-112)
-pnpm --filter @plataforma/api test:s3         # storage contra MinIO real
-pnpm --filter @plataforma/cardano test:yaci   # anclaje contra un nodo Cardano real
+pnpm e2e:aislado <archivo o -g "TEST-ID">     # e2e con base recién sembrada y puertos propios; limpia al salir
+pnpm --filter @plataforma/api test:s3         # storage contra MinIO real; abre y cierra Docker solo
+pnpm --filter @plataforma/cardano test:yaci   # anclaje contra un nodo Cardano real; abre y cierra Docker solo
+bash scripts/con-docker.sh <comando>          # cualquier otra prueba con Docker
 node contracts/scripts/rechazos-mutantes.mjs  # cada chequeo del validador tiene un test que lo defiende (SPEC-017)
 node contracts/scripts/rechazos-trazas.mjs    # cada `expect` del validador, contra el test que aborta en él
 docker compose -f compose.dev.yml up -d       # solo si querés la infra levantada aparte
@@ -499,7 +504,7 @@ qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
 - **No tocar un worktree ni una rama que no abriste vos**: puede ser trabajo en curso de otra sesión.
 - **Disco:** ~750 MB por worktree; el script no abre uno con menos de 5 GB libres. Las cachés
   (`~/.npm`, el store de pnpm, `~/.cache/*`) se limpian sin preguntar; las imágenes de Docker con
-  nombre (`yaci-cli`, `yaci-devkit`, `minio`, `postgres`) no: son de `compose.dev.yml` y los tests.
+  nombre (`yaci-cli`, `yaci-devkit`, `silo`, `postgres`) no: son de `compose.dev.yml` y los tests.
 
 ---
 

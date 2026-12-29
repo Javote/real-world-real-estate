@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel -r --filter './apps/**' dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r --filter '!@plataforma/shared' typecheck",
+    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r typecheck",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "pnpm -r test",
@@ -21,6 +21,7 @@
     "contracts:verify": "cd contracts && aiken fmt --check && aiken check && aiken build",
     "verify:all": "pnpm verify && pnpm contracts:verify",
     "precommit": "bash scripts/precommit.sh",
+    "e2e:aislado": "bash scripts/e2e-aislado.sh",
     "db:migrate": "pnpm --filter @plataforma/api db:migrate",
     "db:seed": "pnpm --filter @plataforma/api db:seed",
     "e2e": "pnpm --filter web e2e"

@@ -384,7 +384,7 @@ pnpm --filter @plataforma/api db:migrate     # aplica las migraciones pendientes
 pnpm --filter @plataforma/api db:seed        # datos demo en la base local (passwords del repo)
 pnpm --filter @plataforma/api db:seed:produccion  # la demo desplegada: RUNBOOK §1.3
 pnpm --filter @plataforma/api db:seed:admin  # mainnet: solo el admin (RUNBOOK-mainnet-cutover §1.8)
-pnpm --filter @plataforma/api test:s3        # storage contra MinIO — NO corre en CI
+pnpm --filter @plataforma/api test:s3        # storage contra MinIO; abre y cierra Docker solo — NO corre en CI
 pnpm --filter @plataforma/api docs:api       # regenera la colección Postman de api-docs/; una ruta nueva pide esta y la de abajo
 pnpm --filter @plataforma/api docs:openapi   # regenera el OpenAPI de api-docs/ (el de evidencia-m3 no se toca: D-103); tras tocar shared/src/http-api, `pnpm --filter @plataforma/shared build` antes: tsx lee su dist
 ```

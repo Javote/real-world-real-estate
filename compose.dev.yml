@@ -15,7 +15,9 @@
 #            con bloques de 1 segundo en vez de 20.
 services:
   minio:
-    image: minio/minio:latest
+    # `minio/minio` se retiró de Docker Hub en 2026. Silo es el fork que la sigue publicando, con los mismos
+    # comandos y variables. Pineada: se sube a mano y con `test:s3` en verde.
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     container_name: propnexus-minio
     command: server /data --console-address ":9001"
     ports:

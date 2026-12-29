@@ -137,7 +137,7 @@ This is what CI runs on every push, and nothing is committed unless it passes. T
 against real infrastructure and are run by hand instead:
 `pnpm --filter @plataforma/api test:s3` (storage against MinIO) and
 `pnpm --filter @plataforma/cardano test:yaci` (anchoring against a local Cardano node). Each one
-starts the container it needs and stops it afterwards, so Docker running is enough.
+starts the container it needs and stops it afterwards. On macOS it also opens and closes Docker Desktop.
 
 ### Verify a piece of evidence yourself
 

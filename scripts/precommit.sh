@@ -33,9 +33,15 @@ tests_de_lo_que_cambio() {
     grep -E '\.(ts|tsx|mts)$' | sort -u || true)"
   for pkg in packages/shared packages/cardano apps/api apps/web; do
     archivos="$(printf '%s\n' "$cambiados" | grep "^$pkg/" | sed "s#^$pkg/##" || true)"
-    [ -n "$archivos" ] || continue
     tests=""
+    # Lo que CI compara contra el router y no importa ningún archivo cambiado: una ruta nueva pide
+    # `docs:api` y `docs:openapi` (`apps/api/CLAUDE.md` §Comandos).
+    if [ "$pkg" = apps/api ] && printf '%s\n' "$cambiados" | grep -qE '^(apps/api/src|packages/shared/src)/'; then
+      tests+="test/api-docs-freshness.test.ts"$'\n'"test/openapi-freshness.test.ts"$'\n'"test/catalogo-de-tools.test.ts"$'\n'"test/route-guards.test.ts"$'\n'
+    fi
+    [ -n "$archivos$tests" ] || continue
     while IFS= read -r archivo; do
+      [ -n "$archivo" ] || continue
       case "$archivo" in
         *.spec.ts) continue ;; # los de Playwright
         *.test.ts | *.test.tsx)
@@ -59,6 +65,7 @@ tests_de_lo_que_cambio() {
 }
 
 paso "biome" pnpm lint:fix
+paso "test IDs" pnpm testids
 paso "typecheck" pnpm typecheck
 paso "tests de lo que cambió" tests_de_lo_que_cambio
 if [ -n "$(git status --porcelain -- contracts/)" ]; then
