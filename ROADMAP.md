@@ -90,6 +90,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | ERR-3 | Lo comercial del developer (proyectos, unidades, inversores, capital y contratos) dice el error en vez de una lista vacía o un cero | 2026-12-28 | `CargandoOError`, en `apps/web/CLAUDE.md` §Trampas |
 | ERR-4 | Lo mismo en el comprador (comprar, unidades y contrato); si el contrato fallaba, las liberaciones quedaban cargando para siempre | 2026-12-28 | `CargandoOError` |
 | TST-1 | El e2e local levanta la API sin `watch`, que la reiniciaba en medio de la suite | 2026-12-28 | `apps/web/playwright.config.ts` |
+| TST-2 | El typecheck de `shared` incluye sus tests | 2026-12-29 | `packages/shared/tsconfig.test.json` |
 | SES-1 | La sesión vale en todas las pestañas, cerrarla en una las cierra todas y vence a las 24 h | 2026-12-28 | D-114 · [SPEC-606](specs/SPEC-606-la-sesion-por-pestana.md) |
 
 ## Archivos comunes: solo se agrega, y rebase antes del push

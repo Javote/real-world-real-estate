@@ -8,7 +8,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
     "prepare": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc -p tsconfig.http-api.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck-http-api.tsbuildinfo",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc -p tsconfig.http-api.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck-http-api.tsbuildinfo && tsc -p tsconfig.test.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck-test.tsbuildinfo",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "contract:min": "tsx scripts/contrato-min.ts"
@@ -20,6 +20,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/node": "^22.13.14",
     "@vitest/coverage-v8": "4.1.10",
     "tsx": "^4.19.3",
     "typescript": "^6.0.2",

@@ -157,8 +157,8 @@ describe("el Api", () => {
       onEndpoint: ({ endpoint, mergedAnnotations }) => {
         endpoints.push({
           path: `${endpoint.method} ${endpoint.path}`,
-          regla: Context.get(mergedAnnotations, ReglaDeAcceso),
-          clase: Context.get(mergedAnnotations, ClaseDeLaRuta)
+          regla: Context.getUnsafe(mergedAnnotations, ReglaDeAcceso),
+          clase: Context.getUnsafe(mergedAnnotations, ClaseDeLaRuta)
         });
       }
     });

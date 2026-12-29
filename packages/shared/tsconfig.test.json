@@ -1,0 +1,14 @@
+{
+  // Solo para el typecheck de los tests: vitest los corre como ESM y con Node, y el paquete compila a
+  // CommonJS y sin tipos de Node (lo importa el front).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "declaration": false,
+    "noEmit": true
+  },
+  "include": ["src"],
+  "exclude": []
+}
