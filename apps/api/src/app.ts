@@ -81,6 +81,11 @@ const limitador = dossierRateLimiter();
 const limiteDelLinkPublico: RequestHandler = (req, res, next) => limitador(req, res, next);
 app.use("/api/v1/public/dossier", limiteDelLinkPublico);
 
+// La encuesta NPS también se responde sin sesión, con un token en el path (SPEC-503).
+const limitadorDeEncuestas = dossierRateLimiter();
+const limiteDeEncuestas: RequestHandler = (req, res, next) => limitadorDeEncuestas(req, res, next);
+app.use("/api/v1/investor/surveys", limiteDeEncuestas);
+
 // Antes del parser, que se comería el cuerpo, y por eso antes que oRPC y Express (E4, SPEC-803).
 app.use(montarHttpApi());
 
@@ -113,11 +118,6 @@ export const MONTAJE = [
   { prefijo: "/api/v1/developer", router: projectCoverRoutes },
   { prefijo: "/api/v1/certifier", router: certifierRoutes }
 ] as const;
-
-// La encuesta NPS también se responde sin sesión, con un token en el path (SPEC-503).
-const limitadorDeEncuestas = dossierRateLimiter();
-const limiteDeEncuestas: RequestHandler = (req, res, next) => limitadorDeEncuestas(req, res, next);
-app.use("/api/v1/investor/surveys", limiteDeEncuestas);
 
 // Antes que las rutas de Express: lo que el router oRPC no conoce sigue de largo (SPEC-607).
 app.use(montarRouter(routerRaiz));

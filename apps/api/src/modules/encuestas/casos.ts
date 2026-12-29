@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { NpsSummary, NpsSurveyResponse } from "@plataforma/shared";
+import type { NpsSummary } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import { Audit } from "../../platform/servicios/audit.js";
@@ -46,7 +47,7 @@ export const responder = Effect.fnUntraced(function* (input: {
   score: number;
   comment: string | undefined;
 }): Effect.fn.Return<
-  NpsSurveyResponse,
+  typeof Esquemas.EncuestaRespondida.Type,
   ErrorDeApi<"NOT_FOUND" | "SURVEY_ALREADY_ANSWERED">,
   Db | Audit
 > {

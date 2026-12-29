@@ -104,7 +104,6 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E4-encuestas | A | `encuestas` a HttpApi | `modules/encuestas` | — | libre |
 | E4-notificaciones | A | `notificaciones` a HttpApi | `modules/notificaciones` | — | libre |
 | E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | libre |
 | E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | libre |

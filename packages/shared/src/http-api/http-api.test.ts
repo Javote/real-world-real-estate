@@ -142,6 +142,16 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     }
   });
 
+  it("la encuesta: un entero de 0 a 10, y un comentario opcional que se mide sin sus espacios", () => {
+    const decodificar = Schema.decodeUnknownSync(Esquemas.ResponderEncuesta);
+    for (const score of [0, 10]) expect(decodificar({ score })).toEqual({ score });
+    for (const score of [11, -1, 7.5]) expect(() => decodificar({ score })).toThrow();
+    expect(decodificar({ score: 9, comment: "" })).toEqual({ score: 9, comment: "" });
+    const largo = "a".repeat(1000);
+    expect(decodificar({ score: 9, comment: ` ${largo}\n` }).comment).toBe(largo);
+    expect(() => decodificar({ score: 9, comment: `${largo}a` })).toThrow();
+  });
+
   it("una fecha viaja en ISO y adentro es un Date", () => {
     const iso = "2026-12-04T12:00:00.000Z";
     expect(Schema.decodeUnknownSync(Esquemas.Fecha)(iso)).toEqual(new Date(iso));
@@ -189,7 +199,9 @@ describe("el Api", () => {
       "DELETE /api/v1/passkeys/:id",
       "POST /api/v1/investor/units/:id/opens",
       "POST /api/v1/stages/:id/opens",
-      "POST /api/v1/evidence/:id/opens"
+      "POST /api/v1/evidence/:id/opens",
+      "POST /api/v1/investor/surveys/:token/respond",
+      "GET /api/v1/admin/nps"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -206,7 +218,9 @@ describe("el Api", () => {
       // Una passkey es una persona frente a su dispositivo (D-112).
       ...Array(4).fill("nunca"),
       // Abrir algo es de quien lo tuvo en pantalla.
-      ...Array(3).fill("nunca")
+      ...Array(3).fill("nunca"),
+      // La encuesta la contesta la persona; el resumen es del admin.
+      ...Array(2).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

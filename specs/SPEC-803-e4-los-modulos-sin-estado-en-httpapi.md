@@ -140,6 +140,20 @@ lo perdió.
 - **La web lo pide con `request()`** y no con el cliente del contrato; `port.dossier.test.ts` se
   fue, y el caso está en `port.contract.test.ts`.
 
+### `encuestas` (2026-12-29)
+
+`POST /investor/surveys/:token/respond` (`Publico`, `{ sinSesion: true }`) y `GET /admin/nps` (`soloRol`
+del admin). Los handlers en `modules/encuestas/http-api.ts`; los casos no cambiaron.
+
+- **Su limitador pasó en `app.ts` delante de `montarHttpApi`**, como el del login y el del link público:
+  detrás no contaría ningún pedido.
+- **El comentario se mide después de recortarle los espacios**, como hacía Zod. El OpenAPI describe lo que
+  viaja, así que ya no declara el máximo de 1000; el 400 es el mismo.
+- **Una clave de más sigue siendo 400**, con `PayloadParseOptions` en el grupo.
+- `npsSummarySchema` queda en Zod mientras lo use `metricas`.
+- **Una ruta que se muda se suma a dos listas escritas a mano:** `packages/shared/src/http-api/http-api.test.ts`
+  y `apps/api/test/http-api.test.ts`.
+
 ## Lo que falta
 
-- `disputas`, `encuestas`, `metricas`, `notificaciones` y `audit`.
+- `disputas`, `metricas`, `notificaciones` y `audit`.

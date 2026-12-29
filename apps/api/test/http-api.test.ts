@@ -296,6 +296,18 @@ describe("las rutas del HttpApi, como dato", () => {
               path: "/api/v1/evidence/:id/opens",
               regla: MIEMBRO_DE("Evidence"),
               clase: "nunca"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/investor/surveys/:token/respond",
+              regla: { sinSesion: true },
+              clase: "nunca"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/admin/nps",
+              regla: { roles: ["admin"], acceso: "soloRol" },
+              clase: "nunca"
             }
           ] as never[])
       )

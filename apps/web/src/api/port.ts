@@ -26,7 +26,6 @@ import type {
   ProjectListQuery,
   ReleasePaymentInput,
   ResolveDisputeInput,
-  RespondNpsSurveyInput,
   StageTransitionInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
@@ -299,10 +298,10 @@ export const api = {
   getPublicDossier: (shareToken: string) =>
     request<EnElCable<typeof Esquemas.DossierPublico>>(`/api/v1/public/dossier/${shareToken}`),
 
-  respondNpsSurvey: (token: string, respuesta: RespondNpsSurveyInput) =>
+  respondNpsSurvey: (token: string, respuesta: EnElCable<typeof Esquemas.ResponderEncuesta>) =>
     request<void>(
       `/api/v1/investor/surveys/${token}/respond`,
-      jsonInit<RespondNpsSurveyInput>('POST', respuesta)
+      jsonInit<EnElCable<typeof Esquemas.ResponderEncuesta>>('POST', respuesta)
     ),
 
   getBundleFiles: (bundleId: string) => request<BundleFiles>(`/api/v1/evidence/${bundleId}/files`),

@@ -149,6 +149,12 @@ describe("POST /investor/surveys/:token/respond", () => {
     expect((await responder(token, { score: 7.5 })).status).toBe(400);
   });
 
+  it("una clave de más también es 400", async () => {
+    const { status, body } = await responder(token, { score: 9, puntaje: 9 });
+    expect(status).toBe(400);
+    expect(body.data.issues[0].path).toEqual(["puntaje"]);
+  });
+
   it("un token que no existe es 404, y uno mal formado 400", async () => {
     expect((await responder("a".repeat(64), { score: 9 })).status).toBe(404);
     expect((await responder("no-es-un-token", { score: 9 })).status).toBe(400);

@@ -40,6 +40,7 @@ import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.
 import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
+import { EncuestasLive } from "../modules/encuestas/http-api.js";
 import { PasskeysLive } from "../modules/passkeys/http-api.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
@@ -236,6 +237,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(UsersLive),
   Layer.provide(PasskeysLive),
   Layer.provide(AperturasLive),
+  Layer.provide(EncuestasLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

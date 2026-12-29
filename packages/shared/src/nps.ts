@@ -13,18 +13,6 @@ export type NpsTriggerEvent = z.infer<typeof npsTriggerEventSchema>;
  */
 export const NPS_MINIMUM_RESPONSES = 30;
 
-/** "No sé" no es un valor: es no responder. */
-export const npsScoreSchema = z.number().int().min(0).max(10);
-
-export const respondNpsSurveySchema = z.strictObject({
-  score: npsScoreSchema,
-  comment: z.string().trim().max(1000).optional()
-});
-export type RespondNpsSurveyInput = z.infer<typeof respondNpsSurveySchema>;
-
-export const npsSurveyResponseSchema = z.strictObject({ respondedAt: z.coerce.date() });
-export type NpsSurveyResponse = z.infer<typeof npsSurveyResponseSchema>;
-
 const cantidad = z.number().int().nonnegative();
 
 /** Lo agregado, que es lo que se reporta: ni los comentarios ni quién respondió qué. */

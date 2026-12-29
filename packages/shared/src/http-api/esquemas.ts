@@ -324,3 +324,29 @@ export const RespuestaDeRegistro = Schema.Struct({
   clientExtensionResults: Schema.Record(Schema.String, Schema.Unknown),
   authenticatorAttachment: Schema.optionalKey(Schema.String)
 });
+
+/** Un puntaje entero de 0 a 10 y un comentario opcional, sin los espacios de las puntas (SPEC-503). */
+export const ResponderEncuesta = Schema.Struct({
+  score: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 })),
+  comment: Schema.optionalKey(
+    Schema.String.pipe(
+      Schema.decodeTo(Schema.String.check(Schema.isMaxLength(1000)), SchemaTransformation.trim())
+    )
+  )
+});
+
+export const EncuestaRespondida = Schema.Struct({ respondedAt: Fecha });
+
+const Cantidad = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+/** El NPS agregado, como `npsSummarySchema`: ni los comentarios ni quién respondió qué. */
+export const ResumenNps = Schema.Struct({
+  promoters: Cantidad,
+  passives: Cantidad,
+  detractors: Cantidad,
+  responseCount: Cantidad,
+  sentCount: Cantidad,
+  score: Schema.NullOr(Schema.Finite.check(Schema.isBetween({ minimum: -100, maximum: 100 }))),
+  minimumResponses: Cantidad,
+  belowMinimum: Schema.Boolean
+});
