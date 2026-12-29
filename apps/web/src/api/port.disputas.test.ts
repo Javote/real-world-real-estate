@@ -15,6 +15,11 @@ describe('las disputas por el cliente del contrato', () => {
       'openDispute manda la etapa y el motivo',
       () => api.openDispute({ stageId: 's1', reason: 'No corresponde' }),
       'POST /api/v1/disputes {"stageId":"s1","reason":"No corresponde"}'
+    ],
+    [
+      'resolveDispute lleva el id en la ruta, no en el cuerpo',
+      () => api.resolveDispute({ id: 'd1', outcome: 'Dismissed', resolution: 'Listo' }),
+      'POST /api/v1/disputes/d1/resolve {"outcome":"Dismissed","resolution":"Listo"}'
     ]
   ])('%s', async (_nombre, llamar, esperado) => {
     const pedidos: string[] = []

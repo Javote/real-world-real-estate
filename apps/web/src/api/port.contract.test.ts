@@ -80,7 +80,8 @@ const DEL_CONTRATO = [
   'markNotificationRead',
   'getUnreadCount',
   'listOpenDisputes',
-  'openDispute'
+  'openDispute',
+  'resolveDispute'
 ] as const satisfies readonly (keyof Api)[]
 
 const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {

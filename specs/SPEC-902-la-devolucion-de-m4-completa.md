@@ -226,6 +226,10 @@ está verificado · el visto legal alcanza a v2.
 - **G1-5a:** un botón por pantalla (`AbrirDisputa`, `DISPUTE-OPEN`), con la etapa y el motivo. El formulario avisa quién
   lo lee y que lo resuelve el certifier. El comprador no puede listar disputas (`SPEC-502`): ve la confirmación al
   abrirla, no un historial.
+- **G1-5b:** en la etapa del certifier, `DisputasDeLaEtapa` (`DISPUTE-LIST`) lista las abiertas y las resuelve con uno de
+  los tres resultados y un detalle. Un reembolso sin pago liberado se rechaza y la pantalla lo explica.
+- Probado en el navegador contra la API local, los tres roles: abrir, contar, rechazar un reembolso y resolver, con sus
+  dos entradas en el audit. **Falta:** a nadie se le avisa que hay una disputa; el certifier la ve al entrar a la etapa.
 
 ## Lo que ya se midió
 

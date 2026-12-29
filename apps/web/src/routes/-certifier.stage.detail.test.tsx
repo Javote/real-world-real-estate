@@ -47,6 +47,9 @@ function montarStage() {
 }
 
 describe('/certifier/stage/$stageId', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'listOpenDisputes').mockResolvedValue([])
+  })
   afterEach(() => vi.restoreAllMocks())
 
   it('CER-STAGE-VIEW-001: con evidencia, muestra el documento y habilita Certify', async () => {

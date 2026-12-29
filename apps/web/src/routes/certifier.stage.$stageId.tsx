@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { etapaQueries, evidenciaQueries, invalidaciones, invalidar } from '#/api/queries'
+import { DisputasDeLaEtapa } from '#/components/DisputasDeLaEtapa'
 import { DocumentCard } from '#/components/domain/DocumentCard'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
@@ -140,6 +141,8 @@ function CertifyStage() {
             ) : null}
           </article>
         ) : null}
+
+        {stage ? <DisputasDeLaEtapa projectId={stage.projectId} stageId={stage.id} /> : null}
 
         {stage ? <ReglasDeLaEtapa weightBps={stage.weightBps} policy={stage.policy} /> : null}
 

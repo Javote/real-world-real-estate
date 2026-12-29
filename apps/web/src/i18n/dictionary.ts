@@ -447,6 +447,23 @@ export const esAR = {
   'dispute.open.submit': 'Abrir disputa',
   'dispute.open.done': 'La disputa quedó registrada. La resuelve el certificador del proyecto.',
   'dispute.open.error': 'No se pudo abrir la disputa. Probá de nuevo.',
+  'dispute.list.title': 'Disputas abiertas',
+  'dispute.list.openedOn': 'Abierta el {date}',
+  'dispute.list.error': 'No se pudieron cargar las disputas de esta etapa.',
+  'dispute.resolve.action': 'Resolver la disputa',
+  'dispute.resolve.helper':
+    'Dejá asentado qué acordaron las partes. No se puede cambiar después, y si acordaron un reembolso se hace fuera de la plataforma.',
+  'dispute.resolve.outcome': 'Qué se acordó',
+  'dispute.resolve.outcomePlaceholder': 'Elegí el resultado',
+  'dispute.resolve.resolution': 'Detalle del acuerdo',
+  'dispute.resolve.submit': 'Resolver disputa',
+  'dispute.resolve.error': 'No se pudo resolver la disputa. Probá de nuevo.',
+  'dispute.resolve.error.DISPUTE_ALREADY_RESOLVED': 'Otra persona ya resolvió esta disputa.',
+  'dispute.resolve.error.REFUND_WITHOUT_RELEASE':
+    'En esta etapa no se liberó ningún pago, así que no hay nada que reembolsar.',
+  'dispute.outcome.ReInspectionAgreed': 'Se vuelve a inspeccionar la etapa',
+  'dispute.outcome.RefundAgreed': 'Se acordó un reembolso',
+  'dispute.outcome.Dismissed': 'Se desestimó el reclamo',
   'contract.release.action': 'Registrar liberación de la etapa {number}',
   'contract.release.helper':
     'Queda registrado y anclado que liberaste este monto. El pago se hace fuera de la plataforma.',

@@ -25,6 +25,7 @@ import type {
   Profile,
   ProjectListQuery,
   ReleasePaymentInput,
+  ResolveDisputeInput,
   RespondNpsSurveyInput,
   StageTransitionInput,
   UpdateNotificationPrefsInput,
@@ -330,6 +331,9 @@ export const api = {
     (await elCliente()).disputas.listar({ projectId, status: 'Open' }),
 
   openDispute: async (disputa: OpenDisputeInput) => (await elCliente()).disputas.abrir(disputa),
+
+  resolveDispute: async (resolucion: ResolveDisputeInput & { id: string }) =>
+    (await elCliente()).disputas.resolver(resolucion),
 
   getCertifierStage: (stageId: string) =>
     request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),

@@ -447,6 +447,23 @@ export const enUS = {
   'dispute.open.submit': 'Open dispute',
   'dispute.open.done': 'The dispute was recorded. The project certifier resolves it.',
   'dispute.open.error': 'The dispute could not be opened. Try again.',
+  'dispute.list.title': 'Open disputes',
+  'dispute.list.openedOn': 'Opened on {date}',
+  'dispute.list.error': 'The disputes of this stage could not be loaded.',
+  'dispute.resolve.action': 'Resolve the dispute',
+  'dispute.resolve.helper':
+    'Record what the parties agreed. It cannot be changed later, and if they agreed on a refund, it happens outside the platform.',
+  'dispute.resolve.outcome': 'What was agreed',
+  'dispute.resolve.outcomePlaceholder': 'Choose the outcome',
+  'dispute.resolve.resolution': 'Details of the agreement',
+  'dispute.resolve.submit': 'Resolve dispute',
+  'dispute.resolve.error': 'The dispute could not be resolved. Try again.',
+  'dispute.resolve.error.DISPUTE_ALREADY_RESOLVED': 'Someone else already resolved this dispute.',
+  'dispute.resolve.error.REFUND_WITHOUT_RELEASE':
+    'No payment was released for this stage, so there is nothing to refund.',
+  'dispute.outcome.ReInspectionAgreed': 'The stage is inspected again',
+  'dispute.outcome.RefundAgreed': 'A refund was agreed',
+  'dispute.outcome.Dismissed': 'The claim was dismissed',
   'contract.release.action': 'Record stage {number} release',
   'contract.release.helper':
     'This records and anchors that you released this amount. The payment happens outside the platform.',
