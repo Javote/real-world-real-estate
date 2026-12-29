@@ -22,7 +22,6 @@ import {
   Layer,
   Option,
   Predicate,
-  Schema,
   SchemaIssue,
   Scope
 } from "effect";
@@ -44,6 +43,7 @@ import { AuthLive } from "../modules/auth/http-api.js";
 import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
+import { EvidenceLive } from "../modules/evidence/http-api.js";
 import { MetricasLive } from "../modules/metricas/http-api.js";
 import { NotificacionesLive } from "../modules/notificaciones/http-api.js";
 import { PasskeysLive } from "../modules/passkeys/http-api.js";
@@ -51,6 +51,7 @@ import { ProfileLive } from "../modules/profile/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
+import { conStatus } from "./con-status.js";
 import { capaDeProduccion } from "./servicios/correr.js";
 
 export type SesionDelPedido = Awaited<ReturnType<typeof sesionDesde>>;
@@ -253,12 +254,6 @@ const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
     .handle("publico", ({ params }) => dossier.leerPublico(params.shareToken))
 );
 
-/** Un éxito que no es el que el endpoint codifica solo: el handler lo codifica y lo manda. */
-const conStatus = <T>(status: number, esquema: Schema.Codec<T, unknown>, valor: T) =>
-  Effect.map(Effect.orDie(Schema.encodeEffect(esquema)(valor)), (cuerpo) =>
-    HttpServerResponse.jsonUnsafe(cuerpo, { status })
-  );
-
 const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(AuthLive),
   Layer.provide(DossierLive),
@@ -271,6 +266,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(NotificacionesLive),
   Layer.provide(AuditLive),
   Layer.provide(DisputasLive),
+  Layer.provide(EvidenceLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

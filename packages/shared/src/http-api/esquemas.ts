@@ -1,9 +1,12 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
 import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
+import { EVIDENCE_TYPES } from "../documents";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
+import { EVIDENCE_MAX_FILES } from "../evidence-rules";
 import type { NotificationId, UnitId } from "../ids";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
+import { PROJECT_STATUSES } from "../project";
 import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
@@ -486,4 +489,150 @@ export const Disputa = Schema.Struct({
   resolvedById: Schema.NullOr(Schema.String),
   createdAt: Fecha,
   resolvedAt: Schema.NullOr(Fecha)
+});
+
+const Natural = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+
+/** Un hex de 64 en un path, como `hex64ParamSchema`. */
+export const Hex64 = TokenDelLink;
+
+/** Un proyecto, como `projectSchema`: el estado sale de sus etapas (D-110). */
+export const Proyecto = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  slug: Schema.String,
+  address: Schema.NullOr(Schema.String),
+  city: Schema.NullOr(Schema.String),
+  country: Schema.NullOr(Schema.String),
+  latitude: Schema.NullOr(Schema.Finite),
+  longitude: Schema.NullOr(Schema.Finite),
+  totalUnits: Natural,
+  estimatedDelivery: Schema.NullOr(Fecha),
+  status: Schema.Literals(PROJECT_STATUSES),
+  organizationId: Schema.NullOr(Schema.String),
+  coverUpdatedAt: Schema.NullOr(Fecha),
+  createdAt: Fecha,
+  updatedAt: Fecha
+});
+
+/** Una etapa, como `stageSchema`. */
+export const Etapa = Schema.Struct({
+  id: Schema.String,
+  projectId: Schema.String,
+  name: Schema.String,
+  sequenceOrder: Schema.Int.check(Schema.isGreaterThan(0)),
+  state: Schema.Literals(STAGE_STATES),
+  validationCritical: Schema.Boolean,
+  weightBps: Natural,
+  certifiedAt: Schema.NullOr(Fecha),
+  certifiedById: Schema.NullOr(Schema.String),
+  createdAt: Fecha,
+  updatedAt: Fecha
+});
+
+/** Una evidencia, como `evidenceSchema`: sin dónde está guardada (D-011). */
+export const Evidencia = Schema.Struct({
+  id: Schema.String,
+  projectId: Schema.String,
+  stageId: Schema.NullOr(Schema.String),
+  uploadedById: Schema.String,
+  evidenceType: Schema.Literals(EVIDENCE_TYPES),
+  category: Schema.String,
+  authoritative: Schema.Boolean,
+  originalFilename: Schema.String,
+  storedFilename: Schema.String,
+  mimeType: Schema.String,
+  sizeBytes: Natural,
+  sha256Hash: Sha256Hex,
+  uploadedAt: Fecha,
+  createdAt: Fecha,
+  updatedAt: Fecha
+});
+
+export const EvidenciaConDetalle = Schema.Struct({
+  ...Evidencia.fields,
+  project: Proyecto,
+  stage: Schema.NullOr(Etapa),
+  uploadedBy: Schema.Struct({ id: Schema.String, email: Email, fullName: Schema.String })
+});
+
+export const ActualizarEvidencia = Schema.Struct({
+  category: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+  authoritative: Schema.optionalKey(Schema.Boolean),
+  issuingAuthority: Schema.optionalKey(Schema.NullOr(Schema.String.check(Schema.isMaxLength(200)))),
+  evidenceType: Schema.optionalKey(Schema.Literals(EVIDENCE_TYPES)),
+  stageId: Schema.optionalKey(Schema.NullOr(Schema.String))
+});
+
+const Base64Url = Schema.String.check(Schema.isPattern(/^[\w-]+$/u));
+
+/**
+ * La firma de quien subió la evidencia, con lo que hace falta para verificarla sin la API: el challenge
+ * es el SHA-256 de `mensajeDelLote(stageId, fileHashes)` (D-112, SPEC-902). `publicKey` es la clave COSE
+ * de la passkey.
+ */
+export const FirmaDeLaEvidencia = Schema.Struct({
+  stageId: Schema.String,
+  fileHashes: Schema.Array(Sha256Hex).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(EVIDENCE_MAX_FILES)
+  ),
+  publicKey: Base64Url,
+  authenticatorData: Base64Url,
+  clientDataJSON: Base64Url,
+  signature: Base64Url,
+  signedAt: Schema.String.annotate({ format: "date-time" })
+});
+
+/** El camino de un archivo a la raíz anclada. Sin confirmar, no hay TXID ni hora que mostrar. */
+export const PruebaDeEvidencia = Schema.Struct({
+  merkleRoot: Sha256Hex,
+  leaf: Sha256Hex,
+  proof: Schema.Array(
+    Schema.Struct({ sibling: Sha256Hex, position: Schema.Literals(["left", "right"]) })
+  ),
+  signerUserId: Schema.String,
+  signature: Schema.NullOr(FirmaDeLaEvidencia),
+  anchorStatus: Schema.NullOr(Schema.Literals(ONCHAIN_EVENT_STATUSES)),
+  txid: Schema.NullOr(Txid),
+  timestamp: Schema.NullOr(Fecha)
+});
+
+export const ArchivosDelPaquete = Schema.Struct({
+  bundleId: Schema.String,
+  merkleRoot: Sha256Hex,
+  files: Schema.Array(
+    Schema.Struct({
+      evidenceId: Schema.String,
+      sha256Hash: Sha256Hex,
+      filename: Schema.NullOr(Schema.String)
+    })
+  )
+});
+
+/** Lo que hizo un barrido de la cadena, y los hilos que siguen sospechosos. */
+export const Reconciliacion = Schema.Struct({
+  revisados: Natural,
+  confirmados: Natural,
+  sospechosos: Schema.Array(
+    Schema.Struct({
+      eventId: Schema.String,
+      projectId: Schema.String,
+      stageId: Schema.NullOr(Schema.String),
+      eventIndex: Natural,
+      fromState: EstadoDeEtapa,
+      toState: EstadoDeEtapa,
+      status: Schema.Literals(ONCHAIN_EVENT_STATUSES),
+      createdAt: Fecha
+    })
+  ),
+  reparados: Schema.Array(
+    Schema.Struct({ eventId: Schema.String, txid: Txid, outputRef: OutputRef })
+  ),
+  /** Los anclajes por commitment `Failed` o vencidos que se volvieron a anclar (H10). */
+  reanclados: Schema.Array(Schema.Struct({ eventId: Schema.String, txid: Txid })),
+  /** Las etapas con evidencia firmada que seguían `Pending` y arrancaron (SPEC-902 G0-3). */
+  retomadas: Schema.Array(Schema.Struct({ stageId: Schema.String, txid: Schema.NullOr(Txid) })),
+  /** Los avisos de plazo por vencer o vencido que salieron en esta corrida. */
+  avisosDePlazo: Natural
 });

@@ -94,6 +94,22 @@ describe("los errores del guard: `defined: false`, y `data.issues` solo en el 40
     });
     expect(Schema.decodeUnknownSync(PedidoInvalido.EnElCable)(cable).issues).toEqual(issues);
   });
+
+  it("el motivo de un 400 va en `data.code`, y vuelve", () => {
+    const cable = Schema.encodeSync(PedidoInvalido.EnElCable)(
+      new PedidoInvalido.Clase({ message: "Sin autoridad", codigo: "EVIDENCE_UNATTRIBUTED" })
+    );
+    expect(cable).toEqual({
+      defined: false,
+      code: "BAD_REQUEST",
+      status: 400,
+      message: "Sin autoridad",
+      data: { code: "EVIDENCE_UNATTRIBUTED" }
+    });
+    expect(Schema.decodeUnknownSync(PedidoInvalido.EnElCable)(cable).codigo).toBe(
+      "EVIDENCE_UNATTRIBUTED"
+    );
+  });
 });
 
 describe("los esquemas: los mismos patrones y mensajes que zod", () => {
@@ -300,7 +316,15 @@ describe("el Api", () => {
       "GET /api/v1/audit-logs/telemetry/reservation-to-escrow",
       "POST /api/v1/disputes",
       "GET /api/v1/disputes",
-      "POST /api/v1/disputes/:id/resolve"
+      "POST /api/v1/disputes/:id/resolve",
+      "GET /api/v1/evidence/:id",
+      "GET /api/v1/evidence/:id/download",
+      "PATCH /api/v1/evidence/:id",
+      "POST /api/v1/evidence/reconcile",
+      "POST /api/v1/evidence/:id/anchor",
+      "DELETE /api/v1/evidence/:id",
+      "GET /api/v1/evidence/:bundleId/proof/:fileHash",
+      "GET /api/v1/evidence/:bundleId/files"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -329,7 +353,10 @@ describe("el Api", () => {
       // Reclamar y resolver son de una persona; leer lo abierto, no.
       "nunca",
       "lectura",
-      "nunca"
+      "nunca",
+      ...Array(2).fill("lectura"),
+      ...Array(4).fill("nunca"),
+      ...Array(2).fill("lectura")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

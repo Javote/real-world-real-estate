@@ -86,7 +86,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 | G3-2c | A | Passkey al firmar el dossier 🔴 | nuestro | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | opcional |
 | G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a | opcional |
 | G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | nuestro | `domain/anchoring.ts` | G3-2a | opcional |
-| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | nuestro | `evidence.routes.ts`, `developer.project.$projectId.upload.tsx` | G3-1 | opcional |
+| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | nuestro | `modules/evidence`, `developer.project.$projectId.upload.tsx` | G3-1 | opcional |
 
 ## 2 · Plataforma
 
@@ -104,7 +104,7 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | — | ▶ carril-a |
+| E5-evidence | A | La subida de evidencia a HttpApi, con `maxFileSize`; el resto de `evidence` ya está ([`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) §Lo que falta) 🟡 | `developer-evidencia.routes.ts` | — | libre |
 | E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | — | libre |
 | E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
 | E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | libre |

@@ -16,7 +16,6 @@ import contractsRoutes from "./routes/contracts.routes.js";
 import developerRoutes from "./routes/developer.routes.js";
 import developerComercialRoutes from "./routes/developer-comercial.routes.js";
 import developerEvidenciaRoutes from "./routes/developer-evidencia.routes.js";
-import evidenceRoutes from "./routes/evidence.routes.js";
 import investorRoutes from "./routes/investor.routes.js";
 import projectCoverRoutes from "./routes/project-cover.routes.js";
 import projectsRoutes from "./routes/projects.routes.js";
@@ -104,7 +103,6 @@ export const MONTAJE = [
   { prefijo: "/api/v1/projects", router: projectsRoutes },
   { prefijo: "/api/v1/projects", router: projectsObraRoutes },
   { prefijo: "/api/v1/stages", router: stagesRoutes },
-  { prefijo: "/api/v1/evidence", router: evidenceRoutes },
   { prefijo: "/api/v1/contracts", router: contractsRoutes },
   { prefijo: "/api/v1/public", router: publicRoutes },
   { prefijo: "/api/v1/investor", router: investorRoutes },

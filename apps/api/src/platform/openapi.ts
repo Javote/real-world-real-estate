@@ -23,7 +23,6 @@ import { certifierOrpcRouter } from "../routes/certifier.routes.js";
 import { contractsOrpcRouter } from "../routes/contracts.routes.js";
 import { developerOrpcRouter } from "../routes/developer.routes.js";
 import { developerComercialOrpcRouter } from "../routes/developer-comercial.routes.js";
-import { evidenceOrpcRouter } from "../routes/evidence.routes.js";
 import { investorOrpcRouter } from "../routes/investor.routes.js";
 import { projectsOrpcRouter } from "../routes/projects.routes.js";
 import { projectsObraOrpcRouter } from "../routes/projects-obra.routes.js";
@@ -114,14 +113,6 @@ const ORPC_MIGRADAS = new Set([
   "GET /api/v1/projects/:id/stages",
   "POST /api/v1/projects/:id/stages/:stageId/retry-anchor",
   "GET /api/v1/projects/:id/stages/:stageId",
-  "GET /api/v1/evidence/:id",
-  "GET /api/v1/evidence/:id/download",
-  "PATCH /api/v1/evidence/:id",
-  "POST /api/v1/evidence/reconcile",
-  "POST /api/v1/evidence/:id/anchor",
-  "DELETE /api/v1/evidence/:id",
-  "GET /api/v1/evidence/:bundleId/proof/:fileHash",
-  "GET /api/v1/evidence/:bundleId/files",
   "GET /api/v1/certifier/kpis",
   "GET /api/v1/certifier/assignments",
   "GET /api/v1/certifier/stages/:id",
@@ -233,7 +224,6 @@ export async function buildOpenApiDocument() {
   await sumar(orpc.prefix("/api/v1/stages").router(stagesOrpcRouter));
   await sumar(orpc.prefix("/api/v1/projects").router(projectsOrpcRouter));
   await sumar(orpc.prefix("/api/v1/projects").router(projectsObraOrpcRouter));
-  await sumar(orpc.prefix("/api/v1/evidence").router(evidenceOrpcRouter));
   await sumar(orpc.prefix("/api/v1/certifier").router(certifierOrpcRouter));
   await sumar(orpc.prefix("/api/v1/investor").router(investorOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(developerOrpcRouter));

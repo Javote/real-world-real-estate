@@ -55,16 +55,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "PATCH /api/v1/stages/:id": "libre",
   "PATCH /api/v1/stages/:id/state": "ancla",
 
-  "GET /api/v1/evidence/:id": "lectura",
-  "GET /api/v1/evidence/:id/download": "lectura",
-  // Fija `issuingAuthority` y `authoritative`: "declara provenir de esta autoridad externa" (D-026).
-  "PATCH /api/v1/evidence/:id": "nunca",
-  "POST /api/v1/evidence/reconcile": "nunca",
-  "POST /api/v1/evidence/:id/anchor": "nunca",
-  "DELETE /api/v1/evidence/:id": "nunca",
-  "GET /api/v1/evidence/:bundleId/proof/:fileHash": "lectura",
-  "GET /api/v1/evidence/:bundleId/files": "lectura",
-
   "GET /api/v1/contracts/:contractId/releases": "lectura",
 
   "GET /api/v1/public/projects/:id/cover": "nunca",

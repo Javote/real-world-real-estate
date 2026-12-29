@@ -2,11 +2,7 @@ import { z } from "zod";
 import { evidenceRejectionSchema } from "./evidence-files";
 import { EVIDENCE_MAX_FILES } from "./evidence-rules";
 import { sha256HexSchema, txidSchema } from "./hashes";
-import type { MerkleStep } from "./merkle";
 import { onChainEventSchema, onChainEventStatusSchema, STAGE_TRANSITION_ERRORS } from "./stage";
-
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 export const EVIDENCE_TYPES = ["document", "photo", "certificate"] as const;
 export const evidenceTypeSchema = z.enum(EVIDENCE_TYPES);
@@ -110,20 +106,6 @@ export const stageEvidenceSummarySchema = z.strictObject({
 });
 export type StageEvidenceSummary = z.infer<typeof stageEvidenceSummarySchema>;
 
-export const updateEvidenceSchema = z.object({
-  category: z.string().min(1).optional(),
-  authoritative: z.boolean().optional(),
-  issuingAuthority: z
-    .string()
-    .max(200)
-    .nullable()
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v?.trim() || null)),
-  evidenceType: evidenceTypeSchema.optional(),
-  stageId: z.string().nullable().optional()
-});
-export type UpdateEvidenceInput = z.infer<typeof updateEvidenceSchema>;
-
 export const anchorDocumentSchema = z.strictObject({ evidenceId: z.string().min(1) });
 export type AnchorDocumentInput = z.infer<typeof anchorDocumentSchema>;
 
@@ -159,56 +141,6 @@ export const developerDocumentSchema = z.strictObject({
   anchorStatus: onChainEventStatusSchema.nullable()
 });
 export type DeveloperDocument = z.infer<typeof developerDocumentSchema>;
-
-export const merkleStepSchema = z.strictObject({
-  sibling: sha256HexSchema,
-  position: z.enum(["left", "right"])
-});
-const _merkleStepSchemaMatchesInterface: Equal<z.infer<typeof merkleStepSchema>, MerkleStep> = true;
-void _merkleStepSchemaMatchesInterface;
-
-const base64urlSchema = z.string().regex(/^[\w-]+$/);
-
-/**
- * La firma de quien subió la evidencia, con lo que hace falta para verificarla sin la API: el challenge
- * es el SHA-256 de `mensajeDelLote(stageId, fileHashes)` (D-112, SPEC-902).
- */
-export const evidenceSignatureProofSchema = z.strictObject({
-  stageId: z.string(),
-  fileHashes: z.array(sha256HexSchema).min(1).max(EVIDENCE_MAX_FILES),
-  /** La clave COSE de la passkey. */
-  publicKey: base64urlSchema,
-  authenticatorData: base64urlSchema,
-  clientDataJSON: base64urlSchema,
-  signature: base64urlSchema,
-  signedAt: z.iso.datetime()
-});
-export type EvidenceSignatureProof = z.infer<typeof evidenceSignatureProofSchema>;
-
-export const evidenceProofSchema = z.strictObject({
-  merkleRoot: sha256HexSchema,
-  leaf: sha256HexSchema,
-  proof: z.array(merkleStepSchema),
-  signerUserId: z.string(),
-  signature: evidenceSignatureProofSchema.nullable(),
-  anchorStatus: z.string().nullable(),
-  txid: txidSchema.nullable(),
-  timestamp: z.iso.datetime().nullable()
-});
-export type EvidenceProof = z.infer<typeof evidenceProofSchema>;
-
-export const bundleFilesSchema = z.strictObject({
-  bundleId: z.string(),
-  merkleRoot: sha256HexSchema,
-  files: z.array(
-    z.strictObject({
-      evidenceId: z.string(),
-      sha256Hash: sha256HexSchema,
-      filename: z.string().nullable()
-    })
-  )
-});
-export type BundleFiles = z.infer<typeof bundleFilesSchema>;
 
 /** Por qué una etapa con evidencia nueva sigue `Pending`: la reconciliación la retoma (SPEC-902 G0-3). */
 export const stageStartBlockedSchema = z.enum([

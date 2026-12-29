@@ -17,7 +17,7 @@ const fuentes = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
       ? fuentes(join(dir, e.name))
-      : e.name.endsWith(".ts")
+      : e.name.endsWith(".ts") && !e.name.endsWith(".test.ts")
         ? [readFileSync(join(dir, e.name), "utf8")]
         : []
   );

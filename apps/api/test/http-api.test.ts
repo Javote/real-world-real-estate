@@ -1,4 +1,4 @@
-import { ReglaDeAcceso } from "@plataforma/shared/http-api";
+import { Esquemas, ReglaDeAcceso } from "@plataforma/shared/http-api";
 import { Cause, Context, Effect, Exit, Option } from "effect";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -376,6 +376,87 @@ describe("las rutas del HttpApi, como dato", () => {
                 acceso: { proyecto: { via: "Dispute", param: "id" }, membresias: ["verifier"] }
               },
               clase: "nunca"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/evidence/:id",
+              regla: {
+                roles: [...Esquemas.ROLES],
+                acceso: {
+                  proyecto: { via: "Evidence", param: "id" },
+                  membresias: ["developer", "buyer", "verifier"]
+                }
+              },
+              clase: "lectura"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/evidence/:id/download",
+              regla: {
+                roles: [...Esquemas.ROLES],
+                acceso: {
+                  proyecto: { via: "Evidence", param: "id" },
+                  membresias: ["developer", "buyer", "verifier"]
+                }
+              },
+              clase: "lectura"
+            },
+            {
+              metodo: "PATCH",
+              path: "/api/v1/evidence/:id",
+              regla: {
+                roles: ["admin", "developer"],
+                acceso: { proyecto: { via: "Evidence", param: "id" }, membresias: ["developer"] }
+              },
+              clase: "nunca"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/evidence/reconcile",
+              regla: { roles: ["admin"], acceso: "soloRol" },
+              clase: "nunca"
+            },
+            {
+              metodo: "POST",
+              path: "/api/v1/evidence/:id/anchor",
+              regla: {
+                roles: ["admin"],
+                acceso: {
+                  proyecto: { via: "Evidence", param: "id" },
+                  membresias: ["developer", "buyer", "verifier"]
+                }
+              },
+              clase: "nunca"
+            },
+            {
+              metodo: "DELETE",
+              path: "/api/v1/evidence/:id",
+              regla: { roles: ["admin"], acceso: "soloRol" },
+              clase: "nunca"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/evidence/:bundleId/proof/:fileHash",
+              regla: {
+                roles: [...Esquemas.ROLES],
+                acceso: {
+                  proyecto: { via: "EvidenceBundle", param: "bundleId" },
+                  membresias: ["developer", "buyer", "verifier"]
+                }
+              },
+              clase: "lectura"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/evidence/:bundleId/files",
+              regla: {
+                roles: [...Esquemas.ROLES],
+                acceso: {
+                  proyecto: { via: "EvidenceBundle", param: "bundleId" },
+                  membresias: ["developer", "buyer", "verifier"]
+                }
+              },
+              clase: "lectura"
             }
           ] as never[])
       )

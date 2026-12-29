@@ -24,7 +24,8 @@ type Issue = { readonly path: ReadonlyArray<PropertyKey>; readonly message: stri
 /**
  * Los errores del guard, con el cuerpo que manda oRPC hoy para los que el contrato no declara:
  * `{ defined: false, code, status, message }`, y `data.issues` en el 400 de validación. Cada uno con
- * su tag: el 404 del guard no es el que declara el endpoint.
+ * su tag: el 404 del guard no es el que declara el endpoint. Un caso puede fallar con ellos cuando su
+ * error es de estos: `codigo` viaja en `data.code`, el motivo de un 400 que la web distingue.
  */
 function errorDelGuard<const Tag extends string, const C extends string, const S extends number>(
   tag: Tag,
@@ -33,6 +34,7 @@ function errorDelGuard<const Tag extends string, const C extends string, const S
 ) {
   class ErrorDelGuard extends Schema.TaggedError<ErrorDelGuard>()(tag, {
     message: Schema.String,
+    codigo: Schema.optional(Schema.String),
     issues: Schema.optional(
       Schema.Array(
         Schema.Struct({
@@ -50,11 +52,14 @@ function errorDelGuard<const Tag extends string, const C extends string, const S
     message: Schema.String,
     data: Schema.optional(
       Schema.Struct({
-        issues: Schema.Array(
-          Schema.Struct({
-            path: Schema.Array(Schema.Union([Schema.String, Schema.Int])),
-            message: Schema.String
-          })
+        code: Schema.optional(Schema.String),
+        issues: Schema.optional(
+          Schema.Array(
+            Schema.Struct({
+              path: Schema.Array(Schema.Union([Schema.String, Schema.Int])),
+              message: Schema.String
+            })
+          )
         )
       })
     )
@@ -67,14 +72,16 @@ function errorDelGuard<const Tag extends string, const C extends string, const S
         decode: (cable) => ({
           _tag: tag,
           message: cable.message,
-          ...(cable.data && { issues: cable.data.issues })
+          ...(cable.data?.issues && { issues: cable.data.issues }),
+          ...(cable.data?.code && { codigo: cable.data.code })
         }),
         encode: (error) => ({
           defined: false,
           code,
           status,
           message: error.message,
-          ...(error.issues && { data: { issues: error.issues } })
+          ...(error.issues && { data: { issues: error.issues } }),
+          ...(error.codigo && { data: { code: error.codigo } })
         })
       })
     )

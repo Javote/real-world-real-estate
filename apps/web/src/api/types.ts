@@ -3,7 +3,6 @@ import type {
   AuditAction,
   AuditEntityType,
   BuildingSchematicFloor as BuildingSchematicFloorShared,
-  BundleFiles as BundleFilesShared,
   CertifierInvitation as CertifierInvitationShared,
   ContractRelease as ContractReleaseShared,
   DeveloperContract as DeveloperContractShared,
@@ -14,7 +13,6 @@ import type {
   DeveloperProjectListItem,
   DeveloperUnitDirectoryEntry,
   EvidenceBundleSummary,
-  EvidenceProof,
   EvidenceResponse,
   EvidenceType as EvidenceTypeShared,
   InvestorContract as InvestorContractShared,
@@ -41,6 +39,7 @@ import type {
   UserRole,
   UserSummary as UserSummaryShared
 } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 
 export type { LoginResponse, MeResponse, SessionUser, UserRole } from '@plataforma/shared'
 
@@ -119,9 +118,9 @@ export type ContractRelease = Serialized<ContractReleaseShared>
 
 export type PaymentAttestation = Serialized<PaymentAttestationResponse>
 
-export type BundleFiles = Serialized<BundleFilesShared>
+export type BundleFiles = EnElCable<typeof Esquemas.ArchivosDelPaquete>
 
-export type MerkleProof = Serialized<EvidenceProof>
+export type MerkleProof = EnElCable<typeof Esquemas.PruebaDeEvidencia>
 
 export type InvestorInvitation = Serialized<InvestorInvitationDetail>
 

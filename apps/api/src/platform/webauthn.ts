@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
-import {
-  EVIDENCE_SIGNER_ROLES,
-  type EvidenceSignatureProof,
-  type EvidenceSignerRole,
-  mensajeDelLote
-} from "@plataforma/shared";
+import { EVIDENCE_SIGNER_ROLES, type EvidenceSignerRole, mensajeDelLote } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { createId } from "../db/id.js";
 import type { EvidenceSignatureTable } from "../db/types.js";
@@ -117,7 +113,7 @@ async function hashesQueQuedaron(signatureId: string): Promise<string[]> {
  */
 export async function firmaDeLaEvidencia(
   evidenceId: string
-): Promise<EvidenceSignatureProof | null> {
+): Promise<typeof Esquemas.FirmaDeLaEvidencia.Type | null> {
   const firma = await db
     .selectFrom("Evidence")
     .innerJoin("EvidenceSignature", "EvidenceSignature.id", "Evidence.signatureId")

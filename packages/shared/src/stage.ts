@@ -118,46 +118,6 @@ export const onChainEventSchema = z.strictObject({
 });
 export type OnChainEventResponse = z.infer<typeof onChainEventSchema>;
 
-export const hiloSospechosoSchema = z.strictObject({
-  eventId: z.string(),
-  projectId: z.string(),
-  stageId: z.string().nullable(),
-  eventIndex: z.number().int().nonnegative(),
-  fromState: stageStateSchema.nullable(),
-  toState: stageStateSchema.nullable(),
-  status: onChainEventStatusSchema,
-  createdAt: z.coerce.date()
-});
-export type HiloSospechosoResponse = z.infer<typeof hiloSospechosoSchema>;
-
-export const hiloReparadoSchema = z.strictObject({
-  eventId: z.string(),
-  txid: txidSchema,
-  outputRef: outputRefSchema
-});
-export type HiloReparadoResponse = z.infer<typeof hiloReparadoSchema>;
-
-/** Un anclaje por commitment `Failed` o vencido que el barrido volvió a anclar (AUDITORIA-2026-12-01 H10). */
-export const reancladoSchema = z.strictObject({ eventId: z.string(), txid: txidSchema });
-
-/** Una etapa con evidencia firmada que seguía `Pending` y el barrido arrancó (SPEC-902 G0-3). */
-export const etapaRetomadaSchema = z.strictObject({
-  stageId: z.string(),
-  txid: txidSchema.nullable()
-});
-
-export const reconciliationResultSchema = z.strictObject({
-  revisados: z.number().int().nonnegative(),
-  confirmados: z.number().int().nonnegative(),
-  sospechosos: z.array(hiloSospechosoSchema),
-  reparados: z.array(hiloReparadoSchema),
-  reanclados: z.array(reancladoSchema),
-  retomadas: z.array(etapaRetomadaSchema),
-  /** Los avisos de plazo por vencer o vencido que salieron en esta corrida. */
-  avisosDePlazo: z.number().int().nonnegative()
-});
-export type ReconciliationResult = z.infer<typeof reconciliationResultSchema>;
-
 export const developerProgressItemSchema = z.strictObject({
   stageId: z.string(),
   stageName: z.string(),

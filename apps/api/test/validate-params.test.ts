@@ -30,14 +30,6 @@ describe("path params inválidos — 400 antes de tocar la base", () => {
     expect(res.status).toBe(404);
   });
 
-  it("un :fileHash que no es hex64 es 400", async () => {
-    const res = await request(app)
-      .get("/api/v1/evidence/aaaaaaaaaaaaaaaaaaaaaaaa/proof/no-es-un-hash")
-      .set("Authorization", `Bearer ${token}`);
-
-    expect(res.status).toBe(400);
-  });
-
   it("un :stageNum que no es un entero positivo es 400", async () => {
     const res = await request(app)
       .post("/api/v1/developer/contracts/aaaaaaaaaaaaaaaaaaaaaaaa/releases/no-numero")

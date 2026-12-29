@@ -195,4 +195,15 @@ cambiaron.
 
 ## Lo que falta
 
-Nada: E4 está completo. Los módulos que quedan en Express son E5.
+E4 está completo; los módulos que quedan en Express son E5. De `evidence` ya se mudaron los ocho endpoints de
+`/evidence` (`modules/evidence`), con esto de nuevo:
+
+- **La descarga es un stream**: el handler devuelve `HttpServerResponse.raw(readable)`, y Effect lo manda por
+  partes y corta la conexión si el storage falla a mitad (`spec-217-download-streaming.test.ts`).
+- **Un 400 con motivo** (`EVIDENCE_UNATTRIBUTED`) es `PedidoInvalido` con `codigo`, que viaja en `data.code` como
+  antes.
+- **Un `:fileHash` mal formado de un paquete que no existe es 404**, no 400: la regla corre antes del decode.
+
+**Falta la subida** (`POST /developer/projects/:id/stages/:stageId/evidence`): multipart con `maxFileSize`
+(`SPEC-800`), que cuenta también los headers de la parte y necesita margen; su propio límite de cuerpo, porque el
+montaje corta en 100 KB; y seguir rechazando la etapa antes de recibir los archivos.

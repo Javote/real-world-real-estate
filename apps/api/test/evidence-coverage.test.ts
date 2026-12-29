@@ -108,4 +108,33 @@ describe("GET /evidence/:bundleId/proof/:fileHash — bundle de más de un archi
 
     expect(res.status).toBe(404);
   });
+
+  it("un :fileHash que no es hex64 es 400, con el campo que falla", async () => {
+    const lote = await subirLote(1);
+
+    const res = await pedirPrueba(lote.bundleId, "no-es-un-hash");
+
+    expect(res.status).toBe(400);
+    expect(res.body.data.issues[0].path).toEqual(["fileHash"]);
+  });
+});
+
+describe("GET /evidence/:id", () => {
+  it("una evidencia sin etapa sale con `stage` en null y sin dónde está guardada", async () => {
+    const { id } = (await subirLote(1)).evidences[0]!;
+    await db.updateTable("Evidence").set({ stageId: null }).where("id", "=", id).execute();
+
+    const res = await request(app)
+      .get(`/api/v1/evidence/${id}`)
+      .set("Authorization", `Bearer ${miembro}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id,
+      stage: null,
+      project: { id: projectId },
+      uploadedBy: { id: actorId, email: FIXTURES.activo.email }
+    });
+    expect(res.body).not.toHaveProperty("storagePath");
+  });
 });
