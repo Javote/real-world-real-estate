@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle } from 'lucide-react'
 import { useEffect } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
 import type { ProgressRow } from '#/api/types'
@@ -56,7 +57,7 @@ function DeveloperProgress() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const { data: filas, isPending } = useQuery(etapaQueries.progreso())
+  const { data: filas, error } = useQuery(etapaQueries.progreso())
 
   const reanudar = useMutation({
     mutationFn: (stageId: string) => api.setMilestoneState(stageId, 'InProgress'),
@@ -112,6 +113,8 @@ function DeveloperProgress() {
   const enCurso = etapas.filter((s) => s.state === 'current').length
   const pendientes = etapas.filter((s) => s.state === 'pending').length
 
+  const cuenta = (n: number) => (filas ? String(n) : t('panel.emptyValue'))
+
   return (
     <PanelLayout
       title={t('developer.progress.title')}
@@ -122,9 +125,9 @@ function DeveloperProgress() {
       }}
     >
       <section className="grid grid-cols-3 gap-s3">
-        <StatCard value={String(completadas)} label={t('developer.progress.completed')} />
-        <StatCard value={String(enCurso)} label={t('developer.progress.inProgress')} />
-        <StatCard value={String(pendientes)} label={t('developer.progress.pending')} />
+        <StatCard value={cuenta(completadas)} label={t('developer.progress.completed')} />
+        <StatCard value={cuenta(enCurso)} label={t('developer.progress.inProgress')} />
+        <StatCard value={cuenta(pendientes)} label={t('developer.progress.pending')} />
       </section>
 
       {observadas.length ? (
@@ -170,8 +173,14 @@ function DeveloperProgress() {
       ) : null}
 
       <section className="flex flex-col gap-s3" data-testid="DEV-PROGRESS-001">
-        {isPending ? (
-          <Loading />
+        {!filas ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
         ) : porProyecto.size ? (
           [...porProyecto.entries()].map(([id, p]) => {
             const idxActual = p.stages.findIndex((s) => s.state === 'current')

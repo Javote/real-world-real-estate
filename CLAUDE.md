@@ -62,7 +62,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G2-1a | B | API: vincular y revocar una wallet 🟡 | M3 | un módulo nuevo, una migración | GV-2 | libre |
 | G2-1b | B | Perfil: vincular y revocar la wallet | M3 | `ProfileScreen.tsx` | G2-1a | libre |
 | G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
-| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b, ERR-2 | libre |
+| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b | libre |
 | G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a, G2-1b | libre |
 | G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | M4 | `modules/metricas` | G2-4a | libre |
 | G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G3-3c, G2-2b | libre |
@@ -99,8 +99,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | ▶ carril-a |
-| ERR-3 | B | Lo mismo en lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
+| ERR-3 | B | Una consulta que falla se ve como error, no como lista vacía: lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
 | ERR-4 | B | Lo mismo en el comprador | `investor.{buy,units}.tsx`, `investor.unit.$unitId.contract.tsx` | — | libre |
 | SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | — | libre |
 | TST-1 | B | El e2e local levanta la API sin `watch` | `apps/web/playwright.config.ts` | — | libre |

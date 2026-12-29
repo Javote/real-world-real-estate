@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.index'
@@ -47,6 +47,15 @@ describe('/developer (panel)', () => {
     expect(panel.textContent).toContain('65%')
     expect(panel.textContent).toContain('7')
     expect(within(panel).queryByText(t('panel.emptyValue'))).toBeNull()
+  })
+
+  it('si los KPI no llegan dice el error, con los accesos a la vista', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperKpis').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/')
+
+    expect((await screen.findByRole('alert')).textContent).toBe(t('error.generic'))
+    expect(screen.getByText(t('panel.developer.auditAction'))).toBeTruthy()
   })
 
   it('saluda al usuario de la sesión por su nombre', async () => {

@@ -81,6 +81,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | ID | Qué | Fecha | Dónde |
 |---|---|---|---|
 | ERR-1 | En las pantallas de un proyecto y en los certificados emitidos, una consulta que falla dice el error y no una lista vacía | 2026-12-28 | `apps/web/CLAUDE.md` §Trampas |
+| ERR-2 | Lo mismo en el panel, el avance, los documentos y el registro del developer; sin datos, los contadores van en guión y no en cero | 2026-12-28 | `apps/web/CLAUDE.md` §Trampas |
 
 ## Archivos comunes: solo se agrega, y rebase antes del push
 

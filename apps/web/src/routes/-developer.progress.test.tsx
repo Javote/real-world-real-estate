@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { ProgressRow } from '#/api/types'
 import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { formatMonthYear } from '#/i18n/format'
@@ -78,6 +78,17 @@ describe('/developer/progress', () => {
 
     const lista = await screen.findByTestId('DEV-PROGRESS-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('developer.progress.empty'))).toBeNull()
+  })
+
+  it('si las etapas no llegan dice el error, y los contadores no dicen cero', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/progress')
+
+    const lista = await screen.findByTestId('DEV-PROGRESS-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
+    expect(screen.getAllByText(t('panel.emptyValue'))).toHaveLength(3)
     expect(screen.queryByText(t('developer.progress.empty'))).toBeNull()
   })
 

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { auditoriaQueries } from '#/api/queries'
 import {
   type ActorRole,
@@ -52,11 +53,9 @@ function AuditLog() {
   const [filtro, setFiltro] = useState<AuditCategory | null>(null)
   const [verTxid, setVerTxid] = useState<{ txid: string; label: string; at: string } | null>(null)
 
-  const { data, isPending } = useQuery(auditoriaQueries.lista())
+  const { data, error } = useQuery(auditoriaQueries.lista())
 
-  const eventos = (data?.items ?? []).filter(
-    (e) => filtro === null || categoriaDe(e.action) === filtro
-  )
+  const eventos = data?.items.filter((e) => filtro === null || categoriaDe(e.action) === filtro)
 
   return (
     <PanelLayout
@@ -83,8 +82,14 @@ function AuditLog() {
 
       <section className="flex flex-col gap-s3" data-testid="DEV-AUDIT-LIST-001">
         <h2 className="sr-only">{t('developer.audit.context')}</h2>
-        {isPending ? (
-          <Loading />
+        {!eventos ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
         ) : eventos.length ? (
           eventos.map((e) => {
             const txid = e.metadataJson
