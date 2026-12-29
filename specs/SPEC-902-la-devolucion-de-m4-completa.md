@@ -231,6 +231,15 @@ está verificado · el visto legal alcanza a v2.
 - Probado en el navegador contra la API local, los tres roles: abrir, contar, rechazar un reembolso y resolver, con sus
   dos entradas en el audit. **Falta:** a nadie se le avisa que hay una disputa; el certifier la ve al entrar a la etapa.
 
+## Cómo quedó GM-2 (2026-12-28)
+
+- **Se leen del EXIF al subir** (`apps/api/src/lib/exif.ts`, sin dependencia nueva), de los primeros 256 KB de cada
+  JPEG o PNG. Lo que falta o está roto queda nulo; la foto entra igual.
+- **La hora se guarda como la escribió la cámara**, en texto y sin pasarla a UTC: el EXIF casi nunca dice la zona, y
+  convertirla sería inventarla. Si la foto declara la zona, va con ella. El GPS va en millonésimas de grado.
+- No van a logs, ni a `AuditLog`, ni al anclaje, ni al dossier. Las fotos subidas antes quedan sin dato: no se releen.
+- Un teléfono puede sacar el GPS de la foto antes de subirla: que falte es lo normal.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

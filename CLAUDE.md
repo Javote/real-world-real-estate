@@ -34,8 +34,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 |---|---|---|---|---|---|---|
 | G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |
 | GM-3 | B | El comprador ve sus propios eventos | M2 | `investor.routes.ts`, una pantalla | — | libre |
-| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | ▶ carril-a |
-| GM-2b | A | Mostrarlos como "declarado por la foto" | M2 | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
+| GM-2b | A | Mostrarlos como "declarado por la foto" | M2 | `project.$projectId.stage.$stageId.tsx` | — | libre |
 
 ### 1.2 · Contratos firmados y un dossier completo
 
@@ -120,7 +119,7 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 | E4-audit | A | `audit` a HttpApi | `audit.routes.ts` | — | libre |
 | E4-disputas | B | `disputas` a HttpApi | `modules/disputas` | — | libre |
 | E4-metricas | B | `metricas` a HttpApi | `modules/metricas` | — | libre |
-| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4, G1-3, GM-2a | libre |
+| E5-evidence | A | `evidence` a HttpApi, con `maxFileSize` 🟡 | `evidence.routes.ts`, `developer-evidencia.routes.ts` | E4 | libre |
 | E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | E4 | libre |
 | E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
 | E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | E4, 1.1, 1.2 | libre |

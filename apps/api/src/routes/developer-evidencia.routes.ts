@@ -21,6 +21,7 @@ import { anchorCommitmentEvent } from "../domain/anchoring.js";
 import { notifyProjectInvestors } from "../domain/notify.js";
 import { crearBundle, transitionStage } from "../domain/stage-transition.js";
 import { db, enLote } from "../lib/db.js";
+import { type DatosDeLaFoto, datosDeLaFoto, EXIF_BYTES } from "../lib/exif.js";
 import type { ExpressionBuilder } from "../lib/kysely.js";
 import { call, ORPCError, os, toORPCError } from "../lib/orpc.js";
 import { leerCabecera, sha256DeArchivo, storage } from "../lib/storage.js";
@@ -212,8 +213,10 @@ router.post(
         c: (typeof aceptados)[number];
         storageRef: string;
         sha256: string;
+        foto: DatosDeLaFoto;
       }[] = [];
       for (const c of aceptados) {
+        const foto = datosDeLaFoto(await leerCabecera(c.file.path, EXIF_BYTES), c.mime);
         const g = await storage.put({
           localPath: path.resolve(c.file.path),
           key: `evidence/${projectId}/${c.file.filename}`,
@@ -223,7 +226,7 @@ router.post(
         if (g.sha256 !== c.sha256) {
           throw new Error("El hash del archivo guardado no coincide con el del temporal");
         }
-        guardados.push({ id: createId(), c, storageRef: g.storageRef, sha256: g.sha256 });
+        guardados.push({ id: createId(), c, storageRef: g.storageRef, sha256: g.sha256, foto });
       }
 
       const now = new Date();
@@ -247,6 +250,7 @@ router.post(
           storagePath: g.storageRef,
           sha256Hash: g.sha256,
           signatureId: firma.fila.id,
+          ...g.foto,
           uploadedAt: now,
           createdAt: now,
           updatedAt: now

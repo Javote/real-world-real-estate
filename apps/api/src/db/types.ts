@@ -207,6 +207,10 @@ export interface EvidenceTable {
   storagePath: string;
   sha256Hash: string;
   signatureId: string | null;
+  /** La hora y el GPS (en millonésimas de grado) que la foto declara: editables, sin verificar. */
+  photoTakenAt: string | null;
+  photoLatitudeE6: number | null;
+  photoLongitudeE6: number | null;
   uploadedAt: SqliteTimestamp;
   createdAt: SqliteTimestamp;
   updatedAt: SqliteTimestamp;
