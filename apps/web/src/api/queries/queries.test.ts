@@ -79,7 +79,8 @@ const CATALOGO = {
   'usuario.inversores': usuarioQueries.inversores(),
   'favorito.lista': favoritoQueries.lista(),
   'certificado.lista': certificadoQueries.lista(),
-  'auditoria.lista': auditoriaQueries.lista()
+  'auditoria.lista': auditoriaQueries.lista(),
+  'auditoria.propia': auditoriaQueries.propia()
 }
 type Nombre = keyof typeof CATALOGO
 const NOMBRES = Object.keys(CATALOGO) as Nombre[]
@@ -109,7 +110,8 @@ const CON_ANCLAJE: Nombre[] = [
   'kpi.developer',
   'kpi.notary',
   'certificado.lista',
-  'auditoria.lista'
+  'auditoria.lista',
+  'auditoria.propia'
 ]
 const ARCHIVOS: Nombre[] = ['archivo.url', 'archivo.fotosDeEtapa']
 
@@ -209,7 +211,8 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         ...PROYECTO_P1,
         ...LISTAS_DE_PROYECTOS,
         ...KPIS,
-        'auditoria.lista'
+        'auditoria.lista',
+        'auditoria.propia'
       ]
     ],
     [
@@ -223,7 +226,8 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         ...OTRO_PROYECTO,
         ...LISTAS_DE_PROYECTOS,
         ...KPIS,
-        'auditoria.lista'
+        'auditoria.lista',
+        'auditoria.propia'
       ]
     ],
     [
@@ -236,7 +240,8 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         ...LISTAS_DE_PROYECTOS,
         'certificado.lista',
         ...KPIS,
-        'auditoria.lista'
+        'auditoria.lista',
+        'auditoria.propia'
       ]
     ],
     [
@@ -307,7 +312,7 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
     [
       'abrir o resolver una disputa',
       invalidaciones.disputaCambiada('p1'),
-      ['disputa.abiertas', ...KPIS, 'auditoria.lista']
+      ['disputa.abiertas', ...KPIS, 'auditoria.lista', 'auditoria.propia']
     ],
     [
       'registrar una liberación',
@@ -320,7 +325,8 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
         'capital.mensual',
         'capital.porProyecto',
         ...KPIS,
-        'auditoria.lista'
+        'auditoria.lista',
+        'auditoria.propia'
       ]
     ],
     ['guardar el perfil', invalidaciones.perfilGuardado(), ['usuario.perfil']]

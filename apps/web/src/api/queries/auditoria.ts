@@ -8,5 +8,11 @@ export const auditoriaQueries = {
       queryKey: ['auditoria', 'lista'],
       queryFn: () => api.listAuditLog(),
       ...CON_ANCLAJE
+    }),
+  propia: () =>
+    queryOptions({
+      queryKey: ['auditoria', 'propia'],
+      queryFn: () => api.listOwnAuditLog(),
+      ...CON_ANCLAJE
     })
 }

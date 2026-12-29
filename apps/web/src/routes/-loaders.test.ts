@@ -39,6 +39,7 @@ import { Route as DevProjectUnits } from './developer.project.$projectId.units'
 import { Route as DevProjectUpload } from './developer.project.$projectId.upload'
 import { Route as DeveloperProjects } from './developer.projects'
 import { Route as DeveloperUnits } from './developer.units'
+import { Route as InvestorAuditLog } from './investor.audit-log'
 import { Route as InvestorBuy } from './investor.buy'
 import { Route as InvestorFavorites } from './investor.favorites'
 import { Route as InvestorNotifications } from './investor.notifications'
@@ -80,6 +81,7 @@ const CASOS: Caso[] = [
   ['/investor/buy en el mapa', InvestorBuy, {}, { view: 'map' }, [favoritoQueries.lista()]],
   ['/investor/favorites', InvestorFavorites, {}, undefined, [favoritoQueries.lista()]],
   ['/investor/units', InvestorUnits, {}, undefined, [unidadQueries.delInvestor()]],
+  ['/investor/audit-log', InvestorAuditLog, {}, undefined, [auditoriaQueries.propia()]],
   ['/investor/profile', InvestorProfile, {}, undefined, PERFIL],
   [
     '/investor/unit/$unitId',

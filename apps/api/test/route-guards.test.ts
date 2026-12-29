@@ -105,6 +105,8 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/public/dossier/:shareToken": "—",
   "GET /api/v1/public/projects/:id/cover": "—",
+  "GET /api/v1/investor/audit-log":
+    "auth + autoriza(rol(admin|buyer) · scope(AuditLog.actorUserId = usuario))",
   "GET /api/v1/investor/favorites":
     "auth + autoriza(rol(admin|buyer) · scope(Favorite.userId = usuario))",
   "POST /api/v1/investor/favorites/:projectId": "auth + autoriza(rol(admin|buyer) · soloRol)",

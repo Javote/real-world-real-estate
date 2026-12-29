@@ -31,6 +31,7 @@ import { Route as InvestorNotificationsRouteImport } from './routes/investor.not
 import { Route as InvestorMenuRouteImport } from './routes/investor.menu'
 import { Route as InvestorFavoritesRouteImport } from './routes/investor.favorites'
 import { Route as InvestorBuyRouteImport } from './routes/investor.buy'
+import { Route as InvestorAuditLogRouteImport } from './routes/investor.audit-log'
 import { Route as DeveloperUnitsRouteImport } from './routes/developer.units'
 import { Route as DeveloperProjectsRouteImport } from './routes/developer.projects'
 import { Route as DeveloperProgressRouteImport } from './routes/developer.progress'
@@ -168,6 +169,11 @@ const InvestorFavoritesRoute = InvestorFavoritesRouteImport.update({
 const InvestorBuyRoute = InvestorBuyRouteImport.update({
   id: '/buy',
   path: '/buy',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorAuditLogRoute = InvestorAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
   getParentRoute: () => InvestorRoute,
 } as any)
 const DeveloperUnitsRoute = DeveloperUnitsRouteImport.update({
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -390,6 +397,7 @@ export interface FileRoutesByTo {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -443,6 +451,7 @@ export interface FileRoutesById {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -497,6 +506,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -545,6 +555,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -597,6 +608,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -797,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/buy'
       fullPath: '/investor/buy'
       preLoaderRoute: typeof InvestorBuyRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/audit-log': {
+      id: '/investor/audit-log'
+      path: '/audit-log'
+      fullPath: '/investor/audit-log'
+      preLoaderRoute: typeof InvestorAuditLogRouteImport
       parentRoute: typeof InvestorRoute
     }
     '/developer/units': {
@@ -1070,6 +1089,7 @@ const DeveloperRouteWithChildren = DeveloperRoute._addFileChildren(
 )
 
 interface InvestorRouteChildren {
+  InvestorAuditLogRoute: typeof InvestorAuditLogRoute
   InvestorBuyRoute: typeof InvestorBuyRoute
   InvestorFavoritesRoute: typeof InvestorFavoritesRoute
   InvestorMenuRoute: typeof InvestorMenuRoute
@@ -1083,6 +1103,7 @@ interface InvestorRouteChildren {
 }
 
 const InvestorRouteChildren: InvestorRouteChildren = {
+  InvestorAuditLogRoute: InvestorAuditLogRoute,
   InvestorBuyRoute: InvestorBuyRoute,
   InvestorFavoritesRoute: InvestorFavoritesRoute,
   InvestorMenuRoute: InvestorMenuRoute,

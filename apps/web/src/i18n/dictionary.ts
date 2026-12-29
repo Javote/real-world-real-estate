@@ -353,6 +353,8 @@ export const esAR = {
   'developer.audit.all': 'Todos',
   'developer.audit.empty': 'Todavía no hay eventos registrados.',
   'developer.audit.system': 'Sistema',
+  'investor.audit.title': 'Mi actividad',
+  'investor.audit.context': 'Lo que hiciste en la plataforma',
   'investor.notifications.title': 'Novedades',
   'investor.notifications.context': 'Avances de tus unidades',
   'investor.notifications.empty': 'No tenés novedades.',

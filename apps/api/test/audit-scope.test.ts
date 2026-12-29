@@ -121,3 +121,46 @@ describe("GET /developer/audit-log · scope por proyecto", () => {
     );
   });
 });
+
+describe("GET /investor/audit-log · solo lo que hizo esa persona", () => {
+  const propios = async (f: { email: string; password: string }) =>
+    request(app)
+      .get("/api/v1/investor/audit-log?limit=100")
+      .set("Authorization", `Bearer ${await tokenDe(f)}`);
+
+  it("el comprador ve lo suyo, y no lo de otra persona ni lo del sistema", async () => {
+    const idDe = async (email: string) =>
+      (
+        await db
+          .selectFrom("User")
+          .select("id")
+          .where("email", "=", email)
+          .executeTakeFirstOrThrow()
+      ).id;
+    const comprador = await idDe(FIXTURES.investor.email);
+    const fila = (actorUserId: string) => ({
+      id: createId(),
+      actorUserId,
+      action: ACCION,
+      entityType: "Invitation",
+      entityId: createId(),
+      metadataJson: null,
+      createdAt: new Date()
+    });
+    const suya = fila(comprador);
+    const ajena = fila(await idDe(FIXTURES.activo.email));
+    await db.insertInto("AuditLog").values([suya, ajena]).execute();
+
+    const res = await propios(FIXTURES.investor);
+
+    expect(res.status).toBe(200);
+    const vistos = (res.body.items as { id: string }[]).map((i) => i.id);
+    expect(vistos).toContain(suya.id);
+    expect(vistos).not.toContain(ajena.id);
+    expect(vistos).not.toContain(deLoMio);
+  });
+
+  it("un developer no entra", async () => {
+    expect((await propios(FIXTURES.activo)).status).toBe(403);
+  });
+});

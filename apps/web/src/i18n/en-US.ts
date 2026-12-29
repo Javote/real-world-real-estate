@@ -354,6 +354,8 @@ export const enUS = {
   'developer.audit.all': 'All',
   'developer.audit.empty': 'No events recorded yet.',
   'developer.audit.system': 'System',
+  'investor.audit.title': 'My activity',
+  'investor.audit.context': 'What you did on the platform',
   'investor.notifications.title': 'Updates',
   'investor.notifications.context': 'Progress on your units',
   'investor.notifications.empty': 'You have no updates.',

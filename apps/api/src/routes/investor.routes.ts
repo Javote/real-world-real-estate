@@ -1,6 +1,8 @@
 import type { InvitationStatus, UnitStatus } from "@plataforma/shared";
 import {
   acceptInvitationResultSchema,
+  auditLogEntrySchema,
+  auditLogQuerySchema,
   avanceDeEtapas,
   cuidParamSchema,
   investorContractSchema,
@@ -9,6 +11,7 @@ import {
   investorUnitListItemSchema,
   MAQUINA_INVITACION,
   MAQUINA_UNIDAD,
+  paginatedResponseSchema,
   projectListItemSchema,
   unitNewsEventSchema
 } from "@plataforma/shared";
@@ -17,6 +20,7 @@ import { z } from "zod";
 import { createId } from "../db/id.js";
 import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
 import { cronogramasDe } from "../domain/cronograma.js";
+import { paginaDelHistorial } from "../domain/historial.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { ultimoBundlePorStage } from "../domain/stage-transition.js";
 import { agrupar } from "../lib/arrays.js";
@@ -548,6 +552,25 @@ router.get(
   delegarAOrpc(contractHandler, PREFIJO_ABSOLUTO)
 );
 
+// Solo lo que hizo esta persona (M2-D1 §4: "Investor sees own events"). El admin ve también los suyos.
+const auditLogProcedure = orpc
+  .route({ method: "GET", path: "/audit-log" })
+  .input(auditLogQuerySchema)
+  .output(paginatedResponseSchema(auditLogEntrySchema))
+  .handler(({ input, context }) =>
+    paginaDelHistorial(input, (eb) => eb("AuditLog.actorUserId", "=", context.user.id))
+  );
+const auditLogHandler = new OpenAPIHandler({ auditLogProcedure });
+
+router.get(
+  "/audit-log",
+  authorize({
+    roles: ["admin", "buyer"],
+    acceso: { scopeEnQuery: "AuditLog.actorUserId = usuario" }
+  }),
+  delegarAOrpc(auditLogHandler, PREFIJO_ABSOLUTO, conUsuario)
+);
+
 export const investorOrpcRouter = {
   favoritesProcedure,
   addFavoriteProcedure,
@@ -558,7 +581,8 @@ export const investorOrpcRouter = {
   invitationDetailProcedure,
   acceptInvitationProcedure,
   declineInvitationProcedure,
-  contractProcedure
+  contractProcedure,
+  auditLogProcedure
 };
 
 export default router;

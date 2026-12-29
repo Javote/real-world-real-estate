@@ -123,6 +123,8 @@ const declarados = new Set(readFileSync(path.join(RAIZ, ENTREGABLE), "utf8").mat
  * incomparable con la vara del ≥95% que fija M2-D5 §8.
  */
 const FUERA_DEL_BACKLOG = new Map([
+  ["INV-AUDIT-LIST-001", "M2-D1 §4 · GM-3 · los eventos propios del comprador"],
+  ["INV-AUDIT-VERIFY-002", "M2-D1 §4 · GM-3 · el comprobante de un evento propio"],
   ["INV-DEVELOPER-PROFILE-001", "M2-D2 capturas 59-60 · SPEC-220"],
   ["INV-DEVELOPER-PREVIOUS-002", "M2-D2 captura 59 · SPEC-220"],
   ["INV-DEVELOPER-ACTIVE-003", "M2-D2 captura 60 · SPEC-220"],

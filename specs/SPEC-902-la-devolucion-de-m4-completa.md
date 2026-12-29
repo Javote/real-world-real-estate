@@ -240,6 +240,15 @@ está verificado · el visto legal alcanza a v2.
 - No van a logs, ni a `AuditLog`, ni al anclaje, ni al dossier. Las fotos subidas antes quedan sin dato: no se releen.
 - Un teléfono puede sacar el GPS de la foto antes de subirla: que falte es lo normal.
 
+## Cómo quedó GM-3
+
+- `GET /investor/audit-log` devuelve solo lo que hizo esa persona (M2-D1 §4: *"Investor sees own events"*), y al admin
+  también solo lo suyo. Lo que hacen los demás en su obra ya está en las novedades de la unidad. La consulta es la del
+  developer (`domain/historial.ts`); cada ruta pone su alcance. No es una tool del MCP.
+- "Mi actividad", desde el perfil del comprador. Va sin categorías ni filtro: son las del developer, y un inicio de
+  sesión saldría como "etapa".
+- Muestra los últimos 100 eventos, sin paginar. Los inicios de sesión cuentan.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

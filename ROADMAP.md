@@ -46,6 +46,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | G1-2b | El alta deja elegir la fecha límite de cada etapa, en la misma sección opcional | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G1-2 |
 | G1-3 | El developer recibe un aviso 7 días antes del plazo de una etapa y otro al vencer | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G1-3 |
 | GM-2a | Al subir una foto se guardan la hora y el GPS que declara en su EXIF | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-2 |
+| GM-3 | El comprador ve desde su perfil lo que hizo en la plataforma, con el comprobante de lo anclado | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-3 |
 
 ## MCP
 

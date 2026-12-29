@@ -133,6 +133,7 @@ const ORPC_MIGRADAS = new Set([
   "POST /api/v1/certifier/stages/:id/certify",
   "POST /api/v1/certifier/stages/:id/observe",
   "GET /api/v1/certifier/certificates",
+  "GET /api/v1/investor/audit-log",
   "GET /api/v1/investor/favorites",
   "POST /api/v1/investor/favorites/:projectId",
   "DELETE /api/v1/investor/favorites/:projectId",

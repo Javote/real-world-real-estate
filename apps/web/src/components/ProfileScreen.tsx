@@ -1,10 +1,11 @@
 import type { Profile } from '@plataforma/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, LogOut, ShieldCheck, User } from 'lucide-react'
+import { Bell, History, LogOut, ShieldCheck, User } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '#/api/port'
 import { invalidaciones, invalidar, usuarioQueries } from '#/api/queries'
 import { clearSession } from '#/auth/session'
+import { ActionCard } from '#/components/domain/ActionCard'
 import type { NAV_TABS } from '#/components/domain/navTabs'
 import { DangerButton, SecondaryButton } from '#/components/domain/PrimaryButton'
 import { StatusPill } from '#/components/domain/StatusPill'
@@ -27,9 +28,17 @@ interface ProfileScreenProps {
   back?: { label: string; onClick: () => void }
   editTestId?: string
   prefsTestId?: string
+  onVerActividad?: () => void
 }
 
-export function ProfileScreen({ rol, testId, back, editTestId, prefsTestId }: ProfileScreenProps) {
+export function ProfileScreen({
+  rol,
+  testId,
+  back,
+  editTestId,
+  prefsTestId,
+  onVerActividad
+}: ProfileScreenProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [editando, setEditando] = useState(false)
@@ -140,6 +149,16 @@ export function ProfileScreen({ rol, testId, back, editTestId, prefsTestId }: Pr
           <ShieldCheck className="size-icon-inline text-text-muted" aria-hidden="true" />
           {t('profile.roleLabel')}: {perfil ? t(`role.${perfil.role}`) : t('panel.emptyValue')}
         </article>
+
+        {onVerActividad ? (
+          <ActionCard
+            compact
+            icon={History}
+            title={t('investor.audit.title')}
+            description={t('investor.audit.context')}
+            onClick={onVerActividad}
+          />
+        ) : null}
 
         <DangerButton
           onClick={() => {

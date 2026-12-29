@@ -112,6 +112,7 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   getDeveloperProject: [() => api.getDeveloperProject('p1')],
   uploadStageEvidence: [() => api.uploadStageEvidence('p1', 's1', new FormData())],
   listAuditLog: [() => api.listAuditLog(), () => api.listAuditLog({ category: 'c', cursor: 'k' })],
+  listOwnAuditLog: [() => api.listOwnAuditLog()],
   listDeveloperUnits: [() => api.listDeveloperUnits()],
   listProjectUnits: [() => api.listProjectUnits('p1')],
   createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' }, 'k1')],

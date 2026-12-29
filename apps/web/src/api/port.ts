@@ -179,6 +179,8 @@ export const api = {
     return request<Paginated<AuditEvent>>(`/api/v1/developer/audit-log${qs ? `?${qs}` : ''}`)
   },
 
+  listOwnAuditLog: () => request<Paginated<AuditEvent>>('/api/v1/investor/audit-log?limit=100'),
+
   listDeveloperUnits: () => request<DeveloperUnit[]>('/api/v1/developer/units'),
 
   listProjectUnits: (projectId: string) =>

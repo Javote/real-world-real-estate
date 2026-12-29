@@ -28,6 +28,7 @@ import { z } from "zod";
 import { createId } from "../db/id.js";
 import type { Database, OnChainEventRow, ProjectRow, StageRow } from "../db/types.js";
 import { anclajeDeLaEvidencia, anclarEvidenciaUnaVez } from "../domain/anchoring.js";
+import { paginaDelHistorial } from "../domain/historial.js";
 import { politicaVisible } from "../domain/politica-visible.js";
 import { agregadosDeProyectos } from "../domain/project-aggregates.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
@@ -421,78 +422,15 @@ router.get(
   delegarAOrpc(documentsHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
-async function conTxidDeLaTransicion<
-  T extends { entityType: string; entityId: string; metadataJson: string | null; createdAt: Date }
->(items: T[]): Promise<T[]> {
-  const sinTxid = new Map<T, { to: string; [k: string]: unknown }>();
-  for (const item of items) {
-    if (item.entityType !== "Stage" || !item.metadataJson) continue;
-    const meta = JSON.parse(item.metadataJson) as { to?: string; txid?: string | null };
-    if (meta.to && !meta.txid) sinTxid.set(item, { ...meta, to: meta.to });
-  }
-  if (sinTxid.size === 0) return items;
-
-  const eventos = await db
-    .selectFrom("OnChainEvent")
-    .select(["stageId", "toState", "txid", "createdAt"])
-    .where("eventType", "=", "STAGE_TRANSITION")
-    .where("txid", "is not", null)
-    .where("stageId", "in", [...new Set([...sinTxid.keys()].map((i) => i.entityId))])
-    .orderBy("createdAt", "desc")
-    .execute();
-
-  return items.map((item) => {
-    const meta = sinTxid.get(item);
-    if (!meta) return item;
-    const evento = eventos.find(
-      (e) =>
-        e.stageId === item.entityId &&
-        e.toState === meta.to &&
-        new Date(e.createdAt).getTime() <= new Date(item.createdAt).getTime()
-    );
-    return evento
-      ? { ...item, metadataJson: JSON.stringify({ ...meta, txid: evento.txid }) }
-      : item;
-  });
-}
-
 const auditLogProcedure = orpc
   .route({ method: "GET", path: "/audit-log" })
   .input(auditLogQuerySchema)
   .output(paginatedResponseSchema(auditLogEntrySchema))
-  .handler(async ({ input, context }) => {
-    let query = db
-      .selectFrom("AuditLog")
-      .leftJoin("User", "User.id", "AuditLog.actorUserId")
-      .where((eb) => auditScope(eb, context.user.role, context.user.id, ["developer"]))
-      .select([
-        "AuditLog.id as id",
-        "AuditLog.action as action",
-        "AuditLog.entityType as entityType",
-        "AuditLog.entityId as entityId",
-        "AuditLog.metadataJson as metadataJson",
-        "AuditLog.createdAt as createdAt",
-        "User.fullName as actorName",
-        "User.role as actorRole"
-      ])
-      .orderBy("AuditLog.createdAt", "desc")
-      .limit(input.limit);
-
-    if (input.category) {
-      query = query.where("AuditLog.entityType", "=", input.category);
-    }
-    if (input.cursor) {
-      query = query.where("AuditLog.createdAt", "<", new Date(input.cursor));
-    }
-
-    const items = await conTxidDeLaTransicion(await query.execute());
-    const ultima = items.at(-1);
-
-    return {
-      items,
-      nextCursor: ultima ? new Date(ultima.createdAt).toISOString() : null
-    };
-  });
+  .handler(({ input, context }) =>
+    paginaDelHistorial(input, (eb) =>
+      auditScope(eb, context.user.role, context.user.id, ["developer"])
+    )
+  );
 const auditLogHandler = new OpenAPIHandler({ auditLogProcedure });
 
 router.get(
