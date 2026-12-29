@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# El filtro corto antes de cada commit (menos de 1 min). Lo demás —coverage, build, smoke del arranque,
+# El filtro corto antes de cada commit (unos 25 s). Lo demás —coverage, build, smoke del arranque,
 # audit, Semgrep y e2e— lo decide CI, y Render no despliega sin su verde (`checksPass`).
 # Va antes del `git add`: Biome reescribe archivos.
 #
@@ -8,18 +8,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-log="$(mktemp -t precommit)"
+logs="$(mktemp -d -t precommit)"
 
+# Corre un paso, deja su log aparte e imprime su línea; si falla, también sus errores.
 paso() {
-  local nombre="$1"
+  local nombre="$1" inicio=$SECONDS
+  local log="$logs/${nombre// /-}.log"
   shift
-  local inicio=$SECONDS
-  if "$@" >> "$log" 2>&1; then
+  if "$@" > "$log" 2>&1; then
     echo "✓ $nombre ($((SECONDS - inicio)) s)"
   else
     echo "✗ $nombre ($((SECONDS - inicio)) s) — log completo: $log"
-    grep -E "FAIL|×|error|Error|✖" "$log" | grep -v "^\s*at " | tail -25
-    exit 1
+    grep -E "FAIL|×|error|Error|✖" "$log" | grep -v "^\s*at " | tail -25 || true
+    return 1
   fi
 }
 
@@ -28,47 +29,63 @@ paso() {
 # `vitest related` no sirve: sigue los imports en cadena, y tocar `shared` o la base corría todo.
 TOPE=12
 tests_de_lo_que_cambio() {
-  local cambiados pkg archivos archivo nombre directos tests
-  cambiados="$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } |
+  local pkg="$1" cambiados archivos archivo nombre directos tests=""
+  cambiados="$({ git diff --name-only "${PRECOMMIT_DESDE:-HEAD}"; git ls-files --others --exclude-standard; } |
     grep -E '\.(ts|tsx|mts)$' | sort -u || true)"
-  for pkg in packages/shared packages/cardano apps/api apps/web; do
-    archivos="$(printf '%s\n' "$cambiados" | grep "^$pkg/" | sed "s#^$pkg/##" || true)"
-    tests=""
-    # Lo que CI compara contra el router y no importa ningún archivo cambiado: una ruta nueva pide
-    # `docs:api` y `docs:openapi` (`apps/api/CLAUDE.md` §Comandos).
-    if [ "$pkg" = apps/api ] && printf '%s\n' "$cambiados" | grep -qE '^(apps/api/src|packages/shared/src)/'; then
-      tests+="test/api-docs-freshness.test.ts"$'\n'"test/openapi-freshness.test.ts"$'\n'"test/catalogo-de-tools.test.ts"$'\n'"test/route-guards.test.ts"$'\n'
-    fi
-    [ -n "$archivos$tests" ] || continue
-    while IFS= read -r archivo; do
-      [ -n "$archivo" ] || continue
-      case "$archivo" in
-        *.spec.ts) continue ;; # los de Playwright
-        *.test.ts | *.test.tsx)
-          if [ -f "$pkg/$archivo" ]; then tests+="$archivo"$'\n'; fi
-          continue
-          ;;
-      esac
-      nombre="$(basename "$archivo" | sed -E 's/\.(ts|tsx|mts)$//; s/[][$.*^]/\\&/g')"
-      directos="$(cd "$pkg" && grep -rlE "['\"][^'\"]*/$nombre(\.js)?['\"]" \
-        --include='*.test.ts' --include='*.test.tsx' --exclude-dir=node_modules --exclude-dir=dist . |
-        sed 's#^\./##' || true)"
-      [ "$(printf '%s' "$directos" | grep -c '' || true)" -le "$TOPE" ] || continue
-      tests+="$directos"$'\n'
-    done <<< "$archivos"
-    tests="$(printf '%s' "$tests" | sed '/^$/d' | sort -u)"
-    [ -n "$tests" ] || continue
-    echo "[$pkg] $(printf '%s\n' "$tests" | grep -c '') archivos de test"
-    # Por stdin y con comillas: las rutas de TanStack llevan `$` en el nombre.
-    (cd "$pkg" && printf '%s\n' "$tests" | tr '\n' '\0' | xargs -0 pnpm exec vitest run) || return 1
-  done
+  archivos="$(printf '%s\n' "$cambiados" | grep "^$pkg/" | sed "s#^$pkg/##" || true)"
+  # Lo que CI compara contra el router y no importa ningún archivo cambiado: una ruta nueva pide
+  # `docs:api` y `docs:openapi` (`apps/api/CLAUDE.md` §Comandos).
+  if [ "$pkg" = apps/api ] && printf '%s\n' "$cambiados" | grep -qE '^(apps/api/src|packages/shared/src)/'; then
+    tests+="test/api-docs-freshness.test.ts"$'\n'"test/openapi-freshness.test.ts"$'\n'"test/catalogo-de-tools.test.ts"$'\n'"test/route-guards.test.ts"$'\n'
+  fi
+  while IFS= read -r archivo; do
+    [ -n "$archivo" ] || continue
+    case "$archivo" in
+      *.spec.ts) continue ;; # los de Playwright
+      *.test.ts | *.test.tsx)
+        if [ -f "$pkg/$archivo" ]; then tests+="$archivo"$'\n'; fi
+        continue
+        ;;
+    esac
+    nombre="$(basename "$archivo" | sed -E 's/\.(ts|tsx|mts)$//; s/[][$.*^]/\\&/g')"
+    directos="$(cd "$pkg" && grep -rlE "['\"][^'\"]*/$nombre(\.js)?['\"]" \
+      --include='*.test.ts' --include='*.test.tsx' --exclude-dir=node_modules --exclude-dir=dist . |
+      sed 's#^\./##' || true)"
+    [ "$(printf '%s' "$directos" | grep -c '' || true)" -le "$TOPE" ] || continue
+    tests+="$directos"$'\n'
+  done <<< "$archivos"
+  tests="$(printf '%s' "$tests" | sed '/^$/d' | sort -u)"
+  [ -n "$tests" ] || return 0
+  echo "[$pkg] $(printf '%s\n' "$tests" | grep -c '') archivos de test"
+  # Tres procesos: cada uno importa la app entera, y con más tardan más (medido) y le sacan CPU al resto.
+  # Por stdin y con comillas: las rutas de TanStack llevan `$` en el nombre.
+  (cd "$pkg" && printf '%s\n' "$tests" | tr '\n' '\0' | xargs -0 pnpm exec vitest run --maxWorkers=3)
 }
 
+
+# Primero Biome, que reescribe archivos; después, todo a la vez. El typecheck y los tests de la API y de
+# la web leen el `dist` de `shared`, y lo esperan.
 paso "biome" pnpm lint:fix
-paso "test IDs" pnpm testids
-paso "typecheck" pnpm typecheck
-paso "tests de lo que cambió" tests_de_lo_que_cambio
-if [ -n "$(git status --porcelain -- contracts/)" ]; then
-  paso "aiken" pnpm contracts:verify
+
+pids=()
+paso "test IDs" pnpm testids & pids+=($!)
+for pkg in packages/shared packages/cardano; do
+  paso "tests de $(basename "$pkg")" tests_de_lo_que_cambio "$pkg" & pids+=($!)
+done
+if ! paso "build de shared" pnpm --filter @plataforma/shared build; then
+  wait
+  exit 1
 fi
-rm -f "$log"
+paso "typecheck" pnpm -r --parallel typecheck & pids+=($!)
+for pkg in apps/api apps/web; do
+  paso "tests de $(basename "$pkg")" tests_de_lo_que_cambio "$pkg" & pids+=($!)
+done
+if [ -n "$(git status --porcelain -- contracts/)" ]; then
+  paso "aiken" pnpm contracts:verify & pids+=($!)
+fi
+
+fallo=0
+for pid in "${pids[@]}"; do wait "$pid" || fallo=1; done
+[ $fallo = 0 ] || exit 1
+rm -rf "${logs:?}"
+echo "listo en $SECONDS s"

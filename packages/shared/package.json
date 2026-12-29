@@ -6,7 +6,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
+    "build": "tsc -p tsconfig.json --incremental --tsBuildInfoFile dist/.tsbuildinfo && tsc -p tsconfig.http-api.json --incremental --tsBuildInfoFile dist/.http-api.tsbuildinfo",
     "prepare": "tsc -p tsconfig.json && tsc -p tsconfig.http-api.json",
     "typecheck": "tsc -p tsconfig.test.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck-test.tsbuildinfo",
     "test": "vitest run",
