@@ -1,8 +1,8 @@
-import type { Notification } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import type { FilaDeNotificacion } from "./queries.js";
 
 /** La fila como sale al cliente: la clave y sus params, nunca la frase armada (regla 15). */
-export function aNotificacion(fila: FilaDeNotificacion): Notification {
+export function aNotificacion(fila: FilaDeNotificacion): typeof Esquemas.Notificacion.Type {
   return {
     id: fila.id,
     category: fila.category,

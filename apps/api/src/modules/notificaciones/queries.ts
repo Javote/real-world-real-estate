@@ -1,9 +1,5 @@
-import type {
-  NotificationCategory,
-  NotificationId,
-  NotificationQuery,
-  UnitId
-} from "@plataforma/shared";
+import type { NotificationCategory, NotificationId, UnitId } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import type { Ejecutor } from "../../platform/audit.js";
 
 export async function noLeidas(e: Ejecutor, userId: string): Promise<number> {
@@ -35,7 +31,11 @@ export const existeDelUsuario = (e: Ejecutor, id: string, userId: string) =>
     .executeTakeFirst();
 
 /** Las últimas 100 del usuario, de la más nueva a la más vieja. */
-export function delUsuario(e: Ejecutor, userId: string, filtro: NotificationQuery) {
+export function delUsuario(
+  e: Ejecutor,
+  userId: string,
+  filtro: typeof Esquemas.FiltroDeNotificaciones.Type
+) {
   let consulta = e
     .selectFrom("Notification")
     .select(["id", "category", "titleKey", "paramsJson", "unitId", "readAt", "createdAt"])

@@ -63,6 +63,10 @@ describe("GET /notifications/unread-count", () => {
     expect(res.status).toBe(200);
     expect(res.body.unread).toBe(0);
   });
+
+  it("sin sesión es 401", async () => {
+    expect((await request(app).get("/api/v1/notifications/unread-count")).status).toBe(401);
+  });
 });
 
 describe("GET /investor/notifications", () => {
@@ -85,6 +89,15 @@ describe("GET /investor/notifications", () => {
     expect(res.status).toBe(400);
   });
 
+  it("una clave de más en el query es 400: no se ignora un filtro mal escrito", async () => {
+    const res = await request(app)
+      .get("/api/v1/investor/notifications?categoria=stage")
+      .set("Authorization", `Bearer ${tokenInvestor}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.data.issues[0].path).toEqual(["categoria"]);
+  });
+
   it("filtra por categoría", async () => {
     const res = await request(app)
       .get("/api/v1/investor/notifications?category=release")
@@ -101,6 +114,7 @@ describe("PATCH /notifications/:id/read", () => {
       .patch(`/api/v1/notifications/${notificacionId}/read`)
       .set("Authorization", `Bearer ${tokenInvestor}`);
     expect(primera.status).toBe(204);
+    expect(primera.text).toBe("");
 
     const trasPrimera = await db
       .selectFrom("Notification")
@@ -127,5 +141,6 @@ describe("PATCH /notifications/:id/read", () => {
       .set("Authorization", `Bearer ${tokenDev}`);
 
     expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ defined: true, code: "NOT_FOUND", status: 404 });
   });
 });

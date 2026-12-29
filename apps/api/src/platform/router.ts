@@ -1,7 +1,6 @@
 import type { RequestHandler } from "express";
 import { OpenAPIHandler } from "../lib/orpc.js";
 import { disputasRouter } from "../modules/disputas/router.js";
-import { notificacionesRouter } from "../modules/notificaciones/router.js";
 import { type Contexto, contextoDeRequest } from "./contexto.js";
 
 export const PREFIJO_API = "/api/v1";
@@ -11,8 +10,7 @@ export const PREFIJO_API = "/api/v1";
  * conoce lo siguen atendiendo las rutas de Express hasta que su módulo se mude (A4).
  */
 export const routerRaiz = {
-  disputas: disputasRouter,
-  notificaciones: notificacionesRouter
+  disputas: disputasRouter
 };
 
 /** Un solo `OpenAPIHandler` para todo `/api/v1`, montado en Express antes que las rutas viejas. */

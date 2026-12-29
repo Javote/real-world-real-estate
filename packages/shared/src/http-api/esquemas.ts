@@ -1,6 +1,8 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
+import type { NotificationId, UnitId } from "../ids";
+import { NOTIFICATION_CATEGORIES } from "../notifications";
 import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
@@ -410,3 +412,24 @@ export const InformeDelPiloto = Schema.Struct({
     })
   )
 });
+
+/** Un id con la marca de `ids.ts`: solo de tipo, en el cable y en el OpenAPI es un string. */
+const idConMarca = <Id extends string>() => Schema.String as unknown as Schema.Codec<Id, string>;
+
+/** Un aviso: la clave de traducción y sus parámetros, nunca la frase armada (regla 15). */
+export const Notificacion = Schema.Struct({
+  id: idConMarca<NotificationId>(),
+  category: Schema.Literals(NOTIFICATION_CATEGORIES),
+  titleKey: Schema.String,
+  params: Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite])),
+  unitId: Schema.NullOr(idConMarca<UnitId>()),
+  readAt: Schema.NullOr(Fecha),
+  createdAt: Fecha
+});
+
+export const FiltroDeNotificaciones = Schema.Struct({
+  unitId: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+  category: Schema.optionalKey(Schema.Literals(NOTIFICATION_CATEGORIES))
+});
+
+export const NoLeidas = Schema.Struct({ unread: Cantidad });

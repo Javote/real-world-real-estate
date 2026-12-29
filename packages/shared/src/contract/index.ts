@@ -2,7 +2,6 @@ import type { Client } from "@orpc/client";
 import type { AnyContractRouter, ContractRouterClient } from "@orpc/contract";
 import type { Serialized } from "../serialize";
 import { disputasContrato } from "./disputas";
-import { notificacionesContrato } from "./notificaciones";
 
 export type * from "./guard";
 export { CLASES_DE_AGENTE } from "./guard";
@@ -12,8 +11,7 @@ export { CLASES_DE_AGENTE } from "./guard";
  * procedimiento, un módulo por clave. La API lo implementa y la web arma su cliente con él (SPEC-609).
  */
 export const contrato = {
-  disputas: disputasContrato,
-  notificaciones: notificacionesContrato
+  disputas: disputasContrato
 } satisfies AnyContractRouter;
 
 /** El cliente como llega por el cable: una fecha del output es `string`, igual que en la web. */

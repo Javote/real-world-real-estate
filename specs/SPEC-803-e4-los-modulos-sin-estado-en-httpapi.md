@@ -162,6 +162,14 @@ cambiaron; `pilot-metrics.ts` y el resumen del NPS salieron de Zod.
   grupo: `PayloadParseOptions` alcanza solo al cuerpo, y sin esto `?projectId=` en el panel se ignoraría y
   devolvería todos los proyectos en vez de un 400.
 
+### `notificaciones` (2026-12-29)
+
+`GET /notifications/unread-count` (`lectura`), `PATCH /notifications/:id/read` (`libre`, 204) y
+`GET /investor/notifications` (`lectura`, del admin y del buyer). Los casos no cambiaron.
+
+- **Sus ids siguen llevando marca** (SPEC-616): `idConMarca` (`esquemas.ts`) la pone solo en el tipo.
+- La web los pide con `request()`, y `port.contract.test.ts` compara los tres con el OpenAPI.
+
 ## Lo que falta
 
-- `disputas`, `notificaciones` y `audit`.
+- `disputas` y `audit`.

@@ -202,6 +202,10 @@ describe("las rutas del HttpApi, como dato", () => {
       acceso: { scopeEnQuery: "User.id = usuario" }
     };
     const PASSKEYS = { ...PERFIL, acceso: { scopeEnQuery: "Passkey.userId = usuario" } };
+    const NOTIFICACIONES = {
+      ...PERFIL,
+      acceso: { scopeEnQuery: "Notification.userId = usuario" }
+    };
     const MIEMBRO_DE = (via: "Stage" | "Evidence") => ({
       ...PERFIL,
       acceso: { proyecto: { via, param: "id" }, membresias: ["developer", "buyer", "verifier"] }
@@ -314,7 +318,25 @@ describe("las rutas del HttpApi, como dato", () => {
               path: `/api/v1/admin/${m}`,
               regla: SOLO_ADMIN,
               clase: "nunca"
-            }))
+            })),
+            {
+              metodo: "GET",
+              path: "/api/v1/notifications/unread-count",
+              regla: NOTIFICACIONES,
+              clase: "lectura"
+            },
+            {
+              metodo: "PATCH",
+              path: "/api/v1/notifications/:id/read",
+              regla: NOTIFICACIONES,
+              clase: "libre"
+            },
+            {
+              metodo: "GET",
+              path: "/api/v1/investor/notifications",
+              regla: { ...NOTIFICACIONES, roles: ["admin", "buyer"] },
+              clase: "lectura"
+            }
           ] as never[])
       )
     );

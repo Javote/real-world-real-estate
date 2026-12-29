@@ -1,11 +1,11 @@
-import type { Notification, NotificationQuery, UnreadCount } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import * as q from "./queries.js";
 import { aNotificacion } from "./rules.js";
 
-export const noLeidas = (userId: string): Effect.Effect<UnreadCount, never, Db> =>
+export const noLeidas = (userId: string): Effect.Effect<typeof Esquemas.NoLeidas.Type, never, Db> =>
   consulta((k) => q.noLeidas(k, userId)).pipe(Effect.map((unread) => ({ unread })));
 
 /** Marcar dos veces no es error: la segunda no cambia nada y contesta igual. */
@@ -24,8 +24,8 @@ export const marcarLeida = Effect.fnUntraced(function* (input: {
 
 export const delInvestor = (input: {
   userId: string;
-  filtro: NotificationQuery;
-}): Effect.Effect<Notification[], never, Db> =>
+  filtro: typeof Esquemas.FiltroDeNotificaciones.Type;
+}): Effect.Effect<(typeof Esquemas.Notificacion.Type)[], never, Db> =>
   consulta((k) => q.delUsuario(k, input.userId, input.filtro)).pipe(
     Effect.map((filas) => filas.map(aNotificacion))
   );

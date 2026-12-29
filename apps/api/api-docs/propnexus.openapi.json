@@ -8253,248 +8253,6 @@
         }
       }
     },
-    "/api/v1/notifications/unread-count": {
-      "get": {
-        "operationId": "notificaciones.noLeidas",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "unread": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "unread"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/notifications/{id}/read": {
-      "patch": {
-        "operationId": "notificaciones.marcarLeida",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9]{23}$"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "not": {}
-                    },
-                    {
-                      "not": {}
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": true
-                        },
-                        "code": {
-                          "const": "NOT_FOUND"
-                        },
-                        "status": {
-                          "const": 404
-                        },
-                        "message": {
-                          "type": "string",
-                          "default": "Notification not found"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "defined": {
-                          "const": false
-                        },
-                        "code": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "number"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "data": {}
-                      },
-                      "required": [
-                        "defined",
-                        "code",
-                        "status",
-                        "message"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/investor/notifications": {
-      "get": {
-        "operationId": "notificaciones.delInvestor",
-        "parameters": [
-          {
-            "name": "unitId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "schema": {
-              "enum": [
-                "stage",
-                "document",
-                "release",
-                "signature",
-                "certificate"
-              ],
-              "type": "string"
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "category": {
-                        "enum": [
-                          "stage",
-                          "document",
-                          "release",
-                          "signature",
-                          "certificate"
-                        ],
-                        "type": "string"
-                      },
-                      "titleKey": {
-                        "type": "string"
-                      },
-                      "params": {
-                        "type": "object",
-                        "propertyNames": {
-                          "type": "string"
-                        },
-                        "additionalProperties": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "number"
-                            }
-                          ]
-                        }
-                      },
-                      "unitId": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "readAt": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "format": "date-time",
-                            "x-native-type": "date"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "x-native-type": "date"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "category",
-                      "titleKey",
-                      "params",
-                      "unitId",
-                      "readAt",
-                      "createdAt"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/certifier/kpis": {
       "get": {
         "operationId": "kpisProcedure",
@@ -15885,7 +15643,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -16299,7 +16057,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -16808,7 +16566,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -16950,7 +16708,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -17071,7 +16829,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -17155,7 +16913,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -17366,7 +17124,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                 }
               }
             }
@@ -18116,7 +17874,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -18264,7 +18022,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -18728,7 +18486,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -19060,7 +18818,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_3"
+                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
                 }
               }
             }
@@ -19720,6 +19478,319 @@
           }
         }
       }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "notificaciones.noLeidas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unread": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "unread"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "patch": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "notificaciones.marcarLeida",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND | NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_4"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investor/notifications": {
+      "get": {
+        "tags": [
+          "notificaciones"
+        ],
+        "operationId": "notificaciones.delInvestor",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unitId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "stage",
+                "document",
+                "release",
+                "signature",
+                "certificate"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "stage",
+                          "document",
+                          "release",
+                          "signature",
+                          "certificate"
+                        ]
+                      },
+                      "titleKey": {
+                        "type": "string"
+                      },
+                      "params": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      },
+                      "unitId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "readAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "category",
+                      "titleKey",
+                      "params",
+                      "unitId",
+                      "readAt",
+                      "createdAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -20044,6 +20115,39 @@
         ],
         "additionalProperties": false
       },
+      "NOT_FOUNDEncoded_4": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "NOT_FOUND"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
       "SURVEY_ALREADY_ANSWEREDEncoded": {
         "type": "object",
         "properties": {
@@ -20063,39 +20167,6 @@
             "type": "number",
             "enum": [
               409
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "NOT_FOUNDEncoded_3": {
-        "type": "object",
-        "properties": {
-          "defined": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "NOT_FOUND"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              404
             ]
           },
           "message": {

@@ -18,7 +18,6 @@ import type {
   InvestorDirectoryEntry,
   InviteCertifierInput,
   LoginRequest,
-  NotificationQuery,
   ObserveStageInput,
   OpenDisputeInput,
   Profile,
@@ -320,13 +319,18 @@ export const api = {
   declineInvitation: (id: string) =>
     request<void>(`/api/v1/investor/invitations/${id}/decline`, { method: 'POST' }),
 
-  listNotifications: async (params: NotificationQuery = {}) =>
-    (await elCliente()).notificaciones.delInvestor(params),
+  listNotifications: (filtro: EnElCable<typeof Esquemas.FiltroDeNotificaciones> = {}) => {
+    const qs = new URLSearchParams(filtro).toString()
+    return request<EnElCable<typeof Esquemas.Notificacion>[]>(
+      `/api/v1/investor/notifications${qs ? `?${qs}` : ''}`
+    )
+  },
 
-  markNotificationRead: async (id: string) =>
-    (await elCliente()).notificaciones.marcarLeida({ id }),
+  markNotificationRead: (id: string) =>
+    request<void>(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
 
-  getUnreadCount: async () => (await elCliente()).notificaciones.noLeidas(),
+  getUnreadCount: () =>
+    request<EnElCable<typeof Esquemas.NoLeidas>>('/api/v1/notifications/unread-count'),
 
   listOpenDisputes: async (projectId: string) =>
     (await elCliente()).disputas.listar({ projectId, status: 'Open' }),

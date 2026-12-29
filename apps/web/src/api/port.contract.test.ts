@@ -76,9 +76,6 @@ afterAll(() => {
 
 // Salen del cliente del contrato (SPEC-609): verbo, path y cuerpo los fija el contrato al compilar.
 const DEL_CONTRATO = [
-  'listNotifications',
-  'markNotificationRead',
-  'getUnreadCount',
   'listOpenDisputes',
   'openDispute',
   'resolveDispute'
@@ -105,6 +102,12 @@ const CASOS: Record<Exclude<keyof Api, (typeof DEL_CONTRATO)[number]>, Caso> = {
   getCertifierKpis: [() => api.getCertifierKpis()],
   getCertifierAssignments: [() => api.getCertifierAssignments()],
   getPilotMetrics: [() => api.getPilotMetrics()],
+  listNotifications: [
+    () => api.listNotifications(),
+    () => api.listNotifications({ unitId: 'u1', category: 'stage' })
+  ],
+  markNotificationRead: [() => api.markNotificationRead('n1')],
+  getUnreadCount: [() => api.getUnreadCount()],
   getProject: [() => api.getProject('p1')],
   getProjectDeveloper: [() => api.getProjectDeveloper('p1')],
   setMilestoneState: [() => api.setMilestoneState('s1', 'InProgress')],

@@ -189,6 +189,32 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(vale({ ...metricas, nps: { ...metricas.nps, score: 101 } })).toBe(false);
   });
 
+  it("un aviso: la clave y sus params, que son strings o números, y `readAt` null si no se leyó", () => {
+    const aviso = {
+      id: "n1",
+      category: "stage",
+      titleKey: "notifications.stage.advanced",
+      params: { stageName: "Cimentación", n: 1 },
+      unitId: null,
+      readAt: null,
+      createdAt: "2026-12-04T12:00:00.000Z"
+    };
+    const decodificar = Schema.decodeUnknownSync(Esquemas.Notificacion);
+    expect(decodificar({ ...aviso, readAt: aviso.createdAt }).readAt).toEqual(
+      new Date(aviso.createdAt)
+    );
+    expect(decodificar(aviso).readAt).toBeNull();
+    expect(() => decodificar({ ...aviso, params: { a: { b: true } } })).toThrow();
+    expect(() => decodificar({ ...aviso, category: "billing" })).toThrow();
+    expect(Schema.is(Esquemas.NoLeidas)({ unread: -1 })).toBe(false);
+
+    const filtro = Schema.is(Esquemas.FiltroDeNotificaciones);
+    expect(filtro({})).toBe(true);
+    expect(filtro({ unitId: "u1", category: "document" })).toBe(true);
+    expect(filtro({ unitId: "" })).toBe(false);
+    expect(filtro({ category: "otra" })).toBe(false);
+  });
+
   it("una lista de ids va separada por comas, sin espacios", () => {
     const id = "a".repeat(24);
     const vale = Schema.is(Esquemas.ListaDeIds);
@@ -249,7 +275,10 @@ describe("el Api", () => {
       "POST /api/v1/investor/surveys/:token/respond",
       "GET /api/v1/admin/nps",
       "GET /api/v1/admin/document-completeness",
-      "GET /api/v1/admin/pilot-metrics"
+      "GET /api/v1/admin/pilot-metrics",
+      "GET /api/v1/notifications/unread-count",
+      "PATCH /api/v1/notifications/:id/read",
+      "GET /api/v1/investor/notifications"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -268,7 +297,10 @@ describe("el Api", () => {
       // Abrir algo es de quien lo tuvo en pantalla.
       ...Array(3).fill("nunca"),
       // La encuesta la contesta la persona; el resumen y las métricas son del admin.
-      ...Array(4).fill("nunca")
+      ...Array(4).fill("nunca"),
+      "lectura",
+      "libre",
+      "lectura"
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

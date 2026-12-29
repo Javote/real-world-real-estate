@@ -2,7 +2,6 @@ import {
   type Dossier,
   type DossierId,
   type NotarySignature,
-  type Notification,
   type NotificationId,
   type PendingDossier,
   type ProjectId,
@@ -12,6 +11,7 @@ import {
   type UnitId,
   unitIdSchema
 } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { describe, expectTypeOf, it } from "vitest";
 import { procedimiento } from "../src/platform/procedimiento.js";
 import { ERRORES, type ErrorDeApi } from "../src/platform/servicios/errores.js";
@@ -55,7 +55,8 @@ describe("cimientos de A1 — lo que verifica tsc", () => {
   });
 
   it("las salidas de notificaciones llevan sus ids con marca (SPEC-616)", () => {
-    expectTypeOf<Notification["id"]>().toEqualTypeOf<NotificationId>();
-    expectTypeOf<Notification["unitId"]>().toEqualTypeOf<UnitId | null>();
+    type Notificacion = typeof Esquemas.Notificacion.Type;
+    expectTypeOf<Notificacion["id"]>().toEqualTypeOf<NotificationId>();
+    expectTypeOf<Notificacion["unitId"]>().toEqualTypeOf<UnitId | null>();
   });
 });
