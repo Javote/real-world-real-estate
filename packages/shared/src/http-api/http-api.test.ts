@@ -152,6 +152,51 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(() => decodificar({ score: 9, comment: `${largo}a` })).toThrow();
   });
 
+  it("las métricas: una tasa es de 0 a 1 o `null`, y la de disputas puede pasar de 1", () => {
+    const completitud = (rate: number | null) => ({
+      perUnit: [{ unitId: "u", completedRequired: 0, totalRequired: 0, rate }],
+      overallRate: null
+    });
+    expect(Schema.is(Esquemas.CompletitudDocumental)(completitud(null))).toBe(true);
+    expect(Schema.is(Esquemas.CompletitudDocumental)(completitud(100))).toBe(false);
+
+    const metricas = {
+      signedContractsCount: 0,
+      evidenceBundlesCount: 0,
+      releasesCount: 0,
+      uniqueWalletsCount: null,
+      declaredValueByCurrency: [],
+      documentCompletenessRate: null,
+      disputesCount: 0,
+      disputeRate: null,
+      nps: {
+        promoters: 0,
+        passives: 0,
+        detractors: 0,
+        responseCount: 0,
+        sentCount: 0,
+        score: null,
+        minimumResponses: 30,
+        belowMinimum: true
+      }
+    };
+    const vale = Schema.is(Esquemas.MetricasDelPiloto);
+    expect(vale(metricas)).toBe(true);
+    expect(vale({ ...metricas, uniqueWalletsCount: 1 })).toBe(false);
+    expect(vale({ ...metricas, disputeRate: 1.5 })).toBe(true);
+    expect(vale({ ...metricas, disputeRate: -0.1 })).toBe(false);
+    expect(vale({ ...metricas, nps: { ...metricas.nps, score: 101 } })).toBe(false);
+  });
+
+  it("una lista de ids va separada por comas, sin espacios", () => {
+    const id = "a".repeat(24);
+    const vale = Schema.is(Esquemas.ListaDeIds);
+    expect(vale(id)).toBe(true);
+    expect(vale(`${id},${id}`)).toBe(true);
+    expect(vale(`${id}, ${id}`)).toBe(false);
+    expect(vale("")).toBe(false);
+  });
+
   it("una fecha viaja en ISO y adentro es un Date", () => {
     const iso = "2026-12-04T12:00:00.000Z";
     expect(Schema.decodeUnknownSync(Esquemas.Fecha)(iso)).toEqual(new Date(iso));
@@ -201,7 +246,9 @@ describe("el Api", () => {
       "POST /api/v1/stages/:id/opens",
       "POST /api/v1/evidence/:id/opens",
       "POST /api/v1/investor/surveys/:token/respond",
-      "GET /api/v1/admin/nps"
+      "GET /api/v1/admin/nps",
+      "GET /api/v1/admin/document-completeness",
+      "GET /api/v1/admin/pilot-metrics"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(endpoints.map((e) => e.clase)).toEqual([
@@ -219,8 +266,8 @@ describe("el Api", () => {
       ...Array(4).fill("nunca"),
       // Abrir algo es de quien lo tuvo en pantalla.
       ...Array(3).fill("nunca"),
-      // La encuesta la contesta la persona; el resumen es del admin.
-      ...Array(2).fill("nunca")
+      // La encuesta la contesta la persona; el resumen y las métricas son del admin.
+      ...Array(4).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

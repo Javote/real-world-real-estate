@@ -80,6 +80,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | E1–E3 | Los servicios de Effect, el piloto aprobado y el HttpApi delante de Express | 2026-12-04 | `SPEC-802` · `PLAN-2026-12-01` §R2 |
 | E4-dossier | `dossier` entero en HttpApi, con el PDF y el link público | 2026-12-04 | `cc78c6f` · `15405c3` · `341f59f` · [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E4-encuestas | `encuestas` en HttpApi: responder sin sesión y el NPS del admin | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
+| E4-metricas | `metricas` en HttpApi: el panel del piloto y la completitud documental | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
 
 ## Arreglos chicos

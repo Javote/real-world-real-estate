@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import type { NpsSummary } from "@plataforma/shared";
 import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
@@ -78,5 +77,5 @@ export const responder = Effect.fnUntraced(function* (input: {
 
 export const resumen = (
   projectIds: readonly string[] | undefined
-): Effect.Effect<NpsSummary, never, Db> =>
+): Effect.Effect<typeof Esquemas.ResumenNps.Type, never, Db> =>
   consulta((k) => q.puntajes(k, projectIds)).pipe(Effect.map(resumir));

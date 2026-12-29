@@ -1,4 +1,4 @@
-import type { DocumentCompleteness, PilotMetrics, PilotMetricsReport } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { Effect } from "effect";
 import { consulta, type Db } from "../../platform/servicios/db.js";
 import { conteosDeDisputas } from "../disputas/casos.js";
@@ -9,10 +9,11 @@ import * as q from "./queries.js";
 import { promedio, suma, sumaPorMoneda, tasa } from "./rules.js";
 
 type Proyectos = readonly string[] | undefined;
+type Completitud = typeof Esquemas.CompletitudDocumental.Type;
 type Critico = Awaited<ReturnType<typeof q.criticosPorUnidadVendida>>[number];
 
 /** SPEC-504: el estado de hoy, no una foto histórica. Una unidad sin comprador no entra. */
-const completitudDe = (unidades: readonly Critico[]): DocumentCompleteness => {
+const completitudDe = (unidades: readonly Critico[]): Completitud => {
   const perUnit = unidades.map(({ unitId, completedRequired, totalRequired }) => ({
     unitId,
     completedRequired,
@@ -22,9 +23,7 @@ const completitudDe = (unidades: readonly Critico[]): DocumentCompleteness => {
   return { perUnit, overallRate: promedio(perUnit.map((u) => u.rate)) };
 };
 
-export const completitud = (
-  projectIds: Proyectos
-): Effect.Effect<DocumentCompleteness, never, Db> =>
+export const completitud = (projectIds: Proyectos): Effect.Effect<Completitud, never, Db> =>
   consulta((k) => q.criticosPorUnidadVendida(k, projectIds)).pipe(Effect.map(completitudDe));
 
 /**
@@ -33,7 +32,7 @@ export const completitud = (
  */
 export const piloto = Effect.fnUntraced(function* (
   projectIds: Proyectos
-): Effect.fn.Return<PilotMetricsReport, never, Db> {
+): Effect.fn.Return<typeof Esquemas.InformeDelPiloto.Type, never, Db> {
   const [proyectos, contratos, bundles, criticos, conteos, encuestas] = yield* Effect.all(
     [
       consulta((k) => q.proyectos(k, projectIds)),
@@ -46,7 +45,9 @@ export const piloto = Effect.fnUntraced(function* (
     { concurrency: "unbounded" }
   );
 
-  const metricas = (entra: (fila: { projectId: string }) => boolean): PilotMetrics => {
+  const metricas = (
+    entra: (fila: { projectId: string }) => boolean
+  ): typeof Esquemas.MetricasDelPiloto.Type => {
     const firmados = contratos.filter(entra);
     const disputas = tasaDeDisputas(conteos.filter(entra));
     return {

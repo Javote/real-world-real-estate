@@ -1,4 +1,6 @@
-import type { DeclaredValue } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
+
+type DeclaredValue = typeof Esquemas.ValorDeclarado.Type;
 
 export const suma = (valores: readonly number[]): number => valores.reduce((a, b) => a + b, 0);
 

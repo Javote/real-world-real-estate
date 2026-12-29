@@ -41,6 +41,7 @@ import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
+import { MetricasLive } from "../modules/metricas/http-api.js";
 import { PasskeysLive } from "../modules/passkeys/http-api.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
@@ -238,6 +239,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(PasskeysLive),
   Layer.provide(AperturasLive),
   Layer.provide(EncuestasLive),
+  Layer.provide(MetricasLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

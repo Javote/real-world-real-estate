@@ -21,7 +21,6 @@ import type {
   NotificationQuery,
   ObserveStageInput,
   OpenDisputeInput,
-  PilotMetricsReport,
   Profile,
   ProjectListQuery,
   ReleasePaymentInput,
@@ -144,7 +143,8 @@ export const api = {
   getCertifierKpis: () => request<CertifierKpis>('/api/v1/certifier/kpis'),
   getCertifierAssignments: () => request<CertifierAssignment[]>('/api/v1/certifier/assignments'),
   getNotaryKpis: () => request<EnElCable<typeof Esquemas.NotaryKpis>>('/api/v1/notary/kpis'),
-  getPilotMetrics: () => request<PilotMetricsReport>('/api/v1/admin/pilot-metrics'),
+  getPilotMetrics: () =>
+    request<EnElCable<typeof Esquemas.InformeDelPiloto>>('/api/v1/admin/pilot-metrics'),
   getNotaryPendingDossiers: () =>
     request<EnElCable<typeof Esquemas.PendingDossier>[]>('/api/v1/notary/dossiers/pending'),
 

@@ -339,14 +339,74 @@ export const EncuestaRespondida = Schema.Struct({ respondedAt: Fecha });
 
 const Cantidad = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
-/** El NPS agregado, como `npsSummarySchema`: ni los comentarios ni quién respondió qué. */
+/** El NPS agregado: ni los comentarios ni quién respondió qué. */
 export const ResumenNps = Schema.Struct({
   promoters: Cantidad,
   passives: Cantidad,
   detractors: Cantidad,
   responseCount: Cantidad,
   sentCount: Cantidad,
+  /** `% promotores − % detractores`; `null` sin respuestas, que no es lo mismo que 0. */
   score: Schema.NullOr(Schema.Finite.check(Schema.isBetween({ minimum: -100, maximum: 100 }))),
   minimumResponses: Cantidad,
   belowMinimum: Schema.Boolean
+});
+
+/** Una proporción de 0 a 1, o `null` cuando no hay denominador: sin datos no es 0. */
+const Tasa = Schema.NullOr(Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })));
+
+/** `?projectIds=a,b`: ids separados por coma, sin espacios. */
+export const ListaDeIds = Schema.String.check(
+  Schema.isPattern(/^[a-z][a-z0-9]{23}(,[a-z][a-z0-9]{23})*$/u, {
+    message: "No es una lista de ids"
+  })
+);
+
+/** De los stages críticos de cada unidad vendida (D-028), cuántos están `Completed` (SPEC-504). */
+export const CompletitudDocumental = Schema.Struct({
+  perUnit: Schema.Array(
+    Schema.Struct({
+      unitId: Schema.String,
+      completedRequired: Cantidad,
+      totalRequired: Cantidad,
+      rate: Tasa
+    })
+  ),
+  /** Promedio simple de `rate` entre las unidades vendidas que tienen stages críticos. */
+  overallRate: Tasa
+});
+
+/** Lo declarado, por moneda: sumar entre monedas sin una tasa sería un número inventado. */
+export const ValorDeclarado = Schema.Struct({
+  currency: Schema.String,
+  totalMinorUnits: Cantidad
+});
+
+/** Los ocho números del criterio 1 de M4 (SPEC-501). */
+export const MetricasDelPiloto = Schema.Struct({
+  signedContractsCount: Cantidad,
+  evidenceBundlesCount: Cantidad,
+  releasesCount: Cantidad,
+  /**
+   * Siempre `null` hoy: toda transacción la firma la wallet de servicio (D-078) y `OnChainEvent` no
+   * guarda quién firmó. Contar cuentas no es contar wallets.
+   */
+  uniqueWalletsCount: Schema.Null,
+  declaredValueByCurrency: Schema.Array(ValorDeclarado),
+  documentCompletenessRate: Tasa,
+  disputesCount: Cantidad,
+  /** Disputas sobre liberaciones (D-104): puede pasar de 1. */
+  disputeRate: Schema.NullOr(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))),
+  nps: ResumenNps
+});
+
+export const InformeDelPiloto = Schema.Struct({
+  total: MetricasDelPiloto,
+  perProject: Schema.Array(
+    Schema.Struct({
+      ...MetricasDelPiloto.fields,
+      projectId: Schema.String,
+      projectName: Schema.String
+    })
+  )
 });

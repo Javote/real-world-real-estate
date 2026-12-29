@@ -12,19 +12,3 @@ export type NpsTriggerEvent = z.infer<typeof npsTriggerEventSchema>;
  * (regla 17): un "1 de 1 encuestados" es ruido, no señal.
  */
 export const NPS_MINIMUM_RESPONSES = 30;
-
-const cantidad = z.number().int().nonnegative();
-
-/** Lo agregado, que es lo que se reporta: ni los comentarios ni quién respondió qué. */
-export const npsSummarySchema = z.strictObject({
-  promoters: cantidad,
-  passives: cantidad,
-  detractors: cantidad,
-  responseCount: cantidad,
-  sentCount: cantidad,
-  /** `% promotores − % detractores`, de -100 a 100; `null` sin respuestas, que no es lo mismo que 0. */
-  score: z.number().min(-100).max(100).nullable(),
-  minimumResponses: cantidad,
-  belowMinimum: z.boolean()
-});
-export type NpsSummary = z.infer<typeof npsSummarySchema>;

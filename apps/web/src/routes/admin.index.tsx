@@ -1,4 +1,5 @@
-import type { MembershipRole, PilotMetrics } from '@plataforma/shared'
+import type { MembershipRole } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import {
@@ -214,7 +215,7 @@ function MetricasDelPiloto() {
   const vacio = t('panel.emptyValue')
   const porcentaje = (p: number | null) => (p === null ? vacio : formatPercent(p, locale))
 
-  const tarjetas = (m: PilotMetrics) => [
+  const tarjetas = (m: EnElCable<typeof Esquemas.MetricasDelPiloto>) => [
     {
       key: 'contratos',
       icon: FileSignature,

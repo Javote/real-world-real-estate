@@ -306,9 +306,15 @@ describe("las rutas del HttpApi, como dato", () => {
             {
               metodo: "GET",
               path: "/api/v1/admin/nps",
-              regla: { roles: ["admin"], acceso: "soloRol" },
+              regla: SOLO_ADMIN,
               clase: "nunca"
-            }
+            },
+            ...["document-completeness", "pilot-metrics"].map((m) => ({
+              metodo: "GET",
+              path: `/api/v1/admin/${m}`,
+              regla: SOLO_ADMIN,
+              clase: "nunca"
+            }))
           ] as never[])
       )
     );

@@ -2,7 +2,6 @@ import type { Client } from "@orpc/client";
 import type { AnyContractRouter, ContractRouterClient } from "@orpc/contract";
 import type { Serialized } from "../serialize";
 import { disputasContrato } from "./disputas";
-import { metricasContrato } from "./metricas";
 import { notificacionesContrato } from "./notificaciones";
 
 export type * from "./guard";
@@ -14,7 +13,6 @@ export { CLASES_DE_AGENTE } from "./guard";
  */
 export const contrato = {
   disputas: disputasContrato,
-  metricas: metricasContrato,
   notificaciones: notificacionesContrato
 } satisfies AnyContractRouter;
 

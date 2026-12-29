@@ -180,4 +180,10 @@ describe("GET /admin/pilot-metrics (SPEC-501)", () => {
     expect((await metricas({}, await login(FIXTURES.activo))).status).toBe(403);
     expect((await metricas({ projectIds: `${lleno}, ${vacio}` })).status).toBe(400);
   });
+
+  it("una clave de más en el query es 400: no se ignora un filtro mal escrito", async () => {
+    const { status, body } = await metricas({ projectId: lleno });
+    expect(status).toBe(400);
+    expect(body.data.issues[0].path).toEqual(["projectId"]);
+  });
 });

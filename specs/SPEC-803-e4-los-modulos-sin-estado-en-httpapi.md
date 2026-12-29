@@ -150,10 +150,18 @@ del admin). Los handlers en `modules/encuestas/http-api.ts`; los casos no cambia
 - **El comentario se mide después de recortarle los espacios**, como hacía Zod. El OpenAPI describe lo que
   viaja, así que ya no declara el máximo de 1000; el 400 es el mismo.
 - **Una clave de más sigue siendo 400**, con `PayloadParseOptions` en el grupo.
-- `npsSummarySchema` queda en Zod mientras lo use `metricas`.
 - **Una ruta que se muda se suma a dos listas escritas a mano:** `packages/shared/src/http-api/http-api.test.ts`
   y `apps/api/test/http-api.test.ts`.
 
+### `metricas` (2026-12-29)
+
+`GET /admin/pilot-metrics` y `GET /admin/document-completeness`, los dos `soloRol` del admin. Los casos no
+cambiaron; `pilot-metrics.ts` y el resumen del NPS salieron de Zod.
+
+- **Un query que era `strictObject` anota `HttpApi.QueryParseOptions`** con `onExcessProperty: "error"` en su
+  grupo: `PayloadParseOptions` alcanza solo al cuerpo, y sin esto `?projectId=` en el panel se ignoraría y
+  devolvería todos los proyectos en vez de un 400.
+
 ## Lo que falta
 
-- `disputas`, `metricas`, `notificaciones` y `audit`.
+- `disputas`, `notificaciones` y `audit`.
