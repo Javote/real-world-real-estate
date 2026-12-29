@@ -37,6 +37,8 @@ tests_de_lo_que_cambio() {
   # `docs:api` y `docs:openapi` (`apps/api/CLAUDE.md` §Comandos).
   if [ "$pkg" = apps/api ] && printf '%s\n' "$cambiados" | grep -qE '^(apps/api/src|packages/shared/src)/'; then
     tests+="test/api-docs-freshness.test.ts"$'\n'"test/openapi-freshness.test.ts"$'\n'"test/catalogo-de-tools.test.ts"$'\n'"test/route-guards.test.ts"$'\n'
+    # Los que recorren `src/` como texto: no importan lo que revisan, y se eligen solos.
+    tests+="$(cd "$pkg" && grep -l readdirSync test/*.test.ts | xargs grep -lE '"(\.\./)?src"')"$'\n'
   fi
   while IFS= read -r archivo; do
     [ -n "$archivo" ] || continue

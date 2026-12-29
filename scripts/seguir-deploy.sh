@@ -23,7 +23,9 @@ done
 
 if ! gh run watch "$corrida" --exit-status > /dev/null; then
   echo "CI en rojo: $corrida" >&2
-  gh run view "$corrida" --log-failed | grep -E "ERROR|Error:|FAIL|✗|×" | cut -c1-300 | tail -30 >&2 || true
+  # Sin colores ni las columnas de job, paso y hora; y sin los `error` que los tests imprimen a propósito.
+  gh run view "$corrida" --log-failed | sed -E $'s/(\x1b|\\^\\[)\\[[0-9;]*m//g' | cut -f3- | cut -d' ' -f2- |
+    grep -E "^ *(FAIL|×|✗)|AssertionError|does not meet|error TS|##\[error\]" | sort -u | cut -c1-300 | head -30 >&2 || true
   exit 1
 fi
 echo "CI verde: $corrida"
