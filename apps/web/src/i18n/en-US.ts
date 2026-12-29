@@ -500,6 +500,14 @@ export const enUS = {
   'developer.newProject.stageTemplate.stage8': 'Installations',
   'developer.newProject.stageTemplate.stage9': 'Finishes',
   'developer.newProject.stageTemplate.stage10': 'Final works and subdivision',
+  'developer.newProject.stages.toggle': 'Configure each stage',
+  'developer.newProject.stages.hint': 'Optional. Otherwise, all ten stages weigh the same.',
+  'developer.newProject.stages.weight': 'Weight (%)',
+  'developer.newProject.stages.weightInvalid':
+    'Enter a percentage greater than 0, with up to two decimals.',
+  'developer.newProject.stages.total': 'The weights add up to {total}.',
+  'developer.newProject.stages.totalInvalid':
+    'The weights add up to {total}. They must add up to {expected} to create the project.',
   'developer.newProject.submit': 'Create project',
   'developer.newProject.creating':
     'Creating the project and registering each stage on Cardano. This can take about 20 seconds.',

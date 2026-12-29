@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TOTAL_WEIGHT_BPS } from "./avance";
 import { type SignerSet, signerSetSchema } from "./firmantes";
 import { sha256HexSchema } from "./hashes";
 import { type StageState, stageStateSchema } from "./stage";
@@ -13,9 +14,6 @@ export const refSchema = z
   .max(MAX_REF_BYTES);
 
 export const commitmentSchema = z.union([z.literal(""), sha256HexSchema]);
-
-/** 100 % en puntos básicos: el techo del peso de un stage (D-112). */
-export const TOTAL_WEIGHT_BPS = 10_000;
 
 /** Espejo de `StagePolicy` y `valid_policy` de `fsm.ak` (D-112, `SPEC-901`). */
 export const stagePolicySchema = z.strictObject({

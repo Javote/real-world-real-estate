@@ -1,3 +1,4 @@
+import { TOTAL_WEIGHT_BPS } from '@plataforma/shared/avance'
 import {
   PROJECT_COVER_ALLOWED_MIME,
   PROJECT_COVER_MAX_FILE_MB
@@ -14,9 +15,10 @@ import { NumberInput } from '#/components/domain/NumberInput'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
 import { TextInput } from '#/components/domain/TextInput'
+import { ToggleSwitch } from '#/components/domain/ToggleSwitch'
 import { PanelLayout } from '#/components/PanelLayout'
 import type { TranslationKey } from '#/i18n/dictionary'
-import { formatCoordinate } from '#/i18n/format'
+import { formatCoordinate, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
@@ -36,6 +38,20 @@ const ETAPAS_DEL_TEMPLATE: readonly TranslationKey[] = [
   'developer.newProject.stageTemplate.stage9',
   'developer.newProject.stageTemplate.stage10'
 ]
+
+const ETAPAS_IGUALES = ETAPAS_DEL_TEMPLATE.map((clave) => ({
+  clave,
+  peso: String(100 / ETAPAS_DEL_TEMPLATE.length)
+}))
+
+/** Lo escrito, con coma o con punto, en puntos básicos; `null` si no es un peso que la API acepte. */
+function pesoEnBps(escrito: string): number | null {
+  const partes = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(escrito.trim())
+  if (!partes) return null
+  const [, enteros, decimales = ''] = partes
+  const bps = Number(`${enteros}${decimales.padEnd(2, '0')}`)
+  return bps >= 1 && bps <= TOTAL_WEIGHT_BPS ? bps : null
+}
 
 export const ESPERA_BUSQUEDA_MS = 900
 const MINIMO_PARA_BUSCAR = 5
@@ -65,6 +81,8 @@ function NuevoProyecto() {
   const [entrega, setEntrega] = useState('')
   const [punto, setPunto] = useState<{ latitude: number; longitude: number } | null>(null)
   const [estadoUbicacion, setEstadoUbicacion] = useState<EstadoUbicacion>('inicial')
+  const [configuraEtapas, setConfiguraEtapas] = useState(false)
+  const [etapas, setEtapas] = useState(ETAPAS_IGUALES)
   const [portada, setPortada] = useState<File[]>([])
   const [creadoId, setCreadoId] = useState<string | null>(null)
 
@@ -97,6 +115,14 @@ function NuevoProyecto() {
     }
   }, [direccion])
 
+  const cambiarEtapa = (clave: TranslationKey, cambio: { peso: string }) =>
+    setEtapas((antes) => antes.map((e) => (e.clave === clave ? { ...e, ...cambio } : e)))
+
+  const pesosValidos = etapas.map((e) => pesoEnBps(e.peso)).filter((peso) => peso !== null)
+  const sumaDePesos = pesosValidos.reduce((suma, peso) => suma + peso, 0)
+  const pesosCompletos = pesosValidos.length === etapas.length
+  const suman100 = pesosCompletos && sumaDePesos === TOTAL_WEIGHT_BPS
+
   const idempotencia = useClaveDeIdempotencia()
 
   const crear = useMutation({
@@ -108,7 +134,8 @@ function NuevoProyecto() {
         longitude: redondear(lote.longitude),
         ...(direccion.trim() ? { address: direccion.trim() } : {}),
         ...(unidades !== null ? { totalUnits: unidades } : {}),
-        ...(entrega ? { estimatedDelivery: entrega } : {})
+        ...(entrega ? { estimatedDelivery: entrega } : {}),
+        ...(configuraEtapas ? { stages: pesosValidos.map((weightBps) => ({ weightBps })) } : {})
       }
       const projectId = creadoId ?? (await api.createProject(alta, idempotencia.claveDe(alta))).id
       setCreadoId(projectId)
@@ -126,7 +153,9 @@ function NuevoProyecto() {
   })
 
   const altaCerrada = import.meta.env.VITE_ALTA_DE_PROYECTOS === 'false'
-  const lote = slugify(nombre).length > 0 && !crear.isPending && !altaCerrada ? punto : null
+  const etapasListas = !configuraEtapas || suman100
+  const lote =
+    slugify(nombre).length > 0 && etapasListas && !crear.isPending && !altaCerrada ? punto : null
 
   const mensajeUbicacion =
     estadoUbicacion === 'buscando'
@@ -226,13 +255,57 @@ function NuevoProyecto() {
               { value: 'standard', label: t('developer.newProject.stageTemplate.standard') }
             ]}
           />
-          <ol className="flex flex-col gap-s1 text-body-sm text-text-secondary">
-            {ETAPAS_DEL_TEMPLATE.map((clave, i) => (
-              <li key={clave}>
-                {i + 1}. {t(clave)}
-              </li>
-            ))}
-          </ol>
+          <ToggleSwitch
+            id="configuraEtapas"
+            label={t('developer.newProject.stages.toggle')}
+            description={t('developer.newProject.stages.hint')}
+            checked={configuraEtapas}
+            onChange={setConfiguraEtapas}
+          />
+          {configuraEtapas ? (
+            <>
+              {etapas.map(({ clave, peso }, i) => (
+                <fieldset key={clave} className="flex min-w-0 flex-col gap-s2">
+                  <legend className="mb-s1 text-body-sm font-medium text-text-primary">
+                    {i + 1}. {t(clave)}
+                  </legend>
+                  <TextInput
+                    label={t('developer.newProject.stages.weight')}
+                    value={peso}
+                    onChange={(nuevo) => cambiarEtapa(clave, { peso: nuevo })}
+                    inputMode="decimal"
+                    {...(pesoEnBps(peso) === null
+                      ? { error: t('developer.newProject.stages.weightInvalid') }
+                      : {})}
+                  />
+                </fieldset>
+              ))}
+              <p
+                aria-live="polite"
+                className={cn('text-body-sm', suman100 ? 'text-text-secondary' : 'text-danger')}
+              >
+                {pesosCompletos
+                  ? t(
+                      suman100
+                        ? 'developer.newProject.stages.total'
+                        : 'developer.newProject.stages.totalInvalid',
+                      {
+                        total: formatPercent(sumaDePesos / TOTAL_WEIGHT_BPS, locale, 2),
+                        expected: formatPercent(1, locale)
+                      }
+                    )
+                  : null}
+              </p>
+            </>
+          ) : (
+            <ol className="flex flex-col gap-s1 text-body-sm text-text-secondary">
+              {ETAPAS_DEL_TEMPLATE.map((clave, i) => (
+                <li key={clave}>
+                  {i + 1}. {t(clave)}
+                </li>
+              ))}
+            </ol>
+          )}
         </article>
 
         <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>

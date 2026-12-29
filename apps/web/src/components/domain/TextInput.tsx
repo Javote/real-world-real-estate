@@ -10,6 +10,7 @@ interface TextInputProps {
   adornment?: React.ReactNode
   error?: string
   autoComplete?: string
+  inputMode?: 'decimal'
   required?: boolean
 }
 
@@ -22,6 +23,7 @@ export function TextInput({
   adornment,
   error,
   autoComplete,
+  inputMode,
   required
 }: TextInputProps) {
   const id = useId()
@@ -41,6 +43,7 @@ export function TextInput({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          inputMode={inputMode}
           required={required}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}

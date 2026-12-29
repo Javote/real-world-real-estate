@@ -184,6 +184,13 @@ está verificado · el visto legal alcanza a v2.
 - Al registrar, la etapa muestra su TXID o "Pendiente" (regla 17). La API no cambió.
 - Probado en el navegador contra la API local con anclaje simulado: 201, y el cronograma pasa a 1 de 10.
 
+## Cómo quedó G1-2 (2026-12-28)
+
+- **Una sección apagada en el alta**, "Configurar cada etapa": sin prenderla, el pedido sale sin `stages`, como antes.
+- **El peso se escribe en porcentaje**, con coma o con punto y hasta dos decimales, y se manda en puntos básicos
+  enteros, sin pasar por un decimal. Arranca en partes iguales. Si no suman 100 % dice cuánto suman y no se envía.
+- El 100 % (`TOTAL_WEIGHT_BPS`) vive en `packages/shared/src/avance.ts`, sin dependencias: lo usan la API y la pantalla.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

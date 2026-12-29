@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { userRoleSchema } from "./auth";
+import { TOTAL_WEIGHT_BPS } from "./avance";
 import { FECHA_O_INSTANTE, INSTANTE, UNIDADES_DECLARADAS } from "./descripciones";
 import { DEFAULT_STAGE_CATALOG, onChainEventSchema, type StageState, stageSchema } from "./stage";
-import { firmantesDeLaEtapaSchema, TOTAL_WEIGHT_BPS } from "./stage-datum";
+import { firmantesDeLaEtapaSchema } from "./stage-datum";
 
 /**
  * Cómo nace cada etapa del catálogo (D-112): su peso en el avance, su plazo y quién firma. Lo que no

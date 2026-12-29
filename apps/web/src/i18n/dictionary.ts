@@ -500,6 +500,14 @@ export const esAR = {
   'developer.newProject.stageTemplate.stage8': 'Instalaciones',
   'developer.newProject.stageTemplate.stage9': 'Terminaciones',
   'developer.newProject.stageTemplate.stage10': 'Final de obra y subdivisión',
+  'developer.newProject.stages.toggle': 'Configurar cada etapa',
+  'developer.newProject.stages.hint': 'Opcional. Si no, las diez etapas pesan lo mismo.',
+  'developer.newProject.stages.weight': 'Peso (%)',
+  'developer.newProject.stages.weightInvalid':
+    'Escribí un porcentaje mayor que 0, con hasta dos decimales.',
+  'developer.newProject.stages.total': 'Los pesos suman {total}.',
+  'developer.newProject.stages.totalInvalid':
+    'Los pesos suman {total}. Para crear el proyecto tienen que sumar {expected}.',
   'developer.newProject.submit': 'Crear proyecto',
   'developer.newProject.creating':
     'Creando el proyecto y registrando cada etapa en Cardano. Puede tardar unos 20 segundos.',

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
@@ -419,6 +419,98 @@ describe('/developer/project/new', () => {
     await screen.findByTestId('DEV-PROJECT-CREATE-001')
     expect(screen.getByText(`1. ${t('developer.newProject.stageTemplate.stage1')}`)).toBeTruthy()
     expect(screen.getByText(`10. ${t('developer.newProject.stageTemplate.stage10')}`)).toBeTruthy()
+  })
+
+  describe('el peso de cada etapa (SPEC-902 G1-2)', () => {
+    const configurar = async () =>
+      userEvent.click(
+        await screen.findByRole('switch', { name: t('developer.newProject.stages.toggle') })
+      )
+    const etapa = (n: number, clave: TranslationKey) =>
+      within(screen.getByRole('group', { name: `${n}. ${t(clave)}` }))
+    const primera = () => etapa(1, 'developer.newProject.stageTemplate.stage1')
+    const decima = () => etapa(10, 'developer.newProject.stageTemplate.stage10')
+    const escribirPeso = (en: typeof primera, valor: string) =>
+      fireEvent.change(en().getByLabelText(t('developer.newProject.stages.weight')), {
+        target: { value: valor }
+      })
+    const bloqueado = () => (boton() as HTMLButtonElement).disabled
+
+    it('arranca en partes iguales, y con coma o con punto manda puntos básicos enteros', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      expect(screen.getByText(/^Los pesos suman 100\s?%\.$/)).toBeTruthy()
+      expect(bloqueado()).toBe(false)
+
+      escribirPeso(primera, '12,55')
+      escribirPeso(decima, ' 7.45 ')
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      expect(crear.mock.calls[0]?.[0].stages).toEqual(
+        [1255, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 745].map((weightBps) => ({
+          weightBps
+        }))
+      )
+    })
+
+    it('si no suman 100 % dice cuánto suman y no se envía', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      escribirPeso(primera, '5,5')
+
+      expect(
+        screen.getByText(/^Los pesos suman 95,5\s?%\. .* tienen que sumar 100\s?%\.$/)
+      ).toBeTruthy()
+      expect(bloqueado()).toBe(true)
+      fireEvent.submit(screen.getByTestId('DEV-PROJECT-CREATE-001'))
+      expect(crear).not.toHaveBeenCalled()
+    })
+
+    it.each(['', '0', '0,00', '-5', '10,555', '101', 'diez'])(
+      'un peso "%s" no vale: lo dice en su etapa y no se envía',
+      async (valor) => {
+        autenticarComo(DEVELOPER_USER)
+        montar()
+
+        await userEvent.type(await nombre(), 'Torre X')
+        await marcarLote()
+        await configurar()
+        escribirPeso(primera, valor)
+
+        expect(primera().getByText(t('developer.newProject.stages.weightInvalid'))).toBeTruthy()
+        expect(decima().queryByText(t('developer.newProject.stages.weightInvalid'))).toBeNull()
+        expect(screen.queryByText(/^Los pesos suman/)).toBeNull()
+        expect(bloqueado()).toBe(true)
+      }
+    )
+
+    it('apagar la sección deja el alta como si no se hubiera tocado', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      escribirPeso(primera, '50')
+      expect(bloqueado()).toBe(true)
+      await configurar()
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      expect(crear.mock.calls[0]?.[0]).not.toHaveProperty('stages')
+    })
   })
 
   it('la plantilla es una sola: el selector no cambia de valor aunque se intente', async () => {

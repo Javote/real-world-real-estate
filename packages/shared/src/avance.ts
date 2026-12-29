@@ -1,3 +1,6 @@
+/** 100 % en puntos básicos: lo que suman los pesos de las etapas de un proyecto (D-112). */
+export const TOTAL_WEIGHT_BPS = 10_000;
+
 /**
  * El avance de un proyecto, de 0 a 100: el peso de sus etapas completadas sobre el peso de todas
  * (D-112). Sin dependencias, para que la web lo importe por su propia entrada.

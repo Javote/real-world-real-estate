@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOTAL_WEIGHT_BPS } from "./avance";
 import { MAX_FIRMANTES, signerSetSchema } from "./firmantes";
 import {
   buildStageDatum,
@@ -13,8 +14,7 @@ import {
   politicaDeLaEtapa,
   politicaDeUnaClave,
   refToHex,
-  stagePolicySchema,
-  TOTAL_WEIGHT_BPS
+  stagePolicySchema
 } from "./stage-datum";
 
 const fuente = {
