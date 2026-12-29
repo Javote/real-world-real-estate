@@ -73,6 +73,16 @@ tests_de_shared() {
   pnpm --filter @plataforma/shared test:coverage --maxWorkers=3
 }
 
+# Lo mismo en la API: con un archivo borrado va la suite entera con coverage, que es lo que mira CI; sin
+# borrados, los tests de lo que cambió.
+tests_de_api() {
+  if [ -n "$(git diff --name-only --diff-filter=D "${PRECOMMIT_DESDE:-HEAD}" -- apps/api/src apps/api/test)" ]; then
+    pnpm --filter @plataforma/api test:coverage
+  else
+    tests_de_lo_que_cambio apps/api
+  fi
+}
+
 # pnpm 9 con `--offline` o `--prefer-offline` le borra la lista `cpu` a paquetes que siguen en el
 # lockfile, y el diff parece propio. Un paquete que se fue de verdad borra también su línea `os`.
 lockfile_entero() {
@@ -96,9 +106,8 @@ if ! paso "build de shared" pnpm --filter @plataforma/shared build; then
   exit 1
 fi
 paso "typecheck" pnpm -r --parallel typecheck & pids+=($!)
-for pkg in apps/api apps/web; do
-  paso "tests de $(basename "$pkg")" tests_de_lo_que_cambio "$pkg" & pids+=($!)
-done
+paso "tests de api" tests_de_api & pids+=($!)
+paso "tests de web" tests_de_lo_que_cambio apps/web & pids+=($!)
 if [ -n "$(git status --porcelain -- contracts/)" ]; then
   paso "aiken" pnpm contracts:verify & pids+=($!)
 fi

@@ -115,6 +115,25 @@ describe("un recurso que desaparece entre el chequeo y el insert es 404", () => 
   });
 });
 
+describe("un proyecto que desaparece entre el guard y el alta de una unidad", () => {
+  it("POST /developer/projects/:id/units es 400 RELATED_RESOURCE_NOT_FOUND, no 500", async () => {
+    // El insert sale con un proyecto que ya no está: la clave foránea la rechaza la base.
+    const insertar = db.insertInto.bind(db);
+    vi.spyOn(db, "insertInto").mockImplementationOnce(((tabla: "Unit") => ({
+      values: (fila: Parameters<ReturnType<typeof insertar<"Unit">>["values"]>[0]) =>
+        insertar(tabla).values({ ...fila, projectId: createId() } as typeof fila)
+    })) as never);
+
+    const res = await request(app)
+      .post(`/api/v1/developer/projects/${proyecto}/units`)
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ unitReference: `UF-${Date.now()}` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("RELATED_RESOURCE_NOT_FOUND");
+  });
+});
+
 describe("un usuario que desaparece entre el guard y el handler", () => {
   it("GET /auth/me es 401, no 500", async () => {
     const leer = db.selectFrom.bind(db);

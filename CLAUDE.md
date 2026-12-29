@@ -419,13 +419,15 @@ verde, despliega los cuatro servicios de Render (sin `buildFilter`).
 
 1. **`pnpm precommit && git add <archivos> && git commit … && git push`**, en un solo comando, con
    `&&` y **sin pipes ni `;`**: un `| tail` se come el código de salida y ya dejó commitear un rojo.
-   `precommit` (Biome, test IDs, typecheck, los tests de lo que cambió, el coverage de `shared` si se tocó, el lockfile
+   `precommit` (Biome, test IDs, typecheck, los tests de lo que cambió, el coverage de `shared` si se tocó y el de la API si se borró un archivo suyo, el lockfile
    y Aiken si se tocó `contracts/`) imprime
    una línea por paso y, si falla, solo los errores. Va antes del `git add` porque Biome reescribe. Corre a la vez
    lo que no depende entre sí y tarda unos 25 s: **un paso nuevo se suma ahí en paralelo, y se mide**.
 2. **La suite entera corre una vez por cambio, y es en CI** (dueño, 2026-12-18). Mientras trabajás, solo
    el archivo de test que tocás (`pnpm --filter <paquete> exec vitest run <archivo>`). `precommit` corre
    los tests que cambiaron y los que importan directo lo cambiado, una vez: no se repite a mano.
+   La excepción es borrar un archivo de `apps/api`: puede dejar sin probar uno que no cambió, así que ahí
+   `precommit` corre la suite entera de la API con coverage.
    **El coverage de la API, la web y cardano, build, audit, Semgrep y el e2e completo son de CI**; en local
    solo para reproducir un rojo de CI. El e2e local, solo si el cambio toca `apps/web` o un endpoint
    que la web usa, y filtrado: `pnpm e2e -g "<TEST-ID>"`.

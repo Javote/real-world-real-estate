@@ -234,3 +234,6 @@ los miembros del admin, los documentos, el edificio, el perfil del developer y l
   no se nombra sigue siendo un defecto.
 - **`Instante` es el instante que manda el cliente**, y un test lo compara valor por valor con `z.iso.datetime()`.
 - El contrato del perfil ya no dice que `organization` puede ser `null`: sin organización siempre fue 404.
+- **Una escritura termina aunque el cliente corte** (`enteraSiEscribe`), para todos los módulos: Effect interrumpe el
+  handler al cerrarse la conexión, y Express no lo hacía. Lo que se puede cortar es leer el cuerpo. Un endpoint que
+  recibe archivos lo lee adentro del handler y marca él qué parte es: `subir` es entera salvo `recibirArchivos`.

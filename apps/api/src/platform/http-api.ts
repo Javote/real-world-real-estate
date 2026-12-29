@@ -83,6 +83,25 @@ const conElDecodeDeOrpc = <A, R>(handler: Effect.Effect<A, unhandled, R>) =>
     })
   );
 
+const recibeArchivos = (payload: HttpApiEndpoint.PayloadMap): boolean =>
+  [...payload.values()].some(({ encoding }) => encoding._tag === "Multipart");
+
+/**
+ * Una escritura que arrancó termina aunque el cliente corte, como en Express: Effect interrumpe el
+ * handler al cerrarse la conexión, y una transacción quedaría en la cadena sin su audit. Lo que se
+ * puede cortar es leer el cuerpo, que queda guardado en el pedido; el que recibe archivos lo lee
+ * adentro del handler, y lo resuelve ahí (`modules/evidence/subir.ts`).
+ */
+const enteraSiEscribe = <A, E, R>(
+  handler: Effect.Effect<A, E, R>,
+  { method, payload }: { readonly method: string; readonly payload: HttpApiEndpoint.PayloadMap }
+) =>
+  method === "GET" || recibeArchivos(payload)
+    ? handler
+    : HttpServerRequest.HttpServerRequest.use((pedido) => Effect.exit(pedido.text)).pipe(
+        Effect.andThen(Effect.uninterruptible(handler))
+      );
+
 /** La regla de D-088 que el endpoint anota. Sin regla no se sirve: es un error de configuración. */
 export const reglaDe = (anotaciones: Context.Context<never>): Guard =>
   Option.getOrThrowWith(
@@ -171,7 +190,9 @@ const AutorizacionLive = Layer.succeed(Autorizacion)({
           cuerpo: Effect.orElseSucceed(pedido.json, () => undefined)
         }
       );
-      return yield* conElDecodeDeOrpc(handler.pipe(Effect.provideService(CurrentUser, usuario)));
+      return yield* conElDecodeDeOrpc(
+        enteraSiEscribe(handler.pipe(Effect.provideService(CurrentUser, usuario)), endpoint)
+      );
     })
 });
 
@@ -184,7 +205,9 @@ export const servirPublico = <A, R>(
     ? conElDecodeDeOrpc(handler)
     : Effect.die(new Error("Route misconfiguration: endpoint with a guard served as public"));
 
-const PublicoLive = Layer.succeed(Publico)(servirPublico);
+const PublicoLive = Layer.succeed(Publico)((handler, opciones) =>
+  servirPublico(enteraSiEscribe(handler, opciones.endpoint), opciones)
+);
 
 /** Lo que filtra "lo suyo" del notary: el admin ve todo (`null`). */
 const propioDelNotary = CurrentUser.use((u) => Effect.succeed(u.role === "admin" ? null : u.id));

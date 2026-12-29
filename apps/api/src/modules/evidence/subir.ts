@@ -101,7 +101,7 @@ const confirmar = Effect.fnUntraced(function* ({ projectId, stageId, actorId, pa
     campo: "file",
     maxArchivos: EVIDENCE_MAX_FILES,
     maxBytes: EVIDENCE_MAX_FILE_BYTES
-  });
+  }).pipe(Effect.interruptible);
   if (archivos.length === 0)
     return yield* new PedidoInvalido.Clase({ message: "File is required" });
 
@@ -195,7 +195,10 @@ const confirmar = Effect.fnUntraced(function* ({ projectId, stageId, actorId, pa
   return { etapa, ids: filas.map((f) => f.id), rechazados };
 }, Effect.scoped);
 
-/** Un lote de evidencia firmado: los archivos, su acta, un solo anclaje, el aviso y el arranque de la etapa. */
+/**
+ * Un lote de evidencia firmado: los archivos, su acta, un solo anclaje, el aviso y el arranque de la
+ * etapa. Quien corta solo frena la recepción: después, el lote se confirmaría sin sus archivos.
+ */
 export const subir = Effect.fnUntraced(function* (input: Subida) {
   const { projectId, stageId, actorId } = input;
   const { etapa, ids, rechazados } = yield* confirmar(input);
@@ -252,4 +255,4 @@ export const subir = Effect.fnUntraced(function* (input: Subida) {
     anchor,
     stageStartBlocked: reglas.motivoSinArrancar(arranque)
   };
-});
+}, Effect.uninterruptible);

@@ -397,3 +397,55 @@ describe("POST .../evidence — fallas de infraestructura al confirmar", () => {
     expect(await evidenciasDe(sId)).toHaveLength(0);
   });
 });
+
+describe("un cliente que corta con los archivos ya recibidos", () => {
+  it("la evidencia entra igual, con su archivo, su acta y su anclaje", async () => {
+    const sId = await nuevoStage();
+    const archivo = pdf();
+    const guardar = storage.put.bind(storage);
+    let seguir!: () => void;
+    const llego = new Promise<void>((avisar) => {
+      vi.spyOn(storage, "put").mockImplementationOnce(async (entrada) => {
+        const esperar = new Promise<void>((r) => {
+          seguir = r;
+        });
+        avisar();
+        await esperar;
+        return guardar(entrada);
+      });
+    });
+
+    const subida = await subidaPorPartes(sId);
+    subida.pedido.write(
+      campo("evidenceType", "document") +
+        campo("category", "avance") +
+        campo("signature", await firmaPara(miembro, sId, [archivo])) +
+        cabeceraDelArchivo()
+    );
+    subida.pedido.write(archivo);
+    subida.pedido.end(FIN);
+    await llego;
+    subida.pedido.destroy();
+    await subida.cerrar();
+    seguir();
+
+    await vi.waitFor(
+      async () => {
+        const evento = await db
+          .selectFrom("OnChainEvent")
+          .select("id")
+          .where("stageId", "=", sId)
+          .where("eventType", "=", "EVIDENCE_ANCHOR")
+          .execute();
+        expect(evento).toHaveLength(1);
+      },
+      { timeout: 10_000 }
+    );
+    const [fila] = await db
+      .selectFrom("Evidence")
+      .select("storagePath")
+      .where("stageId", "=", sId)
+      .execute();
+    expect(existsSync(fila!.storagePath)).toBe(true);
+  });
+});
