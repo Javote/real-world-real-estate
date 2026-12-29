@@ -39,7 +39,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | GM-3 | B | El comprador ve sus propios eventos | M2 | `investor.routes.ts`, una pantalla | — | libre |
 | GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | libre |
 | GM-2b | A | Mostrarlos como "declarado por la foto" | M2 | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
-| G1-3 | A | Avisar 7 días antes del plazo y al vencer | nuestro | `domain/` (nuevo), `evidence.routes.ts` | — | libre |
+| G1-3 | A | Avisar 7 días antes del plazo y al vencer | nuestro | `domain/` (nuevo), `evidence.routes.ts` | — | ▶ carril-a |
 
 ### 1.2 · Contratos firmados y un dossier completo
 
