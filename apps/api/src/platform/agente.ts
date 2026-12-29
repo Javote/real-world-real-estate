@@ -35,22 +35,6 @@ export function claseDeRutaExpress(req: Request): ClaseDeAgente {
  * declara en ningún lado es `nunca`.
  */
 export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>> = {
-  "GET /api/v1/projects": "lectura",
-  "POST /api/v1/projects": "nunca",
-  "GET /api/v1/projects/:id": "lectura",
-  "PATCH /api/v1/projects/:id": "nunca",
-  "DELETE /api/v1/projects/:id": "nunca",
-  "GET /api/v1/projects/:id/members": "lectura",
-  "POST /api/v1/projects/:id/members": "nunca",
-  "POST /api/v1/projects/:id/certifier-invitations": "nunca",
-  "GET /api/v1/projects/:id/certifier-invitations": "nunca",
-  "GET /api/v1/projects/:id/documents": "lectura",
-  "GET /api/v1/projects/:id/building-schematic": "lectura",
-  "GET /api/v1/projects/:id/developer": "lectura",
-  "GET /api/v1/projects/:id/stages": "lectura",
-  "POST /api/v1/projects/:id/stages/:stageId/retry-anchor": "nunca",
-  "GET /api/v1/projects/:id/stages/:stageId": "lectura",
-
   "GET /api/v1/contracts/:contractId/releases": "lectura",
 
   "GET /api/v1/public/projects/:id/cover": "nunca",

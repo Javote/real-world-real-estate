@@ -1,4 +1,5 @@
-import { type CertifierInvitation, certifierInvitationSchema } from "@plataforma/shared";
+import type { InvitationStatus } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
 import { db } from "../lib/db.js";
 
 type Filtro =
@@ -8,7 +9,7 @@ type Filtro =
 
 export async function listarInvitacionesACertificar(
   filtro: Filtro
-): Promise<CertifierInvitation[]> {
+): Promise<(typeof Esquemas.InvitacionACertificar.Type)[]> {
   let query = db
     .selectFrom("CertifierInvitation")
     .innerJoin("Project", "Project.id", "CertifierInvitation.projectId")
@@ -33,6 +34,9 @@ export async function listarInvitacionesACertificar(
       .where("CertifierInvitation.certifierId", "=", filtro.certifierId)
       .where("CertifierInvitation.status", "=", "pending");
 
-  const filas = await query.execute();
-  return filas.map((fila) => certifierInvitationSchema.parse(fila));
+  const filas = await query.$narrowType<{ status: InvitationStatus }>().execute();
+  return filas.map((fila) => ({
+    ...fila,
+    respondedAt: fila.respondedAt === null ? null : new Date(fila.respondedAt)
+  }));
 }

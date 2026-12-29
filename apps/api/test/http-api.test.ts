@@ -211,6 +211,15 @@ describe("las rutas del HttpApi, como dato", () => {
       ...PERFIL,
       acceso: { proyecto: { via, param: "id" }, membresias: ["developer", "buyer", "verifier"] }
     });
+    const SUS_PROYECTOS = {
+      ...PERFIL,
+      acceso: { scopeEnQuery: "projectScope(cualquier membresía)" }
+    };
+    const MIEMBRO = {
+      ...PERFIL,
+      acceso: { proyecto: { param: "id" }, membresias: ["developer", "buyer", "verifier"] }
+    };
+    const REINTENTO = { ...MIEMBRO, roles: ["admin"] };
     const SU_DEVELOPER = {
       roles: ["admin", "developer"],
       acceso: { proyecto: { via: "Stage", param: "id" }, membresias: ["developer"] }
@@ -498,7 +507,22 @@ describe("las rutas del HttpApi, como dato", () => {
               ["GET", "/api/v1/certifier/certificates", LO_QUE_CERTIFICO, "lectura"],
               ["GET", "/api/v1/certifier/invitations", SUS_INVITACIONES, "lectura"],
               ["POST", "/api/v1/certifier/invitations/:id/accept", SU_INVITACION, "nunca"],
-              ["POST", "/api/v1/certifier/invitations/:id/decline", SU_INVITACION, "nunca"]
+              ["POST", "/api/v1/certifier/invitations/:id/decline", SU_INVITACION, "nunca"],
+              ["GET", "/api/v1/projects", SUS_PROYECTOS, "lectura"],
+              ["POST", "/api/v1/projects", SOLO_ADMIN, "nunca"],
+              ["GET", "/api/v1/projects/:id", MIEMBRO, "lectura"],
+              ["PATCH", "/api/v1/projects/:id", SOLO_ADMIN, "nunca"],
+              ["DELETE", "/api/v1/projects/:id", SOLO_ADMIN, "nunca"],
+              ["GET", "/api/v1/projects/:id/members", MIEMBRO, "lectura"],
+              ["POST", "/api/v1/projects/:id/members", SOLO_ADMIN, "nunca"],
+              ["POST", "/api/v1/projects/:id/certifier-invitations", SOLO_ADMIN, "nunca"],
+              ["GET", "/api/v1/projects/:id/certifier-invitations", SOLO_ADMIN, "nunca"],
+              ["GET", "/api/v1/projects/:id/documents", MIEMBRO, "lectura"],
+              ["GET", "/api/v1/projects/:id/building-schematic", MIEMBRO, "lectura"],
+              ["GET", "/api/v1/projects/:id/developer", MIEMBRO, "lectura"],
+              ["GET", "/api/v1/projects/:id/stages", MIEMBRO, "lectura"],
+              ["GET", "/api/v1/projects/:id/stages/:stageId", MIEMBRO, "lectura"],
+              ["POST", "/api/v1/projects/:id/stages/:stageId/retry-anchor", REINTENTO, "nunca"]
             ].map(([metodo, path, regla, clase]) => ({ metodo, path, regla, clase })) as never[]
           )
       )

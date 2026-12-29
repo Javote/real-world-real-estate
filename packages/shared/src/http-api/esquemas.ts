@@ -1,6 +1,7 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { Multipart } from "effect/http";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
+import { INSTANTE } from "../descripciones";
 import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { EVIDENCE_TYPES } from "../documents";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
@@ -9,13 +10,14 @@ import { MAX_FIRMANTES } from "../firmantes";
 import type { NotificationId, UnitId } from "../ids";
 import { INVITATION_STATUSES } from "../invitation";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
-import { PROJECT_STATUSES } from "../project";
+import { MEMBERSHIP_ROLES, PROJECT_STATUSES } from "../project";
 import {
   ONCHAIN_EVENT_STATUSES,
   ONCHAIN_EVENT_TYPES,
   STAGE_STATES,
   STAGE_TRANSITION_ERRORS
 } from "../stage";
+import { UNIT_STATUSES } from "../unit";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
 // rechaza, el HttpApi también. La `u` no cambia qué aceptan: sin ella, `isPattern` no lleva el
@@ -821,4 +823,199 @@ export const InvitacionACertificar = Schema.Struct({
   status: Schema.Literals(INVITATION_STATUSES),
   createdAt: Fecha,
   respondedAt: Schema.NullOr(Fecha)
+});
+
+/** Un instante que manda el cliente: ISO en UTC, con segundos, y de un día que existe. */
+export const Instante = Schema.String.annotate({
+  format: "date-time",
+  description: INSTANTE
+}).check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/u, {
+    message: "Invalid ISO datetime"
+  }),
+  Schema.makeFilter(
+    (v: string) =>
+      (!Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v.slice(0, 10)) ||
+      "Invalid ISO datetime"
+  )
+);
+
+export const Latitud = Schema.Finite.check(Schema.isBetween({ minimum: -90, maximum: 90 }));
+export const Longitud = Schema.Finite.check(Schema.isBetween({ minimum: -180, maximum: 180 }));
+
+const NoVacio = Schema.String.check(Schema.isMinLength(1));
+
+export const FiltroDeProyectos = Schema.Struct({
+  status: Schema.optionalKey(Schema.Literals(PROJECT_STATUSES)),
+  city: Schema.optionalKey(NoVacio),
+  q: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120))),
+  sort: Schema.optionalKey(Schema.Literals(["recent", "name", "delivery"])),
+  /** `minLon,minLat,maxLon,maxLat`. */
+  bbox: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/u))
+  )
+});
+
+/** Sin `status`: sale de las etapas (D-110). */
+export const CrearProyecto = Schema.Struct({
+  name: NoVacio,
+  slug: NoVacio,
+  address: Schema.optionalKey(Schema.String),
+  city: Schema.optionalKey(Schema.String),
+  country: Schema.optionalKey(Schema.String),
+  latitude: Latitud,
+  longitude: Longitud,
+  totalUnits: Natural.annotate({ default: 0 }).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(0))
+  ),
+  estimatedDelivery: Schema.optionalKey(Instante)
+});
+
+export const ActualizarProyecto = Schema.Struct({
+  name: Schema.optionalKey(NoVacio),
+  slug: Schema.optionalKey(NoVacio),
+  address: Schema.optionalKey(Schema.String),
+  city: Schema.optionalKey(Schema.String),
+  country: Schema.optionalKey(Schema.String),
+  latitude: Schema.optionalKey(Latitud),
+  longitude: Schema.optionalKey(Longitud),
+  totalUnits: Schema.optionalKey(Natural),
+  estimatedDelivery: Schema.optionalKey(Instante)
+});
+
+export const AgregarMiembro = Schema.Struct({
+  userId: NoVacio,
+  membershipRole: Schema.Literals(MEMBERSHIP_ROLES)
+});
+
+export const Miembro = Schema.Struct({
+  id: Schema.String,
+  userId: Schema.String,
+  projectId: Schema.String,
+  membershipRole: Schema.Literals(MEMBERSHIP_ROLES),
+  createdAt: Fecha
+});
+
+export const MiembroConUsuario = Schema.Struct({ ...Miembro.fields, user: UsuarioDeLaSesion });
+
+export const ProyectoConEtapas = Schema.Struct({
+  ...Proyecto.fields,
+  stages: Schema.Array(Etapa)
+});
+
+export const ProyectoConDetalle = Schema.Struct({
+  ...ProyectoConEtapas.fields,
+  members: Schema.Array(MiembroConUsuario)
+});
+
+export const InvitarCertifier = Schema.Struct({ certifierId: NoVacio });
+
+/** Un documento del proyecto. Sin TXID, su anclaje es `Pending` (regla 17). */
+export const DocumentoDelProyecto = Schema.Struct({
+  id: Schema.String,
+  stageId: Schema.NullOr(Schema.String),
+  evidenceType: Schema.Literals(EVIDENCE_TYPES),
+  category: Schema.String,
+  authoritative: Schema.Boolean,
+  originalFilename: Schema.String,
+  mimeType: Schema.String,
+  sizeBytes: Natural,
+  sha256Hash: Sha256Hex,
+  uploadedAt: Fecha,
+  txid: Schema.NullOr(Txid),
+  anchorStatus: Schema.Literals(ONCHAIN_EVENT_STATUSES)
+});
+
+const Piso = Schema.NullOr(Schema.Int);
+
+export const PisoDelEdificio = Schema.Struct({
+  floor: Piso,
+  units: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      unitReference: Schema.String,
+      floor: Piso,
+      status: Schema.Literals(UNIT_STATUSES)
+    })
+  )
+});
+
+/** Un proyecto con su avance y desde cuánto se vende; `null` sin una única moneda. */
+export const ProyectoConAvance = Schema.Struct({
+  ...Proyecto.fields,
+  stageCount: Natural,
+  progress: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+  priceFromMinorUnits: Schema.NullOr(Natural),
+  priceCurrency: Schema.NullOr(Schema.String)
+});
+
+const Medida = Schema.NullOr(Schema.Int.check(Schema.isGreaterThan(0)));
+const ProyectoDelPerfil = Schema.Struct({
+  ...ProyectoConAvance.fields,
+  sizeMinM2: Medida,
+  sizeMaxM2: Medida
+});
+
+/** Quién construye: sus proyectos y lo que hizo, sin puntaje (D-094). */
+export const PerfilDelDeveloper = Schema.Struct({
+  organization: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    slug: Schema.String,
+    bio: Schema.NullOr(Schema.String),
+    foundedYear: Schema.NullOr(Schema.Int)
+  }),
+  stats: Schema.Struct({
+    projectsDelivered: Natural,
+    unitsSold: Natural,
+    investors: Natural,
+    yearsInBusiness: Schema.NullOr(Natural)
+  }),
+  previousProjects: Schema.Array(ProyectoDelPerfil),
+  activeProjects: Schema.Array(ProyectoDelPerfil)
+});
+
+export const EtapaConHilo = Schema.Struct({ ...Etapa.fields, hasOnChainThread: Schema.Boolean });
+
+/** La etapa vista desde su proyecto: la política, la evidencia, el último paquete y su historia. */
+export const EtapaDelProyecto = Schema.Struct({
+  ...EtapaConHilo.fields,
+  policy: Schema.NullOr(PoliticaDeLaEtapa),
+  evidences: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      evidenceType: Schema.Literals(EVIDENCE_TYPES),
+      category: Schema.String,
+      authoritative: Schema.Boolean,
+      originalFilename: Schema.String,
+      mimeType: Schema.String,
+      sizeBytes: Natural,
+      sha256Hash: Sha256Hex,
+      uploadedAt: Fecha,
+      photoTakenAt: Schema.NullOr(Schema.String).annotate({
+        description:
+          "Camera clock time declared by the photo's EXIF, unverified; no zone unless declared"
+      }),
+      photoLatitudeE6: Schema.NullOr(Schema.Int).annotate({
+        description: "Latitude declared by the photo's EXIF, unverified, in millionths of a degree"
+      }),
+      photoLongitudeE6: Schema.NullOr(Schema.Int).annotate({
+        description: "Longitude declared by the photo's EXIF, unverified, in millionths of a degree"
+      })
+    })
+  ),
+  bundle: Schema.NullOr(
+    Schema.Struct({ id: Schema.String, commitmentHash: Sha256Hex, createdAt: Fecha })
+  ),
+  events: Schema.Array(
+    Schema.Struct({
+      eventType: Schema.Literals(ONCHAIN_EVENT_TYPES),
+      toState: EstadoDeEtapa,
+      commitment: Schema.NullOr(Sha256Hex),
+      txid: Schema.NullOr(Txid),
+      status: Schema.Literals(ONCHAIN_EVENT_STATUSES),
+      outputRef: Schema.NullOr(OutputRef),
+      createdAt: Fecha
+    })
+  )
 });

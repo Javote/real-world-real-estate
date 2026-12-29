@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildingSchematicFloorSchema,
   createUnitSchema,
   developerUnitDirectoryEntrySchema,
   investorUnitDetailSchema,
@@ -31,17 +30,6 @@ describe("updateUnitSchema", () => {
 
   it("no acepta status — el estado comercial lo produce la invitación y el contrato", () => {
     expect(updateUnitSchema.safeParse({ status: "sold" }).success).toBe(false);
-  });
-});
-
-describe("buildingSchematicFloorSchema", () => {
-  it("floor null agrupa las unidades sin piso asignado", () => {
-    expect(
-      buildingSchematicFloorSchema.safeParse({
-        floor: null,
-        units: [{ id: "u1", unitReference: "A-101", floor: null, status: "available" }]
-      }).success
-    ).toBe(true);
   });
 });
 

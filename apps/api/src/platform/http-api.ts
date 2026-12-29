@@ -39,6 +39,7 @@ import { MetricasLive } from "../modules/metricas/http-api.js";
 import { NotificacionesLive } from "../modules/notificaciones/http-api.js";
 import { PasskeysLive } from "../modules/passkeys/http-api.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
+import { ProjectLive } from "../modules/project/http-api.js";
 import { StageLive } from "../modules/stage/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
@@ -255,6 +256,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(EvidenceLive),
   Layer.provide(StageLive),
   Layer.provide(CertifierLive),
+  Layer.provide(ProjectLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

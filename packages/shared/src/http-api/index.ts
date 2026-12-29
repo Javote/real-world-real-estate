@@ -11,6 +11,7 @@ import { MetricasApi } from "./metricas";
 import { NotificacionesApi } from "./notificaciones";
 import { PasskeysApi } from "./passkeys";
 import { ProfileApi } from "./profile";
+import { ProjectApi } from "./project";
 import { StageApi } from "./stage";
 import { UsersApi } from "./users";
 
@@ -28,6 +29,7 @@ export { MetricasApi } from "./metricas";
 export { NotificacionesApi } from "./notificaciones";
 export { PasskeysApi } from "./passkeys";
 export { ProfileApi } from "./profile";
+export { ProjectApi } from "./project";
 export { StageApi } from "./stage";
 export { UsersApi, UsuarioNoEncontrado } from "./users";
 
@@ -64,6 +66,7 @@ export class Api extends HttpApi.make("propnexus")
   .add(EvidenceApi)
   .add(StageApi)
   .add(CertifierApi)
+  .add(ProjectApi)
   // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

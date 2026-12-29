@@ -225,3 +225,12 @@ certifier. `mover` es la única puerta a `transitionStage`, para el developer y 
   `STAGE_EVIDENCE_UNATTRIBUTED`). Antes eran un `CONFLICT` con el código en el `message`; la web mostraba, y muestra,
   el mismo texto genérico.
 - Un cuerpo en `certify`, `accept` o `decline` se ignora: no lo declaran.
+
+`project` va en dos cortes. El primero (`modules/project`, 2026-12-29) son las quince rutas de `/projects`: el alta y
+los miembros del admin, los documentos, el edificio, el perfil del developer y la obra. Falta `/developer`.
+
+- **Una restricción de la base que es un resultado del dominio se nombra con `siChoca`**
+  (`platform/servicios/restricciones.ts`): `repetido` es un índice único y `sinReferencia`, una clave foránea. La que
+  no se nombra sigue siendo un defecto.
+- **`Instante` es el instante que manda el cliente**, y un test lo compara valor por valor con `z.iso.datetime()`.
+- El contrato del perfil ya no dice que `organization` puede ser `null`: sin organización siempre fue 404.

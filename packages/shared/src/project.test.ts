@@ -1,25 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  addProjectMemberSchema,
   createDeveloperProjectSchema,
-  createProjectSchema,
-  developerProfileSchema,
   developerProjectCreateResultSchema,
   developerProjectDetailSchema,
   developerProjectListItemSchema,
   estadoDelProyecto,
   geocodeQuerySchema,
   geocodeResultSchema,
-  MEMBERSHIP_ROLES,
   PROJECT_STATUSES,
   projectCoverResultSchema,
-  projectDetailSchema,
   projectListItemSchema,
-  projectListQuerySchema,
-  projectMemberSchema,
-  projectMemberWithUserSchema,
-  projectSchema,
-  updateProjectSchema
+  projectSchema
 } from "./project";
 import { STAGE_STATES } from "./stage";
 
@@ -75,59 +66,6 @@ const anchor = {
   updatedAt: new Date().toISOString()
 };
 
-describe("projectListQuerySchema", () => {
-  it("un status inválido es 400, no un filtro ignorado", () => {
-    expect(projectListQuerySchema.safeParse({ status: "activo" }).success).toBe(false);
-    for (const status of PROJECT_STATUSES) {
-      expect(projectListQuerySchema.safeParse({ status }).success).toBe(true);
-    }
-  });
-
-  it("un bbox mal formado es 400", () => {
-    expect(projectListQuerySchema.safeParse({ bbox: "1,2,3" }).success).toBe(false);
-    expect(projectListQuerySchema.safeParse({ bbox: "-1.5,2,3.2,4" }).success).toBe(true);
-  });
-});
-
-describe("createProjectSchema y updateProjectSchema", () => {
-  it("createProjectSchema acepta el mínimo con defaults", () => {
-    const result = createProjectSchema.safeParse({
-      name: "Torre Norte",
-      slug: "torre-norte",
-      latitude: -34.6,
-      longitude: -58.4
-    });
-    expect(result.success).toBe(true);
-    expect(result.data?.totalUnits).toBe(0);
-  });
-
-  it("el status no se escribe: el de un body se descarta", () => {
-    const base = { name: "Torre Norte", slug: "torre-norte", latitude: -34.6, longitude: -58.4 };
-    expect(createProjectSchema.parse({ ...base, status: "completed" })).not.toHaveProperty(
-      "status"
-    );
-    expect(updateProjectSchema.parse({ status: "completed" })).toEqual({});
-  });
-
-  it("createProjectSchema exige las coordenadas, y en rango (D-097)", () => {
-    expect(
-      createProjectSchema.safeParse({ name: "Torre Norte", slug: "torre-norte" }).success
-    ).toBe(false);
-    expect(
-      createProjectSchema.safeParse({
-        name: "Torre Norte",
-        slug: "torre-norte",
-        latitude: -91,
-        longitude: -58.4
-      }).success
-    ).toBe(false);
-  });
-
-  it("updateProjectSchema tiene todos los campos opcionales", () => {
-    expect(updateProjectSchema.safeParse({}).success).toBe(true);
-  });
-});
-
 describe("estadoDelProyecto", () => {
   it("sale de las etapas: ninguna arrancada, todas certificadas, o en obra", () => {
     expect(estadoDelProyecto([])).toBe("planning");
@@ -146,14 +84,6 @@ describe("estadoDelProyecto", () => {
     );
 
     expect(producidos).toEqual(new Set(PROJECT_STATUSES));
-  });
-});
-
-describe("addProjectMemberSchema", () => {
-  it("acepta los tres roles de membresía", () => {
-    for (const membershipRole of MEMBERSHIP_ROLES) {
-      expect(addProjectMemberSchema.safeParse({ userId: "u1", membershipRole }).success).toBe(true);
-    }
   });
 });
 
@@ -245,30 +175,8 @@ describe("projectSchema y sus extensiones", () => {
     ).toBe(false);
   });
 
-  it("projectListItemSchema y projectDetailSchema extienden con stages/members", () => {
+  it("projectListItemSchema extiende con las etapas", () => {
     expect(projectListItemSchema.safeParse({ ...proyecto, stages: [stage] }).success).toBe(true);
-    expect(
-      projectDetailSchema.safeParse({ ...proyecto, stages: [stage], members: [] }).success
-    ).toBe(true);
-  });
-});
-
-describe("projectMemberWithUserSchema y projectMemberSchema", () => {
-  it("el primero embebe el usuario, el segundo no", () => {
-    const miembro = {
-      id: "pm1",
-      userId: "u1",
-      projectId: "p1",
-      membershipRole: "developer" as const,
-      createdAt: new Date().toISOString()
-    };
-    expect(projectMemberSchema.safeParse(miembro).success).toBe(true);
-    expect(
-      projectMemberWithUserSchema.safeParse({
-        ...miembro,
-        user: { id: "u1", email: "dev@example.com", fullName: "Ana", role: "developer" }
-      }).success
-    ).toBe(true);
   });
 });
 
@@ -283,41 +191,6 @@ describe("developerProjectListItemSchema", () => {
         priceCurrency: null
       }).success
     ).toBe(true);
-  });
-});
-
-describe("developerProfileSchema", () => {
-  it("acepta un developer sin organización declarada todavía", () => {
-    expect(
-      developerProfileSchema.safeParse({
-        organization: null,
-        stats: {
-          projectsDelivered: 0,
-          unitsSold: 0,
-          investors: 0,
-          yearsInBusiness: null
-        },
-        previousProjects: [],
-        activeProjects: []
-      }).success
-    ).toBe(true);
-  });
-
-  it("sin rating ni conteo de inversores en el pill (D-094) — no está en el schema", () => {
-    expect(
-      developerProfileSchema.safeParse({
-        organization: null,
-        stats: {
-          projectsDelivered: 0,
-          unitsSold: 0,
-          investors: 0,
-          yearsInBusiness: null,
-          rating: 4.8
-        },
-        previousProjects: [],
-        activeProjects: []
-      }).success
-    ).toBe(false);
   });
 });
 

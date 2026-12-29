@@ -20,8 +20,6 @@ import { contractsOrpcRouter } from "../routes/contracts.routes.js";
 import { developerOrpcRouter } from "../routes/developer.routes.js";
 import { developerComercialOrpcRouter } from "../routes/developer-comercial.routes.js";
 import { investorOrpcRouter } from "../routes/investor.routes.js";
-import { projectsOrpcRouter } from "../routes/projects.routes.js";
-import { projectsObraOrpcRouter } from "../routes/projects-obra.routes.js";
 import { publicOrpcRouter } from "../routes/public.routes.js";
 
 type SchemaEntry = { body: ZodType; bodyContentType: string };
@@ -79,18 +77,6 @@ function aPathOpenApi(ruta: string): string {
 const ORPC_MIGRADAS = new Set([
   "GET /api/v1/public/projects/:id/cover",
   "GET /api/v1/contracts/:contractId/releases",
-  "GET /api/v1/projects",
-  "POST /api/v1/projects",
-  "GET /api/v1/projects/:id",
-  "PATCH /api/v1/projects/:id",
-  "DELETE /api/v1/projects/:id",
-  "GET /api/v1/projects/:id/members",
-  "POST /api/v1/projects/:id/members",
-  "GET /api/v1/projects/:id/documents",
-  "GET /api/v1/projects/:id/building-schematic",
-  "GET /api/v1/projects/:id/stages",
-  "POST /api/v1/projects/:id/stages/:stageId/retry-anchor",
-  "GET /api/v1/projects/:id/stages/:stageId",
   "GET /api/v1/investor/audit-log",
   "GET /api/v1/investor/favorites",
   "POST /api/v1/investor/favorites/:projectId",
@@ -192,8 +178,6 @@ export async function buildOpenApiDocument() {
 
   await sumar(orpc.prefix("/api/v1/public").router(publicOrpcRouter));
   await sumar(orpc.prefix("/api/v1/contracts").router(contractsOrpcRouter));
-  await sumar(orpc.prefix("/api/v1/projects").router(projectsOrpcRouter));
-  await sumar(orpc.prefix("/api/v1/projects").router(projectsObraOrpcRouter));
   await sumar(orpc.prefix("/api/v1/investor").router(investorOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(developerOrpcRouter));
   await sumar(orpc.prefix("/api/v1/developer").router(developerComercialOrpcRouter));

@@ -9,6 +9,7 @@ si no se sabe, dice "sin confirmar". Sin datos de personas ni claves: el repo es
 
 | Fecha | Dónde | Qué falló | Causa | Estado |
 |---|---|---|---|---|
+| 2026-12-29 | tests de la API, local (E5-project) | `carrera-con-el-guard`: invitar a un certifier que se borra en el medio dio 500 y no 404 | El doble del `insert` imitaba la forma de la query vieja, sin `compile`, y el alta ahora va en un lote. El código estaba bien | resuelta: el test hace fallar la clave foránea en la base de verdad, sin imitar la query |
 | 2026-12-29 | tests de la API, local (E5-stage) | `evidence-upload`: `UNIQUE constraint failed: Stage.projectId, Stage.sequenceOrder`, una vez y no en tres repeticiones | El archivo sorteaba números de etapa en el mismo rango que la serie fija de otro bloque; es el único choque posible, no se reprodujo | resuelta: ningún test sortea un `sequenceOrder`, sale de `siguienteOrden()` (`test/helpers/stages.ts`) |
 | 2026-12-29 | tests de la API, local (E5-stage) | `validate-params`: un `:id` mal formado daba 404 y no 400 | El guard del HttpApi busca el recurso antes de validar los params; pasaba desde `evidence` y ningún test lo miraba ahí | resuelta: el guard rechaza un id sin forma de id, y vale para todos los módulos |
 | 2026-12-29 | tests de la API, local (E5-evidence) | Cinco rojos en `developer-evidencia-coverage.test.ts` al mudar la subida | Los tests envolvían a Multer para meterse en el medio de la subida, y sin Multer probaban otra cosa | resuelta: suben por un socket real, de a partes, y no dependen de quién lee el multipart |

@@ -12,10 +12,8 @@ import type {
   DeveloperKpis,
   GeocodeResult,
   InvestorDirectoryEntry,
-  InviteCertifierInput,
   LoginRequest,
   Profile,
-  ProjectListQuery,
   ReleasePaymentInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
@@ -114,7 +112,7 @@ export const api = {
 
   me: () => request<MeResponse>('/api/v1/auth/me'),
 
-  listProjects: (params?: ProjectListQuery) => {
+  listProjects: (params?: typeof Esquemas.FiltroDeProyectos.Type) => {
     const q = new URLSearchParams()
     if (params?.status) q.set('status', params.status)
     if (params?.q) q.set('q', params.q)
@@ -366,7 +364,7 @@ export const api = {
   inviteCertifier: (projectId: string, certifierId: string) =>
     request<CertifierInvitation>(
       `/api/v1/projects/${projectId}/certifier-invitations`,
-      jsonInit<InviteCertifierInput>('POST', { certifierId })
+      jsonInit<EnElCable<typeof Esquemas.InvitarCertifier>>('POST', { certifierId })
     ),
 
   getMyCertifierInvitations: () => request<CertifierInvitation[]>('/api/v1/certifier/invitations'),

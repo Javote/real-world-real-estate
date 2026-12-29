@@ -2,11 +2,11 @@ import type { Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import { createId } from "../../db/id.js";
 import type { Compilable } from "../../lib/kysely.js";
-import { codigoDeRestriccion } from "../../middlewares/errorHandler.js";
 import { guardarCredencial, hashearPassword, revocarSesiones } from "../../platform/credencial.js";
 import { Audit } from "../../platform/servicios/audit.js";
 import { Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
+import { siChoca } from "../../platform/servicios/restricciones.js";
 
 type Resumen = typeof Esquemas.UsuarioResumen.Type;
 type Cambiado = typeof Esquemas.UsuarioCambiado.Type;
@@ -67,13 +67,7 @@ export const crear = Effect.fnUntraced(function* (input: {
         entityId: id
       })
     )
-    .pipe(
-      Effect.catchDefect((defecto) =>
-        codigoDeRestriccion(defecto) === "SQLITE_CONSTRAINT_UNIQUE"
-          ? Effect.fail(new ERRORES.RESOURCE_ALREADY_EXISTS())
-          : Effect.die(defecto)
-      )
-    );
+    .pipe(siChoca({ repetido: () => new ERRORES.RESOURCE_ALREADY_EXISTS() }));
   return usuario!;
 });
 

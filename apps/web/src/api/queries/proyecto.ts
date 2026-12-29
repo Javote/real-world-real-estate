@@ -1,10 +1,10 @@
-import type { ProjectListQuery } from '@plataforma/shared'
+import type { Esquemas } from '@plataforma/shared/http-api'
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '../port'
 import { CON_ANCLAJE, SIN_ANCLAJE } from './frescura'
 
 export const proyectoQueries = {
-  lista: (params?: ProjectListQuery) =>
+  lista: (params?: typeof Esquemas.FiltroDeProyectos.Type) =>
     queryOptions({
       queryKey: ['proyecto', 'lista', params ?? {}],
       queryFn: () => api.listProjects(params),

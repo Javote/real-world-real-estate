@@ -98,11 +98,11 @@ describe("un recurso que desaparece entre el chequeo y el insert es 404", () => 
         updatedAt: ahora
       })
       .execute();
-    const fk = Object.assign(new Error("FOREIGN KEY constraint failed"), {
-      code: "SQLITE_CONSTRAINT_FOREIGNKEY"
-    });
-    vi.spyOn(db, "insertInto").mockImplementationOnce((() => ({
-      values: () => ({ execute: () => Promise.reject(fk) })
+    // El insert sale con un certifier que ya no está: la clave foránea la rechaza la base, no un doble.
+    const insertar = db.insertInto.bind(db);
+    vi.spyOn(db, "insertInto").mockImplementationOnce(((tabla: "CertifierInvitation") => ({
+      values: (fila: Parameters<ReturnType<typeof insertar<"CertifierInvitation">>["values"]>[0]) =>
+        insertar(tabla).values({ ...fila, certifierId: createId() } as typeof fila)
     })) as never);
 
     const res = await request(app)

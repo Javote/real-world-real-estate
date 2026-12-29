@@ -24,19 +24,6 @@ export const updateUnitSchema = z.strictObject({
 });
 export type UpdateUnitInput = z.infer<typeof updateUnitSchema>;
 
-export const buildingSchematicFloorSchema = z.strictObject({
-  floor: z.number().int().nullable(),
-  units: z.array(
-    z.strictObject({
-      id: z.string(),
-      unitReference: z.string(),
-      floor: z.number().int().nullable(),
-      status: unitStatusSchema
-    })
-  )
-});
-export type BuildingSchematicFloor = z.infer<typeof buildingSchematicFloorSchema>;
-
 export const unitSchema = z.strictObject({
   id: z.string(),
   projectId: z.string(),

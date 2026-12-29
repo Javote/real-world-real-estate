@@ -297,6 +297,58 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(filtro({ projectId: stageId, status: "Open" })).toBe(true);
   });
 
+  it("el alta de un proyecto exige el punto, y en rango; el estado no se escribe (D-097, D-110)", () => {
+    const decodificar = Schema.decodeUnknownSync(Esquemas.CrearProyecto);
+    const alta = { name: "Torre Norte", slug: "torre-norte", latitude: -34.6, longitude: -58.4 };
+    expect(decodificar(alta).totalUnits).toBe(0);
+    expect(decodificar({ ...alta, status: "completed" })).not.toHaveProperty("status");
+    expect(() => decodificar({ name: "Torre Norte", slug: "torre-norte" })).toThrow();
+    expect(() => decodificar({ ...alta, latitude: -91 })).toThrow();
+    expect(() => decodificar({ ...alta, longitude: 181 })).toThrow();
+    expect(Schema.is(Esquemas.ActualizarProyecto)({})).toBe(true);
+  });
+
+  it("un instante es el que aceptaba Zod, y de un día que existe", () => {
+    const vale = Schema.is(Esquemas.Instante);
+    for (const v of [
+      "2030-06-01T00:00:00Z",
+      "2030-06-01T00:00Z",
+      "2030-06-01T00:00:00.123Z",
+      "2028-02-29T10:00:00Z",
+      "2030-02-29T10:00:00Z",
+      "2030-06-01T24:00:00Z",
+      "2030-06-01T00:00:00-03:00",
+      "2030-06-01",
+      "2030",
+      ""
+    ]) {
+      expect([v, vale(v)]).toEqual([v, z.iso.datetime().safeParse(v).success]);
+    }
+  });
+
+  it("el listado rechaza un estado o un bbox que no son, en vez de ignorarlos", () => {
+    const vale = Schema.is(Esquemas.FiltroDeProyectos);
+    expect(vale({})).toBe(true);
+    expect(vale({ status: "in_progress", bbox: "-1.5,2,3.2,4", sort: "delivery" })).toBe(true);
+    expect(vale({ status: "activo" })).toBe(false);
+    expect(vale({ bbox: "1,2,3" })).toBe(false);
+    expect(vale({ q: "x".repeat(121) })).toBe(false);
+  });
+
+  it("el perfil del developer no lleva puntaje (D-094)", () => {
+    const perfil = {
+      organization: { id: "o1", name: "Norte SA", slug: "norte", bio: null, foundedYear: null },
+      stats: { projectsDelivered: 0, unitsSold: 0, investors: 0, yearsInBusiness: null },
+      previousProjects: [],
+      activeProjects: []
+    };
+    const estricto = Schema.decodeUnknownSync(Esquemas.PerfilDelDeveloper, {
+      onExcessProperty: "error"
+    });
+    expect(estricto(perfil)).toEqual(perfil);
+    expect(() => estricto({ ...perfil, stats: { ...perfil.stats, rating: 4.8 } })).toThrow();
+  });
+
   it("la etapa del certifier: sin evidencia vale, y su estado es uno de la FSM", () => {
     const etapa = {
       id: "s1",
@@ -440,7 +492,22 @@ describe("el Api", () => {
       "GET /api/v1/certifier/certificates",
       "GET /api/v1/certifier/invitations",
       "POST /api/v1/certifier/invitations/:id/accept",
-      "POST /api/v1/certifier/invitations/:id/decline"
+      "POST /api/v1/certifier/invitations/:id/decline",
+      "GET /api/v1/projects",
+      "POST /api/v1/projects",
+      "GET /api/v1/projects/:id",
+      "PATCH /api/v1/projects/:id",
+      "DELETE /api/v1/projects/:id",
+      "GET /api/v1/projects/:id/members",
+      "POST /api/v1/projects/:id/members",
+      "POST /api/v1/projects/:id/certifier-invitations",
+      "GET /api/v1/projects/:id/certifier-invitations",
+      "GET /api/v1/projects/:id/documents",
+      "GET /api/v1/projects/:id/building-schematic",
+      "GET /api/v1/projects/:id/developer",
+      "GET /api/v1/projects/:id/stages",
+      "GET /api/v1/projects/:id/stages/:stageId",
+      "POST /api/v1/projects/:id/stages/:stageId/retry-anchor"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -481,7 +548,16 @@ describe("el Api", () => {
       // Certificar y observar atestiguan (D-026).
       ...Array(2).fill("nunca"),
       ...Array(2).fill("lectura"),
-      ...Array(2).fill("nunca")
+      ...Array(2).fill("nunca"),
+      // El proyecto: lo escribe el admin, y reintentar un anclaje es suyo.
+      "lectura",
+      "nunca",
+      "lectura",
+      ...Array(2).fill("nunca"),
+      "lectura",
+      ...Array(3).fill("nunca"),
+      ...Array(5).fill("lectura"),
+      "nunca"
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

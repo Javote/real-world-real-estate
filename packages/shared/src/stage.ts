@@ -131,24 +131,3 @@ export const unitNewsEventSchema = z.strictObject({
   stageName: z.string().nullable()
 });
 export type UnitNewsEvent = z.infer<typeof unitNewsEventSchema>;
-
-export const stageWithThreadSchema = stageSchema.extend({ hasOnChainThread: z.boolean() });
-export type StageWithThread = z.infer<typeof stageWithThreadSchema>;
-
-export const evidenceBundleSummarySchema = z.strictObject({
-  id: z.string(),
-  commitmentHash: sha256HexSchema,
-  createdAt: z.coerce.date()
-});
-export type EvidenceBundleSummary = z.infer<typeof evidenceBundleSummarySchema>;
-
-export const stageEventSummarySchema = z.strictObject({
-  eventType: onChainEventTypeSchema,
-  toState: stageStateSchema.nullable(),
-  commitment: sha256HexSchema.nullable(),
-  txid: txidSchema.nullable(),
-  status: onChainEventStatusSchema,
-  outputRef: outputRefSchema.nullable(),
-  createdAt: z.coerce.date()
-});
-export type StageEventSummary = z.infer<typeof stageEventSummarySchema>;

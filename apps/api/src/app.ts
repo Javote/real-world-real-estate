@@ -16,8 +16,6 @@ import developerRoutes from "./routes/developer.routes.js";
 import developerComercialRoutes from "./routes/developer-comercial.routes.js";
 import investorRoutes from "./routes/investor.routes.js";
 import projectCoverRoutes from "./routes/project-cover.routes.js";
-import projectsRoutes from "./routes/projects.routes.js";
-import projectsObraRoutes from "./routes/projects-obra.routes.js";
 import publicRoutes from "./routes/public.routes.js";
 
 const app = express();
@@ -97,8 +95,6 @@ app.get("/health", async (_req, res) => {
 
 // El orden es semántico: dos routers con el mismo prefijo comparten pipeline, y el test de guards lee esta tabla.
 export const MONTAJE = [
-  { prefijo: "/api/v1/projects", router: projectsRoutes },
-  { prefijo: "/api/v1/projects", router: projectsObraRoutes },
   { prefijo: "/api/v1/contracts", router: contractsRoutes },
   { prefijo: "/api/v1/public", router: publicRoutes },
   { prefijo: "/api/v1/investor", router: investorRoutes },
