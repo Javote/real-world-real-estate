@@ -27,9 +27,17 @@ const dossier = (over: Parameters<typeof fabrica.dossier>[0] = {}): Dossier =>
         referenceId: 'e1',
         label: 'Plano general',
         sha256: SHA,
-        txid: TXID_ARTEFACTO
+        txid: TXID_ARTEFACTO,
+        uploadSignature: { role: 'developer', signedAt: '2026-05-10T12:00:00.000Z' }
       },
-      { kind: 'stage', referenceId: 's1', label: 'Etapa sin hash', sha256: null, txid: null }
+      {
+        kind: 'stage',
+        referenceId: 's1',
+        label: 'Etapa sin hash',
+        sha256: null,
+        txid: null,
+        uploadSignature: null
+      }
     ],
     completeness: 50,
     signatureTxid: TXID_FIRMA,
@@ -115,6 +123,7 @@ describe('/investor/unit/$unitId/dossier', () => {
     expect(vista.textContent).toContain('50%')
     expect(vista.textContent).toContain('Plano general')
     expect(vista.textContent).toContain('Etapa sin hash')
+    expect(vista.textContent).toContain('Firmado por Desarrollador el 10 may 2026')
     expect(vista.textContent).toContain(t['status.signed'])
     expect(vista.textContent).toContain(t['status.verified'])
     expect(vista.textContent).toContain(t['status.pending'])

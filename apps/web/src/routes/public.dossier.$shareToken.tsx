@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { dossierQueries } from '#/api/queries'
+import { FirmaDeLaSubida } from '#/components/DossierArtifacts'
 import { GradientHeader } from '#/components/domain/GradientHeader'
 import { HashChip } from '#/components/domain/HashChip'
 import { LanguageToggle } from '#/components/domain/LanguageToggle'
@@ -79,8 +80,9 @@ function PublicDossierPage() {
             key={`${a.kind}-${a.referenceId}`}
             className={cn('flex items-center gap-s2', CARD_SHELL_DENSE)}
           >
-            <span className="min-w-0 flex-1 truncate text-body-sm text-text-secondary">
-              {a.label}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-body-sm text-text-secondary">{a.label}</span>
+              <FirmaDeLaSubida firma={a.uploadSignature} />
             </span>
             {a.sha256 ? (
               <HashChip hash={a.sha256} copyLabel={t('hash.copy')} copiedLabel={t('hash.copied')} />

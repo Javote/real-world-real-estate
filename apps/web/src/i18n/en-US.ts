@@ -215,6 +215,7 @@ export const enUS = {
   'notary.dossier.masterHash': 'Dossier hash',
   'notary.dossier.signatureTxid': 'Signature TXID',
   'notary.dossier.artifacts': 'Dossier artifacts',
+  'dossier.uploadSignature': 'Signed by {rol} on {fecha}',
   'dossier.noArtifacts': 'This dossier has no artifacts yet.',
   'notary.dossier.sign': 'Verify and sign',
   'notary.dossier.signing': 'Signing…',

@@ -253,6 +253,16 @@ está verificado · el visto legal alcanza a v2.
   sesión saldría como "etapa".
 - Muestra los últimos 100 eventos, sin paginar. Los inicios de sesión cuentan.
 
+## Cómo quedó G3-4 (2026-12-28)
+
+- Cada artefacto del dossier trae `uploadSignature`: el rol de quien firmó la subida y la fecha, o nada. Es el mismo
+  dato para el comprador, el notario y el link público, y en ninguno va el nombre.
+- **La firma se verifica cada vez que se lee el dossier** (`firmasQueVerifican`, `platform/webauthn.ts`): la aserción
+  contra la clave pública guardada, el lote contra su challenge, y la etapa y el hash que la evidencia tiene hoy. Si
+  algo no da, no se muestra. Revocar la passkey no saca lo ya firmado.
+- **No entra en el hash maestro:** los dossiers ya firmados conservan el suyo.
+- El rol es el que la persona tiene hoy, porque la firma no lo guarda: solo se muestra si es uno que sube evidencia.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

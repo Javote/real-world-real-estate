@@ -16433,6 +16433,34 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "uploadSignature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "admin",
+                                      "developer"
+                                    ]
+                                  },
+                                  "signedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "signedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -16440,7 +16468,8 @@
                           "referenceId",
                           "label",
                           "sha256",
-                          "txid"
+                          "txid",
+                          "uploadSignature"
                         ],
                         "additionalProperties": false
                       }
@@ -16818,6 +16847,34 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "uploadSignature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "admin",
+                                      "developer"
+                                    ]
+                                  },
+                                  "signedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "signedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -16825,7 +16882,8 @@
                           "referenceId",
                           "label",
                           "sha256",
-                          "txid"
+                          "txid",
+                          "uploadSignature"
                         ],
                         "additionalProperties": false
                       }
@@ -17909,6 +17967,34 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "uploadSignature": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "admin",
+                                      "developer"
+                                    ]
+                                  },
+                                  "signedAt": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "role",
+                                  "signedAt"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -17916,7 +18002,8 @@
                           "referenceId",
                           "label",
                           "sha256",
-                          "txid"
+                          "txid",
+                          "uploadSignature"
                         ],
                         "additionalProperties": false
                       }

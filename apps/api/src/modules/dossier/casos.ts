@@ -14,6 +14,7 @@ import { Audit } from "../../platform/servicios/audit.js";
 import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES, type ErrorDeApi } from "../../platform/servicios/errores.js";
 import { Notify } from "../../platform/servicios/notify.js";
+import { firmasQueVerifican } from "../../platform/webauthn.js";
 import { renderTextPdf } from "../../utils/pdf.js";
 import * as q from "./queries.js";
 import {
@@ -44,7 +45,13 @@ const compilado = Effect.fnUntraced(function* (
   const hashActual = masterHashDe(artefactos);
 
   if (firmado) yield* reconciliar(fila.id);
-  const firma = firmado ? yield* consulta((k) => q.eventoDeFirma(k, fila.id)) : undefined;
+  const [firma, firmasDeSubida] = yield* Effect.all(
+    [
+      firmado ? consulta((k) => q.eventoDeFirma(k, fila.id)) : Effect.succeed(undefined),
+      consulta((k) => firmasQueVerifican(k, fila.projectId))
+    ],
+    { concurrency: "unbounded" }
+  );
 
   return {
     id: fila.id,
@@ -55,7 +62,10 @@ const compilado = Effect.fnUntraced(function* (
     masterHash: firmado ? fila.masterHash : hashActual,
     compiledAt: firmado ? new Date(fila.compiledAt) : yield* DateTime.nowAsDate,
     status: estadoVigente(fila, hashActual),
-    artifacts: artefactos,
+    artifacts: artefactos.map((a) => ({
+      ...a,
+      uploadSignature: firmasDeSubida.get(a.referenceId) ?? null
+    })),
     completeness: completitud(artefactos),
     signatureTxid: firma?.txid ?? null,
     signedAt: fila.signedAt ? new Date(fila.signedAt) : null,

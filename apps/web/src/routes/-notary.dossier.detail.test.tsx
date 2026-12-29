@@ -12,7 +12,8 @@ const ARTEFACTO = {
   referenceId: 's1',
   label: 'Cimentación',
   sha256: 'd'.repeat(64),
-  txid: null
+  txid: null,
+  uploadSignature: null
 }
 const unDossier = () => fabrica.dossier({ artifacts: [ARTEFACTO] })
 

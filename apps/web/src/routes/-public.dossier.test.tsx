@@ -20,9 +20,17 @@ const dossier = (over: Parameters<typeof fabrica.dossierPublico>[0] = {}) =>
         referenceId: 'e1',
         label: 'Plano general',
         sha256: HASH_ARTEFACTO,
-        txid: null
+        txid: null,
+        uploadSignature: { role: 'developer', signedAt: '2026-05-10T12:00:00.000Z' }
       },
-      { kind: 'stage', referenceId: 's1', label: 'Etapa sin hash', sha256: null, txid: null }
+      {
+        kind: 'stage',
+        referenceId: 's1',
+        label: 'Etapa sin hash',
+        sha256: null,
+        txid: null,
+        uploadSignature: null
+      }
     ],
     ...over
   })
@@ -42,6 +50,11 @@ describe('/public/dossier/:shareToken (sin sesión)', () => {
     expect(main.textContent).toContain(t['status.signed'])
     expect(main.textContent).toContain('Plano general')
     expect(main.textContent).toContain('Etapa sin hash')
+    expect(
+      within(main)
+        .getAllByText(/^Firmado por/)
+        .map((f) => f.textContent)
+    ).toEqual(['Firmado por Desarrollador el 10 may 2026'])
     expect(main.textContent).toContain(t['investor.dossier.certificationBody'])
   })
 

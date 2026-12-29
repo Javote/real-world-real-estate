@@ -3,12 +3,20 @@ import { sha256HexSchema, txidSchema } from "./hashes";
 import { dossierIdSchema, projectIdSchema, unitIdSchema } from "./ids";
 import { onChainEventSchema } from "./stage";
 
+/** Quién puede subir evidencia, y por lo tanto firmarla con su passkey (D-112). */
+export const EVIDENCE_SIGNER_ROLES = ["admin", "developer"] as const;
+export type EvidenceSignerRole = (typeof EVIDENCE_SIGNER_ROLES)[number];
+
 export const dossierArtifactSchema = z.strictObject({
   kind: z.enum(["stage", "evidence", "release"]),
   referenceId: z.string(),
   label: z.string(),
   sha256: sha256HexSchema.nullable(),
-  txid: txidSchema.nullable()
+  txid: txidSchema.nullable(),
+  /** La firma de quien subió la evidencia, solo si verifica: el rol, nunca el nombre (SPEC-902, decisión 17). */
+  uploadSignature: z
+    .strictObject({ role: z.enum(EVIDENCE_SIGNER_ROLES), signedAt: z.coerce.date() })
+    .nullable()
 });
 export type DossierArtifact = z.infer<typeof dossierArtifactSchema>;
 

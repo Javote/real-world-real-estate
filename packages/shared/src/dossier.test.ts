@@ -17,7 +17,8 @@ const artifact = {
   referenceId: "ev1",
   label: "Permiso de obra",
   sha256: "a".repeat(64),
-  txid: null
+  txid: null,
+  uploadSignature: null
 };
 
 describe("dossierArtifactSchema", () => {
@@ -28,6 +29,15 @@ describe("dossierArtifactSchema", () => {
     expect(dossierArtifactSchema.safeParse({ ...artifact, sha256: null, txid: null }).success).toBe(
       true
     );
+  });
+
+  it("la firma de la subida lleva el rol y la fecha, y nada que diga quién es", () => {
+    const firma = { role: "developer", signedAt: "2026-11-03T14:22:10.000Z" };
+    const con = (uploadSignature: object) =>
+      dossierArtifactSchema.safeParse({ ...artifact, uploadSignature }).success;
+    expect(con(firma)).toBe(true);
+    expect(con({ ...firma, role: "buyer" })).toBe(false);
+    expect(con({ ...firma, name: "Ana Torres" })).toBe(false);
   });
 
   it("rechaza un kind que no sea de las tres clases", () => {

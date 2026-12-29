@@ -216,6 +216,7 @@ export const esAR = {
   'notary.dossier.masterHash': 'Hash del dossier',
   'notary.dossier.signatureTxid': 'TXID de la firma',
   'notary.dossier.artifacts': 'Artefactos del dossier',
+  'dossier.uploadSignature': 'Firmado por {rol} el {fecha}',
   'dossier.noArtifacts': 'Este dossier todavía no tiene artefactos.',
   'notary.dossier.sign': 'Verificar y firmar',
   'notary.dossier.signing': 'Firmando…',

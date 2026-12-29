@@ -33,7 +33,10 @@ export function insumosAlFirmar(insumos: Insumos, firmadoEn: number): Insumos {
   };
 }
 
-export function artefactosDe(insumos: Insumos): DossierArtifact[] {
+/** Lo que entra en el hash maestro. La firma de la subida se muestra al lado y no entra: el hash no cambia. */
+export type ArtefactoComprometido = Omit<DossierArtifact, "uploadSignature">;
+
+export function artefactosDe(insumos: Insumos): ArtefactoComprometido[] {
   return [
     ...insumos.stages.map((s) => ({
       kind: "stage" as const,
@@ -60,14 +63,14 @@ export function artefactosDe(insumos: Insumos): DossierArtifact[] {
 }
 
 /** Qué parte de los artefactos tiene un TXID, de 0 a 100. */
-export function completitud(artefactos: DossierArtifact[]): number {
+export function completitud(artefactos: ArtefactoComprometido[]): number {
   if (artefactos.length === 0) return 0;
   const conPrueba = artefactos.filter((a) => a.txid !== null).length;
   return Math.round((conPrueba / artefactos.length) * 100);
 }
 
 // El orden de los artefactos es parte del compromiso.
-export function masterHashDe(artefactos: DossierArtifact[]): string {
+export function masterHashDe(artefactos: ArtefactoComprometido[]): string {
   const canonico = JSON.stringify(
     artefactos.map((a) => [a.kind, a.referenceId, a.sha256 ?? "", a.txid ?? ""])
   );

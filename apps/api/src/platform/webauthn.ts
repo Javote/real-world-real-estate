@@ -1,10 +1,17 @@
 import { createHash } from "node:crypto";
-import { type EvidenceSignatureProof, mensajeDelLote } from "@plataforma/shared";
+import {
+  EVIDENCE_SIGNER_ROLES,
+  type EvidenceSignatureProof,
+  type EvidenceSignerRole,
+  mensajeDelLote
+} from "@plataforma/shared";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { createId } from "../db/id.js";
 import type { EvidenceSignatureTable } from "../db/types.js";
+import { agrupar } from "../lib/arrays.js";
 import { db } from "../lib/db.js";
 import { sql } from "../lib/kysely.js";
+import type { Ejecutor } from "./audit.js";
 import { entorno } from "./config.js";
 
 /**
@@ -144,4 +151,85 @@ export async function firmaDeLaEvidencia(
     signature: firma.signature,
     signedAt: new Date(firma.createdAt).toISOString()
   };
+}
+
+/** Si la aserción guardada firma `challenge` con esa clave pública, sin pasar por la base ni por el dominio. */
+async function asercionVerifica(
+  firma: Pick<
+    EvidenceSignatureTable,
+    "challenge" | "authenticatorData" | "clientDataJSON" | "signature"
+  > & { publicKey: string }
+): Promise<boolean> {
+  const { verifySignature } = await import("@simplewebauthn/server/helpers");
+  const bytes = (b64url: string) => new Uint8Array(Buffer.from(b64url, "base64url"));
+  try {
+    const cliente = Buffer.from(firma.clientDataJSON, "base64url");
+    const { type, challenge } = JSON.parse(cliente.toString("utf8"));
+    if (type !== "webauthn.get" || challenge !== firma.challenge) return false;
+    return await verifySignature({
+      signature: bytes(firma.signature),
+      data: new Uint8Array(
+        Buffer.concat([
+          bytes(firma.authenticatorData),
+          createHash("sha256").update(cliente).digest()
+        ])
+      ),
+      credentialPublicKey: bytes(firma.publicKey)
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Quién firmó cada evidencia de un proyecto, por id de evidencia, con su rol y sin su nombre. Entra solo si
+ * la firma verifica ahora, sobre la etapa y el hash que la evidencia tiene (regla 17). Revocar la passkey
+ * no la saca: lo firmado antes sigue firmado.
+ */
+export async function firmasQueVerifican(
+  e: Ejecutor,
+  projectId: string
+): Promise<Map<string, { role: EvidenceSignerRole; signedAt: Date }>> {
+  const filas = await e
+    .selectFrom("Evidence")
+    .innerJoin("EvidenceSignature", "EvidenceSignature.id", "Evidence.signatureId")
+    .innerJoin("Passkey", "Passkey.id", "EvidenceSignature.passkeyId")
+    .innerJoin("User", "User.id", "EvidenceSignature.userId")
+    .select([
+      "Evidence.id as evidenceId",
+      "Evidence.stageId as etapaActual",
+      "Evidence.sha256Hash as sha256Hash",
+      "EvidenceSignature.id as id",
+      "EvidenceSignature.stageId as stageId",
+      "EvidenceSignature.challenge as challenge",
+      "EvidenceSignature.sha256Hashes as sha256Hashes",
+      "EvidenceSignature.authenticatorData as authenticatorData",
+      "EvidenceSignature.clientDataJSON as clientDataJSON",
+      "EvidenceSignature.signature as signature",
+      "EvidenceSignature.createdAt as createdAt",
+      "Passkey.publicKey as publicKey",
+      "User.role as role"
+    ])
+    .where("Evidence.projectId", "=", projectId)
+    .orderBy(sql`"Evidence".rowid`)
+    .execute();
+
+  const vigentes = new Map<string, { role: EvidenceSignerRole; signedAt: Date }>();
+  await Promise.all(
+    [...agrupar(filas, (f) => f.id).values()].map(async (lote) => {
+      const firma = lote[0]!;
+      const role = EVIDENCE_SIGNER_ROLES.find((r) => r === firma.role);
+      const hashes = firma.sha256Hashes
+        ? (JSON.parse(firma.sha256Hashes) as string[])
+        : lote.map((f) => f.sha256Hash);
+      if (!role || challengeDelLote(firma.stageId, hashes) !== firma.challenge) return;
+      if (!(await asercionVerifica(firma))) return;
+      for (const f of lote) {
+        if (f.etapaActual === firma.stageId && hashes.includes(f.sha256Hash)) {
+          vigentes.set(f.evidenceId, { role, signedAt: new Date(firma.createdAt) });
+        }
+      }
+    })
+  );
+  return vigentes;
 }

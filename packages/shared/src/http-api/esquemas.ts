@@ -1,6 +1,6 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { byteLength, PASSWORD_MAX_BYTES, PASSWORD_MIN_CHARS, userRoleSchema } from "../auth";
-import { DOSSIER_STATUSES } from "../dossier";
+import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
 import { ONCHAIN_EVENT_STATUSES, ONCHAIN_EVENT_TYPES, STAGE_STATES } from "../stage";
 
 // Los mismos patrones y mensajes que `params.ts` y `hashes.ts`: un id, un hash o un TXID que oRPC
@@ -32,7 +32,10 @@ export const DossierArtifact = Schema.Struct({
   referenceId: Schema.String,
   label: Schema.String,
   sha256: Schema.NullOr(Sha256Hex),
-  txid: Schema.NullOr(Txid)
+  txid: Schema.NullOr(Txid),
+  uploadSignature: Schema.NullOr(
+    Schema.Struct({ role: Schema.Literals(EVIDENCE_SIGNER_ROLES), signedAt: Fecha })
+  )
 });
 
 export const Dossier = Schema.Struct({

@@ -48,6 +48,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GM-2a | Al subir una foto se guardan la hora y el GPS que declara en su EXIF | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-2 |
 | GM-3 | El comprador ve desde su perfil lo que hizo en la plataforma, con el comprobante de lo anclado | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-3 |
 | GM-2b | La galería de la etapa muestra la hora y el GPS como "declarado por la foto" | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-2 |
+| G3-4b | El dossier, también el del link público, dice qué rol firmó cada evidencia y cuándo, solo si la firma verifica | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-4 |
 
 ## MCP
 
