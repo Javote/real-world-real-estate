@@ -34,7 +34,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 |---|---|---|---|---|---|---|
 | G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |
 | GM-3 | B | El comprador ve sus propios eventos | M2 | `investor.routes.ts`, una pantalla | — | libre |
-| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | libre |
+| GM-2a | A | Guardar GPS y hora de cada foto al subirla 🟡 | M2 | `developer-evidencia.routes.ts`, una migración | — | ▶ carril-a |
 | GM-2b | A | Mostrarlos como "declarado por la foto" | M2 | `project.$projectId.stage.$stageId.tsx` | GM-2a | libre |
 
 ### 1.2 · Contratos firmados y un dossier completo
