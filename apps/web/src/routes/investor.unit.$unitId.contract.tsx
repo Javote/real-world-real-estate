@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ApiError } from '#/api/port'
 import { contratoQueries, unidadQueries } from '#/api/queries'
+import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { Loading } from '#/components/domain/Loading'
 import type { ReleaseRecord } from '#/components/domain/ReleaseProofList'
 import { ReleaseProofList } from '#/components/domain/ReleaseProofList'
@@ -112,9 +113,23 @@ function InvestorContract() {
           </article>
         ) : null}
 
+        {contrato ? (
+          <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
+            <h2 className="text-label font-bold uppercase text-text-muted">
+              {t('investor.contract.schedule')}
+            </h2>
+            <CronogramaDelContrato
+              schedule={contrato.schedule}
+              totalMinorUnits={contrato.totalMinorUnits}
+              currency={contrato.currency}
+            />
+            <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+          </article>
+        ) : null}
+
         <article className="flex flex-col gap-s3" data-testid="INV-RELEASES-LIST-002">
           <h2 className="text-label font-bold uppercase text-text-muted">
-            {t('investor.contract.schedule')}
+            {t('investor.contract.releases')}
           </h2>
           {releasesPending ? (
             <Loading />

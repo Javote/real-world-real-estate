@@ -198,6 +198,13 @@ está verificado · el visto legal alcanza a v2.
 - Probado en el navegador, en un celular, contra la API local con anclaje simulado: 201 con los pesos y el plazo guardados,
   y el 400 con v2 apagado. Contra Preprod no se probó.
 
+## Cómo quedó G1-4b (2026-12-28)
+
+- **Dos tarjetas, como las capturas 23 y 24:** el cronograma (`CronogramaDelContrato`) y las liberaciones con su
+  comprobante, que ya estaban y pasan a llamarse "Liberaciones por etapa".
+- `GET /investor/contracts/{unitId}` trae `schedule`, armado por la misma función que el del developer
+  (`domain/cronograma.ts`): los dos ven los mismos montos. Muestra anclajes, así que reconcilia al leer (D-077).
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

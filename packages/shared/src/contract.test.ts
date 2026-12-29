@@ -134,7 +134,8 @@ describe("investorContractSchema", () => {
         currency: "USD",
         signedAt: null,
         investorId: "inv1",
-        unitReference: "A-101"
+        unitReference: "A-101",
+        schedule: [{ stageNumber: 1, amountMinorUnits: 100_000, release: null }]
       }).success
     ).toBe(true);
   });

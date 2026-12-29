@@ -134,6 +134,15 @@ describe('/developer/project/$projectId/contracts', () => {
     expect(botones.map((b) => b.textContent)).toEqual(['Registrar liberación de la etapa 1'])
   })
 
+  it('mientras no se sabe el estado de las etapas no ofrece liberar', async () => {
+    preparar([contrato()])
+    vi.spyOn(api, 'listProjectStages').mockReturnValue(new Promise(() => {}))
+    montar()
+
+    await screen.findByTestId('CONTRACT-SCHEDULE')
+    expect(screen.queryByTestId('DEV-RELEASE-EXECUTE-002')).toBeNull()
+  })
+
   it('el botón de volver lleva al detalle del proyecto', async () => {
     preparar([])
     const router = montar()

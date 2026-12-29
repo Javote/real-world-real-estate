@@ -86,6 +86,7 @@ export const investorContractSchema = z.strictObject({
   currency: z.string(),
   signedAt: z.number().nullable(),
   investorId: z.string(),
-  unitReference: z.string()
+  unitReference: z.string(),
+  schedule: z.array(contractScheduleStageSchema)
 });
 export type InvestorContract = z.infer<typeof investorContractSchema>;

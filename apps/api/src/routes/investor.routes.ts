@@ -16,6 +16,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
 import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
+import { cronogramasDe } from "../domain/cronograma.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { ultimoBundlePorStage } from "../domain/stage-transition.js";
 import { agrupar } from "../lib/arrays.js";
@@ -516,7 +517,7 @@ const contractProcedure = os
   .input(z.strictObject({ unitId: cuidParamSchema }))
   .output(investorContractSchema)
   .handler(async ({ input }) => {
-    const contrato = await db
+    const { projectId, ...contrato } = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
       .select([
@@ -525,12 +526,16 @@ const contractProcedure = os
         "Contract.currency as currency",
         "Contract.signedAt as signedAt",
         "Contract.investorId as investorId",
-        "Unit.unitReference as unitReference"
+        "Unit.unitReference as unitReference",
+        "Unit.projectId as projectId"
       ])
       .where("Contract.unitId", "=", input.unitId)
       .executeTakeFirstOrThrow();
 
-    return contrato;
+    await reconciliarParaLectura({ projectId });
+    const cronogramas = await cronogramasDe(projectId, [contrato]);
+
+    return { ...contrato, schedule: cronogramas.get(contrato.id)! };
   });
 const contractHandler = new OpenAPIHandler({ contractProcedure });
 

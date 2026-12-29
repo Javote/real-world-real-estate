@@ -8,7 +8,6 @@ import {
   type InvitationStatus,
   invitationSchema,
   MAQUINA_UNIDAD,
-  montosPorEtapa,
   paymentAttestationSchema,
   paymentReleaseResultSchema,
   positiveIntParamSchema,
@@ -22,6 +21,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { createId } from "../db/id.js";
 import { anchorCommitmentEvent, commitmentOf, reanclarDe } from "../domain/anchoring.js";
+import { cronogramasDe } from "../domain/cronograma.js";
 import { notify } from "../domain/notify.js";
 import { reconciliarParaLectura } from "../domain/reconcile.js";
 import { porProyecto, porReferencia } from "../lib/arrays.js";
@@ -313,7 +313,7 @@ const contractsOfProjectProcedure = os
 
     if (contratos.length === 0) return [];
 
-    const [anclajes, etapas, liberaciones] = await Promise.all([
+    const [anclajes, cronogramas] = await Promise.all([
       db
         .selectFrom("Invitation")
         .innerJoin("OnChainEvent", (join) =>
@@ -331,54 +331,8 @@ const contractsOfProjectProcedure = os
         .where("Invitation.unitId", "in", [...new Set(contratos.map((c) => c.unitId))])
         .where("Invitation.status", "=", "accepted")
         .execute(),
-      db
-        .selectFrom("Stage")
-        .select(["sequenceOrder", "weightBps"])
-        .where("projectId", "=", input.id)
-        .orderBy("sequenceOrder", "asc")
-        .execute(),
-      db
-        .selectFrom("PaymentAttestation")
-        .leftJoin("OnChainEvent", (join) =>
-          join
-            .onRef("OnChainEvent.referenceId", "=", "PaymentAttestation.id")
-            .on("OnChainEvent.eventType", "=", "PAYMENT_RELEASE")
-        )
-        .select([
-          "PaymentAttestation.contractId as contractId",
-          "PaymentAttestation.stageNumber as stageNumber",
-          "PaymentAttestation.id as id",
-          "PaymentAttestation.amountMinorUnits as amountMinorUnits",
-          "PaymentAttestation.releasedAt as releasedAt",
-          "OnChainEvent.commitment as commitment",
-          "OnChainEvent.txid as txid",
-          "OnChainEvent.status as anchorStatus"
-        ])
-        .where(
-          "PaymentAttestation.contractId",
-          "in",
-          contratos.map((c) => c.id)
-        )
-        .execute()
+      cronogramasDe(input.id, contratos)
     ]);
-
-    const liberada = new Map(
-      liberaciones.map(({ contractId, stageNumber, ...release }) => [
-        `${contractId}/${stageNumber}`,
-        release
-      ])
-    );
-    const cronogramaDe = (contrato: { id: string; totalMinorUnits: number }) => {
-      const montos = montosPorEtapa(
-        contrato.totalMinorUnits,
-        etapas.map((e) => e.weightBps)
-      );
-      return etapas.map(({ sequenceOrder }, i) => ({
-        stageNumber: sequenceOrder,
-        amountMinorUnits: montos[i]!,
-        release: liberada.get(`${contrato.id}/${sequenceOrder}`) ?? null
-      }));
-    };
 
     return contratos.map(({ investorEmail, ...contrato }) => {
       const candidatos = anclajes.filter(
@@ -401,7 +355,7 @@ const contractsOfProjectProcedure = os
         unitStatus: contrato.unitStatus as UnitStatus,
         txid: anclaje?.txid ?? null,
         commitment: anclaje?.commitment ?? null,
-        schedule: cronogramaDe(contrato)
+        schedule: cronogramas.get(contrato.id)!
       };
     });
   });

@@ -20,6 +20,10 @@ const contrato = (over: Partial<Record<keyof Contrato, unknown>> = {}): Contrato
     signedAt: Date.parse('2026-08-15T12:00:00Z'),
     investorId: 'u-inv',
     unitReference: 'Torre A · 4B',
+    schedule: [
+      { stageNumber: 1, amountMinorUnits: 5000000, release: null },
+      { stageNumber: 2, amountMinorUnits: 10000000, release: null }
+    ],
     ...over
   }) as unknown as Contrato
 
@@ -83,6 +87,15 @@ describe('/investor/unit/$unitId/contract', () => {
     await screen.findByText('Torre A · 4B')
   })
 
+  it('muestra cuánto le toca a cada etapa, y aclara que el pago va por fuera (D-070)', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    const cronograma = await screen.findByTestId('CONTRACT-SCHEDULE')
+    expect(cronograma.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
+    expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
+  })
+
   it('contrato sin firmar — dice "sin fecha de firma"', async () => {
     preparar({ contrato: contrato({ signedAt: null }) })
     montar()
@@ -130,7 +143,8 @@ describe('/investor/unit/$unitId/contract', () => {
     preparar({ contrato: new ApiError(500, 'boom'), unidad: 'error' })
     montar()
 
-    await screen.findByText(t['investor.contract.schedule'])
+    await screen.findByText(t['investor.contract.releases'])
+    expect(screen.queryByTestId('CONTRACT-SCHEDULE')).toBeNull()
     expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
   })
 
@@ -138,7 +152,8 @@ describe('/investor/unit/$unitId/contract', () => {
     preparar({ contrato: 'cargando' })
     montar()
 
-    await screen.findByText(t['investor.contract.schedule'])
+    await screen.findByText(t['investor.contract.releases'])
+    expect(screen.queryByTestId('CONTRACT-SCHEDULE')).toBeNull()
     expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
   })
 

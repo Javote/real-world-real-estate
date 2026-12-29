@@ -282,6 +282,12 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
     expect(cronograma.filter((e) => e.release !== null)).toEqual([
       expect.objectContaining({ stageNumber, release })
     ]);
+
+    const { body: delComprador } = await request(app)
+      .get(`/api/v1/investor/contracts/${unitId}`)
+      .set("Authorization", `Bearer ${tokenInvestor}`)
+      .expect(200);
+    expect(delComprador.schedule).toEqual(cronograma);
   });
 
   it("una segunda invitación aceptada sobre la unidad no duplica ni cruza el anclaje", async () => {
