@@ -297,6 +297,60 @@ describe("los esquemas: los mismos patrones y mensajes que zod", () => {
     expect(filtro({ projectId: stageId, status: "Open" })).toBe(true);
   });
 
+  it("la etapa del certifier: sin evidencia vale, y su estado es uno de la FSM", () => {
+    const etapa = {
+      id: "s1",
+      name: "Cimentación",
+      sequenceOrder: 1,
+      state: "Pending",
+      validationCritical: true,
+      weightBps: 1000,
+      policy: null,
+      projectId: "p1",
+      projectName: "Torre Norte",
+      evidence: [],
+      bundle: null,
+      history: []
+    };
+    const vale = Schema.is(Esquemas.EtapaDelCertifier);
+    expect(vale(etapa)).toBe(true);
+    expect(vale({ ...etapa, state: "Cancelled" })).toBe(false);
+
+    const kpis = { assigned: 3, certified: 1, observed: 1, totalStages: 5 };
+    expect(Schema.is(Esquemas.KpisDelCertifier)(kpis)).toBe(true);
+    expect(Schema.is(Esquemas.KpisDelCertifier)({ ...kpis, assigned: -1 })).toBe(false);
+  });
+
+  it("un certificado sin TXID es null, y su anclaje es uno de los tres estados reales", () => {
+    const pagina = (anchorStatus: string | null) => ({
+      items: [
+        {
+          stageId: "s1",
+          stageName: "Cimentación",
+          projectName: "Torre Norte",
+          certifiedAt: null,
+          commitmentHash: null,
+          txid: null,
+          anchorStatus
+        }
+      ],
+      nextCursor: null
+    });
+    const vale = Schema.is(Esquemas.PaginaDeCertificados);
+    expect(vale(pagina(null))).toBe(true);
+    expect(vale(pagina("Broadcasting"))).toBe(false);
+  });
+
+  it("corregir una etapa no toca su estado, y la nota de una observación es obligatoria", () => {
+    expect(
+      Schema.decodeUnknownSync(Esquemas.ActualizarEtapa)({ name: "x", state: "Completed" })
+    ).toEqual({ name: "x" });
+    const nota = Schema.is(Esquemas.ObservarEtapa);
+    expect(nota({ note: "" })).toBe(false);
+    expect(nota({ note: "a".repeat(2000) })).toBe(true);
+    expect(nota({ note: "a".repeat(2001) })).toBe(false);
+  });
+
   it("una lista de ids va separada por comas, sin espacios", () => {
     const id = "a".repeat(24);
     const vale = Schema.is(Esquemas.ListaDeIds);
@@ -374,7 +428,19 @@ describe("el Api", () => {
       "DELETE /api/v1/evidence/:id",
       "GET /api/v1/evidence/:bundleId/proof/:fileHash",
       "GET /api/v1/evidence/:bundleId/files",
-      "POST /api/v1/developer/projects/:id/stages/:stageId/evidence"
+      "POST /api/v1/developer/projects/:id/stages/:stageId/evidence",
+      "GET /api/v1/stages/:id",
+      "PATCH /api/v1/stages/:id",
+      "PATCH /api/v1/stages/:id/state",
+      "GET /api/v1/certifier/kpis",
+      "GET /api/v1/certifier/assignments",
+      "GET /api/v1/certifier/stages/:id",
+      "POST /api/v1/certifier/stages/:id/certify",
+      "POST /api/v1/certifier/stages/:id/observe",
+      "GET /api/v1/certifier/certificates",
+      "GET /api/v1/certifier/invitations",
+      "POST /api/v1/certifier/invitations/:id/accept",
+      "POST /api/v1/certifier/invitations/:id/decline"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -407,7 +473,15 @@ describe("el Api", () => {
       ...Array(2).fill("lectura"),
       ...Array(4).fill("nunca"),
       ...Array(2).fill("lectura"),
-      "nunca"
+      "nunca",
+      "lectura",
+      "libre",
+      "ancla",
+      ...Array(3).fill("lectura"),
+      // Certificar y observar atestiguan (D-026).
+      ...Array(2).fill("nunca"),
+      ...Array(2).fill("lectura"),
+      ...Array(2).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

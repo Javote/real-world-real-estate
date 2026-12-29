@@ -5,7 +5,7 @@ import { createId } from "../src/db/id.js";
 import { notifyProjectDevelopers } from "../src/domain/notify.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 // SPEC-902 G0-4: lo que resuelve el certifier le llega al developer, con su nota, y al comprador cuando
 // la etapa queda completa (M2-D1).
@@ -42,7 +42,7 @@ async function etapaEnCurso() {
   const { id } = await crearStageMinteado({
     projectId,
     name: "Etapa con aviso",
-    sequenceOrder: 8_000_000 + Math.floor(Math.random() * 1_000_000),
+    sequenceOrder: siguienteOrden(),
     validationCritical: false,
     actorUserId: await idDe(FIXTURES.activo.email)
   });

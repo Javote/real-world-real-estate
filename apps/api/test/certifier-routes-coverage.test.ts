@@ -4,6 +4,7 @@ import app from "../src/app.js";
 import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -12,8 +13,7 @@ let tokenCertificador: string;
 let tokenAdmin: string;
 let proyecto: string;
 
-let siguienteSequenceOrder = Math.floor(Math.random() * 1_000_000) + 500_000;
-const proximoSequenceOrder = () => siguienteSequenceOrder++;
+const proximoSequenceOrder = siguienteOrden;
 
 async function crearStage(opts: { state: "Pending" | "InProgress"; validationCritical?: boolean }) {
   const ahora = new Date();
@@ -184,6 +184,12 @@ describe("POST /certifier/stages/:id/certify", () => {
       .set("Authorization", `Bearer ${tokenCertificador}`);
 
     expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      defined: true,
+      code: "STAGE_TRANSITION_INVALID",
+      status: 409,
+      message: "Invalid stage transition: Pending → Completed"
+    });
   });
 });
 
@@ -209,6 +215,23 @@ describe("POST /certifier/stages/:id/observe", () => {
       .send({ note: "Falta el acta de replanteo" });
 
     expect(res.status).toBe(409);
+  });
+
+  it("sin nota, o con una clave de más, es 400 y la etapa no se mueve", async () => {
+    const stageId = await crearStage({ state: "InProgress" });
+    for (const cuerpo of [{}, { note: "" }, { note: "x", state: "Completed" }]) {
+      const res = await request(app)
+        .post(`/api/v1/certifier/stages/${stageId}/observe`)
+        .set("Authorization", `Bearer ${tokenCertificador}`)
+        .send(cuerpo);
+      expect(res.status).toBe(400);
+    }
+    const { state } = await db
+      .selectFrom("Stage")
+      .select("state")
+      .where("id", "=", stageId)
+      .executeTakeFirstOrThrow();
+    expect(state).toBe("InProgress");
   });
 });
 

@@ -7,7 +7,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
 import { firmaPara } from "./helpers/passkey.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 const sha256Pair = (a: string, b: string) =>
   createHash("sha256")
@@ -18,14 +18,13 @@ const pdf = () => Buffer.from(`%PDF-1.4\nevidencia ${createId()}\n%%EOF\n`);
 let miembro: string;
 let projectId: string;
 let actorId: string;
-let contador = Math.floor(Math.random() * 1_000_000) + 4_000_000;
 
 const nuevoStage = async () =>
   (
     await crearStageMinteado({
       projectId,
       name: "Stage de cobertura A2 (evidence)",
-      sequenceOrder: ++contador,
+      sequenceOrder: siguienteOrden(),
       actorUserId: actorId
     })
   ).id;

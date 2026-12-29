@@ -7,6 +7,7 @@ import { reconciliarParaLectura, repararHilosSospechosos } from "../src/domain/r
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 
@@ -125,7 +126,7 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
           id,
           projectId: proyecto,
           name: "SPEC-018 cierre — findLiveThread falla",
-          sequenceOrder: Math.floor(Math.random() * 1_000_000) + 700_000,
+          sequenceOrder: siguienteOrden(),
           state: "InProgress",
           validationCritical: false,
           createdAt: ahora,

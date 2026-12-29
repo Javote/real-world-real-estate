@@ -4,10 +4,6 @@ import type {
   CapitalByProject,
   CapitalMonthlyPoint,
   CapitalSummary,
-  CertifierAssignment,
-  CertifierCertificate,
-  CertifierKpis,
-  CertifierStageView,
   CreateDeveloperProjectInput,
   CreateInvitationInput,
   CreateUnitInput,
@@ -18,11 +14,9 @@ import type {
   InvestorDirectoryEntry,
   InviteCertifierInput,
   LoginRequest,
-  ObserveStageInput,
   Profile,
   ProjectListQuery,
   ReleasePaymentInput,
-  StageTransitionInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateUnitInput
@@ -132,8 +126,10 @@ export const api = {
   },
 
   getDeveloperKpis: () => request<DeveloperKpis>('/api/v1/developer/kpis'),
-  getCertifierKpis: () => request<CertifierKpis>('/api/v1/certifier/kpis'),
-  getCertifierAssignments: () => request<CertifierAssignment[]>('/api/v1/certifier/assignments'),
+  getCertifierKpis: () =>
+    request<EnElCable<typeof Esquemas.KpisDelCertifier>>('/api/v1/certifier/kpis'),
+  getCertifierAssignments: () =>
+    request<EnElCable<typeof Esquemas.AsignacionDelCertifier>[]>('/api/v1/certifier/assignments'),
   getNotaryKpis: () => request<EnElCable<typeof Esquemas.NotaryKpis>>('/api/v1/notary/kpis'),
   getPilotMetrics: () =>
     request<EnElCable<typeof Esquemas.InformeDelPiloto>>('/api/v1/admin/pilot-metrics'),
@@ -148,7 +144,7 @@ export const api = {
   setMilestoneState: (stageId: string, state: StageState) =>
     request<Stage>(
       `/api/v1/stages/${stageId}/state`,
-      jsonInit<StageTransitionInput>('PATCH', { state })
+      jsonInit<EnElCable<typeof Esquemas.TransicionDeEtapa>>('PATCH', { state })
     ),
 
   listDeveloperProjects: () => request<DeveloperProject[]>('/api/v1/developer/projects'),
@@ -343,7 +339,7 @@ export const api = {
     ),
 
   getCertifierStage: (stageId: string) =>
-    request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),
+    request<EnElCable<typeof Esquemas.EtapaDelCertifier>>(`/api/v1/certifier/stages/${stageId}`),
 
   certifyStage: (stageId: string) =>
     request<{ anchor: { txid: string | null; status: string } }>(
@@ -354,11 +350,11 @@ export const api = {
   observeStage: (stageId: string, note: string) =>
     request<{ anchor: { txid: string | null; status: string } }>(
       `/api/v1/certifier/stages/${stageId}/observe`,
-      jsonInit<ObserveStageInput>('POST', { note })
+      jsonInit<EnElCable<typeof Esquemas.ObservarEtapa>>('POST', { note })
     ),
 
   listCertificates: (cursor?: string) =>
-    request<Paginated<CertifierCertificate>>(
+    request<EnElCable<typeof Esquemas.PaginaDeCertificados>>(
       `/api/v1/certifier/certificates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
     ),
 

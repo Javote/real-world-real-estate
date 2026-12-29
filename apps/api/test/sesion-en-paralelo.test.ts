@@ -106,6 +106,6 @@ describe("la sesión trae al usuario de la base en cada pedido: su rol y su isAc
       .set("Authorization", `Bearer ${t}`);
 
     expect(res.status).toBe(401);
-    expect(res.body).toEqual({ message: "User not active" });
+    expect(res.body).toMatchObject({ code: "UNAUTHORIZED", message: "User not active" });
   });
 });

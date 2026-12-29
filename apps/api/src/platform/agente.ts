@@ -51,10 +51,6 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "POST /api/v1/projects/:id/stages/:stageId/retry-anchor": "nunca",
   "GET /api/v1/projects/:id/stages/:stageId": "lectura",
 
-  "GET /api/v1/stages/:id": "lectura",
-  "PATCH /api/v1/stages/:id": "libre",
-  "PATCH /api/v1/stages/:id/state": "ancla",
-
   "GET /api/v1/contracts/:contractId/releases": "lectura",
 
   "GET /api/v1/public/projects/:id/cover": "nunca",
@@ -87,20 +83,9 @@ export const CLASE_DE_AGENTE_EN_EXPRESS: Readonly<Record<string, ClaseDeAgente>>
   "POST /api/v1/developer/projects/:id/invitations": "libre",
   "GET /api/v1/developer/projects/:id/contracts": "lectura",
   "POST /api/v1/developer/contracts/:id/releases/:stageNum": "ancla",
-  // La firma de la evidencia es de una persona con su passkey (D-112): un agente no la sube.
   "PUT /api/v1/developer/projects/:id/cover": "libre",
   "GET /api/v1/developer/capital/summary": "lectura",
   "GET /api/v1/developer/capital/monthly": "lectura",
   "GET /api/v1/developer/capital/by-project": "lectura",
-  "GET /api/v1/developer/investors": "lectura",
-
-  "GET /api/v1/certifier/kpis": "lectura",
-  "GET /api/v1/certifier/assignments": "lectura",
-  "GET /api/v1/certifier/invitations": "lectura",
-  "POST /api/v1/certifier/invitations/:id/accept": "nunca",
-  "POST /api/v1/certifier/invitations/:id/decline": "nunca",
-  "GET /api/v1/certifier/stages/:id": "lectura",
-  "POST /api/v1/certifier/stages/:id/certify": "nunca",
-  "POST /api/v1/certifier/stages/:id/observe": "nunca",
-  "GET /api/v1/certifier/certificates": "lectura"
+  "GET /api/v1/developer/investors": "lectura"
 };

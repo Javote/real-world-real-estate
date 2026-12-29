@@ -16,6 +16,7 @@ import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
 import { compuerta } from "./helpers/compuerta.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 let tokenAdmin: string;
@@ -163,7 +164,7 @@ async function stage() {
       id,
       projectId: proyecto,
       name: "Stage de reconciliación",
-      sequenceOrder: Math.floor(Math.random() * 1_000_000) + 500_000,
+      sequenceOrder: siguienteOrden(),
       state: "InProgress",
       validationCritical: false,
       createdAt: ahora,

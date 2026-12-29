@@ -13,7 +13,7 @@ import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
 import { firmaPara } from "./helpers/passkey.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 const UPLOAD_DIR = resolve(process.cwd(), process.env.UPLOAD_DIR ?? "./test-uploads");
 
@@ -318,7 +318,7 @@ describe("POST .../evidence · dispara Pending → InProgress", () => {
         id,
         projectId,
         name: "Stage para auto-transición",
-        sequenceOrder: Math.floor(Math.random() * 1_000_000) + 500_000,
+        sequenceOrder: siguienteOrden(),
         state: estado,
         validationCritical: false,
         createdAt: ahora,
@@ -396,7 +396,7 @@ describe("POST .../evidence · evidencia authoritative sin autoridad emisora (D-
         id,
         projectId,
         name: "Stage para authoritative=on",
-        sequenceOrder: Math.floor(Math.random() * 1_000_000) + 700_000,
+        sequenceOrder: siguienteOrden(),
         state: "Pending",
         validationCritical: true,
         createdAt: ahora,
@@ -768,7 +768,6 @@ describe("POST .../evidence · un stage Completed no acepta más evidencia", () 
 describe("SPEC-218 · subida por lote", () => {
   let actorId: string;
   let investorId: string;
-  let contador = 990_000;
 
   beforeAll(async () => {
     actorId = (
@@ -792,7 +791,7 @@ describe("SPEC-218 · subida por lote", () => {
       await crearStageMinteado({
         projectId,
         name: "Stage de lote",
-        sequenceOrder: ++contador,
+        sequenceOrder: siguienteOrden(),
         actorUserId: actorId
       })
     ).id;

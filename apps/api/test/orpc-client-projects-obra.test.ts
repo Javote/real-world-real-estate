@@ -9,6 +9,7 @@ import { projectsObraOrpcRouter } from "../src/routes/projects-obra.routes.js";
 import { FIXTURES } from "./global-setup.js";
 import { escuchar } from "./helpers/escuchar.js";
 import { createORPCClient, OpenAPILink, type RouterClient } from "./helpers/orpc.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 function crearCliente(link: InstanceType<typeof OpenAPILink>) {
   return createORPCClient<RouterClient<typeof projectsObraOrpcRouter>>(link);
@@ -29,7 +30,7 @@ async function crearStage(estado: "Pending" | "InProgress" = "Pending") {
       id,
       projectId: proyecto,
       name: "Stage cliente oRPC obra",
-      sequenceOrder: Math.floor(Math.random() * 1_000_000) + 600_000,
+      sequenceOrder: siguienteOrden(),
       state: estado,
       validationCritical: false,
       createdAt: ahora,

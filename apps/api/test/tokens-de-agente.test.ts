@@ -10,7 +10,6 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { authenticate, authorize } from "../src/middlewares/auth.js";
 import { FUERA_DEL_ALCANCE } from "../src/platform/agente.js";
-import { audit } from "../src/platform/audit.js";
 import { auth } from "../src/platform/better-auth.js";
 import { conAgente } from "../src/platform/canal.js";
 import { Audit } from "../src/platform/servicios/audit.js";
@@ -18,7 +17,7 @@ import { correr } from "../src/platform/servicios/correr.js";
 import { alcanceDe, rolPermite } from "../src/platform/tokens-de-agente.js";
 import { FIXTURES } from "./global-setup.js";
 import { usuarioConSesion } from "./helpers/sesion.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 // P4 (SPEC-701 R5): el token de agente es una clave de `apiKey`, entra por el mismo `Authorization`
 // que la web, su alcance acota las rutas por clase, y el audit dice `agente` sin que el handler lo pase.
@@ -343,7 +342,7 @@ describe("el canal del audit", () => {
     const stage = await crearStageMinteado({
       projectId,
       name: "Stage del token de agente",
-      sequenceOrder: 8_000_000 + Math.floor(Math.random() * 100_000),
+      sequenceOrder: siguienteOrden(),
       actorUserId: devId
     });
     const res = await request(app)

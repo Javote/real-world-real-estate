@@ -10,7 +10,7 @@ import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
 import { escuchar } from "./helpers/escuchar.js";
 import { firmaPara } from "./helpers/passkey.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 vi.mock("@plataforma/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@plataforma/shared")>()),
@@ -37,14 +37,13 @@ const archivosEnDisco = () => {
 let miembro: string;
 let projectId: string;
 let actorId: string;
-let contador = Math.floor(Math.random() * 1_000_000) + 3_000_000;
 
 const nuevoStage = async () =>
   (
     await crearStageMinteado({
       projectId,
       name: "Stage de cobertura A2",
-      sequenceOrder: ++contador,
+      sequenceOrder: siguienteOrden(),
       actorUserId: actorId
     })
   ).id;

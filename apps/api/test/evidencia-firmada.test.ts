@@ -21,7 +21,7 @@ import {
   crearAutenticador,
   firmaDelLote
 } from "./helpers/passkey.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 const login = async (f: { email: string; password: string }) =>
   (await request(app).post("/api/v1/auth/login").send(f)).body.token as string;
@@ -61,7 +61,7 @@ const nuevoStage = async () =>
     await crearStageMinteado({
       projectId,
       name: "Stage de evidencia firmada",
-      sequenceOrder: 7_000_000 + Math.floor(Math.random() * 1_000_000),
+      sequenceOrder: siguienteOrden(),
       actorUserId: devId
     })
   ).id;

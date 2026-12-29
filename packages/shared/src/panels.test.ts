@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  certifierAssignmentSchema,
-  certifierKpisSchema,
-  developerKpisSchema,
-  notaryKpisSchema,
-  pendingDossierSchema
-} from "./panels";
+import { developerKpisSchema, notaryKpisSchema, pendingDossierSchema } from "./panels";
 
 describe("developerKpisSchema", () => {
   it("acepta KPIs pendientes como null, no cero — cero mentiría con precisión decimal", () => {
@@ -28,51 +22,6 @@ describe("developerKpisSchema", () => {
         capitalRaisedMinorUnits: null,
         averageProgress: 101,
         verifiedDocuments: 0
-      }).success
-    ).toBe(false);
-  });
-});
-
-describe("certifierKpisSchema", () => {
-  it("acepta los cuatro contadores", () => {
-    expect(
-      certifierKpisSchema.safeParse({
-        assigned: 3,
-        certified: 1,
-        observed: 1,
-        totalStages: 5
-      }).success
-    ).toBe(true);
-  });
-
-  it("rechaza un contador negativo", () => {
-    expect(
-      certifierKpisSchema.safeParse({
-        assigned: -1,
-        certified: 1,
-        observed: 1,
-        totalStages: 5
-      }).success
-    ).toBe(false);
-  });
-});
-
-describe("certifierAssignmentSchema", () => {
-  it("sequenceOrder es positivo, nunca cero", () => {
-    expect(
-      certifierAssignmentSchema.safeParse({
-        stageId: "s1",
-        projectName: "Torre Norte",
-        stageName: "Cimentación",
-        sequenceOrder: 1
-      }).success
-    ).toBe(true);
-    expect(
-      certifierAssignmentSchema.safeParse({
-        stageId: "s1",
-        projectName: "Torre Norte",
-        stageName: "Cimentación",
-        sequenceOrder: 0
       }).success
     ).toBe(false);
   });

@@ -211,6 +211,23 @@ describe("las rutas del HttpApi, como dato", () => {
       ...PERFIL,
       acceso: { proyecto: { via, param: "id" }, membresias: ["developer", "buyer", "verifier"] }
     });
+    const SU_DEVELOPER = {
+      roles: ["admin", "developer"],
+      acceso: { proyecto: { via: "Stage", param: "id" }, membresias: ["developer"] }
+    };
+    const delCertifier = (acceso: object) => ({ roles: ["admin", "verifier"], acceso });
+    const DE_SUS_PROYECTOS = delCertifier({
+      scopeEnQuery: "projectScope(cualquier membresía)"
+    });
+    const SU_CERTIFIER = delCertifier({
+      proyecto: { via: "Stage", param: "id" },
+      membresias: ["verifier"]
+    });
+    const LO_QUE_CERTIFICO = delCertifier({ scopeEnQuery: "Stage.certifiedById = usuario" });
+    const SUS_INVITACIONES = delCertifier({
+      scopeEnQuery: "CertifierInvitation.certifierId = usuario"
+    });
+    const SU_INVITACION = delCertifier({ dueño: { via: "CertifierInvitation", param: "id" } });
     expect(rutasDelHttpApi()).toEqual(
       (
         [
@@ -468,6 +485,22 @@ describe("las rutas del HttpApi, como dato", () => {
               clase: "nunca"
             }
           ] as never[])
+          .concat(
+            [
+              ["GET", "/api/v1/stages/:id", MIEMBRO_DE("Stage"), "lectura"],
+              ["PATCH", "/api/v1/stages/:id", SU_DEVELOPER, "libre"],
+              ["PATCH", "/api/v1/stages/:id/state", SU_DEVELOPER, "ancla"],
+              ["GET", "/api/v1/certifier/kpis", DE_SUS_PROYECTOS, "lectura"],
+              ["GET", "/api/v1/certifier/assignments", DE_SUS_PROYECTOS, "lectura"],
+              ["GET", "/api/v1/certifier/stages/:id", SU_CERTIFIER, "lectura"],
+              ["POST", "/api/v1/certifier/stages/:id/certify", SU_CERTIFIER, "nunca"],
+              ["POST", "/api/v1/certifier/stages/:id/observe", SU_CERTIFIER, "nunca"],
+              ["GET", "/api/v1/certifier/certificates", LO_QUE_CERTIFICO, "lectura"],
+              ["GET", "/api/v1/certifier/invitations", SUS_INVITACIONES, "lectura"],
+              ["POST", "/api/v1/certifier/invitations/:id/accept", SU_INVITACION, "nunca"],
+              ["POST", "/api/v1/certifier/invitations/:id/decline", SU_INVITACION, "nunca"]
+            ].map(([metodo, path, regla, clase]) => ({ metodo, path, regla, clase })) as never[]
+          )
       )
     );
   });

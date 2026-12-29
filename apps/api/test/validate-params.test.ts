@@ -19,7 +19,12 @@ describe("path params inválidos — 400 antes de tocar la base", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(400);
-    expect(res.body.fieldErrors).toBeDefined();
+    expect(res.body).toEqual({
+      defined: false,
+      code: "BAD_REQUEST",
+      status: 400,
+      message: 'Missing or invalid "id"'
+    });
   });
 
   it("un :id bien formado pero inexistente sigue dando 404 — no se confunden las dos cosas", async () => {

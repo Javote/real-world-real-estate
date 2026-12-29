@@ -149,9 +149,9 @@ aristas que salen de ahí son suyas. Confirmada por el dueño el 2026-09-08.
 | Transición | Quién | Mecanismo | Dónde vive |
 |---|---|---|---|
 | `Pending → InProgress` | developer, **automático** | la primera evidencia subida | `developer-evidencia.routes.ts` |
-| `Observed → InProgress` | developer, **manual** | "Reanudar etapa" (`/developer/progress`) | `stages.routes.ts` · `PATCH /:id/state` |
-| `InProgress → Completed` | certifier, **exclusivo** | "Certificar" | `certifier.routes.ts` |
-| `InProgress → Observed` | certifier, **exclusivo** | "Observar" | `certifier.routes.ts` |
+| `Observed → InProgress` | developer, **manual** | "Reanudar etapa" (`/developer/progress`) | `modules/stage` · `PATCH /stages/:id/state` |
+| `InProgress → Completed` | certifier, **exclusivo** | "Certificar" | `modules/certifier` |
+| `InProgress → Observed` | certifier, **exclusivo** | "Observar" | `modules/certifier` |
 | cualquiera | admin | sin restricción | — |
 
 Por qué las dos entradas a `InProgress` tienen mecanismos distintos: el diagrama canónico

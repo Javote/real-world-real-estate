@@ -2,6 +2,7 @@ import { HttpApi } from "effect/http-api";
 import { AperturasApi } from "./aperturas";
 import { AuditApi } from "./audit";
 import { AuthApi } from "./auth";
+import { CertifierApi } from "./certifier";
 import { DisputasApi } from "./disputas";
 import { DossierApi } from "./dossier";
 import { EncuestasApi } from "./encuestas";
@@ -10,11 +11,13 @@ import { MetricasApi } from "./metricas";
 import { NotificacionesApi } from "./notificaciones";
 import { PasskeysApi } from "./passkeys";
 import { ProfileApi } from "./profile";
+import { StageApi } from "./stage";
 import { UsersApi } from "./users";
 
 export { AperturasApi } from "./aperturas";
 export { AuditApi } from "./audit";
 export { AuthApi } from "./auth";
+export { CertifierApi } from "./certifier";
 export { DisputasApi } from "./disputas";
 export { DossierApi, DossierNoEncontrado, FirmaNueva } from "./dossier";
 export { EncuestasApi } from "./encuestas";
@@ -25,6 +28,7 @@ export { MetricasApi } from "./metricas";
 export { NotificacionesApi } from "./notificaciones";
 export { PasskeysApi } from "./passkeys";
 export { ProfileApi } from "./profile";
+export { StageApi } from "./stage";
 export { UsersApi, UsuarioNoEncontrado } from "./users";
 
 /** Lo que viaja por el cable de un esquema: el tipo que tipa el cliente fino de la web (D2). */
@@ -58,6 +62,8 @@ export class Api extends HttpApi.make("propnexus")
   .add(AuditApi)
   .add(DisputasApi)
   .add(EvidenceApi)
+  .add(StageApi)
+  .add(CertifierApi)
   // Como Zod: el 400 lista todo lo que está mal, no solo lo primero.
   .annotate(HttpApi.PayloadParseOptions, { errors: "all" })
   .prefix("/api/v1") {}

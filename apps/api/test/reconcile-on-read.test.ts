@@ -5,6 +5,7 @@ import { createId } from "../src/db/id.js";
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 let contratoId: string;
@@ -108,7 +109,7 @@ async function bundleConArchivo(): Promise<{ bundleId: string; fileHash: string 
       id: stageId,
       projectId: proyecto,
       name: "Stage para reconcile-on-read",
-      sequenceOrder: 900_010 + Math.floor(Math.random() * 1000),
+      sequenceOrder: siguienteOrden(),
       state: "InProgress",
       validationCritical: false,
       createdAt: ahora,

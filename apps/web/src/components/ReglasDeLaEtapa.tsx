@@ -1,10 +1,14 @@
-import type { SignerSet } from '@plataforma/shared'
 import { HashChip } from '#/components/domain/HashChip'
 import { formatDateTime, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
-import { claveDelFirmante, type PoliticaDeLaEtapa, pasosQueSeFirman } from '#/lib/reglasDeLaEtapa'
+import {
+  type Conjunto,
+  claveDelFirmante,
+  type PoliticaDeLaEtapa,
+  pasosQueSeFirman
+} from '#/lib/reglasDeLaEtapa'
 
 interface ReglasDeLaEtapaProps {
   weightBps: number
@@ -25,9 +29,7 @@ export function ReglasDeLaEtapa({ weightBps, policy }: ReglasDeLaEtapaProps) {
           {formatPercent(weightBps / 10_000, locale, 2)}
         </Regla>
         <Regla nombre={t('stage.rules.deadline')}>
-          {policy?.deadline
-            ? formatDateTime(String(policy.deadline), locale)
-            : t('stage.rules.noDeadline')}
+          {policy?.deadline ? formatDateTime(policy.deadline, locale) : t('stage.rules.noDeadline')}
         </Regla>
         {firman.map(({ paso, conjunto }) => (
           <Regla key={paso} nombre={t(paso)}>
@@ -52,7 +54,7 @@ function Regla({ nombre, children }: { nombre: string; children: React.ReactNode
   )
 }
 
-function Firmantes({ conjunto }: { conjunto: SignerSet | null }) {
+function Firmantes({ conjunto }: { conjunto: Conjunto | null }) {
   const { t } = useTranslation()
   return (
     <span className="flex flex-wrap items-center gap-s2">

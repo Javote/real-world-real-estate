@@ -11,7 +11,6 @@ import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewa
 import { entorno } from "./platform/config.js";
 import { montarHttpApi } from "./platform/http-api.js";
 import capitalRoutes from "./routes/capital.routes.js";
-import certifierRoutes from "./routes/certifier.routes.js";
 import contractsRoutes from "./routes/contracts.routes.js";
 import developerRoutes from "./routes/developer.routes.js";
 import developerComercialRoutes from "./routes/developer-comercial.routes.js";
@@ -20,7 +19,6 @@ import projectCoverRoutes from "./routes/project-cover.routes.js";
 import projectsRoutes from "./routes/projects.routes.js";
 import projectsObraRoutes from "./routes/projects-obra.routes.js";
 import publicRoutes from "./routes/public.routes.js";
-import stagesRoutes from "./routes/stages.routes.js";
 
 const app = express();
 
@@ -101,15 +99,13 @@ app.get("/health", async (_req, res) => {
 export const MONTAJE = [
   { prefijo: "/api/v1/projects", router: projectsRoutes },
   { prefijo: "/api/v1/projects", router: projectsObraRoutes },
-  { prefijo: "/api/v1/stages", router: stagesRoutes },
   { prefijo: "/api/v1/contracts", router: contractsRoutes },
   { prefijo: "/api/v1/public", router: publicRoutes },
   { prefijo: "/api/v1/investor", router: investorRoutes },
   { prefijo: "/api/v1/developer", router: developerRoutes },
   { prefijo: "/api/v1/developer", router: developerComercialRoutes },
   { prefijo: "/api/v1/developer", router: capitalRoutes },
-  { prefijo: "/api/v1/developer", router: projectCoverRoutes },
-  { prefijo: "/api/v1/certifier", router: certifierRoutes }
+  { prefijo: "/api/v1/developer", router: projectCoverRoutes }
 ] as const;
 
 for (const { prefijo, router } of MONTAJE) {

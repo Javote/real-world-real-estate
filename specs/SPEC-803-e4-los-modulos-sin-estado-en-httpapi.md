@@ -213,3 +213,15 @@ esto de nuevo:
 
 Dos respuestas cambiaron, y ninguna la usa la web: un `:fileHash` mal formado de un paquete que no existe es 404 y
 no 400 (la regla corre antes del decode), y una subida en JSON es 415 y no 400.
+
+`stage` también (`modules/stage` y `modules/certifier`, 2026-12-29): la etapa, sus dos `PATCH` y las nueve rutas del
+certifier. `mover` es la única puerta a `transitionStage`, para el developer y para el certifier.
+
+- **Un id del path sin forma de id es 400 en el guard** (`tieneFormaDeId`), para todos los módulos: la regla lo busca
+  antes del decode, y desde la mudanza de `evidence` salía como un 404 de algo que no existe.
+- **`HttpApi.PayloadParseOptions` se puede anotar en un endpoint**, no solo en el grupo: mover una etapa rechaza una
+  clave de más y corregirla la ignora, como antes.
+- **Los 409 de certificar y observar llevan su código** (`STAGE_TRANSITION_INVALID`, `STAGE_EVIDENCE_REQUIRED`,
+  `STAGE_EVIDENCE_UNATTRIBUTED`). Antes eran un `CONFLICT` con el código en el `message`; la web mostraba, y muestra,
+  el mismo texto genérico.
+- Un cuerpo en `certify`, `accept` o `decline` se ignora: no lo declaran.

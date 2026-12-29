@@ -27,7 +27,7 @@ function unStage(overrides: Partial<Awaited<ReturnType<typeof api.getCertifierSt
         authoritative: true,
         mimeType: 'application/pdf',
         sha256Hash: 'a'.repeat(64),
-        uploadedAt: new Date('2026-09-01T00:00:00Z'),
+        uploadedAt: '2026-09-01T00:00:00.000Z',
         txid: null
       }
     ],
@@ -213,14 +213,14 @@ describe('/certifier/stage/$stageId', () => {
           {
             id: 'h1',
             toState: 'Observed',
-            createdAt: new Date('2026-09-02T00:00:00Z'),
+            createdAt: '2026-09-02T00:00:00.000Z',
             note: 'Falta el acta de replanteo',
             txid: TXID
           },
           {
             id: 'h2',
             toState: 'Completed',
-            createdAt: new Date('2026-09-03T00:00:00Z'),
+            createdAt: '2026-09-03T00:00:00.000Z',
             note: null,
             txid: null
           }

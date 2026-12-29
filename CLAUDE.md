@@ -82,7 +82,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 |---|---|---|---|---|---|---|
 | G3-1 | B | Perfil: ver, sumar y revocar passkeys (la API ya está) | nuestro | `ProfileScreen.tsx` | — | opcional |
 | G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | nuestro | `platform/webauthn.ts`, una migración | G3-1 | opcional |
-| G3-2b | A | Passkey al certificar y al observar 🔴 | nuestro | `certifier.routes.ts`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | opcional |
+| G3-2b | A | Passkey al certificar y al observar 🔴 | nuestro | `modules/certifier`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | opcional |
 | G3-2c | A | Passkey al firmar el dossier 🔴 | nuestro | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | opcional |
 | G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a | opcional |
 | G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | nuestro | `domain/anchoring.ts` | G3-2a | opcional |
@@ -104,8 +104,7 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E5-stage | A | `stage` a HttpApi 🟡 | `stages.routes.ts`, `certifier.routes.ts` | — | ▶ carril-a |
-| E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | E5-stage | libre |
+| E5-project | A | `project` a HttpApi 🟡 | `projects*.routes.ts`, `developer.routes.ts` | — | libre |
 | E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | libre |
 | E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
 | E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |

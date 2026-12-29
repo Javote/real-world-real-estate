@@ -29,22 +29,6 @@ export const STAGE_TRANSITION_ERRORS = {
   deadlineNotReached: "STAGE_POLICY_DEADLINE_NOT_REACHED"
 } as const;
 
-export const stageTransitionSchema = z.strictObject({
-  state: stageStateSchema
-});
-
-export type StageTransitionInput = z.infer<typeof stageTransitionSchema>;
-
-export const updateStageSchema = z.object({
-  name: z.string().min(1).optional(),
-  sequenceOrder: z.number().int().positive().optional(),
-  validationCritical: z.boolean().optional()
-});
-export type UpdateStageInput = z.infer<typeof updateStageSchema>;
-
-export const observeStageSchema = z.strictObject({ note: z.string().min(1).max(2000) });
-export type ObserveStageInput = z.infer<typeof observeStageSchema>;
-
 export interface StageCatalogEntry {
   name: string;
   sequenceOrder: number;

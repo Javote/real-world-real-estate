@@ -27,7 +27,7 @@ describe('/certifier/issued', () => {
           stageId: 's1',
           stageName: 'Cimentación',
           projectName: 'Torre A',
-          certifiedAt: new Date('2026-09-01T00:00:00Z'),
+          certifiedAt: '2026-09-01T00:00:00.000Z',
           commitmentHash: 'a'.repeat(64),
           txid: 'b'.repeat(64),
           anchorStatus: 'Confirmed'
@@ -52,7 +52,7 @@ describe('/certifier/issued', () => {
           stageId: 's2',
           stageName: 'Estructura',
           projectName: 'Torre A',
-          certifiedAt: new Date('2026-09-02T00:00:00Z'),
+          certifiedAt: '2026-09-02T00:00:00.000Z',
           commitmentHash: 'c'.repeat(64),
           txid: null,
           anchorStatus: null

@@ -14,7 +14,7 @@ import {
   ReglaDeAcceso,
   SinSesion
 } from "@plataforma/shared/http-api";
-import { ByteSize, Cause, Context, Effect, Layer, Option, Predicate, Scope } from "effect";
+import { ByteSize, Cause, Context, Effect, Layer, Option, Predicate, Schema, Scope } from "effect";
 import {
   FindMyWay,
   HttpIncomingMessage,
@@ -30,6 +30,7 @@ import { autorizar, type LectorDeParam, sesionDesde } from "../middlewares/auth.
 import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuditLive } from "../modules/audit/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
+import { CertifierLive } from "../modules/certifier/http-api.js";
 import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
@@ -38,6 +39,7 @@ import { MetricasLive } from "../modules/metricas/http-api.js";
 import { NotificacionesLive } from "../modules/notificaciones/http-api.js";
 import { PasskeysLive } from "../modules/passkeys/http-api.js";
 import { ProfileLive } from "../modules/profile/http-api.js";
+import { StageLive } from "../modules/stage/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
@@ -98,6 +100,8 @@ export type EntradaDelGuard = {
   readonly cuerpo: Effect.Effect<unknown>;
 };
 
+const tieneFormaDeId = Schema.is(Esquemas.Cuid);
+
 const leeElCuerpo = ({ acceso }: ReglaDeAutorizacion): boolean =>
   (typeof acceso !== "string" && "alguna" in acceso ? acceso.alguna : [acceso]).some(
     (r) => typeof r !== "string" && "proyecto" in r && r.proyecto.en === "body"
@@ -129,7 +133,8 @@ export const guardar = Effect.fnUntraced(function* (
   const leer: LectorDeParam = (param, en) => {
     const fuente = fuentes[en];
     const valor = Predicate.hasProperty(fuente, param) ? fuente[param] : undefined;
-    return typeof valor === "string" && valor
+    // Un id del path sin forma de id es 400 antes de buscarlo: no se confunde con uno que no existe.
+    return typeof valor === "string" && (en === "path" ? tieneFormaDeId(valor) : valor)
       ? valor
       : { ok: false, status: 400, message: `Missing or invalid "${param}"` };
   };
@@ -248,6 +253,8 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(AuditLive),
   Layer.provide(DisputasLive),
   Layer.provide(EvidenceLive),
+  Layer.provide(StageLive),
+  Layer.provide(CertifierLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)
 );

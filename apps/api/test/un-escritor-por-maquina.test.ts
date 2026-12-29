@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { updateStageSchema, updateUnitSchema } from "@plataforma/shared";
+import { updateUnitSchema } from "@plataforma/shared";
+import { Esquemas } from "@plataforma/shared/http-api";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
 // PLAN-2026-12-01-maquinas-de-estado M7: un `status` o un `state` se escribe por `transicionar`, que pone
@@ -60,6 +62,10 @@ describe("un solo escritor por máquina (M7)", () => {
 
   it("los PATCH que vuelcan su body en un `.set` no dejan pasar el estado", () => {
     expect(updateUnitSchema.safeParse({ status: "sold" }).success).toBe(false);
-    expect(updateStageSchema.parse({ name: "x", state: "Completed" })).not.toHaveProperty("state");
+    const cambio = Schema.decodeUnknownSync(Esquemas.ActualizarEtapa)({
+      name: "x",
+      state: "Completed"
+    });
+    expect(cambio).not.toHaveProperty("state");
   });
 });

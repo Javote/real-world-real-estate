@@ -6,6 +6,7 @@ import { createId } from "../src/db/id.js";
 import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 let tokenAdmin: string;
@@ -94,7 +95,7 @@ async function meterEnBundle(evidenceId: string) {
     .values({
       id: createId(),
       projectId: proyecto,
-      stageId: await crearStage(Math.floor(Math.random() * 1_000_000) + 900_000),
+      stageId: await crearStage(siguienteOrden()),
       commitmentHash: "c".repeat(64),
       createdById: null,
       createdAt: ahora

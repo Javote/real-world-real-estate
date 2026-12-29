@@ -172,7 +172,8 @@ Lo de abajo es la forma Express, la de los módulos que todavía no se mudaron (
   `authorize`, y con los cuerpos de error de oRPC literales (`test/http-api.test.ts`). La sesión se resuelve en el
   montaje, para correr el handler adentro de `conAgente`; el middleware la lee de un
   `AsyncLocalStorage`. Corre antes del decode del payload; una regla que lee el cuerpo lo
-  pide con `en: "body"`, y una del query con `en: "query"`.
+  pide con `en: "body"`, y una del query con `en: "query"`. Un id del path sin forma de id
+  es 400 ahí mismo.
 - **El `HttpApiSchemaError` del decode no está en el tipo del handler**, y `Autorizacion` lo recibe
   envuelto en el `HandlerError` privado del builder (`Publico`, crudo): sin `errorDelDecode`, el 400
   sale vacío.
@@ -362,6 +363,9 @@ test pasa solo y falla en la suite, hereda estado de módulo de otro archivo:
 **Un test que necesita un servidor usa `escuchar(app)`** (`test/helpers/escuchar.ts`), nunca
 `app.listen(0)`: en macOS ese puerto puede ser de otro programa, que contesta 401 o 404 al azar.
 `request(app)` ya lo hace.
+
+**Un test que planta una etapa toma su número de `siguienteOrden()`** (`test/helpers/stages.ts`), nunca de
+`Math.random()`: dos etapas del mismo proyecto chocan cada tanto.
 
 **Una carrera se prueba con `compuerta`** (`test/helpers/compuerta.ts`), que frena la primera
 consulta a una tabla hasta que el test la suelta. Con `Promise.all` el intercalado casi nunca se da

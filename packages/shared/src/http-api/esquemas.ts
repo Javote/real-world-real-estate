@@ -5,7 +5,9 @@ import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { EVIDENCE_TYPES } from "../documents";
 import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
 import { EVIDENCE_MAX_FILES, EVIDENCE_REJECTION_CODES } from "../evidence-rules";
+import { MAX_FIRMANTES } from "../firmantes";
 import type { NotificationId, UnitId } from "../ids";
+import { INVITATION_STATUSES } from "../invitation";
 import { NOTIFICATION_CATEGORIES } from "../notifications";
 import { PROJECT_STATUSES } from "../project";
 import {
@@ -704,4 +706,119 @@ export const EvidenciaSubida = Schema.Struct({
   merkleRoot: Sha256Hex,
   anchor: OnChainEvent,
   stageStartBlocked: Schema.NullOr(MotivoSinArrancar)
+});
+
+/** Una etapa con su evidencia y su proyecto; sin hilo, todavía no se puede anclar una transición. */
+export const EtapaConDetalle = Schema.Struct({
+  ...Etapa.fields,
+  evidences: Schema.Array(Evidencia),
+  project: Proyecto,
+  hasOnChainThread: Schema.Boolean
+});
+
+/** Sin `state`: el estado lo mueve solo una transición. */
+export const ActualizarEtapa = Schema.Struct({
+  name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+  sequenceOrder: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+  validationCritical: Schema.optionalKey(Schema.Boolean)
+});
+
+export const TransicionDeEtapa = Schema.Struct({ state: Schema.Literals(STAGE_STATES) });
+
+/** La etapa después de una transición, con el evento que la ancla. */
+export const EtapaAnclada = Schema.Struct({ ...Etapa.fields, anchor: OnChainEvent });
+
+const Firmantes = Schema.Struct({
+  keys: Schema.Array(Schema.String.check(Schema.isPattern(/^[0-9a-f]{56}$/u))).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_FIRMANTES)
+  ),
+  threshold: Schema.Int.check(Schema.isGreaterThan(0))
+});
+
+/** La política de una etapa: un conjunto en `null` es el operador, y un plazo en `null`, ninguno. */
+export const PoliticaDeLaEtapa = Schema.Struct({
+  start: Schema.NullOr(Firmantes),
+  review: Schema.NullOr(Firmantes),
+  fallback: Schema.NullOr(Firmantes),
+  deadline: Schema.NullOr(Fecha)
+});
+
+export const KpisDelCertifier = Schema.Struct({
+  assigned: Natural,
+  certified: Natural,
+  observed: Natural,
+  totalStages: Natural
+});
+
+export const AsignacionDelCertifier = Schema.Struct({
+  stageId: Schema.String,
+  projectName: Schema.String,
+  stageName: Schema.String,
+  sequenceOrder: Schema.Int.check(Schema.isGreaterThan(0))
+});
+
+/** La etapa como la revisa el certifier: su evidencia, el paquete anclado y qué se decidió antes. */
+export const EtapaDelCertifier = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  sequenceOrder: Schema.Int.check(Schema.isGreaterThan(0)),
+  state: Schema.Literals(STAGE_STATES),
+  validationCritical: Schema.Boolean,
+  weightBps: Natural,
+  /** `null`: su hilo es v1, sin firmantes ni plazo propios. */
+  policy: Schema.NullOr(PoliticaDeLaEtapa),
+  projectId: Schema.String,
+  projectName: Schema.String,
+  evidence: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      originalFilename: Schema.String,
+      category: Schema.String,
+      authoritative: Schema.Boolean,
+      mimeType: Schema.String,
+      sha256Hash: Schema.NullOr(Sha256Hex),
+      uploadedAt: Fecha,
+      txid: Schema.NullOr(Txid)
+    })
+  ),
+  bundle: Schema.NullOr(Schema.Struct({ id: Schema.String, txid: Schema.NullOr(Txid) })),
+  history: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      toState: Schema.Literals(STAGE_STATES),
+      createdAt: Fecha,
+      note: Schema.NullOr(Schema.String),
+      txid: Schema.NullOr(Txid)
+    })
+  )
+});
+
+export const ObservarEtapa = Schema.Struct({
+  note: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000))
+});
+
+/** Lo que certificó quien pide. Sin TXID está pendiente, nunca "verificado" (regla 17). */
+export const PaginaDeCertificados = Pagina(
+  Schema.Struct({
+    stageId: Schema.String,
+    stageName: Schema.String,
+    projectName: Schema.String,
+    certifiedAt: Schema.NullOr(Fecha),
+    commitmentHash: Schema.NullOr(Sha256Hex),
+    txid: Schema.NullOr(Txid),
+    anchorStatus: Schema.NullOr(Schema.Literals(ONCHAIN_EVENT_STATUSES))
+  })
+);
+
+/** La invitación a certificar un proyecto. */
+export const InvitacionACertificar = Schema.Struct({
+  id: Schema.String,
+  projectId: Schema.String,
+  projectName: Schema.String,
+  certifierId: Schema.String,
+  certifierName: Schema.String,
+  status: Schema.Literals(INVITATION_STATUSES),
+  createdAt: Fecha,
+  respondedAt: Schema.NullOr(Fecha)
 });

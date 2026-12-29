@@ -7,7 +7,7 @@ import { createId } from "../src/db/id.js";
 import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { FIXTURES } from "./global-setup.js";
-import { crearStageMinteado } from "./helpers/stages.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 const txidDeFixture = () => randomBytes(32).toString("hex");
 
@@ -16,8 +16,7 @@ let token: string;
 let tokenAdmin: string;
 let actorId: string;
 
-let siguienteSequenceOrder = Math.floor(Math.random() * 1_000_000) + 100;
-const proximoSequenceOrder = () => siguienteSequenceOrder++;
+const proximoSequenceOrder = siguienteOrden;
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -199,6 +198,28 @@ describe("PATCH /stages/:id/state · el developer no puede saltear al certifier"
     const id = await crearStage({ state: "InProgress" });
     const res = await patchStateAdmin(id, "Completed");
     expect(res.status).toBe(200);
+  });
+});
+
+describe("PATCH /stages/:id · qué hace con una clave de más", () => {
+  const mandar = (path: string, cuerpo: object) =>
+    request(app)
+      .patch(`/api/v1/stages/${path}`)
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send(cuerpo);
+
+  it("corregir la etapa la ignora: `state` no se cuela por ahí", async () => {
+    const id = await crearStage();
+    const res = await mandar(id, { name: "Otro nombre", state: "Completed" });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: "Otro nombre", state: "Pending" });
+  });
+
+  it("mover la etapa la rechaza, y no la mueve", async () => {
+    const id = await crearStage();
+    const res = await mandar(`${id}/state`, { state: "InProgress", note: "x" });
+    expect(res.status).toBe(400);
+    expect((await patchStateAdmin(id, "InProgress")).status).toBe(200);
   });
 });
 
