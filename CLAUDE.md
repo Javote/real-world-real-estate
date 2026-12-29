@@ -102,7 +102,7 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| ERR-1 | A | Una consulta que falla se ve como error, no como lista vacía: proyecto | `project.$projectId.{developer,index,progress,stage.$stageId}.tsx`, `certifier.issued.tsx` | — | libre |
+| ERR-1 | A | Una consulta que falla se ve como error, no como lista vacía: proyecto | `project.$projectId.{developer,index,progress,stage.$stageId}.tsx`, `certifier.issued.tsx` | — | ▶ carril-a |
 | ERR-2 | A | Lo mismo en el panel del developer | `developer.{progress,audit-log,documentation,index}.tsx` | — | libre |
 | ERR-3 | B | Lo mismo en lo comercial del developer | `developer.{capital,investors,projects,units}.tsx`, `developer.project.$projectId.{index,contracts}.tsx` | — | libre |
 | ERR-4 | B | Lo mismo en el comprador | `investor.{buy,units}.tsx`, `investor.unit.$unitId.contract.tsx` | — | libre |
