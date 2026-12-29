@@ -27,11 +27,19 @@ const evidencia = (id: string, over: Record<string, unknown> = {}) => ({
   sizeBytes: 10,
   sha256Hash: HASH_A,
   uploadedAt: '2026-05-10T12:00:00.000Z',
+  photoTakenAt: null,
+  photoLatitudeE6: null,
+  photoLongitudeE6: null,
   ...over
 })
 
-const foto = (id: string) =>
-  evidencia(id, { evidenceType: 'photo', mimeType: 'image/jpeg', originalFilename: `${id}.jpg` })
+const foto = (id: string, over: Record<string, unknown> = {}) =>
+  evidencia(id, {
+    evidenceType: 'photo',
+    mimeType: 'image/jpeg',
+    originalFilename: `${id}.jpg`,
+    ...over
+  })
 
 const evento = (over: Record<string, unknown> = {}) => ({
   eventType: 'STAGE_TRANSITION',
@@ -280,10 +288,45 @@ describe('/project/:projectId/stage/:stageId (investor)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it.each([
+    [
+      'hora y GPS',
+      {
+        photoTakenAt: '2026-11-03T14:22:10',
+        photoLatitudeE6: -34_603_611,
+        photoLongitudeE6: -58_381_389
+      },
+      'Declarado por la foto: 3 nov 2026, 2:22 p. m. · -34,60361 / -58,38139'
+    ],
+    [
+      'solo la hora, con su zona',
+      { photoTakenAt: '2026-11-03T14:22:10-05:00' },
+      'Declarado por la foto: 3 nov 2026, 2:22 p. m. (UTC-05:00)'
+    ],
+    [
+      'solo el GPS, sobre el ecuador',
+      { photoLatitudeE6: 0, photoLongitudeE6: 9_500_000 },
+      'Declarado por la foto: 0,00000 / 9,50000'
+    ]
+  ])('la galería dice lo que declara la foto: %s', async (_caso, datos, texto) => {
+    montarConDatos({ stage: detalle({ evidences: [foto('f1', datos)], bundle: null }) })
+    await userEvent.click(await screen.findByRole('button', { name: t['investor.stage.photos'] }))
+
+    const galeria = await screen.findByRole('dialog')
+    expect(galeria.textContent?.replace(/\s/g, ' ')).toContain(texto)
+  })
+
+  it('una foto que no declara nada no dibuja la leyenda', async () => {
+    montarConDatos({ stage: detalle({ evidences: [foto('f1')], bundle: null }) })
+    await userEvent.click(await screen.findByRole('button', { name: t['investor.stage.photos'] }))
+
+    expect((await screen.findByRole('dialog')).textContent).not.toContain('Declarado')
+  })
+
   it('más de cinco fotos: el botón "+N Ver todas" abre la galería en la sexta', async () => {
     montarConDatos({
       stage: detalle({
-        evidences: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'].map(foto),
+        evidences: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'].map((id) => foto(id)),
         bundle: null
       })
     })

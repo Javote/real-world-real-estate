@@ -105,6 +105,20 @@ describe("la hora y el GPS de la foto al subirla (GM-2a)", () => {
       }
     ]);
 
+    const etapa = await request(app)
+      .get(`/api/v1/projects/${projectId}/stages/${stageId}`)
+      .set("Authorization", `Bearer ${token}`);
+    expect(etapa.status).toBe(200);
+    expect(
+      etapa.body.evidences.find(
+        (e: { originalFilename: string }) => e.originalFilename === "completa.jpg"
+      )
+    ).toMatchObject({
+      photoTakenAt: "2026-11-03T14:22:10",
+      photoLatitudeE6: -34_603_611,
+      photoLongitudeE6: -58_381_389
+    });
+
     const audit = await db.selectFrom("AuditLog").selectAll().execute();
     const publicado = JSON.stringify([res.body, audit]);
     expect(publicado).not.toContain("34603611");

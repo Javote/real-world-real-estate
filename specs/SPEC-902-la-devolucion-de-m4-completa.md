@@ -239,6 +239,10 @@ está verificado · el visto legal alcanza a v2.
   convertirla sería inventarla. Si la foto declara la zona, va con ella. El GPS va en millonésimas de grado.
 - No van a logs, ni a `AuditLog`, ni al anclaje, ni al dossier. Las fotos subidas antes quedan sin dato: no se releen.
 - Un teléfono puede sacar el GPS de la foto antes de subirla: que falte es lo normal.
+- **Se ven en la leyenda de la galería** de la etapa (M2-D3, `ImageGalleryModal`): "Declarado por la foto: …", con la
+  hora de la cámara sin convertir. Sin dato no hay leyenda. Los trae solo `GET /projects/{id}/stages/{stageId}`, que
+  pide ser miembro del proyecto, y a un agente no le salen (`TRATO_DE_CAMPOS`).
+- El lector dio lo mismo que Pillow sobre un JPEG y un PNG con hora, zona y GPS, y sobre una foto real con hora y zona.
 
 ## Cómo quedó GM-3
 

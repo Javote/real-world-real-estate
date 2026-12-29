@@ -10,7 +10,7 @@
 export type TratoDeCampo =
   /** Ids, hashes, TXID, estados, claves: pasan como están. */
   | "seguro"
-  /** Un dato de contacto: no sale nunca. */
+  /** Un dato de contacto, o dónde y cuándo estuvo quien sacó una foto: no sale nunca. */
   | "quitar"
   /** El nombre de una persona: sale solo el de pila. */
   | "nombreDePila"
@@ -22,6 +22,9 @@ export type TratoDeCampo =
 export const TRATO_DE_CAMPOS: Readonly<Record<string, TratoDeCampo>> = {
   email: "quitar",
   investorEmail: "quitar",
+  photoTakenAt: "quitar",
+  photoLatitudeE6: "quitar",
+  photoLongitudeE6: "quitar",
 
   fullName: "nombreDePila",
   investorName: "nombreDePila",

@@ -56,6 +56,20 @@ export function formatDateTime(iso: string | number, locale: Locale): string {
   )
 }
 
+/**
+ * La hora del reloj de una cámara, tal cual: sin zona no es un instante, y pasarla a la hora de quien mira
+ * la cambiaría. Si la foto declaró la zona, se dice.
+ */
+export function formatHoraDeCamara(hora: string, locale: Locale): string {
+  const zona = hora.slice(19)
+  const reloj = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC'
+  }).format(new Date(`${hora.slice(0, 19)}Z`))
+  return zona ? `${reloj} (UTC${zona})` : reloj
+}
+
 export function formatRelative(
   iso: string | number,
   locale: Locale,

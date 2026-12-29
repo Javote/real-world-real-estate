@@ -5938,6 +5938,43 @@
                             "type": "string",
                             "format": "date-time",
                             "x-native-type": "date"
+                          },
+                          "photoTakenAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Camera clock time declared by the photo's EXIF, unverified; no zone unless declared"
+                          },
+                          "photoLatitudeE6": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Latitude declared by the photo's EXIF, unverified, in millionths of a degree"
+                          },
+                          "photoLongitudeE6": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Longitude declared by the photo's EXIF, unverified, in millionths of a degree"
                           }
                         },
                         "required": [
@@ -5949,7 +5986,10 @@
                           "mimeType",
                           "sizeBytes",
                           "sha256Hash",
-                          "uploadedAt"
+                          "uploadedAt",
+                          "photoTakenAt",
+                          "photoLatitudeE6",
+                          "photoLongitudeE6"
                         ],
                         "additionalProperties": false
                       }

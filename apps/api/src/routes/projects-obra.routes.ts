@@ -167,7 +167,10 @@ const nestedStageDetailProcedure = os
           "mimeType",
           "sizeBytes",
           "sha256Hash",
-          "uploadedAt"
+          "uploadedAt",
+          "photoTakenAt",
+          "photoLatitudeE6",
+          "photoLongitudeE6"
         ])
         .where("stageId", "=", stage.id)
         .orderBy("uploadedAt", "asc")

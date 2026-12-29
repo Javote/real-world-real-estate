@@ -652,6 +652,7 @@ export const enUS = {
   'investor.stage.docs': 'Supporting documentation',
   'investor.stage.viewAll': 'View all',
   'investor.stage.number': 'Stage {number} of {total}',
+  'investor.stage.photoDeclares': 'Declared by the photo: {datos}',
   'investor.stage.noPhotos': 'No photos anchored for this stage yet.',
   'investor.stage.noDocs': 'No documents for this stage yet.',
   'investor.stage.milestone': 'Stage milestone',

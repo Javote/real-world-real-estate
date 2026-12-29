@@ -90,7 +90,23 @@ export const stageEvidenceSummarySchema = z.strictObject({
   mimeType: z.string(),
   sizeBytes: z.number().int().nonnegative(),
   sha256Hash: sha256HexSchema,
-  uploadedAt: z.coerce.date()
+  uploadedAt: z.coerce.date(),
+  photoTakenAt: z
+    .string()
+    .nullable()
+    .describe(
+      "Camera clock time declared by the photo's EXIF, unverified; no zone unless declared"
+    ),
+  photoLatitudeE6: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Latitude declared by the photo's EXIF, unverified, in millionths of a degree"),
+  photoLongitudeE6: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Longitude declared by the photo's EXIF, unverified, in millionths of a degree")
 });
 export type StageEvidenceSummary = z.infer<typeof stageEvidenceSummarySchema>;
 

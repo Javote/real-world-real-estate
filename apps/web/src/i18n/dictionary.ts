@@ -652,6 +652,7 @@ export const esAR = {
   'investor.stage.docs': 'Documentación de respaldo',
   'investor.stage.viewAll': 'Ver todas',
   'investor.stage.number': 'Etapa {number} de {total}',
+  'investor.stage.photoDeclares': 'Declarado por la foto: {datos}',
   'investor.stage.noPhotos': 'Todavía no hay fotos ancladas en esta etapa.',
   'investor.stage.noDocs': 'Todavía no hay documentos en esta etapa.',
   'investor.stage.milestone': 'Hito de la etapa',

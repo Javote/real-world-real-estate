@@ -15,7 +15,13 @@ import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
 import { ReglasDeLaEtapa } from '#/components/ReglasDeLaEtapa'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
-import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
+import {
+  formatCoordinate,
+  formatDate,
+  formatDateTime,
+  formatHoraDeCamara,
+  formatMonthYear
+} from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
@@ -129,9 +135,22 @@ function InvestorStageDetail() {
 
   const etiquetasDoc = etiquetasDeDocumento(t)
 
+  const loQueDeclara = (f: (typeof fotos)[number]) => {
+    const { photoTakenAt: hora, photoLatitudeE6: lat, photoLongitudeE6: lng } = f
+    const datos = [
+      ...(hora ? [formatHoraDeCamara(hora, locale)] : []),
+      ...(lat != null && lng != null
+        ? [`${formatCoordinate(lat / 1e6, locale)} / ${formatCoordinate(lng / 1e6, locale)}`]
+        : [])
+    ]
+    return datos.length
+      ? { caption: t('investor.stage.photoDeclares', { datos: datos.join(' · ') }) }
+      : {}
+  }
+
   const imagenes = fotos.flatMap((f) => {
     const url = urls?.[f.id]
-    return url ? [{ url, alt: t('investor.stage.photos') }] : []
+    return url ? [{ url, alt: t('investor.stage.photos'), ...loQueDeclara(f) }] : []
   })
 
   return (
