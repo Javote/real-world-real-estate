@@ -502,6 +502,8 @@ qué archivos son comunes, en [`ROADMAP.md`](ROADMAP.md).
 - **Cerrar:** `bash scripts/carril.sh cerrar <nombre>` borra worktree y rama si todo está en
   `origin/main`, y se niega si queda algo sin commitear o sin pushear. En local queda solo `main`.
 - **No tocar un worktree ni una rama que no abriste vos**: puede ser trabajo en curso de otra sesión.
+- **El checkout vive fuera de `Documents` y `Desktop`** (dueño, 2026-12-29): macOS las sincroniza con iCloud, y
+  cada `dist`, base de prueba o `node_modules` que cambia le cuesta CPU a todo lo demás.
 - **Disco:** ~750 MB por worktree; el script no abre uno con menos de 5 GB libres. Las cachés
   (`~/.npm`, el store de pnpm, `~/.cache/*`) se limpian sin preguntar; las imágenes de Docker con
   nombre (`yaci-cli`, `yaci-devkit`, `silo`, `postgres`) no: son de `compose.dev.yml` y los tests.
