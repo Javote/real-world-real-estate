@@ -262,6 +262,7 @@ está verificado · el visto legal alcanza a v2.
   algo no da, no se muestra. Revocar la passkey no saca lo ya firmado.
 - **No entra en el hash maestro:** los dossiers ya firmados conservan el suyo.
 - El rol es el que la persona tiene hoy, porque la firma no lo guarda: solo se muestra si es uno que sube evidencia.
+- El PDF lo dice bajo cada evidencia (`signed: by developer on …`), y su nota de alcance aclara qué afirma esa línea.
 
 ## Lo que ya se midió
 

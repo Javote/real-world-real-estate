@@ -375,6 +375,7 @@ export const exportar = Effect.fnUntraced(function* (input: {
     `Completeness: ${d.completeness}% of artifacts have an on-chain reference`,
     "",
     "This document asserts only that these hashes were registered at these times,",
+    "that whoever uploaded an artifact signed its hash with a passkey, where a signer is shown,",
     "and, where a signature TXID is present, that a notary attested to reviewing them.",
     "It certifies nothing about the construction itself.",
     "",
@@ -383,7 +384,10 @@ export const exportar = Effect.fnUntraced(function* (input: {
     ...d.artifacts.flatMap((a) => [
       `[${a.kind}] ${a.label}`,
       `  sha256: ${a.sha256 ?? "(none)"}`,
-      `  txid:   ${a.txid ?? "(pending)"}`
+      `  txid:   ${a.txid ?? "(pending)"}`,
+      ...(a.uploadSignature
+        ? [`  signed: by ${a.uploadSignature.role} on ${a.uploadSignature.signedAt.toISOString()}`]
+        : [])
     ])
   ]);
 

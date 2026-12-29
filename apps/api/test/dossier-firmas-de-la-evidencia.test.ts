@@ -136,6 +136,46 @@ describe("las firmas de la evidencia en el dossier (SPEC-902 G3-4b)", () => {
     expect(publico.text).not.toContain(email);
   });
 
+  it("el PDF lleva la misma línea bajo su evidencia, sin el nombre, y ninguna si no verifica (G3-4c)", async () => {
+    const renglones = async () => {
+      const { sha256Hash } = await db
+        .selectFrom("Evidence")
+        .select("sha256Hash")
+        .where("id", "=", evidencia.id)
+        .executeTakeFirstOrThrow();
+      const res = await request(app)
+        .get(`/api/v1/investor/units/${unitId}/dossier/export.pdf`)
+        .set("Authorization", `Bearer ${investor}`)
+        .buffer(true)
+        .parse((r, listo) => {
+          const partes: Buffer[] = [];
+          r.on("data", (p: Buffer) => partes.push(p));
+          r.on("end", () => listo(null, Buffer.concat(partes).toString("latin1")));
+        });
+      expect(res.status).toBe(200);
+      const texto = (res.body as string)
+        .split("\n")
+        .flatMap((l) => /^\((.*)\) Tj T\*$/.exec(l)?.[1] ?? []);
+      // Con un solo archivo, la raíz de la etapa es ese mismo hash y va antes.
+      return { texto, i: texto.lastIndexOf(`  sha256: ${sha256Hash}`) };
+    };
+
+    const { signedAt } = (await firmaEnElDossier()) as { signedAt: string };
+    const con = await renglones();
+    expect(con.texto[con.i + 2]).toBe(`  signed: by developer on ${signedAt}`);
+    const { fullName } = await db
+      .selectFrom("User")
+      .select("fullName")
+      .where("id", "=", devId)
+      .executeTakeFirstOrThrow();
+    expect(con.texto.join("\n")).not.toContain(fullName);
+
+    await cambiarLaFirma({ clientDataJSON: "no es json" });
+    const sin = await renglones();
+    expect(sin.i).toBeGreaterThan(0);
+    expect(sin.texto[sin.i + 2] ?? "").not.toContain("signed:");
+  });
+
   it("una etapa no lleva firma, y la firma no cambia el hash maestro", async () => {
     const antes = await dossier();
     expect(antes.artifacts.find((a) => a.referenceId === stageId)!.uploadSignature).toBeNull();

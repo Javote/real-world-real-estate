@@ -41,7 +41,6 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G3-3b | B | Subir el PDF del contrato, ya firmado por las dos partes, y guardar su hash 🔴 | M4 | `developer-comercial.routes.ts`, una migración | — | libre |
 | G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G3-3b | libre |
 | G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `investor.routes.ts` | G3-3c | libre |
-| G3-4c | A | Esas firmas, en el PDF del dossier | M4 | `modules/dossier` | — | ▶ carril-a |
 | GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | G3-3b | libre |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
