@@ -56,14 +56,26 @@ export default defineConfig({
           stderr: 'pipe'
         }
       ]
-    : {
-        command: 'pnpm dev',
-        cwd: '../..',
-        url: BASE_URL,
-        env: ENTORNO,
-        reuseExistingServer: true,
-        timeout: 120_000,
-        stdout: 'ignore',
-        stderr: 'pipe'
-      }
+    : [
+        {
+          // Sin `watch`, que reinicia la API en medio de la suite por cambios que nadie hizo.
+          command:
+            'pnpm exec tsx src/db/migrate.ts --solo-local && pnpm exec tsx --import ./src/instrumentation.ts src/server.ts',
+          cwd: '../api',
+          url: `${API_ORIGIN}/health`,
+          env: { ...ENTORNO, PORT: new URL(API_ORIGIN).port },
+          reuseExistingServer: true,
+          timeout: 120_000,
+          stdout: 'ignore',
+          stderr: 'pipe'
+        },
+        {
+          command: `pnpm exec vite dev --port ${WEB_PORT} --strictPort`,
+          url: BASE_URL,
+          reuseExistingServer: true,
+          timeout: 120_000,
+          stdout: 'ignore',
+          stderr: 'pipe'
+        }
+      ]
 })

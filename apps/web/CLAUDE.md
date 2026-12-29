@@ -165,9 +165,8 @@ unidad.
   de un worker, cada uno con su propia base. Un test que depende del orden o de lo que escribió otro
   falla tarde o temprano: cada test arranca del seed. En CI bloquea el deploy; `a11y.spec.ts` va en
   su propio job y no bloquea (`SPEC-112`).
-- **Si fallan sueltos en el login con "No se pudo conectar con la API", es `tsx watch`**: reinicia
-  la API ante un *change* en `node_modules/.pnpm` que la suite no causa (visto el 2026-10-02).
-  Levantá la API sin `watch` y la web aparte; Playwright reusa los dos.
+- **El E2E local levanta la API sin `watch`**: con él se reiniciaba en medio de la suite y los tests fallaban
+  sueltos en el login con "No se pudo conectar con la API". Un `pnpm dev` ya abierto se reusa, y ese sí lo trae.
 - **`montarRuta` cuelga la pantalla del layout de su prefijo**, con el `requireRole` real: un test
   que la monta en un path inventado (`/perfil`) se queda sin header.
 - **El TBT de Lighthouse en modo simulado no es el de la CPU limitada de verdad**: en el login daba

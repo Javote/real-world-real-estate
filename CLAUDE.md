@@ -98,7 +98,6 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
 | SES-1 | B | La sesión vale en todas las pestañas y vence a las 24 h ([`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md), opción B) 🟡 | `auth/session.ts`, `platform/better-auth.ts` | — | libre |
-| TST-1 | B | El e2e local levanta la API sin `watch` | `apps/web/playwright.config.ts` | — | libre |
 | TST-2 | A | El typecheck de `shared` incluye sus tests | `packages/shared` | — | libre |
 | TST-3 | A | `test:s3` con una imagen de MinIO que se siga publicando | `compose.dev.yml` | — | libre |
 | EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
