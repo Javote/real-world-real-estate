@@ -2,13 +2,11 @@ import { expect, test } from '@playwright/test'
 import { loginConSolapa } from './_helpers'
 
 const token = (page: import('@playwright/test').Page) =>
-  page.evaluate(
-    () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
-  )
+  page.evaluate(() => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null)
 
 async function cambiarDeRol(page: import('@playwright/test').Page, rol: string) {
   await page.goto('/login')
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginConSolapa(page, rol)
 }
 

@@ -3,7 +3,7 @@ import { loginConSolapa } from './_helpers'
 
 async function tokenDe(page: import('@playwright/test').Page) {
   return page.evaluate(
-    () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+    () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
   )
 }
 

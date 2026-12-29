@@ -23,7 +23,7 @@ test('ADMIN-CERTIFIER-INVITE-003 · el admin invita a un certifier y el certifie
   await page.getByRole('button', { name: /crear proyecto|create project/i }).click()
   await expect(page).toHaveURL(/\/developer\/project\/[^/]+$/, { timeout: 15_000 })
 
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginAdmin(page)
   await expect(page.getByTestId('ADMIN-PROJECT-001')).toBeVisible()
   await expect(page.getByLabel(/^proyecto$|^project$/i)).toHaveValue(/.+/)
@@ -35,7 +35,7 @@ test('ADMIN-CERTIFIER-INVITE-003 · el admin invita a un certifier y el certifie
   await expect(form.getByRole('status')).toBeVisible()
   await expect(page.getByTestId('ADMIN-CERTIFIER-INVITATIONS-004')).toContainText('Verifier Demo')
 
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginConSolapa(page, 'Certifier')
   const invitaciones = page.getByTestId('CER-INVITATIONS-003')
   await expect(invitaciones).toContainText(nombre)
@@ -43,7 +43,7 @@ test('ADMIN-CERTIFIER-INVITE-003 · el admin invita a un certifier y el certifie
   await linea.getByRole('button', { name: /aceptar|accept/i }).click()
   await expect(invitaciones.getByRole('listitem').filter({ hasText: nombre })).toHaveCount(0)
 
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginAdmin(page)
   await page.getByLabel(/^proyecto$|^project$/i).selectOption({ label: nombre })
   await expect(page.getByTestId('ADMIN-MEMBERS-002')).toContainText('Verifier Demo')

@@ -5,6 +5,9 @@
 > las opciones con su costo real para que la decisión se tome sobre números, no sobre
 > "las cookies son más seguras".
 
+> **Cerrada el 2026-12-28 con la opción B** ([D-114](../DECISIONS.md)): `localStorage`, aviso entre pestañas y
+> 24 horas. Lo de abajo es lo que había al decidir. Las consecuencias 2 y 3 siguen; las ataca `BA4`.
+
 ## Lo que hay hoy, medido el 2026-09-30
 
 | Qué | Cómo |

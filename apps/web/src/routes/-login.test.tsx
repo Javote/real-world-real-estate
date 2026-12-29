@@ -79,7 +79,6 @@ async function renderLogin() {
 
 describe('LoginScreen', () => {
   beforeEach(() => {
-    window.sessionStorage.clear()
     window.localStorage.clear()
   })
 
@@ -111,7 +110,7 @@ describe('LoginScreen', () => {
       password: 'la-del-seed'
     })
 
-    const stored = JSON.parse(window.sessionStorage.getItem('proptrust.session') ?? 'null')
+    const stored = JSON.parse(window.localStorage.getItem('proptrust.session') ?? 'null')
     expect(stored?.token).toBe('jwt-de-prueba')
     expect(stored?.user.email).toBe(DEMO_USER.email)
   })
@@ -189,7 +188,7 @@ describe('LoginScreen', () => {
     await screen.findByText('Credenciales inválidas', { selector: 'p' })
     expect(router.state.location.pathname).toBe('/login')
     expect(screen.queryByText('DEVELOPER-STUB')).toBeNull()
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
     expect(document.querySelector('[aria-live="assertive"]')?.textContent).toBe(
       'Credenciales inválidas'
     )
@@ -210,7 +209,7 @@ describe('LoginScreen', () => {
     await screen.findByText(/Demasiados intentos/, { selector: 'p' })
     expect(screen.queryByText(/No se pudo conectar/)).toBeNull()
     expect(router.state.location.pathname).toBe('/login')
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
   })
 
   it('cambio de idioma antes de autenticarse: no pierde lo tipeado en los inputs', async () => {

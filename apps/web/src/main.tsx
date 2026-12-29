@@ -1,6 +1,7 @@
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { alCambiarEnOtraPestana } from './auth/session'
 import { cargarDiccionario } from './i18n/dictionary'
 import { getStoredLocale } from './i18n/locale'
 import { LocaleProvider } from './i18n/useTranslation'
@@ -11,6 +12,9 @@ import './styles.css'
 
 const router = getRouter()
 programarObservabilidad(router)
+
+// Recarga entera: los guards deciden de nuevo y no queda en memoria nada de la sesión anterior.
+alCambiarEnOtraPestana(() => window.location.reload())
 
 const contenedor = document.getElementById('root')
 if (!contenedor) throw new Error('Falta #root en index.html')

@@ -116,6 +116,22 @@ test.describe('Walkthrough', () => {
     await expect(page.getByTestId('ADMIN-PROJECT-001')).toBeVisible()
   })
 
+  test('AUTH-LOGIN-001 · la sesión vale en todas las pestañas, y cerrarla en una las cierra todas (D-114)', async ({
+    page,
+    context
+  }) => {
+    await login(page, 'Developer', 'developer@example.com', passwordDe('developer'), '/developer')
+
+    const otra = await context.newPage()
+    await otra.goto('/developer/projects')
+    await expect(otra.getByTestId('DEV-PROJECTS-LIST-001')).toBeVisible()
+
+    await page.goto('/developer/profile')
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL(/\/login/)
+    await expect(otra).toHaveURL(/\/login/)
+  })
+
   test('AUTH-ME-001 · la sesión se revalida contra el servidor en cada pantalla protegida', async ({
     page
   }) => {
@@ -134,11 +150,8 @@ test.describe('Walkthrough', () => {
     await page.addInitScript(() => {
       if (sessionStorage.getItem('e2e.tokenRoto')) return
       sessionStorage.setItem('e2e.tokenRoto', '1')
-      const raw = JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')
-      sessionStorage.setItem(
-        'proptrust.session',
-        JSON.stringify({ ...raw, token: 'roto.roto.roto' })
-      )
+      const raw = JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')
+      localStorage.setItem('proptrust.session', JSON.stringify({ ...raw, token: 'roto.roto.roto' }))
     })
     await page.goto('/developer')
     await expect(page).toHaveURL(/\/login/)

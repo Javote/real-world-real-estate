@@ -85,7 +85,7 @@ const respuesta = (cuerpo: unknown, status = 200) =>
 
 describe('requireRole', () => {
   beforeEach(() => {
-    window.sessionStorage.clear()
+    window.localStorage.clear()
     sesionesVistas.length = 0
   })
 

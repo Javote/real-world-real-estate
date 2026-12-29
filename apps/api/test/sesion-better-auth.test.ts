@@ -104,16 +104,16 @@ describe("el token de sesión (bearer con requireSignature)", () => {
     expect((await me(token)).status).toBe(401);
   });
 
-  it("vence a los 7 días, como el JWT, y leerla no la estira", async () => {
+  it("vence a las 24 horas (D-114), y leerla no la estira", async () => {
     const { id, token } = await usuarioConSesion("developer");
     const antes = await db
       .selectFrom("Session")
       .select("expiresAt")
       .where("userId", "=", id)
       .executeTakeFirstOrThrow();
-    const dias = (Date.parse(antes.expiresAt) - Date.now()) / 86_400_000;
-    expect(dias).toBeGreaterThan(6.99);
-    expect(dias).toBeLessThanOrEqual(7);
+    const horas = (Date.parse(antes.expiresAt) - Date.now()) / 3_600_000;
+    expect(horas).toBeGreaterThan(23.9);
+    expect(horas).toBeLessThanOrEqual(24);
 
     await me(token);
     const despues = await db

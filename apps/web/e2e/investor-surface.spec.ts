@@ -4,7 +4,7 @@ import { loginConSolapa } from './_helpers'
 
 async function cambiarDeRol(page: import('@playwright/test').Page, rol: string) {
   await page.goto('/login')
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginConSolapa(page, rol)
 }
 
@@ -132,7 +132,7 @@ test.describe('SPEC-016 — investor', () => {
     await loginConSolapa(page, 'Developer')
 
     const tokenDev = await page.evaluate(
-      () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+      () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
     )
     const referencia = `INV-${Date.now().toString().slice(-6)}`
 

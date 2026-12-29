@@ -40,7 +40,7 @@ export const auth = betterAuth({
     fields: { name: "fullName" },
     additionalFields: { isActive: { type: "boolean", input: false, returned: true } }
   },
-  session: { modelName: "Session", expiresIn: 7 * 24 * 60 * 60, disableSessionRefresh: true },
+  session: { modelName: "Session", expiresIn: 24 * 60 * 60, disableSessionRefresh: true },
   account: { modelName: "Account" },
   verification: { modelName: "Verification" },
   emailAndPassword: {

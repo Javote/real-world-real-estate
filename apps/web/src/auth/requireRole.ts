@@ -3,10 +3,10 @@ import { redirect } from '@tanstack/react-router'
 import { ApiError, api } from '../api/port'
 import type { UserRole } from '../api/types'
 import { ROLE_LANDING } from './roles'
-import { clearSession, getSession, type Session } from './session'
+import { descartarSesion, getSession, type Session } from './session'
 
 // El rol no cambia dentro de una sesión, y un token revocado lo corta igual la primera request
-// de la pantalla (401 → clearSession). Cinco minutos sacan el /auth/me de cada navegación.
+// de la pantalla (401 → descartarSesion). Cinco minutos sacan el /auth/me de cada navegación.
 const ME_STALE_MS = 5 * 60_000
 
 // El token va en la llave: un login nuevo no lee el `me` del anterior, y después de un 401 no
@@ -38,7 +38,7 @@ export function requireRole(allowed: readonly UserRole[]) {
       await context.queryClient.fetchQuery(meQuery(session.token))
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearSession()
+        descartarSesion(session.token)
         throw redirect({ to: '/login' })
       }
     }

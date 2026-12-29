@@ -451,7 +451,7 @@ con `escritura` ve 39 tools.
 **Cuatro desvíos de lo escrito arriba:**
 
 - **`/mcp` no acepta la sesión de la web**: R7 habla del "token" de quien llama, y la sesión de la
-  web vive en `sessionStorage` (`SPEC-606`). Si un día un cliente MCP entra con OAuth, es `SPEC-702`.
+  web vive en `localStorage` (D-114). Si un día un cliente MCP entra con OAuth, es `SPEC-702`.
 - **Un rol fuera de v1 recibe 403, no una lista vacía**: un `McpServer` sin tools no publica la
   capacidad, y para el cliente sería un error opaco.
 - **El limitador es solo de `/mcp`** (`MCP_RATE_LIMIT_MAX`), no el `USER_RATE_LIMIT_MAX` de R4 sobre

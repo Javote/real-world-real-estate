@@ -93,7 +93,7 @@ test.describe('Evidence flow — M2-D1 §6', () => {
     await loginConSolapa(page, 'Certifier')
 
     const token = await page.evaluate(
-      () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+      () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
     )
     const stageId = await page.evaluate(async (t) => {
       const res = await fetch('/api/v1/certifier/assignments', {

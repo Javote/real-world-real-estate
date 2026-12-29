@@ -22,7 +22,7 @@ async function sinViolacionesNuevas(page: Page, superficie: string) {
 
 async function tokenDe(page: Page) {
   return page.evaluate(
-    () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+    () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
   )
 }
 

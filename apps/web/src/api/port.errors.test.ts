@@ -80,7 +80,7 @@ describe('request: errores y bordes', () => {
       vi.fn(async () => respuesta('{}', { status: 401 }))
     )
     await expect(api.me()).rejects.toBeInstanceOf(ApiError)
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
   })
 })
 
@@ -105,6 +105,6 @@ describe('requestBlob: descarga', () => {
       status: 401,
       message: 'Unauthorized'
     })
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
   })
 })

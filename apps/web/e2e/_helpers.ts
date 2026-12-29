@@ -24,7 +24,7 @@ export async function loginConSolapa(page: Page, rol: string) {
   await page.getByRole('button', { name: /ingresar|sign in/i }).click()
 
   await expect
-    .poll(() => page.evaluate(() => sessionStorage.getItem('proptrust.session') !== null), {
+    .poll(() => page.evaluate(() => localStorage.getItem('proptrust.session') !== null), {
       timeout: 15_000
     })
     .toBe(true)

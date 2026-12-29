@@ -1,4 +1,4 @@
-import { clearSession, getSession } from '../auth/session'
+import { descartarSesion, getSession } from '../auth/session'
 
 export class ApiError extends Error {
   constructor(
@@ -28,7 +28,7 @@ export async function fetchConSesion(
 
   const res = await fetch(entrada, { ...init, headers })
 
-  if (res.status === 401) clearSession()
+  if (res.status === 401) descartarSesion(session?.token)
   if (!res.ok) {
     let message = res.statusText
     let cuerpo: unknown

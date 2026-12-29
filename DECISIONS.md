@@ -1660,7 +1660,7 @@ sesión por header).
 
 - **La sesión es una fila de `Session`**, y el token que viaja en `Authorization` es su id firmado
   con `BETTER_AUTH_SECRET` (`bearer({ requireSignature: true })`): una copia de la base no alcanza
-  para entrar. Vence a los 7 días, como el JWT, y leerla no la estira (`disableSessionRefresh`).
+  para entrar. Vence a las 24 horas (D-114), y leerla no la estira (`disableSessionRefresh`).
 - **`sesionDesde` es la única costura** y lee sesión y usuario en **una** consulta
   (`advanced.database.joins`). Rol e `isActive` salen de la base en cada pedido. **Cuesta un viaje en
   serie más en las rutas cuya regla consulta la base** (`GET /projects/:id` pasa de 2 a 3): quién
@@ -1787,3 +1787,18 @@ tres observaciones del revisor. Las 24 decisiones y las fases, en `SPEC-902`.
 
 **Cuándo vale cada parte:** al construirse su fila. Hasta entonces rige lo de hoy en D-058, D-070, D-086 y
 D-112 (*"piloto con admin"*).
+
+## D-114 — La sesión de la web vale en todas las pestañas y vence a las 24 horas
+
+**Dueño, 2026-12-21** (opción B de [`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md)): abrir un enlace en otra
+pestaña pedía la contraseña de nuevo.
+
+**Qué obliga:**
+
+- **La sesión vive en `localStorage`** y solo la toca `apps/web/src/auth/session.ts`. Cuando cambia en una pestaña,
+  las demás se recargan enteras: cerrar sesión las cierra todas, y no queda en memoria nada de la persona anterior.
+- **Vence a las 24 horas**, no a los 7 días de D-109, porque cerrar el navegador ya no la cierra. Leerla no la estira.
+- **Un 401 borra la sesión solo si es la que se usó**: el de una pestaña atrasada no cierra la que otra acaba de abrir.
+
+**No cambia:** el token viaja por header (D-108) y lo puede leer un script de la página, igual que antes; y cerrar
+sesión no lo invalida en el servidor, donde ahora dura como mucho un día.
