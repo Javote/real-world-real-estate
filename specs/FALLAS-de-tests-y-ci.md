@@ -9,6 +9,7 @@ si no se sabe, dice "sin confirmar". Sin datos de personas ni claves: el repo es
 
 | Fecha | Dónde | Qué falló | Causa | Estado |
 |---|---|---|---|---|
+| 2026-12-29 | CI, tests de la API (`478afe0`) | `api-docs-freshness.test.ts`: la colección de Postman no tenía `GET /investor/audit-log` | Al sumar la ruta se corrió `docs:openapi` y no `docs:api`; `precommit` no elige ese test | resuelta: una ruta nueva pide las dos (`apps/api/CLAUDE.md` §Comandos) |
 | 2026-12-28 | tests de la API, en un carril | 3 de `politica-de-la-etapa.test.ts`: *"No se pudo registrar la passkey: 400"* | Los tests leían el `WEB_ORIGIN` del `.env` del carril (puerto 3100) y la passkey de prueba firma con el 3000 | resuelta: `apps/api/vitest.config.mts` lo fija |
 | 2026-12-28 | CI, coverage de `apps/web` (`831955d`) | 99,95 % de ramas, por debajo del 100 % que se exige | La pantalla de contratos sin las etapas todavía no tenía test. `precommit` no mide coverage | resuelta con el commit de `G1-4b` |
 | 2026-12-28 | deploy de Render, API de Preprod (`e8f9b38`) | El deploy quedó 11 minutos clonando el repo, con los otros tres servicios ya `live` | sin confirmar | se convive: se canceló y se pidió otro, que quedó `live` en 3 minutos |
