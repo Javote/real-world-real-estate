@@ -45,13 +45,13 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G2-2a | A | Armar una transacción sin enviarla 🔴 | M3 | `packages/cardano` | GV-2 | libre |
+| G2-2a | A | Armar una transacción sin enviarla 🔴 | M3 | `packages/cardano` | — | libre |
 | G2-2b | A | Juntar las firmas y enviarla 🔴 | M3 | `packages/cardano` | G2-2a | libre |
 | G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | M3 | `packages/cardano` | G2-2a | libre |
 | G2-4a | A | API: las firmas pendientes y recibir una 🟡 | M3 | un módulo nuevo, una migración | G2-2b | libre |
 | G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `modules/developer/alta.ts` | G2-1a, G2-2b | libre |
 | G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | M3 | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
-| G2-1a | B | API: vincular y revocar una wallet 🟡 | M3 | un módulo nuevo, una migración | GV-2 | libre |
+| G2-1a | B | API: vincular y revocar una wallet 🟡 | M3 | un módulo nuevo, una migración | — | libre |
 | G2-1b | B | Perfil: vincular y revocar la wallet | M3 | `ProfileScreen.tsx` | G2-1a | libre |
 | G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
 | G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b | libre |
@@ -152,7 +152,6 @@ Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-
 
 | ID | Quién | Qué | Destraba |
 |---|---|---|---|
-| GV-2 | dueño | Aprobar una firma con una wallet real, en Preprod. No envía nada ni gasta | toda la 1.3 |
 | MCP-LEX | abogado | Revisar el [texto legal](specs/LEX-2026-12-04-texto-legal-del-mcp.md); antes, el dueño completa lo que está entre corchetes | MCP-ACE |
 | REV-API | dueño | Leer línea por línea lo 🟡 que pasó a HttpApi el 2026-12-29: E4 y E5, y `4674447` | — |
 | SI-222 | dueño | Decidir si la app instalable (SPEC-222) se publica en Preprod y mainnet | 222-b |
@@ -235,6 +234,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | G3-4c | El PDF del dossier lleva esas mismas firmas | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-4 |
 | UI-OK | Las pantallas nuevas entregadas hasta esta fecha, aprobadas (`SPEC-902`, decisión 24) | 2026-12-30 | lo informó el dueño |
 | LEX-V2 | El visto legal alcanza al contrato v2 (`SPEC-902`, decisión 22) | 2026-12-30 | lo informó el dueño |
+| GV-2 | Una wallet real (Lace) firma una transacción v2 que paga el operador, y la firma verifica | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Lo que ya se midió |
 
 ## MCP
 

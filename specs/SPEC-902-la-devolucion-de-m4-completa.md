@@ -284,9 +284,16 @@ tests con G2-2.
 piloto; el developer arranca y el certifier completa firmando el CBOR que arma el servidor; sin esa firma
 rechaza el nodo, y el operador solo no puede hasta que vence el plazo. Ahí entra por el respaldo.
 
-**Sin probar:** una wallet real (GV-2), y en el devnet una ventana de más de 300 s, que es su máximo.
+**GV-2, con una wallet real (2026-12-30, Lace 1.32.5 en Preprod): G2 sigue así.** Lace firmó por CIP-30, con
+`signTx(cbor, true)`, la apertura de un hilo v2 que paga el operador. Devolvió una sola firma, la de la
+persona, y verifica contra esa transacción. La wallet no tenía fondos: no hacen falta para firmar. Lace le
+muestra 0 tADA de movimiento, el costo y el vencimiento. No se envió nada. La extensión era la real, manejada
+por un script con una wallet de prueba.
+
+**Sin probar:** otra wallet que no sea Lace, una wallet real sobre una transición (GV-2 firmó la apertura), y en
+el devnet una ventana de más de 300 s, que es su máximo.
 
 ## Cómo se prueba
 
 En local primero: emulador, devnet en Docker (`test:yaci`), y la app con su base propia contra Preprod. La
-wallet real necesita a una persona y se hace una vez, temprano.
+wallet real ya se probó una vez (GV-2).
