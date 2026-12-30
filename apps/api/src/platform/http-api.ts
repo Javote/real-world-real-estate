@@ -32,6 +32,7 @@ import { AperturasLive } from "../modules/aperturas/http-api.js";
 import { AuditLive } from "../modules/audit/http-api.js";
 import { AuthLive } from "../modules/auth/http-api.js";
 import { CertifierLive } from "../modules/certifier/http-api.js";
+import { ContratosLive } from "../modules/contratos/http-api.js";
 import { DeveloperLive } from "../modules/developer/http-api.js";
 import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
@@ -284,6 +285,7 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(CertifierLive),
   Layer.provide(ProjectLive),
   Layer.provide(DeveloperLive),
+  Layer.provide(ContratosLive),
   Layer.provide(IdempotenciaLive),
   Layer.provide(AutorizacionLive),
   Layer.provide(PublicoLive)

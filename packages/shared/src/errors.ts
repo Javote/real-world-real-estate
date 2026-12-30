@@ -20,6 +20,10 @@ export const ERROR_CODES = {
   ALREADY_MEMBER: { status: 409, clave: "admin.error.ALREADY_MEMBER" },
   ANCHOR_QUOTA_EXCEEDED: { status: 429, clave: "developer.error.ANCHOR_QUOTA_EXCEEDED" },
   CERTIFIER_NOT_ELIGIBLE: { status: 400, clave: "admin.error.CERTIFIER_NOT_ELIGIBLE" },
+  CONTRACT_DOCUMENT_CONFIRMED: {
+    status: 409,
+    clave: "contract.document.error.CONTRACT_DOCUMENT_CONFIRMED"
+  },
   DISPUTE_ALREADY_RESOLVED: { status: 409, clave: "error.generic" },
   DOSSIER_CHANGED: { status: 409, clave: "notary.dossier.error.DOSSIER_CHANGED" },
   DOSSIER_NOT_REJECTABLE: { status: 409, clave: "error.generic" },

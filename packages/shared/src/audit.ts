@@ -42,6 +42,7 @@ export const AUDIT_ACTIONS = [
   "UPDATE_STAGE",
   "UPDATE_UNIT",
   "UPDATE_USER",
+  "UPLOAD_CONTRACT_DOCUMENT",
   "UPLOAD_STAGE_EVIDENCE"
 ] as const;
 export const auditActionSchema = z.enum(AUDIT_ACTIONS);
@@ -49,6 +50,7 @@ export type AuditAction = z.infer<typeof auditActionSchema>;
 
 export const AUDIT_ENTITY_TYPES = [
   "CertifierInvitation",
+  "Contract",
   "Dispute",
   "Dossier",
   "Evidence",

@@ -365,6 +365,19 @@ export interface ContractTable {
   createdAt: SqliteTimestamp;
 }
 
+/** El PDF firmado del contrato (SPEC-902 G3-3b). El vigente es el que no tiene `replacedAt`. */
+export interface ContractDocumentTable {
+  id: GeneratedId;
+  contractId: string;
+  uploadedById: string;
+  storagePath: string;
+  sha256Hash: string;
+  sizeBytes: number;
+  uploadedAt: SqliteTimestamp;
+  replacedAt: SqliteTimestampSinCoercion | null;
+  confirmedAt: SqliteTimestampSinCoercion | null;
+}
+
 export interface PaymentAttestationTable {
   id: GeneratedId;
   contractId: string;
@@ -456,6 +469,7 @@ export interface Database {
   Invitation: InvitationTable;
   CertifierInvitation: CertifierInvitationTable;
   Contract: ContractTable;
+  ContractDocument: ContractDocumentTable;
   PaymentAttestation: PaymentAttestationTable;
   Dossier: DossierTable;
   Notification: NotificationTable;

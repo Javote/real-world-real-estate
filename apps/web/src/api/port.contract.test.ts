@@ -119,6 +119,10 @@ const CASOS: Record<keyof Api, Caso> = {
   createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' }, 'k1')],
   updateUnit: [() => api.updateUnit('u1', { floor: 2 })],
   listProjectContracts: [() => api.listProjectContracts('p1')],
+  uploadContractDocument: [
+    () => api.uploadContractDocument('c1', new File(['x'], 'c.pdf', { type: 'application/pdf' }))
+  ],
+  downloadContractDocument: [() => api.downloadContractDocument('c1')],
   createInvitation: [
     () =>
       api.createInvitation(

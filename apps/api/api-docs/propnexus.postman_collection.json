@@ -480,6 +480,32 @@
             },
             "description": "authenticated + authorize(role(admin|developer|buyer|verifier|notary) · any of[owner(Contract:contractId) | project(Contract:contractId → developer)])"
           }
+        },
+        {
+          "name": "GET /api/v1/contracts/:id/document",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/contracts/:id/document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "contracts",
+                ":id",
+                "document"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer|buyer) · any of[project(Contract:id → developer) | owner(Contract:id)])"
+          }
         }
       ]
     },
@@ -1038,6 +1064,33 @@
               ]
             },
             "description": "authenticated + authorize(role(admin|developer) · project(id → developer))"
+          }
+        },
+        {
+          "name": "PUT /api/v1/developer/contracts/:id/document",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/developer/contracts/:id/document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "developer",
+                "contracts",
+                ":id",
+                "document"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|developer) · project(Contract:id → developer))"
           }
         },
         {
@@ -1844,6 +1897,33 @@
     {
       "name": "/api/v1/notary",
       "item": [
+        {
+          "name": "GET /api/v1/notary/contracts/:id/document",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notary/contracts/:id/document",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notary",
+                "contracts",
+                ":id",
+                "document"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|notary) · role only)"
+          }
+        },
         {
           "name": "GET /api/v1/notary/dossiers/:id",
           "request": {

@@ -297,11 +297,18 @@ const contractsOfProjectProcedure = os
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
       .innerJoin("User", "User.id", "Contract.investorId")
+      .leftJoin("ContractDocument", (join) =>
+        join
+          .onRef("ContractDocument.contractId", "=", "Contract.id")
+          .on("ContractDocument.replacedAt", "is", null)
+      )
       .select([
         "Contract.id as id",
         "Contract.totalMinorUnits as totalMinorUnits",
         "Contract.currency as currency",
         "Contract.signedAt as signedAt",
+        "ContractDocument.sha256Hash as sha256Hash",
+        "ContractDocument.uploadedAt as uploadedAt",
         "Unit.id as unitId",
         "Unit.unitReference as unitReference",
         "Unit.status as unitStatus",
@@ -334,7 +341,7 @@ const contractsOfProjectProcedure = os
       cronogramasDe(input.id, contratos)
     ]);
 
-    return contratos.map(({ investorEmail, ...contrato }) => {
+    return contratos.map(({ investorEmail, sha256Hash, uploadedAt, ...contrato }) => {
       const candidatos = anclajes.filter(
         (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
       );
@@ -355,6 +362,7 @@ const contractsOfProjectProcedure = os
         unitStatus: contrato.unitStatus as UnitStatus,
         txid: anclaje?.txid ?? null,
         commitment: anclaje?.commitment ?? null,
+        document: sha256Hash && uploadedAt ? { sha256Hash, uploadedAt } : null,
         schedule: cronogramas.get(contrato.id)!
       };
     });

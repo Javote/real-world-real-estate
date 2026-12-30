@@ -264,6 +264,21 @@ está verificado · el visto legal alcanza a v2.
 - El rol es el que la persona tiene hoy, porque la firma no lo guarda: solo se muestra si es uno que sube evidencia.
 - El PDF lo dice bajo cada evidencia (`signed: by developer on …`), y su nota de alcance aclara qué afirma esa línea.
 
+## Cómo quedó G3-3b (2026-12-30)
+
+- **Un PDF por contrato**, con el tope de la evidencia (`EVIDENCE_MAX_FILE_MB`) y el tipo mirado por los primeros bytes.
+  El hash es el SHA-256 del archivo tal cual. Lo suben su developer y el admin, desde `ContratoFirmado`
+  (`DEV-CONTRACT-DOCUMENT-001`) en la tarjeta del contrato. No pide passkey.
+- **`ContractDocument`, migración `0025`:** una fila por archivo y un solo vigente por contrato, que lo cuida un índice
+  único. No guarda el nombre del archivo, que suele traer el de una persona.
+- **Se reemplaza hasta que el comprador lo confirma**, y el anterior queda. Con `confirmedAt` puesto es 409, también si la
+  confirmación llega mientras el nuevo sube. Hoy nada lo pone: es G3-3c. Subir el mismo archivo no escribe nada.
+- **Quién lo lee (M2-D1 §4):** su comprador, su developer, el notario y el admin. El certificador y otro comprador, no.
+  Ningún agente lo sube ni lo baja. El comprador y el notario ya lo pueden pedir a la API, y todavía no tienen pantalla:
+  llegan con G3-3c y GM-1.
+- **No se ancla todavía, y dice "Pendiente"** (regla 3). El anclaje es G3-3d. "Firmado el" y los contratos firmados de
+  las métricas siguen saliendo de la aceptación de la invitación: si pasan a salir del PDF, se decide ahí.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

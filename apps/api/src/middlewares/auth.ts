@@ -463,6 +463,18 @@ const AUDIT_ENTITY_SCOPES = {
           .where("Unit.projectId", "in", misProyectos)
       )
     ]),
+  Contract: (eb, misProyectos) =>
+    eb.and([
+      eb("AuditLog.entityType", "=", "Contract"),
+      eb.exists(
+        eb
+          .selectFrom("Contract")
+          .innerJoin("Unit", "Unit.id", "Contract.unitId")
+          .select(sql.lit(1).as("one"))
+          .whereRef("Contract.id", "=", "AuditLog.entityId")
+          .where("Unit.projectId", "in", misProyectos)
+      )
+    ]),
   PaymentAttestation: (eb, misProyectos) =>
     eb.and([
       eb("AuditLog.entityType", "=", "PaymentAttestation"),

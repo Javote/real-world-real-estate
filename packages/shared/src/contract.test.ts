@@ -49,8 +49,19 @@ describe("developerContractSchema", () => {
     investorName: "Inversor Uno",
     txid: null,
     commitment: null,
+    document: null,
     schedule: [{ stageNumber: 1, amountMinorUnits: 100_000, release: null }]
   };
+
+  it("el documento es su hash y su fecha, sin nada más", () => {
+    const con = (document: object | null) =>
+      developerContractSchema.safeParse({ ...fila, document }).success;
+    const documento = { sha256Hash: "a".repeat(64), uploadedAt: new Date() };
+
+    expect(con(documento)).toBe(true);
+    expect(con({ ...documento, sha256Hash: "corto" })).toBe(false);
+    expect(con({ ...documento, storagePath: "contracts/c1/x" })).toBe(false);
+  });
 
   it("el cronograma trae cada etapa con su monto, y la liberación con el suyo", () => {
     const release = {

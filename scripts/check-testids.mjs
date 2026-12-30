@@ -137,7 +137,8 @@ const FUERA_DEL_BACKLOG = new Map([
   // Tampoco sale de una captura: la encuesta NPS de M4 no tiene superficie en `docs/` (D-104).
   ["INV-SURVEY-NPS-001", "D-104 · SPEC-503 · la pantalla para responder la encuesta"],
   ["DEV-EVIDENCE-SIGNATURE-001", "D-112 · SPEC-901 F4 · el aviso cuando la firma del lote no sale"],
-  ["DEV-PASSKEY-REGISTER-001", "D-112 · SPEC-901 F4 · registrar una passkey en este dispositivo"]
+  ["DEV-PASSKEY-REGISTER-001", "D-112 · SPEC-901 F4 · registrar una passkey en este dispositivo"],
+  ["DEV-CONTRACT-DOCUMENT-001", "SPEC-902 G3-3b · el PDF del contrato firmado por las dos partes"]
 ]);
 
 const reclamados = new Map();

@@ -230,6 +230,10 @@ describe("las rutas del HttpApi, como dato", () => {
       proyecto: { via: "Evidence", param: "evidenceId", en: "body", nombre: "Document" },
       membresias: ["developer"]
     });
+    const SU_CONTRATO_DEV = delDeveloper({
+      proyecto: { via: "Contract", param: "id" },
+      membresias: ["developer"]
+    });
     const SU_HISTORIAL = delDeveloper({ scopeEnQuery: "auditScope(developer)" });
     const TODO_LO_SUYO = delDeveloper({ scopeEnQuery: "projectScope(cualquier membresía)" });
     const REINTENTO = { ...MIEMBRO, roles: ["admin"] };
@@ -546,7 +550,25 @@ describe("las rutas del HttpApi, como dato", () => {
               ["GET", "/api/v1/developer/kpis", TODO_LO_SUYO, "lectura"],
               ["GET", "/api/v1/developer/geocode", DEVELOPERS, "lectura"],
               ["PUT", "/api/v1/developer/projects/:id/cover", DEL_PROYECTO_DEV, "libre"],
-              ["GET", "/api/v1/public/projects/:id/cover", { sinSesion: true }, "nunca"]
+              ["GET", "/api/v1/public/projects/:id/cover", { sinSesion: true }, "nunca"],
+              ["PUT", "/api/v1/developer/contracts/:id/document", SU_CONTRATO_DEV, "nunca"],
+              [
+                "GET",
+                "/api/v1/contracts/:id/document",
+                {
+                  roles: ["admin", "developer", "buyer"],
+                  acceso: {
+                    alguna: [SU_CONTRATO_DEV.acceso, { dueño: { via: "Contract", param: "id" } }]
+                  }
+                },
+                "nunca"
+              ],
+              [
+                "GET",
+                "/api/v1/notary/contracts/:id/document",
+                { roles: ["admin", "notary"], acceso: "soloRol" },
+                "nunca"
+              ]
             ].map(([metodo, path, regla, clase]) => ({ metodo, path, regla, clase })) as never[]
           )
       )

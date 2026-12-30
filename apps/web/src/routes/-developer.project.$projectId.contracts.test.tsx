@@ -23,6 +23,7 @@ const contrato = (over: Partial<Record<keyof Contrato, unknown>> = {}): Contrato
     investorName: 'Ana Inversora',
     txid: TXID,
     commitment: null,
+    document: null,
     schedule: [
       { stageNumber: 1, amountMinorUnits: 5_000_000, release: null },
       { stageNumber: 2, amountMinorUnits: 10_000_000, release: null }

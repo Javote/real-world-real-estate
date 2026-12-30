@@ -35,10 +35,9 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G3-3b | B | Subir el PDF del contrato, ya firmado por las dos partes, y guardar su hash 🔴 | M4 | `developer-comercial.routes.ts`, una migración | — | ▶ principal |
-| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `investor.routes.ts`, `investor.unit.$unitId.contract.tsx` | G3-3b | libre |
-| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `investor.routes.ts` | G3-3c | libre |
-| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | G3-3b | libre |
+| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `modules/contratos`, `investor.unit.$unitId.contract.tsx` | — | libre |
+| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `modules/contratos` | G3-3c | libre |
+| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | libre |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
 ### 1.3 · Cada persona firma con su wallet
@@ -235,6 +234,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | UI-OK | Las pantallas nuevas entregadas hasta esta fecha, aprobadas (`SPEC-902`, decisión 24) | 2026-12-30 | lo informó el dueño |
 | LEX-V2 | El visto legal alcanza al contrato v2 (`SPEC-902`, decisión 22) | 2026-12-30 | lo informó el dueño |
 | GV-2 | Una wallet real (Lace) firma una transacción v2 que paga el operador, y la firma verifica | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Lo que ya se midió |
+| G3-3b | El developer sube el PDF del contrato firmado por las dos partes, y queda su hash | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3b |
 
 ## MCP
 

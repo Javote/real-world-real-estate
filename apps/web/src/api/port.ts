@@ -25,6 +25,7 @@ import type {
   BuildingSchematicFloor,
   BundleFiles,
   CertifierInvitation,
+  ContractDocument,
   ContractRelease,
   DeveloperContract,
   DeveloperProfile,
@@ -180,6 +181,18 @@ export const api = {
 
   listProjectContracts: (projectId: string) =>
     request<DeveloperContract[]>(`/api/v1/developer/projects/${projectId}/contracts`),
+
+  uploadContractDocument: (contractId: string, archivo: File) => {
+    const form = new FormData()
+    form.append('file', archivo)
+    return request<ContractDocument>(`/api/v1/developer/contracts/${contractId}/document`, {
+      method: 'PUT',
+      body: form
+    })
+  },
+
+  downloadContractDocument: (contractId: string) =>
+    requestBlob(`/api/v1/contracts/${contractId}/document`),
 
   createInvitation: (projectId: string, invitacion: CreateInvitationInput, clave: string) =>
     request<Invitation>(

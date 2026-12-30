@@ -575,7 +575,10 @@ describe("el Api", () => {
       "GET /api/v1/developer/kpis",
       "GET /api/v1/developer/geocode",
       "PUT /api/v1/developer/projects/:id/cover",
-      "GET /api/v1/public/projects/:id/cover"
+      "GET /api/v1/public/projects/:id/cover",
+      "PUT /api/v1/developer/contracts/:id/document",
+      "GET /api/v1/contracts/:id/document",
+      "GET /api/v1/notary/contracts/:id/document"
     ]);
     // Lo que atestigua o consiente no lo hace un agente (SPEC-701 invariante 2).
     expect(CLASES_DE_AGENTE).toEqual(expect.arrayContaining(endpoints.map((e) => e.clase)));
@@ -633,7 +636,9 @@ describe("el Api", () => {
       "ancla",
       ...Array(3).fill("lectura"),
       "libre",
-      "nunca"
+      "nunca",
+      // El contrato trae los datos de las partes: ningún agente lo sube ni lo baja.
+      ...Array(3).fill("nunca")
     ]);
     expect(endpoints[0]?.regla).toEqual({ sinSesion: true });
     expect(endpoints[4]?.regla).toEqual({ roles: ["admin", "notary"], acceso: "soloRol" });

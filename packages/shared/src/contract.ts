@@ -33,6 +33,12 @@ export const contractScheduleStageSchema = z.strictObject({
 });
 export type ContractScheduleStage = z.infer<typeof contractScheduleStageSchema>;
 
+/** El PDF firmado que está vigente: su hash y cuándo se subió (SPEC-902 G3-3b). */
+export const contractDocumentSchema = z.strictObject({
+  sha256Hash: sha256HexSchema,
+  uploadedAt: z.coerce.date()
+});
+
 export const developerContractSchema = z.strictObject({
   id: z.string(),
   totalMinorUnits: z.number().int().positive(),
@@ -44,6 +50,7 @@ export const developerContractSchema = z.strictObject({
   investorName: z.string(),
   txid: txidSchema.nullable(),
   commitment: sha256HexSchema.nullable(),
+  document: contractDocumentSchema.nullable(),
   schedule: z.array(contractScheduleStageSchema)
 });
 export type DeveloperContract = z.infer<typeof developerContractSchema>;

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { loginConSolapa } from './_helpers'
 
@@ -86,5 +88,23 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
     )
 
     await expect(page.getByTestId('DEV-RELEASE-EXECUTE-002')).toHaveCount(0)
+
+    const documento = tarjeta.getByTestId('DEV-CONTRACT-DOCUMENT-001')
+    const pdf = Buffer.from(`%PDF-1.4\n${referencia}\n%%EOF\n`)
+    const hash = createHash('sha256').update(pdf).digest('hex')
+    await documento.getByRole('button', { name: /subir contrato|upload signed/i }).click()
+    const dialogo = page.getByRole('dialog')
+    await dialogo
+      .locator('input[type="file"]')
+      .setInputFiles({ name: 'contrato.pdf', mimeType: 'application/pdf', buffer: pdf })
+    await dialogo.getByRole('button', { name: /subir contrato|upload signed/i }).click()
+
+    await expect(dialogo).toHaveCount(0)
+    await expect(documento).toContainText(`${hash.slice(0, 6)}...${hash.slice(-4)}`)
+    await expect(documento.getByText(/^(pendiente|pending)$/i)).toBeVisible()
+
+    const descarga = page.waitForEvent('download')
+    await documento.getByRole('button', { name: /descargar|download/i }).click()
+    expect(readFileSync(await (await descarga).path())).toEqual(pdf)
   })
 })

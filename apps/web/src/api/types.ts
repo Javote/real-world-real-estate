@@ -39,6 +39,8 @@ export type ProjectCreated = EnElCable<typeof Esquemas.ProyectoCreado>
 
 export type ProjectCover = EnElCable<typeof Esquemas.PortadaCargada>
 
+export type ContractDocument = EnElCable<typeof Esquemas.DocumentoDelContrato>
+
 export type ProjectDetail = EnElCable<typeof Esquemas.ProyectoConDetalle>
 
 export type UserSummary = Serialized<UserSummaryShared>
