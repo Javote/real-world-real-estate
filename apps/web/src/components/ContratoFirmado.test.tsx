@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
 import type { DeveloperContract } from '#/api/types'
@@ -11,7 +11,12 @@ import { ContratoFirmado } from './ContratoFirmado'
 vi.mock('#/lib/stageProgress', () => ({ bajarBlob: vi.fn() }))
 
 const HASH = 'ab'.repeat(32)
-const DOCUMENTO = { sha256Hash: HASH, uploadedAt: '2026-12-30T12:00:00.000Z', confirmedAt: null }
+const DOCUMENTO = {
+  sha256Hash: HASH,
+  uploadedAt: '2026-12-30T12:00:00.000Z',
+  confirmedAt: null,
+  txid: null
+}
 
 function montar(document: DeveloperContract['document'] = null) {
   const queryClient = new QueryClient()
@@ -62,6 +67,18 @@ describe('ContratoFirmado (SPEC-902 G3-3b)', () => {
     expect(screen.getByText(/^El comprador lo confirmó el 31 dic/)).toBeTruthy()
     expect(screen.getByRole('button', { name: t['contract.document.download'] })).toBeTruthy()
     expect(screen.queryByRole('button', { name: t['contract.document.replace'] })).toBeNull()
+  })
+
+  it('anclado lo dice con su TXID; confirmado y sin TXID sigue pendiente', () => {
+    const confirmado = { ...DOCUMENTO, confirmedAt: '2026-12-31T12:00:00.000Z' }
+    montar(confirmado)
+    expect(screen.getByText(t['developer.contracts.pendingBadge'])).toBeTruthy()
+    cleanup()
+
+    montar({ ...confirmado, txid: 'cd'.repeat(32) })
+    expect(screen.getByText(t['developer.contracts.anchoredBadge'])).toBeTruthy()
+    expect(screen.getByText('cdcdcd...cdcd')).toBeTruthy()
+    expect(screen.queryByText(t['developer.contracts.pendingBadge'])).toBeNull()
   })
 
   it('sube el PDF elegido, refresca el proyecto y cierra', async () => {

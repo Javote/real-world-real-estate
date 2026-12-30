@@ -727,7 +727,7 @@ export const enUS = {
   'investor.contract.document.confirm': 'Confirm this is my contract',
   'investor.contract.document.confirmTitle': 'Is this the contract you signed?',
   'investor.contract.document.confirmBody':
-    'This records that you reviewed it and that it is your contract. From then on the file cannot change, and the confirmation cannot be undone.',
+    'This records that you reviewed it and that it is your contract, and a fingerprint of the file and the amount is anchored on chain, without your data. From then on the file cannot change, and the confirmation cannot be undone.',
   'investor.contract.document.confirmSubmit': 'Yes, it is my contract',
   'investor.contract.document.error': 'The contract could not be confirmed. Try again.',
   'investor.contract.document.error.CONTRACT_DOCUMENT_CHANGED':
@@ -794,6 +794,7 @@ export const enUS = {
   'investor.news.STAGE_TRANSITION': '{stage}: {state}',
   'investor.news.EVIDENCE_ANCHOR': 'Evidence anchored: {stage}',
   'investor.news.INVITATION_ACCEPTED': 'Invitation accepted',
+  'investor.news.CONTRACT_DOCUMENT': 'Signed contract recorded',
   'investor.news.DOCUMENT_ANCHOR': 'Document anchored',
   'investor.news.PAYMENT_RELEASE': 'Release recorded',
   'investor.news.DOSSIER_SIGNATURE': 'Dossier signed',

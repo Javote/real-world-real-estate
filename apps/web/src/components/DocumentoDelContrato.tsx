@@ -21,7 +21,7 @@ interface DocumentoDelContratoProps {
   children?: ReactNode
 }
 
-/** El PDF firmado de un contrato. Todavía no se ancla, así que es "Pendiente" (regla 3). */
+/** El PDF firmado de un contrato. Se ancla cuando el comprador lo confirma: hasta ahí, "Pendiente" (regla 17). */
 export function DocumentoDelContrato({
   contrato,
   documento,
@@ -52,7 +52,7 @@ export function DocumentoDelContrato({
       ) : null}
       <div className="flex flex-wrap items-center gap-s2">
         <VerificationBadge
-          txid={null}
+          txid={documento.txid}
           verifiedLabel={t('developer.contracts.anchoredBadge')}
           pendingLabel={t('developer.contracts.pendingBadge')}
         />
@@ -62,6 +62,14 @@ export function DocumentoDelContrato({
           copyLabel={t('hash.copy')}
           copiedLabel={t('hash.copied')}
         />
+        {documento.txid ? (
+          <HashChip
+            hash={documento.txid}
+            label={t('developer.contracts.txidLabel')}
+            copyLabel={t('hash.copy')}
+            copiedLabel={t('hash.copied')}
+          />
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-s2">
         <SecondaryButton

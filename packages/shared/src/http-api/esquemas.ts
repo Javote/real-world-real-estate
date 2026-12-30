@@ -1180,11 +1180,12 @@ export const SubirPortada = Schema.Struct({ file: Multipart.SingleFileSchema });
 /** La versión nueva de la portada: la referencia de almacenamiento no sale. */
 export const PortadaCargada = Schema.Struct({ coverUpdatedAt: Fecha });
 
-/** El PDF firmado de un contrato: su hash, cuándo se subió y cuándo lo confirmó el comprador. */
+/** El PDF firmado de un contrato: su hash, cuándo se subió, cuándo lo confirmó el comprador y su anclaje. */
 export const DocumentoDelContrato = Schema.Struct({
   sha256Hash: Sha256Hex,
   uploadedAt: Fecha,
-  confirmedAt: Schema.NullOr(Fecha)
+  confirmedAt: Schema.NullOr(Fecha),
+  txid: Schema.NullOr(Txid)
 });
 
 /** Lo que el comprador confirma: el hash del archivo que vio. */

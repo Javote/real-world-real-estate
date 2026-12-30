@@ -114,7 +114,7 @@ export function ConfirmarContrato({ contrato, documento }: ConfirmarContratoProp
         pageUrl={url ?? ''}
         esPdf
         dateLabel={formatDate(documento.uploadedAt, locale)}
-        txid={null}
+        txid={documento.txid}
         labels={{
           verified: t('status.verified'),
           pending: t('status.pending'),

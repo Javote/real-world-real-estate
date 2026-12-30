@@ -782,6 +782,7 @@
                           "STAGE_TRANSITION",
                           "EVIDENCE_ANCHOR",
                           "INVITATION_ACCEPTED",
+                          "CONTRACT_DOCUMENT",
                           "PAYMENT_RELEASE",
                           "DOSSIER_SIGNATURE",
                           "DOCUMENT_ANCHOR"
@@ -1053,6 +1054,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -1394,12 +1396,24 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "txid": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-fA-F]{64}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
                             }
                           },
                           "required": [
                             "sha256Hash",
                             "uploadedAt",
-                            "confirmedAt"
+                            "confirmedAt",
+                            "txid"
                           ],
                           "additionalProperties": false
                         },
@@ -2664,12 +2678,24 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "txid": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-fA-F]{64}$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "sha256Hash",
                               "uploadedAt",
-                              "confirmedAt"
+                              "confirmedAt",
+                              "txid"
                             ],
                             "additionalProperties": false
                           },
@@ -2986,6 +3012,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -4671,6 +4698,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -4879,6 +4907,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -10176,6 +10205,7 @@
                         "STAGE_TRANSITION",
                         "EVIDENCE_ANCHOR",
                         "INVITATION_ACCEPTED",
+                        "CONTRACT_DOCUMENT",
                         "PAYMENT_RELEASE",
                         "DOSSIER_SIGNATURE",
                         "DOCUMENT_ANCHOR"
@@ -10363,6 +10393,7 @@
                         "STAGE_TRANSITION",
                         "EVIDENCE_ANCHOR",
                         "INVITATION_ACCEPTED",
+                        "CONTRACT_DOCUMENT",
                         "PAYMENT_RELEASE",
                         "DOSSIER_SIGNATURE",
                         "DOCUMENT_ANCHOR"
@@ -11154,6 +11185,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -12123,6 +12155,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -13070,6 +13103,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -13450,6 +13484,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -17531,6 +17566,7 @@
                               "STAGE_TRANSITION",
                               "EVIDENCE_ANCHOR",
                               "INVITATION_ACCEPTED",
+                              "CONTRACT_DOCUMENT",
                               "PAYMENT_RELEASE",
                               "DOSSIER_SIGNATURE",
                               "DOCUMENT_ANCHOR"
@@ -17827,6 +17863,7 @@
                             "STAGE_TRANSITION",
                             "EVIDENCE_ANCHOR",
                             "INVITATION_ACCEPTED",
+                            "CONTRACT_DOCUMENT",
                             "PAYMENT_RELEASE",
                             "DOSSIER_SIGNATURE",
                             "DOCUMENT_ANCHOR"
@@ -18709,6 +18746,7 @@
                                   "STAGE_TRANSITION",
                                   "EVIDENCE_ANCHOR",
                                   "INVITATION_ACCEPTED",
+                                  "CONTRACT_DOCUMENT",
                                   "PAYMENT_RELEASE",
                                   "DOSSIER_SIGNATURE",
                                   "DOCUMENT_ANCHOR"
@@ -19776,6 +19814,7 @@
                         "STAGE_TRANSITION",
                         "EVIDENCE_ANCHOR",
                         "INVITATION_ACCEPTED",
+                        "CONTRACT_DOCUMENT",
                         "PAYMENT_RELEASE",
                         "DOSSIER_SIGNATURE",
                         "DOCUMENT_ANCHOR"
@@ -19963,6 +20002,7 @@
                         "STAGE_TRANSITION",
                         "EVIDENCE_ANCHOR",
                         "INVITATION_ACCEPTED",
+                        "CONTRACT_DOCUMENT",
                         "PAYMENT_RELEASE",
                         "DOSSIER_SIGNATURE",
                         "DOCUMENT_ANCHOR"
@@ -20817,12 +20857,24 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "txid": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{64}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "sha256Hash",
                     "uploadedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "txid"
                   ],
                   "additionalProperties": false
                 }
@@ -21128,12 +21180,24 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "txid": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9a-fA-F]{64}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "sha256Hash",
                     "uploadedAt",
-                    "confirmedAt"
+                    "confirmedAt",
+                    "txid"
                   ],
                   "additionalProperties": false
                 }

@@ -223,6 +223,7 @@ const unitNewsProcedure = os
 
     await reconciliarParaLectura({ projectIds: suProyecto });
 
+    // El contrato de otra unidad lo ven solo sus partes (SPEC-902, decisión 16).
     return db
       .selectFrom("OnChainEvent")
       .leftJoin("Stage", "Stage.id", "OnChainEvent.stageId")
@@ -236,6 +237,14 @@ const unitNewsProcedure = os
         "Stage.name as stageName"
       ])
       .where("OnChainEvent.projectId", "in", suProyecto)
+      .where((eb) =>
+        eb.or([
+          eb("OnChainEvent.eventType", "!=", "CONTRACT_DOCUMENT"),
+          eb("OnChainEvent.referenceId", "in", (s) =>
+            s.selectFrom("Contract").select("Contract.id").where("Contract.unitId", "=", input.id)
+          )
+        ])
+      )
       .orderBy("OnChainEvent.createdAt", "desc")
       .limit(50)
       .execute();
@@ -522,13 +531,18 @@ const contractProcedure = os
   .input(z.strictObject({ unitId: cuidParamSchema }))
   .output(investorContractSchema)
   .handler(async ({ input }) => {
-    const { projectId, sha256Hash, uploadedAt, confirmedAt, ...contrato } = await db
+    const { projectId, sha256Hash, uploadedAt, confirmedAt, documentTxid, ...contrato } = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
       .leftJoin("ContractDocument", (join) =>
         join
           .onRef("ContractDocument.contractId", "=", "Contract.id")
           .on("ContractDocument.replacedAt", "is", null)
+      )
+      .leftJoin("OnChainEvent", (join) =>
+        join
+          .onRef("OnChainEvent.referenceId", "=", "Contract.id")
+          .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
       )
       .select([
         "Contract.id as id",
@@ -539,6 +553,7 @@ const contractProcedure = os
         "ContractDocument.sha256Hash as sha256Hash",
         "ContractDocument.uploadedAt as uploadedAt",
         "ContractDocument.confirmedAt as confirmedAt",
+        "OnChainEvent.txid as documentTxid",
         "Unit.unitReference as unitReference",
         "Unit.projectId as projectId"
       ])
@@ -550,7 +565,7 @@ const contractProcedure = os
 
     return {
       ...contrato,
-      document: documentoDe({ sha256Hash, uploadedAt, confirmedAt }),
+      document: documentoDe({ sha256Hash, uploadedAt, confirmedAt, documentTxid }),
       schedule: cronogramas.get(contrato.id)!
     };
   });

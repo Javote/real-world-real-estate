@@ -35,7 +35,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `modules/contratos` | — | libre |
+| G3-3f | B | En las métricas del piloto, contar como firmados solo los contratos confirmados y anclados | M4 | `modules/metricas` | el sí del dueño: el panel de mainnet pasaría de 1 a 0, y el informe que tiene Catalyst dice 1 | libre |
 | GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | libre |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
@@ -235,6 +235,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GV-2 | Una wallet real (Lace) firma una transacción v2 que paga el operador, y la firma verifica | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Lo que ya se midió |
 | G3-3b | El developer sube el PDF del contrato firmado por las dos partes, y queda su hash | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3b |
 | G3-3c | El comprador abre el PDF firmado y confirma desde su cuenta que ese es su contrato | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3c |
+| G3-3d | El contrato firmado se ancla con su monto cuando el comprador lo confirma | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3d |
 
 ## MCP
 

@@ -56,7 +56,12 @@ describe("developerContractSchema", () => {
   it("el documento es su hash y su fecha, sin nada más", () => {
     const con = (document: object | null) =>
       developerContractSchema.safeParse({ ...fila, document }).success;
-    const documento = { sha256Hash: "a".repeat(64), uploadedAt: new Date(), confirmedAt: null };
+    const documento = {
+      sha256Hash: "a".repeat(64),
+      uploadedAt: new Date(),
+      confirmedAt: null,
+      txid: null
+    };
 
     expect(con(documento)).toBe(true);
     expect(con({ ...documento, sha256Hash: "corto" })).toBe(false);

@@ -115,7 +115,8 @@ describe('/investor/unit/$unitId/contract', () => {
         document: {
           sha256Hash: 'd'.repeat(64),
           uploadedAt: '2026-12-30T12:00:00.000Z',
-          confirmedAt: null
+          confirmedAt: null,
+          txid: null
         }
       })
     })

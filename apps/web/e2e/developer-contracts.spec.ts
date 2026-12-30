@@ -125,5 +125,7 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
     await page.getByRole('button', { name: /sí, es mi contrato|yes, it is my contract/i }).click()
     await expect(suyo.getByText(/lo confirmaste el|you confirmed it on/i)).toBeVisible()
     await expect(confirmar).toHaveCount(0)
+    await expect(suyo.getByText(/registrado en cadena|recorded on chain/i)).toBeVisible()
+    await expect(suyo).toContainText(/txid/i)
   })
 })

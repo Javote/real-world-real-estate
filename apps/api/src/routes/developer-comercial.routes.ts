@@ -303,6 +303,11 @@ const contractsOfProjectProcedure = os
           .onRef("ContractDocument.contractId", "=", "Contract.id")
           .on("ContractDocument.replacedAt", "is", null)
       )
+      .leftJoin("OnChainEvent", (join) =>
+        join
+          .onRef("OnChainEvent.referenceId", "=", "Contract.id")
+          .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
+      )
       .select([
         "Contract.id as id",
         "Contract.totalMinorUnits as totalMinorUnits",
@@ -311,6 +316,7 @@ const contractsOfProjectProcedure = os
         "ContractDocument.sha256Hash as sha256Hash",
         "ContractDocument.uploadedAt as uploadedAt",
         "ContractDocument.confirmedAt as confirmedAt",
+        "OnChainEvent.txid as documentTxid",
         "Unit.id as unitId",
         "Unit.unitReference as unitReference",
         "Unit.status as unitStatus",
@@ -343,31 +349,33 @@ const contractsOfProjectProcedure = os
       cronogramasDe(input.id, contratos)
     ]);
 
-    return contratos.map(({ investorEmail, sha256Hash, uploadedAt, confirmedAt, ...contrato }) => {
-      const candidatos = anclajes.filter(
-        (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
-      );
+    return contratos.map(
+      ({ investorEmail, sha256Hash, uploadedAt, confirmedAt, documentTxid, ...contrato }) => {
+        const candidatos = anclajes.filter(
+          (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
+        );
 
-      const firmado = contrato.signedAt;
-      const anclaje = candidatos.reduce<(typeof candidatos)[number] | null>((mejor, a) => {
-        if (mejor === null) return a;
-        if (firmado === null) return mejor;
-        const distancia = (c: (typeof candidatos)[number]) => {
-          const respondido = c.respondedAt;
-          return respondido === null ? Number.POSITIVE_INFINITY : Math.abs(respondido - firmado);
+        const firmado = contrato.signedAt;
+        const anclaje = candidatos.reduce<(typeof candidatos)[number] | null>((mejor, a) => {
+          if (mejor === null) return a;
+          if (firmado === null) return mejor;
+          const distancia = (c: (typeof candidatos)[number]) => {
+            const respondido = c.respondedAt;
+            return respondido === null ? Number.POSITIVE_INFINITY : Math.abs(respondido - firmado);
+          };
+          return distancia(a) < distancia(mejor) ? a : mejor;
+        }, null);
+
+        return {
+          ...contrato,
+          unitStatus: contrato.unitStatus as UnitStatus,
+          txid: anclaje?.txid ?? null,
+          commitment: anclaje?.commitment ?? null,
+          document: documentoDe({ sha256Hash, uploadedAt, confirmedAt, documentTxid }),
+          schedule: cronogramas.get(contrato.id)!
         };
-        return distancia(a) < distancia(mejor) ? a : mejor;
-      }, null);
-
-      return {
-        ...contrato,
-        unitStatus: contrato.unitStatus as UnitStatus,
-        txid: anclaje?.txid ?? null,
-        commitment: anclaje?.commitment ?? null,
-        document: documentoDe({ sha256Hash, uploadedAt, confirmedAt }),
-        schedule: cronogramas.get(contrato.id)!
-      };
-    });
+      }
+    );
   });
 const contractsOfProjectHandler = new OpenAPIHandler({ contractsOfProjectProcedure });
 

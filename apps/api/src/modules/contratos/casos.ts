@@ -8,13 +8,16 @@ import { PedidoInvalido } from "@plataforma/shared/http-api";
 import { DateTime, Effect, type Stream } from "effect";
 import type { Multipart } from "effect/http";
 import { createId } from "../../db/id.js";
+import { type AnclajeInput, declararSiGano } from "../../domain/anchoring.js";
 import { leerCabecera, sha256DeArchivo } from "../../lib/storage.js";
 import { recibirArchivos } from "../../platform/recibir-archivos.js";
+import { Anchor } from "../../platform/servicios/anchor.js";
 import { Audit } from "../../platform/servicios/audit.js";
 import { consulta, Db } from "../../platform/servicios/db.js";
 import { ERRORES } from "../../platform/servicios/errores.js";
 import { guardarSiSale, Storage } from "../../platform/servicios/storage.js";
 import * as q from "./queries.js";
+import { commitmentDelContrato } from "./rules.js";
 
 const PDF = "application/pdf";
 
@@ -51,7 +54,7 @@ export const subirDocumento = Effect.fnUntraced(
 
     const sha256Hash = yield* Effect.promise(() => sha256DeArchivo(archivo.ruta));
     if (actual?.sha256Hash === sha256Hash) {
-      return { sha256Hash, uploadedAt: actual.uploadedAt, confirmedAt: null };
+      return { sha256Hash, uploadedAt: actual.uploadedAt, confirmedAt: null, txid: null };
     }
 
     const guardado = yield* guardarSiSale(
@@ -92,7 +95,7 @@ export const subirDocumento = Effect.fnUntraced(
 
     // En disco, lo guardado es el temporal mismo; en R2 es otra cosa, y el temporal sobra.
     conservar(guardado.storageRef);
-    return documento;
+    return { ...documento, txid: null };
   },
   Effect.scoped,
   Effect.uninterruptible
@@ -107,7 +110,10 @@ export const documento = Effect.fnUntraced(function* (contractId: string) {
   return yield* storage.leer(actual.storagePath);
 });
 
-/** El comprador dice que ese es su contrato. Desde ahí el archivo no cambia; repetirlo no escribe nada. */
+/**
+ * El comprador dice que ese es su contrato. Desde ahí el archivo no cambia, y se ancla. Si el anclaje falla,
+ * la confirmación vale igual y queda "Pendiente": lo retoma el barrido, o repetirla.
+ */
 export const confirmarDocumento = Effect.fnUntraced(function* (input: {
   contractId: string;
   actorId: string;
@@ -116,8 +122,17 @@ export const confirmarDocumento = Effect.fnUntraced(function* (input: {
   const { contractId, actorId, sha256Hash } = input;
   const db = yield* Db;
   const audit = yield* Audit;
-  const [[confirmado]] = yield* db.enLote(
+  const anchor = yield* Anchor;
+  const { projectId, ...pactado } = yield* db.consulta((k) => q.loPactado(k, contractId));
+  const anclaje: AnclajeInput = {
+    projectId,
+    eventType: "CONTRACT_DOCUMENT",
+    commitment: commitmentDelContrato({ contractId, sha256Hash, ...pactado }),
+    reference: contractId
+  };
+  const [[confirmado], [evento]] = yield* db.enLote(
     q.confirmar(db.kysely, contractId, sha256Hash, yield* DateTime.nowAsDate),
+    declararSiGano(db.kysely, anclaje),
     audit.siGano({
       actorUserId: actorId,
       action: "CONFIRM_CONTRACT_DOCUMENT",
@@ -126,10 +141,15 @@ export const confirmarDocumento = Effect.fnUntraced(function* (input: {
       metadata: { sha256Hash }
     })
   );
-  if (confirmado) return confirmado;
+  if (confirmado && evento) {
+    const { txid } = yield* anchor.enviar(evento, anclaje);
+    return { ...confirmado, txid };
+  }
 
+  yield* anchor.reanclarDe("CONTRACT_DOCUMENT", contractId);
   const actual = yield* db.consulta((k) => q.vigente(k, contractId));
   if (!actual) return yield* new ERRORES.NOT_FOUND();
   if (actual.sha256Hash !== sha256Hash) return yield* new ERRORES.CONTRACT_DOCUMENT_CHANGED();
-  return { sha256Hash, uploadedAt: actual.uploadedAt, confirmedAt: actual.confirmedAt };
+  const { uploadedAt, confirmedAt, txid } = actual;
+  return { sha256Hash, uploadedAt, confirmedAt, txid };
 });

@@ -6,7 +6,8 @@ import type { Database, OnChainEventRow, OnChainEventType } from "../db/types.js
 import { Sentry } from "../instrumentation.js";
 import { anchorPort, anchorPortListo } from "../lib/anchor.js";
 import { db } from "../lib/db.js";
-import { type Expression, type ExpressionBuilder, sql } from "../lib/kysely.js";
+import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "../lib/kysely.js";
+import type { Ejecutor } from "../platform/audit.js";
 import { transicionar } from "../platform/transicion.js";
 
 export function commitmentOf(payload: Record<string, string | number>): string {
@@ -89,6 +90,36 @@ function eventoPendiente(input: AnclajeInput) {
   } as const;
 }
 
+/** El evento, sin enviarlo y sin ejecutar: entra solo si se cumple `condicion` al correr la sentencia. */
+function declararDonde(
+  ejecutor: Ejecutor,
+  input: AnclajeInput,
+  condicion: (eb: ExpressionBuilder<Database, never>) => Expression<SqlBool>
+) {
+  const valores = eventoPendiente(input);
+  const columnas = Object.keys(valores) as (keyof typeof valores)[];
+  return ejecutor
+    .insertInto("OnChainEvent")
+    .columns(columnas)
+    .expression(
+      ejecutor
+        .selectNoFrom((eb) =>
+          columnas.map((c) =>
+            c === "eventIndex" ? valores.eventIndex.as(c) : eb.val(valores[c]).as(c)
+          )
+        )
+        .where(condicion)
+    )
+    .returningAll();
+}
+
+/**
+ * Para un `enLote`: el evento nace con la escritura que lo causa, y si el proceso se corta antes de
+ * enviarlo lo retoma el barrido. Entra solo si la sentencia anterior cambió una fila; después, `enviar`.
+ */
+export const declararSiGano = (ejecutor: Ejecutor, input: AnclajeInput) =>
+  declararDonde(ejecutor, input, () => sql<SqlBool>`changes() = 1`);
+
 export async function anchorCommitmentEvent(input: AnclajeInput): Promise<OnChainEventRow> {
   const evento = await db
     .insertInto("OnChainEvent")
@@ -103,7 +134,6 @@ export async function anchorCommitmentEvent(input: AnclajeInput): Promise<OnChai
 export async function anclarEvidenciaUnaVez(
   input: AnclajeInput & { evidenceId: string }
 ): Promise<{ evento: OnChainEventRow; nuevo: boolean }> {
-  const valores = eventoPendiente(input);
   const vivo = (eb: ExpressionBuilder<Database, "OnChainEvent">) =>
     eb.and([
       eb.or([
@@ -126,21 +156,9 @@ export async function anclarEvidenciaUnaVez(
       ])
     ]);
 
-  const columnas = Object.keys(valores) as (keyof typeof valores)[];
-  const reclamado = await db
-    .insertInto("OnChainEvent")
-    .columns(columnas)
-    .expression(
-      db
-        .selectNoFrom((eb) =>
-          columnas.map((c) =>
-            c === "eventIndex" ? valores.eventIndex.as(c) : eb.val(valores[c]).as(c)
-          )
-        )
-        .where((eb) => eb.not(eb.exists(eb.selectFrom("OnChainEvent").select("id").where(vivo))))
-    )
-    .returningAll()
-    .executeTakeFirst();
+  const reclamado = await declararDonde(db, input, (eb) =>
+    eb.not(eb.exists(eb.selectFrom("OnChainEvent").select("id").where(vivo)))
+  ).executeTakeFirst();
 
   if (!reclamado) {
     const existente = await db
@@ -163,6 +181,7 @@ export async function anclarEvidenciaUnaVez(
  */
 export const REANCLABLES = [
   "INVITATION_ACCEPTED",
+  "CONTRACT_DOCUMENT",
   "PAYMENT_RELEASE",
   "DOSSIER_SIGNATURE"
 ] as const satisfies readonly OnChainEventType[];
@@ -245,7 +264,11 @@ export async function reanclarVencidos(limite = 20): Promise<Reanclado[]> {
   return reanclados;
 }
 
-async function enviar(evento: OnChainEventRow, input: AnclajeInput): Promise<OnChainEventRow> {
+/** Envía un evento ya declarado. No tira: si el puerto falla, el evento queda `Failed`. */
+export async function enviar(
+  evento: OnChainEventRow,
+  input: AnclajeInput
+): Promise<OnChainEventRow> {
   let recibo: MetadataAnchorReceipt;
   try {
     recibo = await (await anchorPortListo()).anchorCommitment({

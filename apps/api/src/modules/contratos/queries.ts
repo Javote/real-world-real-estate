@@ -3,10 +3,34 @@ import type { Ejecutor } from "../../platform/audit.js";
 export const vigente = (e: Ejecutor, contractId: string) =>
   e
     .selectFrom("ContractDocument")
-    .select(["storagePath", "sha256Hash", "uploadedAt", "confirmedAt"])
-    .where("contractId", "=", contractId)
-    .where("replacedAt", "is", null)
+    .leftJoin("OnChainEvent", (join) =>
+      join
+        .onRef("OnChainEvent.referenceId", "=", "ContractDocument.contractId")
+        .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
+    )
+    .select([
+      "ContractDocument.storagePath as storagePath",
+      "ContractDocument.sha256Hash as sha256Hash",
+      "ContractDocument.uploadedAt as uploadedAt",
+      "ContractDocument.confirmedAt as confirmedAt",
+      "OnChainEvent.txid as txid"
+    ])
+    .where("ContractDocument.contractId", "=", contractId)
+    .where("ContractDocument.replacedAt", "is", null)
     .executeTakeFirst();
+
+/** Lo que se ancla del contrato, además del hash. La ruta ya comprobó que existe. */
+export const loPactado = (e: Ejecutor, contractId: string) =>
+  e
+    .selectFrom("Contract")
+    .innerJoin("Unit", "Unit.id", "Contract.unitId")
+    .select([
+      "Unit.projectId as projectId",
+      "Contract.totalMinorUnits as totalMinorUnits",
+      "Contract.currency as currency"
+    ])
+    .where("Contract.id", "=", contractId)
+    .executeTakeFirstOrThrow();
 
 /** El que confirmó el comprador no se toca. */
 export const reemplazarVigente = (e: Ejecutor, contractId: string, ahora: Date) =>

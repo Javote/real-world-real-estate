@@ -63,7 +63,7 @@ export const invalidaciones = {
     ['proyecto', projectId],
     ['auditoria']
   ],
-  contratoConfirmado: (): QueryKey[] => [['contrato'], ['auditoria']],
+  contratoConfirmado: (): QueryKey[] => [['contrato'], ['unidad'], ['auditoria']],
   disputaCambiada: (projectId: string): QueryKey[] => [
     ['disputa', projectId],
     ['kpi'],

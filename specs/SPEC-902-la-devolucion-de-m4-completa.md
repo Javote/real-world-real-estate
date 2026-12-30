@@ -275,8 +275,7 @@ está verificado · el visto legal alcanza a v2.
   confirmación llega mientras el nuevo sube. Subir el mismo archivo no escribe nada.
 - **Quién lo lee (M2-D1 §4):** su comprador, su developer, el notario y el admin. El certificador y otro comprador, no.
   Ningún agente lo sube ni lo baja. El notario ya lo puede pedir a la API y todavía no tiene pantalla: llega con GM-1.
-- **No se ancla todavía, y dice "Pendiente"** (regla 3). El anclaje es G3-3d. "Firmado el" y los contratos firmados de
-  las métricas siguen saliendo de la aceptación de la invitación: si pasan a salir del PDF, se decide ahí.
+- **Hasta que el comprador lo confirma no se ancla, y dice "Pendiente"** (regla 17). El anclaje es G3-3d.
 
 ## Cómo quedó G3-3c (2026-12-30)
 
@@ -286,8 +285,25 @@ está verificado · el visto legal alcanza a v2.
   `CONTRACT_DOCUMENT_CHANGED` y tiene que mirar el nuevo. Repetirla devuelve la primera fecha y no escribe nada.
 - **Solo la hace el comprador de ese contrato:** ni el admin ni un agente. Queda en `AuditLog` con el hash.
 - Confirmado, el developer ve la fecha y ya no puede reemplazar el archivo. No hay forma de deshacerlo desde la app.
-- **Sigue "Pendiente"**: no se ancla hasta G3-3d. A nadie se le avisa que el contrato se subió o se confirmó: se ve al
-  entrar.
+- A nadie se le avisa que el contrato se subió o se confirmó: se ve al entrar.
+
+## Cómo quedó G3-3d (2026-12-30)
+
+El diseño lo aprobó el dueño el 2026-12-30.
+
+- **Se ancla solo, cuando el comprador confirma.** A la cadena va una huella y una referencia opaca, el id del contrato:
+  ni el monto ni un nombre. Es un `OnChainEvent` de tipo `CONTRACT_DOCUMENT`.
+- **Cómo se rehace la huella:** SHA-256 de `{"contractId":…,"currency":…,"sha256Hash":…,"totalMinorUnits":…}`, con las
+  claves en ese orden, sin espacios y el monto en centavos (`commitmentDelContrato`).
+- **El evento se declara en el mismo lote que la confirmación** (`declararSiGano`): si el proceso se corta antes de
+  enviarlo, queda declarado y lo retoma el barrido de `POST /evidence/reconcile`. Si el anclaje falla, la confirmación
+  vale igual y dice "Pendiente"; repetirla también lo reintenta. Dos confirmaciones a la vez anclan una sola vez.
+- **Lo ven el developer y el comprador**, con su TXID. En las novedades de una unidad sale solo el de esa unidad: las
+  demás novedades son de todo el proyecto, y el contrato de otro comprador lo ven solo sus partes (decisión 16).
+- **Contratos firmados, en las métricas del piloto, todavía son las invitaciones aceptadas.** Pasar a contar los
+  confirmados y con TXID (decisión 16) es G3-3f: en mainnet el número bajaría de 1 a 0, y el informe del piloto que
+  tiene Catalyst dice 1.
+- **"Firmado el" y "Fecha de firma" siguen siendo la fecha en que el comprador aceptó la invitación**, no la del PDF.
 
 ## Lo que ya se midió
 

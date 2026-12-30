@@ -12,7 +12,8 @@ const [A, B] = ['ab'.repeat(32), 'cd'.repeat(32)]
 const doc = (sha256Hash = A, confirmedAt: string | null = null) => ({
   sha256Hash,
   uploadedAt: '2026-12-30T12:00:00.000Z',
-  confirmedAt
+  confirmedAt,
+  txid: null
 })
 
 function montar(documento = doc()) {

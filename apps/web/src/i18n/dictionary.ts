@@ -728,7 +728,7 @@ export const esAR = {
   'investor.contract.document.confirm': 'Confirmar que es mi contrato',
   'investor.contract.document.confirmTitle': '¿Este es el contrato que firmaste?',
   'investor.contract.document.confirmBody':
-    'Queda registrado que lo revisaste y que es tu contrato. Desde ahí el archivo no se puede cambiar, y la confirmación no se deshace.',
+    'Queda registrado que lo revisaste y que es tu contrato, y se ancla en la cadena una huella del archivo y del monto, sin tus datos. Desde ahí el archivo no se puede cambiar, y la confirmación no se deshace.',
   'investor.contract.document.confirmSubmit': 'Sí, es mi contrato',
   'investor.contract.document.error': 'No se pudo confirmar el contrato. Probá de nuevo.',
   'investor.contract.document.error.CONTRACT_DOCUMENT_CHANGED':
@@ -796,6 +796,7 @@ export const esAR = {
   'investor.news.STAGE_TRANSITION': '{stage}: {state}',
   'investor.news.EVIDENCE_ANCHOR': 'Evidencia anclada: {stage}',
   'investor.news.INVITATION_ACCEPTED': 'Invitación aceptada',
+  'investor.news.CONTRACT_DOCUMENT': 'Contrato firmado registrado',
   'investor.news.DOCUMENT_ANCHOR': 'Documento anclado',
   'investor.news.PAYMENT_RELEASE': 'Liberación registrada',
   'investor.news.DOSSIER_SIGNATURE': 'Dossier firmado',

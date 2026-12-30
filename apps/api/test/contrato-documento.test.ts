@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import app from "../src/app.js";
 import { sembrarUnidadVendida } from "../src/db/fixtures.js";
 import { createId } from "../src/db/id.js";
+import { anchorPort } from "../src/lib/anchor.js";
 import { db } from "../src/lib/db.js";
 import { storage } from "../src/lib/storage.js";
 import { FIXTURES } from "./global-setup.js";
@@ -124,7 +125,8 @@ describe("subir el PDF firmado del contrato (SPEC-902 G3-3b)", () => {
     expect(res.body).toEqual({
       sha256Hash: sha256(archivo),
       uploadedAt: expect.any(String),
-      confirmedAt: null
+      confirmedAt: null,
+      txid: null
     });
     const [fila, ...otras] = await filas(id);
     expect(otras).toEqual([]);
@@ -401,6 +403,82 @@ describe("el comprador confirma que ese es su contrato (SPEC-902 G3-3c)", () => 
       expect((await confirmarComo(tokens[quien], id, sha256(archivo))).status, quien).toBe(403);
     }
     expect((await filas(id)).map((f) => f.confirmedAt)).toEqual([null]);
+  });
+
+  const eventosDe = (id: string) =>
+    db
+      .selectFrom("OnChainEvent")
+      .selectAll()
+      .where("referenceId", "=", id)
+      .where("eventType", "=", "CONTRACT_DOCUMENT")
+      .execute();
+
+  it("se ancla al confirmarlo: una huella del contrato, el PDF, el monto y la moneda (G3-3d)", async () => {
+    const { id, hash } = await conPdf();
+    expect(await eventosDe(id)).toEqual([]);
+    const anclar = vi.spyOn(anchorPort(), "anchorCommitment");
+    const { body } = await confirmarComo(tokens.investor, id, hash);
+
+    const huella = sha256(
+      Buffer.from(
+        `{"contractId":"${id}","currency":"USD","sha256Hash":"${hash}","totalMinorUnits":5000000}`
+      )
+    );
+    expect(anclar.mock.calls).toEqual([[{ sha256: huella, reference: id }]]);
+    const [evento, ...otros] = await eventosDe(id);
+    expect(otros).toEqual([]);
+    expect(evento).toMatchObject({ projectId, stageId: null, commitment: huella });
+    expect(evento?.txid).toEqual(expect.any(String));
+    expect(body.txid).toBe(evento?.txid);
+  });
+
+  it("si el anclaje falla la confirmación vale, dice pendiente, y repetirla lo ancla sin duplicar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { id, hash } = await conPdf();
+    vi.spyOn(anchorPort(), "anchorCommitment").mockRejectedValueOnce(new Error("sin red"));
+    const primera = await confirmarComo(tokens.investor, id, hash);
+    expect(primera.status).toBe(200);
+    expect(primera.body).toMatchObject({ confirmedAt: expect.any(String), txid: null });
+    expect((await eventosDe(id)).map((e) => e.status)).toEqual(["Failed"]);
+
+    const segunda = await confirmarComo(tokens.investor, id, hash);
+    expect(segunda.body).toEqual({ ...primera.body, txid: expect.any(String) });
+    expect(await eventosDe(id)).toHaveLength(1);
+  });
+
+  it("dos confirmaciones a la vez anclan una sola vez", async () => {
+    const { id, hash } = await conPdf();
+    const anclar = vi.spyOn(anchorPort(), "anchorCommitment");
+    const res = await Promise.all([
+      confirmarComo(tokens.investor, id, hash),
+      confirmarComo(tokens.investor, id, hash)
+    ]);
+    expect(res.map((r) => r.status)).toEqual([200, 200]);
+    expect(anclar).toHaveBeenCalledTimes(1);
+    expect(await eventosDe(id)).toHaveLength(1);
+    expect(await confirmaciones(id)).toHaveLength(1);
+  });
+
+  it("en las novedades lo ve su comprador, y no el de otra unidad del proyecto", async () => {
+    const { id, hash } = await conPdf();
+    const { body } = await confirmarComo(tokens.investor, id, hash);
+    const unidadDe = async (contractId: string) =>
+      (
+        await db
+          .selectFrom("Contract")
+          .select("unitId")
+          .where("id", "=", contractId)
+          .executeTakeFirstOrThrow()
+      ).unitId;
+    const novedades = async (unitId: string) =>
+      (
+        await request(app)
+          .get(`/api/v1/investor/units/${unitId}/news`)
+          .set("Authorization", `Bearer ${tokens.admin}`)
+      ).body.map((n: { txid: string | null }) => n.txid);
+
+    expect(await novedades(await unidadDe(id))).toContain(body.txid);
+    expect(await novedades(await unidadDe(await nuevoContrato()))).not.toContain(body.txid);
   });
 
   it("los dos lo ven confirmado en su pantalla de contratos", async () => {
