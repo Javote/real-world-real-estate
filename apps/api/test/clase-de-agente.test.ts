@@ -70,7 +70,8 @@ describe("la clase de agente de cada ruta (SPEC-701 R2)", () => {
       "POST /api/v1/investor/invitations/:id/decline",
       "POST /api/v1/certifier/invitations/:id/accept",
       "POST /api/v1/certifier/invitations/:id/decline",
-      "PATCH /api/v1/evidence/:id"
+      "PATCH /api/v1/evidence/:id",
+      "POST /api/v1/investor/contracts/:id/document/confirm"
     ];
     expect(atestiguan.map((clave) => [clave, claseDeAgente(clave)])).toEqual(
       atestiguan.map((clave) => [clave, "nunca"])

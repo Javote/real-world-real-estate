@@ -568,6 +568,12 @@ describe("las rutas del HttpApi, como dato", () => {
                 "/api/v1/notary/contracts/:id/document",
                 { roles: ["admin", "notary"], acceso: "soloRol" },
                 "nunca"
+              ],
+              [
+                "POST",
+                "/api/v1/investor/contracts/:id/document/confirm",
+                { roles: ["buyer"], acceso: { dueño: { via: "Contract", param: "id" } } },
+                "nunca"
               ]
             ].map(([metodo, path, regla, clase]) => ({ metodo, path, regla, clase })) as never[]
           )

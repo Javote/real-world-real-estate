@@ -35,8 +35,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `modules/contratos`, `investor.unit.$unitId.contract.tsx` | — | ▶ principal |
-| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `modules/contratos` | G3-3c | libre |
+| G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `modules/contratos` | — | libre |
 | GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | libre |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
@@ -56,7 +55,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b | libre |
 | G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a, G2-1b | libre |
 | G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | M4 | `modules/metricas` | G2-4a | libre |
-| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G3-3c, G2-2b | libre |
+| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G2-2b | libre |
 
 ### 1.4 · Ensayo y mainnet
 
@@ -235,6 +234,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | LEX-V2 | El visto legal alcanza al contrato v2 (`SPEC-902`, decisión 22) | 2026-12-30 | lo informó el dueño |
 | GV-2 | Una wallet real (Lace) firma una transacción v2 que paga el operador, y la firma verifica | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Lo que ya se midió |
 | G3-3b | El developer sube el PDF del contrato firmado por las dos partes, y queda su hash | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3b |
+| G3-3c | El comprador abre el PDF firmado y confirma desde su cuenta que ese es su contrato | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3c |
 
 ## MCP
 

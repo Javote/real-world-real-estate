@@ -43,6 +43,7 @@ export const TRATO_DE_CAMPOS: Readonly<Record<string, TratoDeCampo>> = {
   blockTimestamp: "fecha",
   certifiedAt: "fecha",
   compiledAt: "fecha",
+  confirmedAt: "fecha",
   coverUpdatedAt: "fecha",
   createdAt: "fecha",
   deadline: "fecha",

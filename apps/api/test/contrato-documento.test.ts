@@ -121,7 +121,11 @@ describe("subir el PDF firmado del contrato (SPEC-902 G3-3b)", () => {
     const res = await subir(tokens.activo, id, archivo);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ sha256Hash: sha256(archivo), uploadedAt: expect.any(String) });
+    expect(res.body).toEqual({
+      sha256Hash: sha256(archivo),
+      uploadedAt: expect.any(String),
+      confirmedAt: null
+    });
     const [fila, ...otras] = await filas(id);
     expect(otras).toEqual([]);
     expect(fila).toMatchObject({
@@ -333,5 +337,88 @@ describe("leer el contrato firmado (M2-D1 §4)", () => {
 
     expect(await historial(tokens.activo)).toContain(log?.id);
     expect(await historial(tokens.ajeno)).not.toContain(log?.id);
+  });
+});
+
+describe("el comprador confirma que ese es su contrato (SPEC-902 G3-3c)", () => {
+  const confirmarComo = (tk: string, contractId: string, sha256Hash: string) =>
+    request(app)
+      .post(`/api/v1/investor/contracts/${contractId}/document/confirm`)
+      .set("Authorization", `Bearer ${tk}`)
+      .send({ sha256Hash });
+  const conPdf = async () => {
+    const id = await nuevoContrato();
+    const archivo = pdf();
+    await subir(tokens.activo, id, archivo);
+    return { id, hash: sha256(archivo) };
+  };
+  const confirmaciones = async (id: string) =>
+    (await auditados(id)).filter((a) => a.action === "CONFIRM_CONTRACT_DOCUMENT");
+
+  it("queda la fecha, se audita con el hash, y desde ahí el archivo no cambia", async () => {
+    const { id, hash } = await conPdf();
+    const res = await confirmarComo(tokens.investor, id, hash);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ sha256Hash: hash, confirmedAt: expect.any(String) });
+    const [log, ...mas] = await confirmaciones(id);
+    expect(mas).toEqual([]);
+    expect(JSON.parse(log?.metadataJson ?? "")).toEqual({ sha256Hash: hash });
+    expect((await subir(tokens.activo, id, pdf())).body.code).toBe("CONTRACT_DOCUMENT_CONFIRMED");
+  });
+
+  it("repetirla devuelve la primera fecha y no escribe nada", async () => {
+    const { id, hash } = await conPdf();
+    const primera = await confirmarComo(tokens.investor, id, hash);
+    const segunda = await confirmarComo(tokens.investor, id, hash);
+    expect(segunda.status).toBe(200);
+    expect(segunda.body).toEqual(primera.body);
+    expect(await confirmaciones(id)).toHaveLength(1);
+  });
+
+  it("si el developer lo reemplazó desde que lo abrió, 409 y no confirma el nuevo", async () => {
+    const { id, hash } = await conPdf();
+    await subir(tokens.activo, id, pdf());
+    const res = await confirmarComo(tokens.investor, id, hash);
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CONTRACT_DOCUMENT_CHANGED");
+    expect((await filas(id)).map((f) => f.confirmedAt)).toEqual([null, null]);
+    expect(await confirmaciones(id)).toEqual([]);
+  });
+
+  it("sin documento, 404; con un hash que no es un hash, 400", async () => {
+    const id = await nuevoContrato();
+    expect((await confirmarComo(tokens.investor, id, "a".repeat(64))).status).toBe(404);
+    expect((await confirmarComo(tokens.investor, id, "corto")).status).toBe(400);
+  });
+
+  it("solo su comprador: ni otro comprador, ni el developer, ni el admin", async () => {
+    const id = await nuevoContrato(otroCompradorId);
+    const archivo = pdf();
+    await subir(tokens.activo, id, archivo);
+    for (const quien of ["investor", "activo", "admin", "notario", "certificador"] as const) {
+      expect((await confirmarComo(tokens[quien], id, sha256(archivo))).status, quien).toBe(403);
+    }
+    expect((await filas(id)).map((f) => f.confirmedAt)).toEqual([null]);
+  });
+
+  it("los dos lo ven confirmado en su pantalla de contratos", async () => {
+    const { id, hash } = await conPdf();
+    const { unitId } = await db
+      .selectFrom("Contract")
+      .select("unitId")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const leer = async (tk: string, ruta: string) =>
+      (await request(app).get(`/api/v1${ruta}`).set("Authorization", `Bearer ${tk}`)).body;
+    const delComprador = async () =>
+      (await leer(tokens.investor, `/investor/contracts/${unitId}`)).document;
+
+    expect(await delComprador()).toMatchObject({ sha256Hash: hash, confirmedAt: null });
+    const { body } = await confirmarComo(tokens.investor, id, hash);
+    expect(await delComprador()).toEqual(body);
+    const lista = await leer(tokens.activo, `/developer/projects/${projectId}/contracts`);
+    expect(lista.find((c: { id: string }) => c.id === id).document).toEqual(body);
   });
 });

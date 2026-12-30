@@ -21,7 +21,7 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
     const tokenDev = await token(page)
     const referencia = `CON-${Date.now().toString().slice(-6)}`
 
-    const { projectId, invitationId } = await page.evaluate(
+    const { projectId, unitId, invitationId } = await page.evaluate(
       async ([t, ref]) => {
         const headers = { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }
 
@@ -49,7 +49,11 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
           })
         ).json()
 
-        return { projectId: proyecto.id as string, invitationId: invitacion.id as string }
+        return {
+          projectId: proyecto.id as string,
+          unitId: unidad.id as string,
+          invitationId: invitacion.id as string
+        }
       },
       [tokenDev, referencia] as const
     )
@@ -106,5 +110,20 @@ test.describe('Filas 40-41 — los contratos como registro', () => {
     const descarga = page.waitForEvent('download')
     await documento.getByRole('button', { name: /descargar|download/i }).click()
     expect(readFileSync(await (await descarga).path())).toEqual(pdf)
+
+    await cambiarDeRol(page, 'Investor')
+    await page.goto(`/investor/unit/${unitId}/contract`)
+    const suyo = page.getByTestId('INV-CONTRACT-CONFIRM-003')
+    const confirmar = suyo.getByRole('button', { name: /confirmar que|confirm this/i })
+    await expect(suyo).toContainText(`${hash.slice(0, 6)}...${hash.slice(-4)}`)
+    await expect(confirmar).toBeDisabled()
+
+    const suDescarga = page.waitForEvent('download')
+    await suyo.getByRole('button', { name: /descargar|download/i }).click()
+    expect(readFileSync(await (await suDescarga).path())).toEqual(pdf)
+    await confirmar.click()
+    await page.getByRole('button', { name: /sí, es mi contrato|yes, it is my contract/i }).click()
+    await expect(suyo.getByText(/lo confirmaste el|you confirmed it on/i)).toBeVisible()
+    await expect(confirmar).toHaveCount(0)
   })
 })

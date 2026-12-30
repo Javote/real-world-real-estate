@@ -29,6 +29,7 @@ import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { documentoDe } from "../modules/contratos/rules.js";
 import { auditDonde } from "../platform/audit.js";
 import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
 import { transicionar } from "../platform/transicion.js";
@@ -521,15 +522,23 @@ const contractProcedure = os
   .input(z.strictObject({ unitId: cuidParamSchema }))
   .output(investorContractSchema)
   .handler(async ({ input }) => {
-    const { projectId, ...contrato } = await db
+    const { projectId, sha256Hash, uploadedAt, confirmedAt, ...contrato } = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
+      .leftJoin("ContractDocument", (join) =>
+        join
+          .onRef("ContractDocument.contractId", "=", "Contract.id")
+          .on("ContractDocument.replacedAt", "is", null)
+      )
       .select([
         "Contract.id as id",
         "Contract.totalMinorUnits as totalMinorUnits",
         "Contract.currency as currency",
         "Contract.signedAt as signedAt",
         "Contract.investorId as investorId",
+        "ContractDocument.sha256Hash as sha256Hash",
+        "ContractDocument.uploadedAt as uploadedAt",
+        "ContractDocument.confirmedAt as confirmedAt",
         "Unit.unitReference as unitReference",
         "Unit.projectId as projectId"
       ])
@@ -539,7 +548,11 @@ const contractProcedure = os
     await reconciliarParaLectura({ projectId });
     const cronogramas = await cronogramasDe(projectId, [contrato]);
 
-    return { ...contrato, schedule: cronogramas.get(contrato.id)! };
+    return {
+      ...contrato,
+      document: documentoDe({ sha256Hash, uploadedAt, confirmedAt }),
+      schedule: cronogramas.get(contrato.id)!
+    };
   });
 const contractHandler = new OpenAPIHandler({ contractProcedure });
 

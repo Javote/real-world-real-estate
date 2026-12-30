@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ApiError } from '#/api/port'
 import { contratoQueries, unidadQueries } from '#/api/queries'
 import { AbrirDisputa } from '#/components/AbrirDisputa'
+import { ConfirmarContrato } from '#/components/ConfirmarContrato'
 import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
 import { CargandoOError } from '#/components/domain/CargandoOError'
 import type { ReleaseRecord } from '#/components/domain/ReleaseProofList'
@@ -104,6 +105,22 @@ function InvestorContract() {
                   </dd>
                 </div>
               </dl>
+            </article>
+
+            <article
+              className={cn('flex flex-col gap-s3', CARD_SHELL)}
+              data-testid="INV-CONTRACT-CONFIRM-003"
+            >
+              <h2 className="text-label font-bold uppercase text-text-muted">
+                {t('contract.document.title')}
+              </h2>
+              {contrato.document ? (
+                <ConfirmarContrato contrato={contrato} documento={contrato.document} />
+              ) : (
+                <p className="text-body-sm text-text-muted">
+                  {t('investor.contract.document.missing')}
+                </p>
+              )}
             </article>
 
             <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>

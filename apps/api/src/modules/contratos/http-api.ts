@@ -22,4 +22,13 @@ export const ContratosLive = HttpApiBuilder.group(Api, "contratos", (handlers) =
     )
     .handle("documento", ({ params }) => descarga(params.id))
     .handle("documentoParaElNotario", ({ params }) => descarga(params.id))
+    .handle("confirmarDocumento", ({ params, payload }) =>
+      CurrentUser.use((u) =>
+        casos.confirmarDocumento({
+          contractId: params.id,
+          actorId: u.id,
+          sha256Hash: payload.sha256Hash
+        })
+      )
+    )
 );

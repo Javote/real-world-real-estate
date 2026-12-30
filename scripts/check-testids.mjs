@@ -138,7 +138,8 @@ const FUERA_DEL_BACKLOG = new Map([
   ["INV-SURVEY-NPS-001", "D-104 · SPEC-503 · la pantalla para responder la encuesta"],
   ["DEV-EVIDENCE-SIGNATURE-001", "D-112 · SPEC-901 F4 · el aviso cuando la firma del lote no sale"],
   ["DEV-PASSKEY-REGISTER-001", "D-112 · SPEC-901 F4 · registrar una passkey en este dispositivo"],
-  ["DEV-CONTRACT-DOCUMENT-001", "SPEC-902 G3-3b · el PDF del contrato firmado por las dos partes"]
+  ["DEV-CONTRACT-DOCUMENT-001", "SPEC-902 G3-3b · el PDF del contrato firmado por las dos partes"],
+  ["INV-CONTRACT-CONFIRM-003", "SPEC-902 G3-3c · el comprador confirma que ese es su contrato"]
 ]);
 
 const reclamados = new Map();

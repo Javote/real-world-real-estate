@@ -11,7 +11,7 @@ import { ContratoFirmado } from './ContratoFirmado'
 vi.mock('#/lib/stageProgress', () => ({ bajarBlob: vi.fn() }))
 
 const HASH = 'ab'.repeat(32)
-const DOCUMENTO = { sha256Hash: HASH, uploadedAt: '2026-12-30T12:00:00.000Z' }
+const DOCUMENTO = { sha256Hash: HASH, uploadedAt: '2026-12-30T12:00:00.000Z', confirmedAt: null }
 
 function montar(document: DeveloperContract['document'] = null) {
   const queryClient = new QueryClient()
@@ -55,6 +55,13 @@ describe('ContratoFirmado (SPEC-902 G3-3b)', () => {
     expect(screen.getByText(t['developer.contracts.pendingBadge'])).toBeTruthy()
     expect(screen.queryByText(t['developer.contracts.anchoredBadge'])).toBeNull()
     expect(screen.getByRole('button', { name: t['contract.document.replace'] })).toBeTruthy()
+  })
+
+  it('confirmado por el comprador lo dice, y ya no ofrece reemplazarlo', () => {
+    montar({ ...DOCUMENTO, confirmedAt: '2026-12-31T12:00:00.000Z' })
+    expect(screen.getByText(/^El comprador lo confirmó el 31 dic/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: t['contract.document.download'] })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t['contract.document.replace'] })).toBeNull()
   })
 
   it('sube el PDF elegido, refresca el proyecto y cierra', async () => {

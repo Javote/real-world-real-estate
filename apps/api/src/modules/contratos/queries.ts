@@ -48,5 +48,16 @@ export function insertar(e: Ejecutor, nuevo: Nuevo) {
           )
         )
     )
-    .returning(["sha256Hash", "uploadedAt"]);
+    .returning(["sha256Hash", "uploadedAt", "confirmedAt"]);
 }
+
+/** Solo el vigente, y solo si es el que vio: mientras tanto el developer pudo reemplazarlo. */
+export const confirmar = (e: Ejecutor, contractId: string, sha256Hash: string, ahora: Date) =>
+  e
+    .updateTable("ContractDocument")
+    .set({ confirmedAt: ahora })
+    .where("contractId", "=", contractId)
+    .where("sha256Hash", "=", sha256Hash)
+    .where("replacedAt", "is", null)
+    .where("confirmedAt", "is", null)
+    .returning(["sha256Hash", "uploadedAt", "confirmedAt"]);

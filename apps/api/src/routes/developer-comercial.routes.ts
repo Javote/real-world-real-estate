@@ -30,6 +30,7 @@ import { sql } from "../lib/kysely.js";
 import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
 import { authenticate, authorize } from "../middlewares/auth.js";
 import { paramValidator } from "../middlewares/validate-params.js";
+import { documentoDe } from "../modules/contratos/rules.js";
 import * as encuestas from "../modules/encuestas/casos.js";
 import { auditSiGano } from "../platform/audit.js";
 import { idempotente } from "../platform/idempotencia.js";
@@ -309,6 +310,7 @@ const contractsOfProjectProcedure = os
         "Contract.signedAt as signedAt",
         "ContractDocument.sha256Hash as sha256Hash",
         "ContractDocument.uploadedAt as uploadedAt",
+        "ContractDocument.confirmedAt as confirmedAt",
         "Unit.id as unitId",
         "Unit.unitReference as unitReference",
         "Unit.status as unitStatus",
@@ -341,7 +343,7 @@ const contractsOfProjectProcedure = os
       cronogramasDe(input.id, contratos)
     ]);
 
-    return contratos.map(({ investorEmail, sha256Hash, uploadedAt, ...contrato }) => {
+    return contratos.map(({ investorEmail, sha256Hash, uploadedAt, confirmedAt, ...contrato }) => {
       const candidatos = anclajes.filter(
         (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
       );
@@ -362,7 +364,7 @@ const contractsOfProjectProcedure = os
         unitStatus: contrato.unitStatus as UnitStatus,
         txid: anclaje?.txid ?? null,
         commitment: anclaje?.commitment ?? null,
-        document: sha256Hash && uploadedAt ? { sha256Hash, uploadedAt } : null,
+        document: documentoDe({ sha256Hash, uploadedAt, confirmedAt }),
         schedule: cronogramas.get(contrato.id)!
       };
     });

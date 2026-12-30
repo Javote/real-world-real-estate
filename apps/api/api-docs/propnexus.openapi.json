@@ -1369,6 +1369,45 @@
                     "unitReference": {
                       "type": "string"
                     },
+                    "document": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "sha256Hash": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
+                            },
+                            "uploadedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "x-native-type": "date"
+                            },
+                            "confirmedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "x-native-type": "date"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "sha256Hash",
+                            "uploadedAt",
+                            "confirmedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "schedule": {
                       "type": "array",
                       "items": {
@@ -1472,6 +1511,7 @@
                     "signedAt",
                     "investorId",
                     "unitReference",
+                    "document",
                     "schedule"
                   ],
                   "additionalProperties": false
@@ -2612,11 +2652,24 @@
                                 "type": "string",
                                 "format": "date-time",
                                 "x-native-type": "date"
+                              },
+                              "confirmedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "x-native-type": "date"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "sha256Hash",
-                              "uploadedAt"
+                              "uploadedAt",
+                              "confirmedAt"
                             ],
                             "additionalProperties": false
                           },
@@ -20753,11 +20806,23 @@
                     "uploadedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "sha256Hash",
-                    "uploadedAt"
+                    "uploadedAt",
+                    "confirmedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -20988,6 +21053,146 @@
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/investor/contracts/{id}/document/confirm": {
+      "post": {
+        "tags": [
+          "contratos"
+        ],
+        "operationId": "contratos.confirmarDocumento",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sha256Hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "sha256Hash"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sha256Hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "uploadedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "confirmedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sha256Hash",
+                    "uploadedAt",
+                    "confirmedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND | NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONTRACT_DOCUMENT_CHANGED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CONTRACT_DOCUMENT_CHANGEDEncoded"
                 }
               }
             }
@@ -21270,6 +21475,39 @@
                 "type": "null"
               }
             ]
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "CONTRACT_DOCUMENT_CHANGEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "CONTRACT_DOCUMENT_CHANGED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
           }
         },
         "required": [

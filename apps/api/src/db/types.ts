@@ -375,7 +375,7 @@ export interface ContractDocumentTable {
   sizeBytes: number;
   uploadedAt: SqliteTimestamp;
   replacedAt: SqliteTimestampSinCoercion | null;
-  confirmedAt: SqliteTimestampSinCoercion | null;
+  confirmedAt: SqliteTimestamp | null;
 }
 
 export interface PaymentAttestationTable {

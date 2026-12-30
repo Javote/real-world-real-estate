@@ -14,7 +14,8 @@ const TIMESTAMP_COLUMNS = new Set([
   "estimatedDelivery",
   "uploadedAt",
   "blockTimestamp",
-  "coverUpdatedAt"
+  "coverUpdatedAt",
+  "confirmedAt"
 ]);
 
 const BOOLEAN_COLUMNS = new Set([

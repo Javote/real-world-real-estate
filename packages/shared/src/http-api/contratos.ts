@@ -3,7 +3,12 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import type { Guard, ReglaSimple } from "../contract/guard";
 import { EVIDENCE_MAX_FILE_BYTES } from "../evidence-rules";
 import { errorDeclarado } from "./errores";
-import { Cuid, DocumentoDelContrato, SubirDocumentoDelContrato } from "./esquemas";
+import {
+  ConfirmarDocumentoDelContrato,
+  Cuid,
+  DocumentoDelContrato,
+  SubirDocumentoDelContrato
+} from "./esquemas";
 import { Autorizacion, ClaseDeLaRuta, ReglaDeAcceso } from "./seguridad";
 
 // M2-D1 §4: el developer lo escribe; el comprador de ese contrato y el notario lo leen; el
@@ -16,6 +21,11 @@ const LO_SUBE: Guard = { roles: ["admin", "developer"], acceso: SU_DEVELOPER };
 const SUS_PARTES: Guard = {
   roles: ["admin", "developer", "buyer"],
   acceso: { alguna: [SU_DEVELOPER, { dueño: { via: "Contract", param: "id" } }] }
+};
+// Ni el admin: confirmar es un acto del comprador.
+const SU_COMPRADOR: Guard = {
+  roles: ["buyer"],
+  acceso: { dueño: { via: "Contract", param: "id" } }
 };
 const EL_NOTARIO: Guard = { roles: ["admin", "notary"], acceso: "soloRol" };
 
@@ -74,6 +84,22 @@ export class ContratosApi extends HttpApiGroup.make("contratos")
       error: SIN_DOCUMENTO
     })
       .annotate(ReglaDeAcceso, EL_NOTARIO)
+      .annotate(ClaseDeLaRuta, "nunca")
+  )
+  .add(
+    HttpApiEndpoint.post("confirmarDocumento", "/investor/contracts/:id/document/confirm", {
+      params: { id: Cuid },
+      payload: ConfirmarDocumentoDelContrato,
+      success: DocumentoDelContrato,
+      error: [
+        SIN_DOCUMENTO,
+        errorDeclarado(
+          "CONTRACT_DOCUMENT_CHANGED",
+          "The contract file changed since the buyer opened it"
+        )
+      ]
+    })
+      .annotate(ReglaDeAcceso, SU_COMPRADOR)
       .annotate(ClaseDeLaRuta, "nunca")
   )
   .middleware(Autorizacion) {}

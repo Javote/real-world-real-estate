@@ -50,7 +50,9 @@ export const subirDocumento = Effect.fnUntraced(
     if (tipo !== PDF || archivo.tipo !== PDF) return yield* new ERRORES.UNSUPPORTED_FILE_TYPE();
 
     const sha256Hash = yield* Effect.promise(() => sha256DeArchivo(archivo.ruta));
-    if (actual?.sha256Hash === sha256Hash) return { sha256Hash, uploadedAt: actual.uploadedAt };
+    if (actual?.sha256Hash === sha256Hash) {
+      return { sha256Hash, uploadedAt: actual.uploadedAt, confirmedAt: null };
+    }
 
     const guardado = yield* guardarSiSale(
       {
@@ -103,4 +105,31 @@ export const documento = Effect.fnUntraced(function* (contractId: string) {
     return yield* new ERRORES.NOT_FOUND();
   }
   return yield* storage.leer(actual.storagePath);
+});
+
+/** El comprador dice que ese es su contrato. Desde ahí el archivo no cambia; repetirlo no escribe nada. */
+export const confirmarDocumento = Effect.fnUntraced(function* (input: {
+  contractId: string;
+  actorId: string;
+  sha256Hash: string;
+}) {
+  const { contractId, actorId, sha256Hash } = input;
+  const db = yield* Db;
+  const audit = yield* Audit;
+  const [[confirmado]] = yield* db.enLote(
+    q.confirmar(db.kysely, contractId, sha256Hash, yield* DateTime.nowAsDate),
+    audit.siGano({
+      actorUserId: actorId,
+      action: "CONFIRM_CONTRACT_DOCUMENT",
+      entityType: "Contract",
+      entityId: contractId,
+      metadata: { sha256Hash }
+    })
+  );
+  if (confirmado) return confirmado;
+
+  const actual = yield* db.consulta((k) => q.vigente(k, contractId));
+  if (!actual) return yield* new ERRORES.NOT_FOUND();
+  if (actual.sha256Hash !== sha256Hash) return yield* new ERRORES.CONTRACT_DOCUMENT_CHANGED();
+  return { sha256Hash, uploadedAt: actual.uploadedAt, confirmedAt: actual.confirmedAt };
 });

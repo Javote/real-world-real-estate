@@ -20,6 +20,7 @@ const contrato = (over: Partial<Record<keyof Contrato, unknown>> = {}): Contrato
     signedAt: Date.parse('2026-08-15T12:00:00Z'),
     investorId: 'u-inv',
     unitReference: 'Torre A · 4B',
+    document: null,
     schedule: [
       { stageNumber: 1, amountMinorUnits: 5000000, release: null },
       { stageNumber: 2, amountMinorUnits: 10000000, release: null }
@@ -96,6 +97,34 @@ describe('/investor/unit/$unitId/contract', () => {
     const cronograma = await screen.findByTestId('CONTRACT-SCHEDULE')
     expect(cronograma.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
     expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
+  })
+
+  it('sin el PDF firmado dice que falta, y no ofrece confirmar nada', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    const seccion = await screen.findByTestId('INV-CONTRACT-CONFIRM-003')
+    expect(seccion.textContent).toContain(t['investor.contract.document.missing'])
+    expect(within(seccion).queryByRole('button')).toBeNull()
+  })
+
+  it('INV-CONTRACT-CONFIRM-003: con el PDF firmado ofrece verlo y confirmarlo', async () => {
+    preparar({
+      releases: [],
+      contrato: contrato({
+        document: {
+          sha256Hash: 'd'.repeat(64),
+          uploadedAt: '2026-12-30T12:00:00.000Z',
+          confirmedAt: null
+        }
+      })
+    })
+    montar()
+
+    const seccion = await screen.findByTestId('INV-CONTRACT-CONFIRM-003')
+    expect(
+      within(seccion).getByRole('button', { name: t['investor.contract.document.confirm'] })
+    ).toBeTruthy()
   })
 
   it('el comprador puede abrir una disputa sobre una etapa de su unidad', async () => {

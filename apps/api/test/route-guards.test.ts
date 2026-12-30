@@ -170,6 +170,8 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer) · proyecto(Contract:id → developer))",
   "GET /api/v1/contracts/:id/document":
     "auth + autoriza(rol(admin|developer|buyer) · alguna[proyecto(Contract:id → developer) | dueño(Contract:id)])",
+  "POST /api/v1/investor/contracts/:id/document/confirm":
+    "auth + autoriza(rol(buyer) · dueño(Contract:id))",
   "GET /api/v1/notary/contracts/:id/document": "auth + autoriza(rol(admin|notary) · soloRol)",
   "GET /api/v1/developer/capital/summary":
     "auth + autoriza(rol(admin|developer) · scope(projectScope(developer)))",

@@ -320,6 +320,11 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       [...PROYECTO_P1, 'auditoria.lista', 'auditoria.propia']
     ],
     [
+      'confirmar el contrato firmado',
+      invalidaciones.contratoConfirmado(),
+      ['contrato.deUnidad', 'contrato.liberaciones', 'auditoria.lista', 'auditoria.propia']
+    ],
+    [
       'registrar una liberación',
       invalidaciones.liberacionRegistrada('p1'),
       [

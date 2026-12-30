@@ -272,12 +272,22 @@ está verificado · el visto legal alcanza a v2.
 - **`ContractDocument`, migración `0025`:** una fila por archivo y un solo vigente por contrato, que lo cuida un índice
   único. No guarda el nombre del archivo, que suele traer el de una persona.
 - **Se reemplaza hasta que el comprador lo confirma**, y el anterior queda. Con `confirmedAt` puesto es 409, también si la
-  confirmación llega mientras el nuevo sube. Hoy nada lo pone: es G3-3c. Subir el mismo archivo no escribe nada.
+  confirmación llega mientras el nuevo sube. Subir el mismo archivo no escribe nada.
 - **Quién lo lee (M2-D1 §4):** su comprador, su developer, el notario y el admin. El certificador y otro comprador, no.
-  Ningún agente lo sube ni lo baja. El comprador y el notario ya lo pueden pedir a la API, y todavía no tienen pantalla:
-  llegan con G3-3c y GM-1.
+  Ningún agente lo sube ni lo baja. El notario ya lo puede pedir a la API y todavía no tiene pantalla: llega con GM-1.
 - **No se ancla todavía, y dice "Pendiente"** (regla 3). El anclaje es G3-3d. "Firmado el" y los contratos firmados de
   las métricas siguen saliendo de la aceptación de la invitación: si pasan a salir del PDF, se decide ahí.
+
+## Cómo quedó G3-3c (2026-12-30)
+
+- **En "Mi contrato y pagos"** (`ConfirmarContrato`, `INV-CONTRACT-CONFIRM-003`): el comprador ve el PDF o lo descarga, y
+  recién ahí se habilita "Confirmar que es mi contrato", con una pregunta que avisa que no se deshace.
+- **Confirma el hash de lo que abrió**, no "lo que haya": si el developer lo reemplazó en el medio, 409
+  `CONTRACT_DOCUMENT_CHANGED` y tiene que mirar el nuevo. Repetirla devuelve la primera fecha y no escribe nada.
+- **Solo la hace el comprador de ese contrato:** ni el admin ni un agente. Queda en `AuditLog` con el hash.
+- Confirmado, el developer ve la fecha y ya no puede reemplazar el archivo. No hay forma de deshacerlo desde la app.
+- **Sigue "Pendiente"**: no se ancla hasta G3-3d. A nadie se le avisa que el contrato se subió o se confirmó: se ve al
+  entrar.
 
 ## Lo que ya se midió
 

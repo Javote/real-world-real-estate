@@ -191,6 +191,12 @@ export const api = {
     })
   },
 
+  confirmContractDocument: (contractId: string, sha256Hash: string) =>
+    request<ContractDocument>(
+      `/api/v1/investor/contracts/${contractId}/document/confirm`,
+      jsonInit<EnElCable<typeof Esquemas.ConfirmarDocumentoDelContrato>>('POST', { sha256Hash })
+    ),
+
   downloadContractDocument: (contractId: string) =>
     requestBlob(`/api/v1/contracts/${contractId}/document`),
 

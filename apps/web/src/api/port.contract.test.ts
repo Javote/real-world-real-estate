@@ -122,6 +122,7 @@ const CASOS: Record<keyof Api, Caso> = {
   uploadContractDocument: [
     () => api.uploadContractDocument('c1', new File(['x'], 'c.pdf', { type: 'application/pdf' }))
   ],
+  confirmContractDocument: [() => api.confirmContractDocument('c1', 'ab'.repeat(32))],
   downloadContractDocument: [() => api.downloadContractDocument('c1')],
   createInvitation: [
     () =>

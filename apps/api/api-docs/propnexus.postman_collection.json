@@ -1727,6 +1727,34 @@
           }
         },
         {
+          "name": "POST /api/v1/investor/contracts/:id/document/confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/investor/contracts/:id/document/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "investor",
+                "contracts",
+                ":id",
+                "document",
+                "confirm"
+              ]
+            },
+            "description": "authenticated + authorize(role(buyer) · owner(Contract:id))"
+          }
+        },
+        {
           "name": "POST /api/v1/investor/favorites/:projectId",
           "request": {
             "method": "POST",

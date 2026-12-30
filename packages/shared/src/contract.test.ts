@@ -56,7 +56,7 @@ describe("developerContractSchema", () => {
   it("el documento es su hash y su fecha, sin nada más", () => {
     const con = (document: object | null) =>
       developerContractSchema.safeParse({ ...fila, document }).success;
-    const documento = { sha256Hash: "a".repeat(64), uploadedAt: new Date() };
+    const documento = { sha256Hash: "a".repeat(64), uploadedAt: new Date(), confirmedAt: null };
 
     expect(con(documento)).toBe(true);
     expect(con({ ...documento, sha256Hash: "corto" })).toBe(false);
@@ -146,6 +146,7 @@ describe("investorContractSchema", () => {
         signedAt: null,
         investorId: "inv1",
         unitReference: "A-101",
+        document: null,
         schedule: [{ stageNumber: 1, amountMinorUnits: 100_000, release: null }]
       }).success
     ).toBe(true);
