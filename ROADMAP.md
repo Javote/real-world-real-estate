@@ -67,7 +67,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | M4 | scripts | 1.1, 1.2, 1.3 | libre |
 | G4-3 | A | Correrlo entero en testnet y anotar el resultado | M4 | — | G4-1, G4-2 | libre |
 | G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | M4 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
-| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | M4 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1, LEX-V2, UI-OK | libre |
+| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | M4 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1 | libre |
 | G5-3 | B | Los números, los videos y los documentos de entrega | M4 | `specs/evidencia-m4*` | PILOTO-2 | libre |
 
 ### 1.5 · Firmar cada acto con passkey
@@ -154,8 +154,6 @@ Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-
 |---|---|---|---|
 | GV-2 | dueño | Aprobar una firma con una wallet real, en Preprod. No envía nada ni gasta | toda la 1.3 |
 | MCP-LEX | abogado | Revisar el [texto legal](specs/LEX-2026-12-04-texto-legal-del-mcp.md); antes, el dueño completa lo que está entre corchetes | MCP-ACE |
-| LEX-V2 | abogado | Extender el visto legal al contrato v2 | G5-2 |
-| UI-OK | developer y notario del piloto | Aprobar las pantallas nuevas antes de abrir mainnet (`SPEC-902`, decisión 24) | G5-2 |
 | REV-API | dueño | Leer línea por línea lo 🟡 que pasó a HttpApi el 2026-12-29: E4 y E5, y `4674447` | — |
 | SI-222 | dueño | Decidir si la app instalable (SPEC-222) se publica en Preprod y mainnet | 222-b |
 | PILOTO-2 | dueño | El segundo piloto, después de abrir mainnet | G5-3 |
@@ -235,6 +233,8 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GM-2b | La galería de la etapa muestra la hora y el GPS como "declarado por la foto" | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-2 |
 | G3-4b | El dossier, también el del link público, dice qué rol firmó cada evidencia y cuándo, solo si la firma verifica | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-4 |
 | G3-4c | El PDF del dossier lleva esas mismas firmas | 2026-12-28 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-4 |
+| UI-OK | Las pantallas nuevas entregadas hasta esta fecha, aprobadas (`SPEC-902`, decisión 24) | 2026-12-30 | lo informó el dueño |
+| LEX-V2 | El visto legal alcanza al contrato v2 (`SPEC-902`, decisión 22) | 2026-12-30 | lo informó el dueño |
 
 ## MCP
 
