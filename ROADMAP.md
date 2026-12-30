@@ -35,7 +35,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
-| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `modules/contratos`, `investor.unit.$unitId.contract.tsx` | — | libre |
+| G3-3c | B | El comprador confirma desde su cuenta que ese es su contrato 🟡 | M4 | `modules/contratos`, `investor.unit.$unitId.contract.tsx` | — | ▶ principal |
 | G3-3d | B | El contrato firmado se ancla con su monto 🔴 | M4 | `modules/contratos` | G3-3c | libre |
 | GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | libre |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
