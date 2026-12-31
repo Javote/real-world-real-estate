@@ -71,6 +71,7 @@ export const invalidaciones = {
     ['auditoria']
   ],
   proyectoCreado: (): QueryKey[] => [['proyecto', 'lista'], ['unidad'], ['kpi'], ['capital']],
+  walletCambiada: (): QueryKey[] => [['usuario', 'wallet']],
   perfilGuardado: (): QueryKey[] => [['usuario', 'perfil']]
 }
 

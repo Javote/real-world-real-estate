@@ -338,6 +338,10 @@ El diseño lo aprobó el dueño el 2026-12-30.
   (decisión 6).
 - **`FIRMAS_DE_PERSONAS`** lo enciende: `true` en Preprod, `false` en mainnet hasta G5 (invariante 8). Apagada, `GET /wallets`
   dice `enabled: false`, no se vincula nada y revocar sigue andando.
+- **En el perfil** (`MiWallet`, `PROFILE-WALLET-001`), para los cuatro roles y no para el admin. Lista las extensiones
+  instaladas (`window.cardano`), firma con la elegida y pregunta antes de desvincular. Apagada y sin wallet, no se dibuja.
+- **El e2e firma de verdad** (`e2e/_wallet.ts`: una extensión de prueba con Ed25519). Con una extensión real (Lace, Eternl)
+  no se probó: necesita una persona.
 
 ## Lo que ya se midió
 

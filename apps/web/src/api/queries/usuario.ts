@@ -9,6 +9,12 @@ export const usuarioQueries = {
       queryFn: () => api.getProfile(),
       ...SIN_ANCLAJE
     }),
+  wallet: () =>
+    queryOptions({
+      queryKey: ['usuario', 'wallet'],
+      queryFn: () => api.getWallet(),
+      ...SIN_ANCLAJE
+    }),
   lista: () =>
     queryOptions({
       queryKey: ['usuario', 'lista'],

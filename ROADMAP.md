@@ -47,10 +47,9 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | G2-4a | A | API: las firmas pendientes y recibir una 🟡 | M3 | un módulo nuevo, una migración | G2-2b | libre |
 | G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `modules/developer/alta.ts` | G2-2b | libre |
 | G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | M3 | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
-| G2-1b | B | Perfil: vincular y revocar la wallet | M3 | `ProfileScreen.tsx` | — | libre |
-| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a, G2-1b | libre |
-| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a, G2-1b | libre |
-| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a, G2-1b | libre |
+| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a | libre |
+| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a | libre |
+| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a | libre |
 | G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | M4 | `modules/metricas` | G2-4a | libre |
 | G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G2-2b | libre |
 
@@ -236,6 +235,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GM-1a | API: el notario deja constancia de cada sección del dossier que revisó | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-1 |
 | GM-1b | El notario ve el dossier por secciones, baja el contrato firmado y deja su constancia en cada una | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-1 |
 | G2-1a | API: cada persona vincula y revoca su wallet, probando que es suya con una firma 🟡 | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G2-1 |
+| G2-1b | Perfil: cada persona vincula y desvincula su wallet del navegador (CIP-30) | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G2-1 |
 
 ## MCP
 

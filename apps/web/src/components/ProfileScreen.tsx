@@ -11,6 +11,7 @@ import { DangerButton, SecondaryButton } from '#/components/domain/PrimaryButton
 import { StatusPill } from '#/components/domain/StatusPill'
 import { TextInput } from '#/components/domain/TextInput'
 import { ToggleSwitch } from '#/components/domain/ToggleSwitch'
+import { MiWallet } from '#/components/MiWallet'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
@@ -149,6 +150,9 @@ export function ProfileScreen({
           <ShieldCheck className="size-icon-inline text-text-muted" aria-hidden="true" />
           {t('profile.roleLabel')}: {perfil ? t(`role.${perfil.role}`) : t('panel.emptyValue')}
         </article>
+
+        {/* El admin es el operador: ya firma con la suya. */}
+        {perfil && perfil.role !== 'admin' ? <MiWallet /> : null}
 
         {onVerActividad ? (
           <ActionCard

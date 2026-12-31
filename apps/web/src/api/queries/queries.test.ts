@@ -76,6 +76,7 @@ const CATALOGO = {
   'capital.mensual': capitalQueries.mensual(),
   'capital.porProyecto': capitalQueries.porProyecto(),
   'usuario.perfil': usuarioQueries.perfil(),
+  'usuario.wallet': usuarioQueries.wallet(),
   'usuario.lista': usuarioQueries.lista(),
   'usuario.inversores': usuarioQueries.inversores(),
   'favorito.lista': favoritoQueries.lista(),
@@ -263,6 +264,7 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       invalidaciones.certificadorInvitado('p1'),
       ['invitacion.aCertificadoresDelProyecto']
     ],
+    ['vincular o revocar la wallet', invalidaciones.walletCambiada(), ['usuario.wallet']],
     [
       'dejar constancia de una sección del dossier',
       invalidaciones.seccionRevisada('d1'),

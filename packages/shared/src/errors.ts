@@ -66,9 +66,9 @@ export const ERROR_CODES = {
   THREAD_ALREADY_OPEN: { status: 409, clave: "error.generic" },
   UNIT_NOT_AVAILABLE: { status: 409, clave: "error.generic" },
   WALLETS_DISABLED: { status: 403, clave: "error.forbidden" },
-  WALLET_ALREADY_LINKED: { status: 409, clave: "error.generic" },
-  WALLET_IN_USE: { status: 409, clave: "error.generic" },
-  WALLET_LINK_FAILED: { status: 400, clave: "error.generic" },
+  WALLET_ALREADY_LINKED: { status: 409, clave: "profile.wallet.error.WALLET_ALREADY_LINKED" },
+  WALLET_IN_USE: { status: 409, clave: "profile.wallet.error.WALLET_IN_USE" },
+  WALLET_LINK_FAILED: { status: 400, clave: "profile.wallet.error.WALLET_LINK_FAILED" },
 
   // Los que devuelve el dominio (`TransitionFailure`) sin pasar por `.errors()`.
   STAGE_NOT_FOUND: { status: 404, clave: "error.notFound" },

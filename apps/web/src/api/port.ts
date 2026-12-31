@@ -458,6 +458,21 @@ export const api = {
       jsonInit<RegistrationResponseJSON>('POST', respuesta)
     ),
 
+  getWallet: () => request<EnElCable<typeof Esquemas.WalletPropia>>('/api/v1/wallets'),
+
+  requestWalletChallenge: () =>
+    request<EnElCable<typeof Esquemas.MensajeParaLaWallet>>('/api/v1/wallets/challenge', {
+      method: 'POST'
+    }),
+
+  linkWallet: (firma: EnElCable<typeof Esquemas.VincularWallet>) =>
+    request<EnElCable<typeof Esquemas.Wallet>>(
+      '/api/v1/wallets',
+      jsonInit<EnElCable<typeof Esquemas.VincularWallet>>('POST', firma)
+    ),
+
+  revokeWallet: (id: string) => request<void>(`/api/v1/wallets/${id}`, { method: 'DELETE' }),
+
   revokePasskey: (id: string) => request<void>(`/api/v1/passkeys/${id}`, { method: 'DELETE' }),
 
   downloadEvidence: (evidenceId: string): Promise<Blob> =>

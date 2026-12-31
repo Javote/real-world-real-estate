@@ -641,6 +641,28 @@ export const enUS = {
   'profile.saving': 'Saving…',
   'profile.nameLabel': 'Name',
   'profile.notificationsTitle': 'Notification preferences',
+  'profile.wallet.title': 'My wallet',
+  'profile.wallet.helper':
+    'Link your Cardano wallet to sign with it when a stage needs your signature. You will sign a message: it moves no funds and costs nothing.',
+  'profile.wallet.link': 'Link my wallet',
+  'profile.wallet.linkWith': 'Link with {nombre}',
+  'profile.wallet.none':
+    'We could not find a Cardano wallet in this browser. Install the extension and search again.',
+  'profile.wallet.searchAgain': 'Search again',
+  'profile.wallet.linkedOn': 'Linked on {fecha}.',
+  'profile.wallet.address': 'address',
+  'profile.wallet.revoke': 'Unlink',
+  'profile.wallet.revokeTitle': 'Unlink your wallet?',
+  'profile.wallet.revokeBody':
+    'You will not be able to sign new stages with it. Stages that already name it as a signer do not change.',
+  'profile.wallet.error.notSigned':
+    'The wallet did not sign the message. Try again and approve it in the extension.',
+  'profile.wallet.error.WALLET_LINK_FAILED':
+    'We could not verify the signature. Check that the wallet is on the same network as this platform and try again.',
+  'profile.wallet.error.WALLET_IN_USE':
+    'That wallet cannot be linked to this account: another one already uses it.',
+  'profile.wallet.error.WALLET_ALREADY_LINKED':
+    'You already have a linked wallet. Unlink it before adding another.',
   'buy.map': 'Map',
   'buy.search': 'Search',
   'buy.filters': 'Filters',

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '#/api/port'
@@ -62,6 +62,22 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(screen.getByRole('banner').textContent).toContain('Developer Demo'))
     expect(screen.queryByText('Cuenta y preferencias')).toBeNull()
+  })
+
+  it('la wallet la ve cada persona, y el admin no: es el operador', async () => {
+    autenticarComo(DEVELOPER_USER)
+    const wallet = vi.spyOn(api, 'getWallet').mockResolvedValue({ enabled: true, wallet: null })
+    vi.spyOn(api, 'getProfile').mockResolvedValue(PERFIL)
+    montar()
+    expect(await screen.findByTestId('PROFILE-WALLET-001')).toBeDefined()
+
+    cleanup()
+    wallet.mockClear()
+    vi.spyOn(api, 'getProfile').mockResolvedValue({ ...(PERFIL as object), role: 'admin' } as never)
+    montar()
+    expect(await screen.findByText('developer@example.com')).toBeDefined()
+    expect(screen.queryByTestId('PROFILE-WALLET-001')).toBeNull()
+    expect(wallet).not.toHaveBeenCalled()
   })
 
   it('con back lo pasa al header', async () => {

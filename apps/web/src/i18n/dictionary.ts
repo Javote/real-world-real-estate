@@ -641,6 +641,28 @@ export const esAR = {
   'profile.saving': 'Guardando…',
   'profile.nameLabel': 'Nombre',
   'profile.notificationsTitle': 'Preferencias de notificación',
+  'profile.wallet.title': 'Mi wallet',
+  'profile.wallet.helper':
+    'Vinculá tu wallet de Cardano para firmar con ella cuando una etapa pida tu firma. Vas a firmar un mensaje: no mueve fondos ni tiene costo.',
+  'profile.wallet.link': 'Vincular mi wallet',
+  'profile.wallet.linkWith': 'Vincular con {nombre}',
+  'profile.wallet.none':
+    'No encontramos una wallet de Cardano en este navegador. Instalá la extensión y buscá de nuevo.',
+  'profile.wallet.searchAgain': 'Buscar de nuevo',
+  'profile.wallet.linkedOn': 'Vinculada el {fecha}.',
+  'profile.wallet.address': 'dirección',
+  'profile.wallet.revoke': 'Desvincular',
+  'profile.wallet.revokeTitle': '¿Desvincular tu wallet?',
+  'profile.wallet.revokeBody':
+    'No vas a poder firmar etapas nuevas con ella. Las etapas que ya la tienen como firmante no cambian.',
+  'profile.wallet.error.notSigned':
+    'La wallet no firmó el mensaje. Probá de nuevo y aprobalo en la extensión.',
+  'profile.wallet.error.WALLET_LINK_FAILED':
+    'No pudimos verificar la firma. Fijate que la wallet esté en la misma red que esta plataforma y probá de nuevo.',
+  'profile.wallet.error.WALLET_IN_USE':
+    'Esa wallet no se puede vincular a esta cuenta: ya la usa otra.',
+  'profile.wallet.error.WALLET_ALREADY_LINKED':
+    'Ya tenés una wallet vinculada. Desvinculala antes de sumar otra.',
   'buy.map': 'Mapa',
   'buy.search': 'Buscar',
   'buy.filters': 'Filtros',

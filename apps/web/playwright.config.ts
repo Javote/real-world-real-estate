@@ -10,7 +10,11 @@ const BASE_URL = `http://localhost:${WEB_PORT}`
 const SOBRE_EL_BUILD = process.env.E2E_BUILD === '1'
 // Los topes que la suite pasaría de largo: corre contra la misma base local todo el día, y cada alta de
 // proyecto suma 10 anclajes a la cuota de 24 h (SPEC-701 R4).
-const ENTORNO = { LOGIN_RATE_LIMIT_MAX: '100000', ANCHOR_DAILY_QUOTA: '100000' }
+const ENTORNO = {
+  LOGIN_RATE_LIMIT_MAX: '100000',
+  ANCHOR_DAILY_QUOTA: '100000',
+  FIRMAS_DE_PERSONAS: 'true'
+}
 
 const MAQUINA_CARGADA = (loadavg()[0] ?? 0) > availableParallelism()
 

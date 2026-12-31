@@ -89,6 +89,10 @@ const CASOS: Record<keyof Api, Caso> = {
   getUnitDossier: [() => api.getUnitDossier('u1')],
   getPublicDossier: [() => api.getPublicDossier('a'.repeat(64))],
   listSignatures: [() => api.listSignatures(), () => api.listSignatures('k1')],
+  getWallet: [() => api.getWallet()],
+  requestWalletChallenge: [() => api.requestWalletChallenge()],
+  linkWallet: [() => api.linkWallet({ message: 'm', address: 'ab', signature: 'cd', key: 'ef' })],
+  revokeWallet: [() => api.revokeWallet('w1')],
   getDossierSections: [() => api.getDossierSections('d1')],
   reviewDossierSection: [
     () =>
