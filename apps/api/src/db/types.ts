@@ -399,6 +399,17 @@ export interface DossierTable {
   rejectionNote: string | null;
 }
 
+/** El notario revisó una sección del dossier (SPEC-902 GM-1). */
+export interface DossierSectionReviewTable {
+  id: GeneratedId;
+  dossierId: string;
+  section: string;
+  masterHash: string;
+  contractSha256: string | null;
+  reviewedById: string;
+  reviewedAt: SqliteTimestampSinCoercion;
+}
+
 export interface NotificationTable {
   id: GeneratedId;
   userId: string;
@@ -472,6 +483,7 @@ export interface Database {
   ContractDocument: ContractDocumentTable;
   PaymentAttestation: PaymentAttestationTable;
   Dossier: DossierTable;
+  DossierSectionReview: DossierSectionReviewTable;
   Notification: NotificationTable;
   Dispute: DisputeTable;
   NpsSurvey: NpsSurveyTable;

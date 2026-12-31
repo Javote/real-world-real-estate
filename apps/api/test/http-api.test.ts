@@ -219,6 +219,7 @@ describe("las rutas del HttpApi, como dato", () => {
       ...PERFIL,
       acceso: { proyecto: { param: "id" }, membresias: ["developer", "buyer", "verifier"] }
     };
+    const SOLO_EL_NOTARIO = { roles: ["notary"], acceso: "soloRol" };
     const DEVELOPERS = { roles: ["admin", "developer"], acceso: "soloRol" };
     const delDeveloper = (acceso: object) => ({ ...DEVELOPERS, acceso });
     const SUS_PROYECTOS_DEV = delDeveloper({ scopeEnQuery: "projectScope(developer)" });
@@ -276,10 +277,12 @@ describe("las rutas del HttpApi, como dato", () => {
           .map(([path, regla]) => ({ metodo: "GET", path, regla, clase: "lectura" }))
           .concat(
             [
-              ["/api/v1/notary/dossiers/:id/sign", SOLO_NOTARY],
-              ["/api/v1/notary/dossiers/:id/reject", SOLO_NOTARY],
-              ["/api/v1/investor/units/:id/dossier/share", DUEÑO]
-            ].map(([path, regla]) => ({ metodo: "POST", path, regla, clase: "nunca" }))
+              ["POST", "/api/v1/notary/dossiers/:id/sign", SOLO_NOTARY] as const,
+              ["POST", "/api/v1/notary/dossiers/:id/reject", SOLO_NOTARY] as const,
+              ["GET", "/api/v1/notary/dossiers/:id/sections", SOLO_NOTARY] as const,
+              ["POST", "/api/v1/notary/dossiers/:id/sections", SOLO_EL_NOTARIO] as const,
+              ["POST", "/api/v1/investor/units/:id/dossier/share", DUEÑO] as const
+            ].map(([metodo, path, regla]) => ({ metodo, path, regla, clase: "nunca" }))
           )
           .concat([
             {

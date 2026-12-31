@@ -187,6 +187,8 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/notary/dossiers/:id": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/sign": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/reject": "auth + autoriza(rol(admin|notary) · soloRol)",
+  "GET /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(admin|notary) · soloRol)",
+  "POST /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(notary) · soloRol)",
   "GET /api/v1/notary/signatures":
     "auth + autoriza(rol(admin|notary) · scope(Dossier.signedById = usuario))",
   "GET /api/v1/certifier/kpis":

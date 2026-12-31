@@ -5,7 +5,7 @@ import { TOTAL_WEIGHT_BPS } from "../avance";
 import { FECHA_O_INSTANTE, INSTANTE, UNIDADES_DECLARADAS } from "../descripciones";
 import { DISPUTE_OUTCOMES, DISPUTE_STATUSES } from "../disputes";
 import { EVIDENCE_TYPES } from "../documents";
-import { DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
+import { DOSSIER_SECTIONS, DOSSIER_STATUSES, EVIDENCE_SIGNER_ROLES } from "../dossier";
 import { EVIDENCE_MAX_FILES, EVIDENCE_REJECTION_CODES } from "../evidence-rules";
 import { MAX_FIRMANTES } from "../firmantes";
 import type { NotificationId, UnitId } from "../ids";
@@ -1190,5 +1190,31 @@ export const DocumentoDelContrato = Schema.Struct({
 
 /** Lo que el comprador confirma: el hash del archivo que vio. */
 export const ConfirmarDocumentoDelContrato = Schema.Struct({ sha256Hash: Sha256Hex });
+
+/** La revisión del notario por secciones, como `dossierSectionsSchema`. */
+export const SeccionesDelDossier = Schema.Struct({
+  contract: Schema.NullOr(
+    Schema.Struct({
+      id: Schema.String,
+      totalMinorUnits: Schema.Int.check(Schema.isGreaterThan(0)),
+      currency: Schema.String,
+      document: Schema.NullOr(DocumentoDelContrato)
+    })
+  ),
+  sections: Schema.Array(
+    Schema.Struct({
+      section: Schema.Literals(DOSSIER_SECTIONS),
+      reviewedAt: Schema.NullOr(Fecha),
+      reviewedBy: Schema.NullOr(Schema.String),
+      outdated: Schema.Boolean
+    })
+  )
+});
+
+export const RevisarSeccion = Schema.Struct({
+  section: Schema.Literals(DOSSIER_SECTIONS),
+  masterHash: Sha256Hex,
+  contractSha256: Schema.NullOr(Sha256Hex)
+});
 
 export const SubirDocumentoDelContrato = Schema.Struct({ file: Multipart.SingleFileSchema });

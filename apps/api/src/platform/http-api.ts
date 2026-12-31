@@ -36,6 +36,7 @@ import { ContratosLive } from "../modules/contratos/http-api.js";
 import { DeveloperLive } from "../modules/developer/http-api.js";
 import { DisputasLive } from "../modules/disputas/http-api.js";
 import * as dossier from "../modules/dossier/casos.js";
+import { leerSecciones, revisarSeccion } from "../modules/dossier/secciones.js";
 import { EncuestasLive } from "../modules/encuestas/http-api.js";
 import { EvidenceLive } from "../modules/evidence/http-api.js";
 import { MetricasLive } from "../modules/metricas/http-api.js";
@@ -251,6 +252,10 @@ const DossierLive = HttpApiBuilder.group(Api, "dossier", (handlers) =>
           masterHash: payload.masterHash
         })
       )
+    )
+    .handle("secciones", ({ params }) => leerSecciones(params.id))
+    .handle("revisarSeccion", ({ params, payload }) =>
+      CurrentUser.use((u) => revisarSeccion({ dossierId: params.id, notaryId: u.id, ...payload }))
     )
     .handle("compartir", ({ params }) =>
       CurrentUser.use((u) => dossier.compartir({ unitId: params.id, actorId: u.id }))

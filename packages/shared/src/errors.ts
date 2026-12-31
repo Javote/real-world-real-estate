@@ -31,6 +31,7 @@ export const ERROR_CODES = {
   DISPUTE_ALREADY_RESOLVED: { status: 409, clave: "error.generic" },
   DOSSIER_CHANGED: { status: 409, clave: "notary.dossier.error.DOSSIER_CHANGED" },
   DOSSIER_NOT_REJECTABLE: { status: 409, clave: "error.generic" },
+  DOSSIER_NOT_REVIEWABLE: { status: 409, clave: "error.generic" },
   DOSSIER_NOT_SIGNABLE: { status: 409, clave: "error.generic" },
   DOSSIER_SIGNED: { status: 409, clave: "error.generic" },
   EVIDENCE_ANCHORED: { status: 409, clave: "error.generic" },

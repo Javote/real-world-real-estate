@@ -1979,6 +1979,33 @@
           }
         },
         {
+          "name": "GET /api/v1/notary/dossiers/:id/sections",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notary/dossiers/:id/sections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notary",
+                "dossiers",
+                ":id",
+                "sections"
+              ]
+            },
+            "description": "authenticated + authorize(role(admin|notary) · role only)"
+          }
+        },
+        {
           "name": "GET /api/v1/notary/dossiers/pending",
           "request": {
             "method": "GET",
@@ -2079,6 +2106,33 @@
               ]
             },
             "description": "authenticated + authorize(role(admin|notary) · role only)"
+          }
+        },
+        {
+          "name": "POST /api/v1/notary/dossiers/:id/sections",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/notary/dossiers/:id/sections",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "notary",
+                "dossiers",
+                ":id",
+                "sections"
+              ]
+            },
+            "description": "authenticated + authorize(role(notary) · role only)"
           }
         },
         {

@@ -305,6 +305,20 @@ El diseño lo aprobó el dueño el 2026-12-30.
   tiene Catalyst dice 1.
 - **"Firmado el" y "Fecha de firma" siguen siendo la fecha en que el comprador aceptó la invitación**, no la del PDF.
 
+## Cómo quedó GM-1 (2026-12-31)
+
+- **Tres secciones:** identidad del comprador, legal y financiera (`DOSSIER_SECTIONS`). `GET` y `POST
+  /notary/dossiers/:id/sections`: el `GET` trae también el contrato con su PDF vigente. La constancia la deja solo el
+  notario, ni el admin ni un agente.
+- **`DossierSectionReview`, migración `0026`:** quién, cuándo y qué hash del dossier y del PDF tenía a la vista. No se edita
+  ni se borra. La de identidad es solo eso: ningún documento se guarda (decisión 18).
+- **Si el dossier o el PDF cambian, la legal y la financiera quedan `outdated`** y hay que mirarlas de nuevo. La de identidad
+  sigue valiendo. Mandar un hash que ya no es el vigente es 409 `DOSSIER_CHANGED`.
+- **No es condición para firmar:** la API firma un dossier con secciones sin revisar, como la captura 52, que tiene el botón
+  activo al 88 %. Exigirlo lo decide el dueño.
+- **El PDF del contrato no entra en el hash maestro**, y M2-D1 (§Closing flow, paso 1) sí nombra el hash del contrato.
+  Sumarlo cambia el compromiso que se ancla (🔴): lo decide el dueño.
+
 ## Lo que ya se midió
 
 Contra el validador v2 real en el emulador, el 2026-12-18, con los paquetes del repo. Se convierten en

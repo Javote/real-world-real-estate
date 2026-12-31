@@ -16,12 +16,16 @@ import {
   queryConSuTipo,
   RechazarDossier,
   RechazoDelDossier,
+  RevisarSeccion,
+  SeccionesDelDossier,
   TokenDelLink
 } from "./esquemas";
 import { Autorizacion, ClaseDeLaRuta, Publico, ReglaDeAcceso } from "./seguridad";
 
 // El escribano no tiene membresía por proyecto: la cola es compartida (SPEC-615, decisión 1).
 const NOTARY_SOLO_ROL: Guard = { roles: ["admin", "notary"], acceso: "soloRol" };
+// Ni el admin: la constancia es de quien revisó.
+const SOLO_EL_NOTARIO: Guard = { roles: ["notary"], acceso: "soloRol" };
 const NOTARY_LO_SUYO: Guard = {
   roles: ["admin", "notary"],
   acceso: { scopeEnQuery: "Dossier.signedById = usuario" }
@@ -120,6 +124,30 @@ export class DossierApi extends HttpApiGroup.make("dossier")
       ]
     })
       .annotate(ReglaDeAcceso, NOTARY_SOLO_ROL)
+      .annotate(ClaseDeLaRuta, "nunca")
+  )
+  // `nunca`: trae el nombre de quien revisó y el monto del contrato, y ningún agente es un notario.
+  .add(
+    HttpApiEndpoint.get("secciones", "/notary/dossiers/:id/sections", {
+      params: { id: Cuid },
+      success: SeccionesDelDossier,
+      error: DossierNoEncontrado
+    })
+      .annotate(ReglaDeAcceso, NOTARY_SOLO_ROL)
+      .annotate(ClaseDeLaRuta, "nunca")
+  )
+  .add(
+    HttpApiEndpoint.post("revisarSeccion", "/notary/dossiers/:id/sections", {
+      params: { id: Cuid },
+      payload: RevisarSeccion,
+      success: SeccionesDelDossier,
+      error: [
+        DossierNoEncontrado,
+        DossierCambio,
+        errorDeclarado("DOSSIER_NOT_REVIEWABLE", "Dossier is not awaiting review")
+      ]
+    })
+      .annotate(ReglaDeAcceso, SOLO_EL_NOTARIO)
       .annotate(ClaseDeLaRuta, "nunca")
   )
   .add(

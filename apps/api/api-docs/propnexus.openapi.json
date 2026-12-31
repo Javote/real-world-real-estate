@@ -5259,6 +5259,494 @@
         }
       }
     },
+    "/api/v1/notary/dossiers/{id}/sections": {
+      "get": {
+        "tags": [
+          "dossier"
+        ],
+        "operationId": "dossier.secciones",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contract": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "totalMinorUnits": {
+                              "type": "integer",
+                              "maximum": 9007199254740991,
+                              "exclusiveMinimum": 0
+                            },
+                            "currency": {
+                              "type": "string"
+                            },
+                            "document": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "sha256Hash": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{64}$"
+                                    },
+                                    "uploadedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "confirmedAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "txid": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-fA-F]{64}$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "sha256Hash",
+                                    "uploadedAt",
+                                    "confirmedAt",
+                                    "txid"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "totalMinorUnits",
+                            "currency",
+                            "document"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "identity",
+                              "legal",
+                              "financial"
+                            ]
+                          },
+                          "reviewedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reviewedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outdated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "reviewedAt",
+                          "reviewedBy",
+                          "outdated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "contract",
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND | NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "dossier"
+        ],
+        "operationId": "dossier.revisarSeccion",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "identity",
+                      "legal",
+                      "financial"
+                    ]
+                  },
+                  "masterHash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "contractSha256": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "section",
+                  "masterHash",
+                  "contractSha256"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contract": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "totalMinorUnits": {
+                              "type": "integer",
+                              "maximum": 9007199254740991,
+                              "exclusiveMinimum": 0
+                            },
+                            "currency": {
+                              "type": "string"
+                            },
+                            "document": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "sha256Hash": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-f]{64}$"
+                                    },
+                                    "uploadedAt": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "confirmedAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "txid": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "pattern": "^[0-9a-fA-F]{64}$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "sha256Hash",
+                                    "uploadedAt",
+                                    "confirmedAt",
+                                    "txid"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "totalMinorUnits",
+                            "currency",
+                            "document"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "identity",
+                              "legal",
+                              "financial"
+                            ]
+                          },
+                          "reviewedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reviewedBy": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outdated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "reviewedAt",
+                          "reviewedBy",
+                          "outdated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "contract",
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND | NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DOSSIER_CHANGED | DOSSIER_NOT_REVIEWABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DOSSIER_CHANGEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DOSSIER_NOT_REVIEWABLEEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/investor/units/{id}/dossier/share": {
       "post": {
         "tags": [
@@ -22972,6 +23460,72 @@
         ],
         "additionalProperties": false
       },
+      "DOSSIER_NOT_REVIEWABLEEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "DOSSIER_NOT_REVIEWABLE"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "DOSSIER_CHANGEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "DOSSIER_CHANGED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
       "DOSSIER_NOT_REJECTABLEEncoded": {
         "type": "object",
         "properties": {
@@ -23018,39 +23572,6 @@
             "type": "string",
             "enum": [
               "DOSSIER_SIGNED"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              409
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "defined",
-          "code",
-          "status",
-          "message"
-        ],
-        "additionalProperties": false
-      },
-      "DOSSIER_CHANGEDEncoded": {
-        "type": "object",
-        "properties": {
-          "defined": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "DOSSIER_CHANGED"
             ]
           },
           "status": {

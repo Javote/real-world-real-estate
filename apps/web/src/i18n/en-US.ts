@@ -270,6 +270,7 @@ export const enUS = {
   'audit.action.ADD_PROJECT_MEMBER': 'Added a project member',
   'audit.action.UPDATE_STAGE': 'Updated the stage',
   'audit.action.RETRY_STAGE_ANCHOR': 'Retried the stage anchor',
+  'audit.action.REVIEW_DOSSIER_SECTION': 'Reviewed a dossier section',
   'audit.action.UPDATE_EVIDENCE': 'Updated evidence',
   'audit.action.DELETE_EVIDENCE': 'Deleted evidence',
   'audit.action.CREATE_UNIT': 'Created a unit',

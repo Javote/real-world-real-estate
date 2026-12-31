@@ -1,5 +1,6 @@
 import {
   type DossierId,
+  type DossierSection,
   type DossierStatus,
   MAQUINA_DOSSIER,
   type ProjectId,
@@ -145,6 +146,76 @@ export async function insumosDe(
       }
     ])
   );
+}
+
+/** El contrato de la unidad con su PDF vigente, para la revisión del notario (M2-D1 §4). */
+export const contratoDelDossier = (e: Ejecutor, dossierId: string) =>
+  e
+    .selectFrom("Dossier")
+    .innerJoin("Contract", "Contract.unitId", "Dossier.unitId")
+    .leftJoin("ContractDocument", (join) =>
+      join
+        .onRef("ContractDocument.contractId", "=", "Contract.id")
+        .on("ContractDocument.replacedAt", "is", null)
+    )
+    .leftJoin("OnChainEvent", (join) =>
+      join
+        .onRef("OnChainEvent.referenceId", "=", "Contract.id")
+        .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
+    )
+    .select([
+      "Contract.id as id",
+      "Contract.totalMinorUnits as totalMinorUnits",
+      "Contract.currency as currency",
+      "ContractDocument.sha256Hash as sha256Hash",
+      "ContractDocument.uploadedAt as uploadedAt",
+      "ContractDocument.confirmedAt as confirmedAt",
+      "OnChainEvent.txid as documentTxid"
+    ])
+    .where("Dossier.id", "=", dossierId)
+    .executeTakeFirst();
+
+/** De la más nueva a la más vieja. */
+export const constanciasDe = (e: Ejecutor, dossierId: string) =>
+  e
+    .selectFrom("DossierSectionReview")
+    .innerJoin("User", "User.id", "DossierSectionReview.reviewedById")
+    .select([
+      "DossierSectionReview.section as section",
+      "DossierSectionReview.masterHash as masterHash",
+      "DossierSectionReview.contractSha256 as contractSha256",
+      "DossierSectionReview.reviewedAt as reviewedAt",
+      "User.fullName as reviewedBy"
+    ])
+    .where("DossierSectionReview.dossierId", "=", dossierId)
+    .orderBy("DossierSectionReview.reviewedAt", "desc")
+    .$narrowType<{ section: DossierSection }>()
+    .execute();
+
+type Constancia = {
+  id: string;
+  dossierId: string;
+  section: DossierSection;
+  masterHash: string;
+  contractSha256: string | null;
+  reviewedById: string;
+  reviewedAt: Date;
+};
+
+/** Entra solo si el dossier sigue esperando al notary, y una sola vez por lo que se vio. */
+export function dejarConstancia(e: Ejecutor, nueva: Constancia) {
+  const columnas = Object.keys(nueva) as (keyof Constancia)[];
+  return e
+    .insertInto("DossierSectionReview")
+    .columns(columnas)
+    .expression(
+      e
+        .selectFrom("Dossier")
+        .select((eb) => columnas.map((c) => eb.val(nueva[c]).as(c)))
+        .where("Dossier.id", "=", nueva.dossierId)
+        .where((eb) => esperandoAlNotary(eb, nueva.masterHash))
+    )
+    .onConflict((oc) => oc.doNothing());
 }
 
 export const eventoDeFirma = (e: Ejecutor, dossierId: string) =>

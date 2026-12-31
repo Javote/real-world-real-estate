@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contractDocumentSchema } from "./contract";
 import { sha256HexSchema, txidSchema } from "./hashes";
 import { dossierIdSchema, projectIdSchema, unitIdSchema } from "./ids";
 import { onChainEventSchema } from "./stage";
@@ -40,6 +41,43 @@ export const dossierSchema = z.strictObject({
   rejectionNote: z.string().nullable()
 });
 export type Dossier = z.infer<typeof dossierSchema>;
+
+/** Las secciones que revisa el notario (M2-D1 §Notary, captura 52). */
+export const DOSSIER_SECTIONS = ["identity", "legal", "financial"] as const;
+export const dossierSectionSchema = z.enum(DOSSIER_SECTIONS);
+export type DossierSection = z.infer<typeof dossierSectionSchema>;
+
+/**
+ * Lo que el notario revisa además de los artefactos: el contrato, y qué secciones ya revisó alguien.
+ * `outdated`: la constancia existe, pero lo que se revisó cambió después.
+ */
+export const dossierSectionsSchema = z.strictObject({
+  contract: z
+    .strictObject({
+      id: z.string(),
+      totalMinorUnits: z.number().int().positive(),
+      currency: z.string(),
+      document: contractDocumentSchema.nullable()
+    })
+    .nullable(),
+  sections: z.array(
+    z.strictObject({
+      section: dossierSectionSchema,
+      reviewedAt: z.coerce.date().nullable(),
+      reviewedBy: z.string().nullable(),
+      outdated: z.boolean()
+    })
+  )
+});
+export type DossierSections = z.infer<typeof dossierSectionsSchema>;
+
+/** Con lo que el notario tenía a la vista: el hash del dossier y el del PDF del contrato, si había. */
+export const reviewDossierSectionSchema = z.strictObject({
+  section: dossierSectionSchema,
+  masterHash: sha256HexSchema,
+  contractSha256: sha256HexSchema.nullable()
+});
+export type ReviewDossierSectionInput = z.infer<typeof reviewDossierSectionSchema>;
 
 export const dossierShareSchema = z.strictObject({
   shareToken: z.string(),

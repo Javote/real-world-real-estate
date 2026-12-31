@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import type { DossierArtifact, DossierStatus } from "@plataforma/shared";
+import {
+  DOSSIER_SECTIONS,
+  type DossierArtifact,
+  type DossierSection,
+  type DossierStatus
+} from "@plataforma/shared";
 import { commitmentOf } from "../../domain/anchoring.js";
 
 /** Lo que el dossier de una unidad compromete, en el orden en que lo compromete. */
@@ -92,6 +97,34 @@ export function estadoVigente(guardado: Guardado, hashActual: string): DossierSt
 /** Firmar y rechazar parten solo de `compiled`, el vigente. */
 export function esperaAlNotary(guardado: Guardado, hashActual: string): boolean {
   return estadoVigente(guardado, hashActual) === "compiled";
+}
+
+type LoVisto = { masterHash: string; contractSha256: string | null };
+
+/**
+ * Las tres secciones con su última constancia, que llegan de la más nueva a la más vieja. La legal y la
+ * financiera valen para lo que el notario tenía a la vista; la de identidad es de la persona, no de los
+ * documentos del dossier.
+ */
+export function seccionesDe(
+  constancias: (LoVisto & { section: DossierSection; reviewedAt: number; reviewedBy: string })[],
+  vigente: LoVisto
+) {
+  return DOSSIER_SECTIONS.map((section) => {
+    const suyas = constancias.filter((c) => c.section === section);
+    const vale = suyas.find(
+      (c) =>
+        section === "identity" ||
+        (c.masterHash === vigente.masterHash && c.contractSha256 === vigente.contractSha256)
+    );
+    const ultima = vale ?? suyas[0];
+    return {
+      section,
+      reviewedAt: ultima ? new Date(ultima.reviewedAt) : null,
+      reviewedBy: ultima?.reviewedBy ?? null,
+      outdated: ultima !== undefined && !vale
+    };
+  });
 }
 
 export function commitmentDeFirma(firma: {

@@ -271,6 +271,7 @@ export const esAR = {
   'audit.action.ADD_PROJECT_MEMBER': 'Agregó un miembro al proyecto',
   'audit.action.UPDATE_STAGE': 'Actualizó la etapa',
   'audit.action.RETRY_STAGE_ANCHOR': 'Reintentó el anclaje de la etapa',
+  'audit.action.REVIEW_DOSSIER_SECTION': 'Revisó una sección del dossier',
   'audit.action.UPDATE_EVIDENCE': 'Actualizó evidencia',
   'audit.action.DELETE_EVIDENCE': 'Eliminó evidencia',
   'audit.action.CREATE_UNIT': 'Creó una unidad',

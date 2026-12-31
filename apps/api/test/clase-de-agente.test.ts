@@ -64,6 +64,7 @@ describe("la clase de agente de cada ruta (SPEC-701 R2)", () => {
     const atestiguan = [
       "POST /api/v1/notary/dossiers/:id/sign",
       "POST /api/v1/notary/dossiers/:id/reject",
+      "POST /api/v1/notary/dossiers/:id/sections",
       "POST /api/v1/certifier/stages/:id/certify",
       "POST /api/v1/certifier/stages/:id/observe",
       "POST /api/v1/investor/invitations/:id/accept",
