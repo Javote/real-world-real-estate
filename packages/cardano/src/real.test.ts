@@ -6,11 +6,19 @@ import {
   scriptFromNative
 } from "@lucid-evolution/lucid";
 import { Emulator } from "@lucid-evolution/provider";
-import { buildStageDatum } from "@plataforma/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildStageDatum, politicaDeUnaClave, type StagePolicy } from "@plataforma/shared";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeStageDatum } from "./codec";
+import { AnchorRejectedError } from "./port";
 import {
-  BLOCKFROST_TIMEOUT_MS,
+  CONSULTA_TIMEOUT_MS,
+  consultarHoras,
+  enviarReintentando,
+  KOIOS_ESPERA_REENVIO_MS,
+  KOIOS_REENVIOS,
+  KOIOS_TXIDS_POR_PEDIDO,
   LucidAnchorAdapter,
   PENDING_UTXO_TTL_MS,
   THREAD_MIN_LOVELACE
@@ -25,6 +33,9 @@ const fuente = {
 };
 
 const root = "a".repeat(64);
+
+const conRelojDePrueba = <A, E>(prueba: Effect.Effect<A, E>) =>
+  Effect.runPromise(prueba.pipe(Effect.provide(TestClock.layer())));
 
 let emulator: Emulator;
 let adapter: LucidAnchorAdapter;
@@ -95,6 +106,30 @@ describe("advanceThread contra el validador real", () => {
     const prueba = await adapter.verify(avance.txid);
     expect(prueba?.datum.state).toBe("InProgress");
     expect(avance.outputRef).not.toBe(abierto.outputRef);
+  });
+
+  it("busca la cabeza del hilo en la dirección del script, sin utxosByOutRef (el de Koios no decodifica)", async () => {
+    const abierto = await abrirHilo();
+    // Otro proceso, sin la vista local del que acuñó: la cabeza sale del proveedor.
+    const otro = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now()
+    });
+    vi.spyOn(lucid, "utxosByOutRef").mockRejectedValue(
+      new Error(
+        'ParseError: ["collateral_output"]["asset_list"] Expected ReadonlyArray, actual "[]"'
+      )
+    );
+
+    const avance = await otro.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: buildStageDatum(fuente),
+      next: buildStageDatum({ ...fuente, state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+
+    expect((await otro.verify(avance.txid))?.datum.state).toBe("InProgress");
   });
 
   it("el script rechaza una transición fuera de la tabla", async () => {
@@ -336,6 +371,26 @@ describe("verify: un UTxO en el script no es un hilo hasta que lleva el thread t
     expect(await adapter.verify(txid)).toBeNull();
   });
 
+  it("avanzar sobre un UTxO del script sin el token del stage no llega a armar la transacción", async () => {
+    const txid = await enviarDirecto(
+      lucid
+        .newTx()
+        .pay.ToContract(
+          adapter.address,
+          { kind: "inline", value: encodeStageDatum(datum) },
+          { lovelace: THREAD_MIN_LOVELACE }
+        )
+    );
+
+    await expect(
+      adapter.advanceThread({
+        outputRef: `${txid}#0`,
+        previous: datum,
+        next: buildStageDatum({ ...fuente, state: "InProgress" })
+      })
+    ).rejects.toMatchObject({ code: "UNKNOWN_THREAD" });
+  });
+
   it("con un token de otra policy y el mismo nombre de asset, da null", async () => {
     const otraPolicy = scriptFromNative({
       type: "sig",
@@ -365,9 +420,12 @@ describe("verify: un UTxO en el script no es un hilo hasta que lleva el thread t
     ]);
     const otroStage = buildStageDatum({ ...fuente, id: "clh3k9x0000008l3fstage99" });
 
+    // El proveedor devuelve el hilo de v1 con el datum de otro stage; en v2 no hay nada.
     const espia = vi
       .spyOn(lucid, "utxosAt")
-      .mockResolvedValueOnce([{ ...vivo!, datum: encodeStageDatum(otroStage) }]);
+      .mockImplementation(async (direccion) =>
+        direccion === adapter.address ? [{ ...vivo!, datum: encodeStageDatum(otroStage) }] : []
+      );
 
     try {
       expect(await adapter.verify(abierto.txid)).toBeNull();
@@ -396,6 +454,19 @@ describe("findLiveThread — Capa 1, contra el proveedor de verdad", () => {
     expect(encontrado).toEqual({ outputRef: abierto.outputRef, datum });
   });
 
+  it("le pide al proveedor el token del stage, no todos los UTxOs del script", async () => {
+    const datum = buildStageDatum(fuente);
+    const abierto = await abrirHilo(datum);
+    const todos = vi.spyOn(lucid, "utxosAt");
+
+    try {
+      expect((await adapter.findLiveThread(datum.stageRef))?.outputRef).toBe(abierto.outputRef);
+      expect(todos).not.toHaveBeenCalled();
+    } finally {
+      todos.mockRestore();
+    }
+  });
+
   it("sigue al hilo después de un advanceThread", async () => {
     const previous = buildStageDatum(fuente);
     const next = buildStageDatum({ ...fuente, state: "InProgress" });
@@ -419,6 +490,214 @@ describe("findLiveThread — Capa 1, contra el proveedor de verdad", () => {
   it("un UTxO de otro stage en la misma dirección no lo confunde: no lleva el unit buscado", async () => {
     await abrirHilo();
     expect(await adapter.findLiveThread("stage-que-tampoco-existe")).toBeNull();
+  });
+});
+
+describe("v2: el hilo con política (D-112)", () => {
+  const otraClave = "ab".repeat(28);
+
+  function conPolitica(politica: StagePolicy, extra: Partial<typeof fuente> = {}) {
+    return (cambios: Parameters<typeof buildStageDatum>[0] | object = {}) =>
+      buildStageDatum({ ...fuente, ...extra, ...cambios, policy: politica });
+  }
+
+  function delPiloto() {
+    return politicaDeUnaClave(adapter.operatorKeyHash, { weightBps: 1000 });
+  }
+
+  it("la clave del operador es el payment credential de la wallet", async () => {
+    expect(adapter.operatorKeyHash).toBe(paymentCredentialOf(adapter.walletAddress).hash);
+  });
+
+  it("acuña en la dirección de v2, distinta de la de v1, y la prueba trae la política", async () => {
+    const datum = conPolitica(delPiloto())();
+    const recibo = await abrirHilo(datum);
+
+    expect(adapter.addressV2).not.toBe(adapter.address);
+    const [salida] = await lucid.utxosByOutRef([
+      { txHash: recibo.txid, outputIndex: Number(recibo.outputRef.split("#")[1]) }
+    ]);
+    expect(salida?.address).toBe(adapter.addressV2);
+    expect((await adapter.verify(recibo.txid))?.datum).toEqual(datum);
+  });
+
+  it("recorre la FSM entera con la política del piloto, contra el validador v2", async () => {
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    const enCurso = d({ state: "InProgress" });
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: enCurso
+    });
+    emulator.awaitBlock(1);
+
+    const cierre = d({ state: "Completed", evidenceRoot: root, completedAt: emulator.now() });
+    const fin = await adapter.advanceThread({
+      outputRef: paso.outputRef,
+      previous: enCurso,
+      next: cierre
+    });
+    emulator.awaitBlock(1);
+
+    expect((await adapter.verify(fin.txid))?.datum).toEqual(cierre);
+    expect(await adapter.findLiveThread(cierre.stageRef)).toEqual({
+      outputRef: fin.outputRef,
+      datum: cierre
+    });
+  });
+
+  it("v1 y v2 conviven: cada hilo se encuentra y se avanza con su script", async () => {
+    const v1 = buildStageDatum(fuente);
+    const v2 = conPolitica(delPiloto(), { id: "clh3k9x0000008l3fstage02" })();
+    const abiertoV1 = await abrirHilo(v1);
+    const abiertoV2 = await abrirHilo(v2);
+
+    expect((await adapter.findLiveThread(v1.stageRef))?.outputRef).toBe(abiertoV1.outputRef);
+    expect((await adapter.findLiveThread(v2.stageRef))?.outputRef).toBe(abiertoV2.outputRef);
+
+    const pasoV1 = await adapter.advanceThread({
+      outputRef: abiertoV1.outputRef,
+      previous: v1,
+      next: { ...v1, state: "InProgress" }
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(pasoV1.txid))?.datum.state).toBe("InProgress");
+  });
+
+  it("el validador v2 rechaza reescribir la política al avanzar", async () => {
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    await expect(
+      adapter.advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: { ...d({ state: "InProgress" }), policy: { ...delPiloto(), weightBps: 2000 } }
+      })
+    ).rejects.toThrow(/failed script execution/);
+  });
+
+  it("si la política pide otra clave y el respaldo tampoco es el operador: POLICY_SIGNERS_MISSING", async () => {
+    const ajena = politicaDeUnaClave(otraClave, { weightBps: 1000 });
+    const d = conPolitica(ajena);
+    const abierto = await abrirHilo(d());
+
+    const error = await adapter
+      .advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: d({ state: "InProgress" })
+      })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AnchorRejectedError);
+    expect(error).toMatchObject({ code: "POLICY_SIGNERS_MISSING" });
+  });
+
+  it("con el respaldo en el operador pero el plazo sin vencer: POLICY_DEADLINE_NOT_REACHED", async () => {
+    const politica = {
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline: emulator.now() + 60 * 60 * 1000
+    };
+    const d = conPolitica(politica);
+    const abierto = await abrirHilo(d());
+
+    await expect(
+      adapter.advanceThread({
+        outputRef: abierto.outputRef,
+        previous: d(),
+        next: d({ state: "InProgress" })
+      })
+    ).rejects.toMatchObject({ code: "POLICY_DEADLINE_NOT_REACHED" });
+  });
+
+  it("firmaElOperador mira la misma cota que la tx: el plazo más el margen del tip", async () => {
+    const conPlazo = (deadline: number) => ({
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline
+    });
+    const origen = emulator.now();
+    desfase = 10 * 60 * 1000;
+    // La cota inferior es ahora − TIP_LAG_MARGIN_MS (2 min): con el reloj en +10 min, un plazo en
+    // +9 min ya pasó pero la tx todavía no lo puede probar; uno en +7 min, sí.
+    expect(await adapter.firmaElOperador(conPlazo(origen + 9 * 60 * 1000), "InProgress")).toBe(
+      false
+    );
+    expect(await adapter.firmaElOperador(conPlazo(origen + 7 * 60 * 1000), "InProgress")).toBe(
+      true
+    );
+    // Juzgar lo firma `review`, que es el operador: el plazo no importa.
+    expect(await adapter.firmaElOperador(conPlazo(origen + 60 * 60 * 1000), "Completed")).toBe(
+      true
+    );
+  });
+
+  it("vencido el plazo, el respaldo firma solo y el validador v2 lo acepta", async () => {
+    const politica = {
+      ...delPiloto(),
+      start: { keys: [otraClave], threshold: 1 },
+      deadline: emulator.now() - 10 * 60 * 1000
+    };
+    const d = conPolitica(politica);
+    const abierto = await abrirHilo(d());
+
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: d({ state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(paso.txid))?.datum.state).toBe("InProgress");
+  });
+
+  it("v1 sigue bloqueando 2 ADA; v2, el mínimo de su datum completo, que es más", async () => {
+    const bloqueado = async (datum: ReturnType<typeof buildStageDatum>) => {
+      const recibo = await abrirHilo(datum);
+      const [salida] = await lucid.utxosByOutRef([
+        { txHash: recibo.txid, outputIndex: Number(recibo.outputRef.split("#")[1]) }
+      ]);
+      return salida!.assets.lovelace;
+    };
+    const v1 = await bloqueado(buildStageDatum(fuente));
+    const v2 = await bloqueado(conPolitica(delPiloto(), { id: "clh3k9x0000008l3fstage03" })());
+    expect(v1).toBe(THREAD_MIN_LOVELACE);
+    // Con la política del piloto (una clave por conjunto) y el coinsPerUtxoByte de hoy (4310).
+    expect(v2).toBe(2_107_590n);
+  });
+
+  it("verify no acepta, en la dirección de v2, un datum sin política", async () => {
+    const abierto = await abrirHilo(conPolitica(delPiloto())());
+    const [vivo] = await lucid.utxosByOutRef([
+      { txHash: abierto.txid, outputIndex: Number(abierto.outputRef.split("#")[1]) }
+    ]);
+    const espia = vi
+      .spyOn(lucid, "utxosAt")
+      .mockImplementation(async (direccion) =>
+        direccion === adapter.addressV2
+          ? [{ ...vivo!, datum: encodeStageDatum(buildStageDatum(fuente)) }]
+          : []
+      );
+    try {
+      expect(await adapter.verify(abierto.txid)).toBeNull();
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
+  it("con el reference script de v1 publicado, un hilo v2 lleva su script adentro", async () => {
+    await adapter.publishReferenceScript("v1");
+    emulator.awaitBlock(1);
+
+    const d = conPolitica(delPiloto());
+    const abierto = await abrirHilo(d());
+    const paso = await adapter.advanceThread({
+      outputRef: abierto.outputRef,
+      previous: d(),
+      next: d({ state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(paso.txid))?.datum.state).toBe("InProgress");
   });
 });
 
@@ -464,37 +743,59 @@ describe("anchorEvidence · el camino de metadata (D-006)", () => {
   });
 });
 
-describe("confirmedAt — timeout contra Blockfrost", () => {
-  it(
-    "rechaza al vencer el timeout, en vez de esperar para siempre",
-    async () => {
-      const fetchQueColgado = vi.fn(
-        (_url: string, opts: { signal: AbortSignal }) =>
-          new Promise((_resolve, reject) => {
-            opts.signal.addEventListener("abort", () =>
-              reject(new DOMException("The operation was aborted", "AbortError"))
-            );
-          })
-      );
-      vi.stubGlobal("fetch", fetchQueColgado);
+describe("consultarHoras", () => {
+  const consulta = {
+    proveedor: "Koios",
+    url: "https://preprod.koios.rest/api/v1/tx_info",
+    init: {},
+    segundos: (): [string, number][] => []
+  } as const;
 
-      try {
-        const conBlockfrost = await LucidAnchorAdapter.create({
-          lucid,
-          network: "Custom",
-          now: () => emulator.now(),
-          blockfrost: { url: "https://cardano-preprod.blockfrost.io/api/v0", apiKey: "k" }
-        });
+  afterEach(() => vi.unstubAllGlobals());
 
-        await expect(conBlockfrost.confirmedAt("a".repeat(64))).rejects.toThrow(/no contestó/);
-        expect(fetchQueColgado).toHaveBeenCalledOnce();
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    },
-    BLOCKFROST_TIMEOUT_MS + 5_000
-  );
+  it.each([
+    ["las cabeceras", (colgado: Promise<never>) => colgado],
+    [
+      "el cuerpo",
+      async (colgado: Promise<never>) => ({ ok: true, status: 200, json: () => colgado })
+    ]
+  ])("vence a los 10 s si no llegan %s, y corta el pedido", async (_que, responder) => {
+    let senal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (_url: string, init: { signal: AbortSignal }) => {
+      senal = init.signal;
+      return responder(new Promise<never>(() => {}));
+    });
 
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(
+          Effect.flip(consultarHoras(["a".repeat(64)], consulta))
+        );
+        yield* TestClock.adjust(CONSULTA_TIMEOUT_MS - 1);
+        expect(senal?.aborted).toBe(false);
+        yield* TestClock.adjust(1);
+        expect((yield* Fiber.join(fibra)).message).toMatch(/^Koios no contestó en 10000ms/);
+        expect(senal?.aborted).toBe(true);
+      })
+    );
+  });
+
+  it("una falla de la red dice cuál fue, no que venció el plazo", async () => {
+    const sinRed = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" })
+    });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(sinRed));
+
+    await expect(
+      Effect.runPromise(consultarHoras(["a".repeat(64)], consulta))
+    ).rejects.toMatchObject({
+      message: `No se pudo consultar ${"a".repeat(64)} en Koios: ECONNRESET: read ECONNRESET`,
+      cause: sinRed
+    });
+  });
+});
+
+describe("confirmedAt contra Blockfrost", () => {
   it("con 404 sigue dando null, como antes del timeout", async () => {
     const fetchQueContesta404 = vi.fn(async () => new Response(null, { status: 404 }));
     vi.stubGlobal("fetch", fetchQueContesta404);
@@ -511,6 +812,16 @@ describe("confirmedAt — timeout contra Blockfrost", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("Blockfrost no acepta una lista: de a un TXID por pedido", async () => {
+    const conBlockfrost = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now(),
+      blockfrost: { url: "https://blockfrost.test", apiKey: "k" }
+    });
+    expect(conBlockfrost.txidsPorPedido).toBe(1);
   });
 
   it("con 200 y block_time, confirmedAt lo pasa a milisegundos", async () => {
@@ -569,6 +880,187 @@ describe("confirmedAt — timeout contra Blockfrost", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("con Koios", () => {
+  const koios = { url: "https://preprod.koios.rest/api/v1" };
+  const conKoios = () =>
+    LucidAnchorAdapter.create({ lucid, network: "Custom", now: () => emulator.now(), koios });
+
+  it("confirmedAt pide tx_info por POST y pasa tx_timestamp a milisegundos", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify([{ tx_hash: "a".repeat(64), tx_timestamp: 1_700_000_000 }]), {
+          status: 200
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await (await conKoios()).confirmedAt("a".repeat(64))).toBe(1_700_000_000_000);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${koios.url}/tx_info`,
+        expect.objectContaining({ method: "POST" })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("horasDeBloque pide todos los TXID en un solo pedido, y la que Koios no conoce no está", async () => {
+    const [una, otra, sinBloque, desconocida] = ["a", "b", "c", "d"].map((c) => c.repeat(64)) as [
+      string,
+      string,
+      string,
+      string
+    ];
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json([
+        // Koios no respeta el orden pedido.
+        { tx_hash: otra, tx_timestamp: 1_700_000_020 },
+        { tx_hash: una, tx_timestamp: 1_700_000_000 },
+        { tx_hash: sinBloque, tx_timestamp: null }
+      ])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const puerto = await conKoios();
+      expect(puerto.txidsPorPedido).toBe(KOIOS_TXIDS_POR_PEDIDO);
+      const pedidos = [una, otra, sinBloque, desconocida];
+      expect(await puerto.horasDeBloque(pedidos)).toEqual(
+        new Map([
+          [una, 1_700_000_000_000],
+          [otra, 1_700_000_020_000]
+        ])
+      );
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))._tx_hashes).toEqual(pedidos);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("si falla un pedido de varias, el error dice cuántas", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 }))
+    );
+    try {
+      await expect(
+        (await conKoios()).horasDeBloque(["a".repeat(64), "b".repeat(64)])
+      ).rejects.toThrow(/2 transacciones en Koios/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("una lista vacía es que Koios no la conoce todavía: null", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { status: 200 }))
+    );
+    try {
+      expect(await (await conKoios()).confirmedAt("a".repeat(64))).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("un status que no es 2xx se propaga", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 }))
+    );
+    try {
+      await expect((await conKoios()).confirmedAt("a".repeat(64))).rejects.toThrow(
+        /Koios respondió 500/
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("un 404 de Koios es un error, no que la transacción no exista", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 }))
+    );
+    try {
+      await expect((await conKoios()).confirmedAt("a".repeat(64))).rejects.toThrow(
+        /Koios respondió 404/
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("si quien pregunta deja de esperar, se corta el pedido", async () => {
+    let senal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (_url: string, init: { signal: AbortSignal }) => {
+      senal = init.signal;
+      return new Promise(() => {});
+    });
+    try {
+      const quienPregunta = new AbortController();
+      const consulta = (await conKoios()).confirmedAt("a".repeat(64), quienPregunta.signal);
+      quienPregunta.abort();
+      await expect(consulta).rejects.toThrow();
+      expect(senal?.aborted).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("ancla igual que con Blockfrost: el envío pasa por el reenvío", async () => {
+    const recibo = await (await conKoios()).openThread({ datum: buildStageDatum(fuente) });
+    expect(recibo).toMatchObject({ txid: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  });
+});
+
+describe("enviarReintentando — el nodo de Koios que todavía no vio a la madre", () => {
+  const noVe = new Error(
+    'ConwayMempoolFailure "All inputs are spent. Transaction has probably already been included"'
+  );
+
+  it("reenvía la misma tx cada 5 s hasta que el nodo ve las entradas", async () => {
+    const enviar = vi
+      .fn()
+      .mockRejectedValueOnce(noVe)
+      .mockRejectedValueOnce(noVe)
+      .mockResolvedValue("tx");
+
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(enviarReintentando(enviar));
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS - 1);
+        expect(enviar).toHaveBeenCalledTimes(1);
+        yield* TestClock.adjust(1);
+        expect(enviar).toHaveBeenCalledTimes(2);
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS);
+        expect(yield* Fiber.join(fibra)).toBe("tx");
+        expect(enviar).toHaveBeenCalledTimes(3);
+      })
+    );
+  });
+
+  it("otro rechazo sale en el acto, sin reenviar", async () => {
+    const enviar = vi.fn().mockRejectedValue(new Error("ValueNotConservedUTxO"));
+    await expect(Effect.runPromise(enviarReintentando(enviar))).rejects.toThrow(
+      /ValueNotConserved/
+    );
+    expect(enviar).toHaveBeenCalledOnce();
+  });
+
+  it("se rinde después de KOIOS_REENVIOS reenvíos, con el error del nodo", async () => {
+    const enviar = vi.fn().mockRejectedValue(noVe);
+    await conRelojDePrueba(
+      Effect.gen(function* () {
+        const fibra = yield* Effect.forkChild(Effect.flip(enviarReintentando(enviar)));
+        yield* TestClock.adjust(KOIOS_ESPERA_REENVIO_MS * KOIOS_REENVIOS);
+        expect(yield* Fiber.join(fibra)).toBe(noVe);
+      })
+    );
+    expect(enviar).toHaveBeenCalledTimes(KOIOS_REENVIOS + 1);
   });
 });
 
@@ -720,15 +1212,15 @@ async function feeDeAbrirHilo(a: LucidAnchorAdapter, emu: Emulator): Promise<big
 
 describe("el reference script", () => {
   it("referenceScriptOutputRef es null antes de publicar nada", () => {
-    expect(adapter.referenceScriptOutputRef).toBeNull();
+    expect(adapter.referenceScriptOutputRef("v1")).toBeNull();
   });
 
   it("se publica, se descubre solo y no se publica dos veces", async () => {
-    const publicacion = await adapter.publishReferenceScript();
+    const publicacion = await adapter.publishReferenceScript("v1");
     emulator.awaitBlock(1);
 
     expect(publicacion.txid).toMatch(/^[0-9a-f]{64}$/);
-    expect(publicacion.outputRef).toBe(adapter.referenceScriptOutputRef);
+    expect(publicacion.outputRef).toBe(adapter.referenceScriptOutputRef("v1"));
     expect(publicacion.lovelace).toBeGreaterThan(0n);
 
     const otro = await LucidAnchorAdapter.create({
@@ -736,9 +1228,9 @@ describe("el reference script", () => {
       network: "Custom",
       now: () => emulator.now()
     });
-    expect(otro.referenceScriptOutputRef).toBe(publicacion.outputRef);
+    expect(otro.referenceScriptOutputRef("v1")).toBe(publicacion.outputRef);
 
-    const otraVez = await otro.publishReferenceScript();
+    const otraVez = await otro.publishReferenceScript("v1");
     expect(otraVez.txid).toBeNull();
     expect(otraVez.outputRef).toBe(publicacion.outputRef);
   });
@@ -752,7 +1244,7 @@ describe("el reference script", () => {
       });
 
     try {
-      await expect(adapter.publishReferenceScript()).rejects.toThrow(
+      await expect(adapter.publishReferenceScript("v1")).rejects.toThrow(
         /no dejó ninguna salida con el validador adentro/
       );
     } finally {
@@ -761,7 +1253,7 @@ describe("el reference script", () => {
   });
 
   it("el validador se sigue ejecutando, referenciado en vez de adjunto", async () => {
-    await adapter.publishReferenceScript();
+    await adapter.publishReferenceScript("v1");
     emulator.awaitBlock(1);
 
     const abierto = await adapter.openThread({ datum: buildStageDatum(fuente) });
@@ -790,7 +1282,7 @@ describe("el reference script", () => {
       now: () => pobre.now()
     });
 
-    await suAdapter.publishReferenceScript();
+    await suAdapter.publishReferenceScript("v1");
     pobre.awaitBlock(1);
 
     await expect(
@@ -813,11 +1305,70 @@ describe("el reference script", () => {
       network: "Custom",
       now: () => otroEmulator.now()
     });
-    await conRef.publishReferenceScript();
+    await conRef.publishReferenceScript("v1");
     otroEmulator.awaitBlock(1);
 
     const feeConRef = await feeDeAbrirHilo(conRef, otroEmulator);
 
     expect(feeConRef).toBeLessThan(conAttach - 30_000n);
+  });
+});
+
+describe("el reference script de v2", () => {
+  function datumV2(id: string, cambios: { state?: "InProgress" } = {}) {
+    return buildStageDatum({
+      ...fuente,
+      id,
+      ...cambios,
+      policy: politicaDeUnaClave(adapter.operatorKeyHash, { weightBps: 1000 })
+    });
+  }
+
+  async function gastoDeAbrir(datum: ReturnType<typeof datumV2>) {
+    const antes = await saldo(adapter.walletAddress, emulator);
+    const recibo = await adapter.openThread({ datum });
+    emulator.awaitBlock(1);
+    return { recibo, gasto: antes - (await saldo(adapter.walletAddress, emulator)) };
+  }
+
+  it("se publica aparte del de v1, se descubre solo y no se publica dos veces", async () => {
+    const publicacion = await adapter.publishReferenceScript("v2");
+    emulator.awaitBlock(1);
+
+    expect(publicacion.version).toBe("v2");
+    expect(publicacion.txid).toMatch(/^[0-9a-f]{64}$/);
+    expect(adapter.referenceScriptOutputRef("v2")).toBe(publicacion.outputRef);
+    expect(adapter.referenceScriptOutputRef("v1")).toBeNull();
+
+    const otro = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now()
+    });
+    expect(otro.referenceScriptOutputRef("v2")).toBe(publicacion.outputRef);
+    expect(otro.referenceScriptOutputRef("v1")).toBeNull();
+    expect((await otro.publishReferenceScript("v2")).txid).toBeNull();
+  });
+
+  it("un hilo v2 lo referencia: el validador se sigue ejecutando y la tx sale más barata", async () => {
+    const sinRef = await gastoDeAbrir(datumV2("clh3k9x0000008l3fstage01"));
+
+    await adapter.publishReferenceScript("v2");
+    emulator.awaitBlock(1);
+
+    const conRef = await gastoDeAbrir(datumV2("clh3k9x0000008l3fstage02"));
+    expect(conRef.gasto).toBeLessThan(sinRef.gasto - 30_000n);
+
+    const avance = await adapter.advanceThread({
+      outputRef: conRef.recibo.outputRef,
+      previous: datumV2("clh3k9x0000008l3fstage02"),
+      next: datumV2("clh3k9x0000008l3fstage02", { state: "InProgress" })
+    });
+    emulator.awaitBlock(1);
+    expect((await adapter.verify(avance.txid))?.datum.state).toBe("InProgress");
+
+    await expect(
+      adapter.openThread({ datum: datumV2("clh3k9x0000008l3fstage03", { state: "InProgress" }) })
+    ).rejects.toThrow(/failed script execution/);
   });
 });

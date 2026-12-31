@@ -21,6 +21,7 @@ import { Route as NotaryIndexRouteImport } from './routes/notary.index'
 import { Route as DeveloperIndexRouteImport } from './routes/developer.index'
 import { Route as CertifierIndexRouteImport } from './routes/certifier.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as SurveyTokenRouteImport } from './routes/survey.$token'
 import { Route as NotarySignedRouteImport } from './routes/notary.signed'
 import { Route as NotaryProfileRouteImport } from './routes/notary.profile'
 import { Route as NotaryDossiersRouteImport } from './routes/notary.dossiers'
@@ -30,6 +31,7 @@ import { Route as InvestorNotificationsRouteImport } from './routes/investor.not
 import { Route as InvestorMenuRouteImport } from './routes/investor.menu'
 import { Route as InvestorFavoritesRouteImport } from './routes/investor.favorites'
 import { Route as InvestorBuyRouteImport } from './routes/investor.buy'
+import { Route as InvestorAuditLogRouteImport } from './routes/investor.audit-log'
 import { Route as DeveloperUnitsRouteImport } from './routes/developer.units'
 import { Route as DeveloperProjectsRouteImport } from './routes/developer.projects'
 import { Route as DeveloperProgressRouteImport } from './routes/developer.progress'
@@ -119,6 +121,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const SurveyTokenRoute = SurveyTokenRouteImport.update({
+  id: '/survey/$token',
+  path: '/survey/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotarySignedRoute = NotarySignedRouteImport.update({
   id: '/signed',
   path: '/signed',
@@ -162,6 +169,11 @@ const InvestorFavoritesRoute = InvestorFavoritesRouteImport.update({
 const InvestorBuyRoute = InvestorBuyRouteImport.update({
   id: '/buy',
   path: '/buy',
+  getParentRoute: () => InvestorRoute,
+} as any)
+const InvestorAuditLogRoute = InvestorAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
   getParentRoute: () => InvestorRoute,
 } as any)
 const DeveloperUnitsRoute = DeveloperUnitsRouteImport.update({
@@ -336,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -345,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/notary/dossiers': typeof NotaryDossiersRoute
   '/notary/profile': typeof NotaryProfileRoute
   '/notary/signed': typeof NotarySignedRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/certifier/': typeof CertifierIndexRoute
   '/developer/': typeof DeveloperIndexRoute
@@ -383,6 +397,7 @@ export interface FileRoutesByTo {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -392,6 +407,7 @@ export interface FileRoutesByTo {
   '/notary/dossiers': typeof NotaryDossiersRoute
   '/notary/profile': typeof NotaryProfileRoute
   '/notary/signed': typeof NotarySignedRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/admin': typeof AdminIndexRoute
   '/certifier': typeof CertifierIndexRoute
   '/developer': typeof DeveloperIndexRoute
@@ -435,6 +451,7 @@ export interface FileRoutesById {
   '/developer/progress': typeof DeveloperProgressRoute
   '/developer/projects': typeof DeveloperProjectsRoute
   '/developer/units': typeof DeveloperUnitsRoute
+  '/investor/audit-log': typeof InvestorAuditLogRoute
   '/investor/buy': typeof InvestorBuyRoute
   '/investor/favorites': typeof InvestorFavoritesRoute
   '/investor/menu': typeof InvestorMenuRoute
@@ -444,6 +461,7 @@ export interface FileRoutesById {
   '/notary/dossiers': typeof NotaryDossiersRoute
   '/notary/profile': typeof NotaryProfileRoute
   '/notary/signed': typeof NotarySignedRoute
+  '/survey/$token': typeof SurveyTokenRoute
   '/admin/': typeof AdminIndexRoute
   '/certifier/': typeof CertifierIndexRoute
   '/developer/': typeof DeveloperIndexRoute
@@ -488,6 +506,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -497,6 +516,7 @@ export interface FileRouteTypes {
     | '/notary/dossiers'
     | '/notary/profile'
     | '/notary/signed'
+    | '/survey/$token'
     | '/admin/'
     | '/certifier/'
     | '/developer/'
@@ -535,6 +555,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -544,6 +565,7 @@ export interface FileRouteTypes {
     | '/notary/dossiers'
     | '/notary/profile'
     | '/notary/signed'
+    | '/survey/$token'
     | '/admin'
     | '/certifier'
     | '/developer'
@@ -586,6 +608,7 @@ export interface FileRouteTypes {
     | '/developer/progress'
     | '/developer/projects'
     | '/developer/units'
+    | '/investor/audit-log'
     | '/investor/buy'
     | '/investor/favorites'
     | '/investor/menu'
@@ -595,6 +618,7 @@ export interface FileRouteTypes {
     | '/notary/dossiers'
     | '/notary/profile'
     | '/notary/signed'
+    | '/survey/$token'
     | '/admin/'
     | '/certifier/'
     | '/developer/'
@@ -627,6 +651,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NotaryRoute: typeof NotaryRouteWithChildren
   ProjectRoute: typeof ProjectRouteWithChildren
+  SurveyTokenRoute: typeof SurveyTokenRoute
   PublicDossierShareTokenRoute: typeof PublicDossierShareTokenRoute
 }
 
@@ -716,6 +741,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/survey/$token': {
+      id: '/survey/$token'
+      path: '/survey/$token'
+      fullPath: '/survey/$token'
+      preLoaderRoute: typeof SurveyTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notary/signed': {
       id: '/notary/signed'
       path: '/signed'
@@ -777,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/buy'
       fullPath: '/investor/buy'
       preLoaderRoute: typeof InvestorBuyRouteImport
+      parentRoute: typeof InvestorRoute
+    }
+    '/investor/audit-log': {
+      id: '/investor/audit-log'
+      path: '/audit-log'
+      fullPath: '/investor/audit-log'
+      preLoaderRoute: typeof InvestorAuditLogRouteImport
       parentRoute: typeof InvestorRoute
     }
     '/developer/units': {
@@ -1050,6 +1089,7 @@ const DeveloperRouteWithChildren = DeveloperRoute._addFileChildren(
 )
 
 interface InvestorRouteChildren {
+  InvestorAuditLogRoute: typeof InvestorAuditLogRoute
   InvestorBuyRoute: typeof InvestorBuyRoute
   InvestorFavoritesRoute: typeof InvestorFavoritesRoute
   InvestorMenuRoute: typeof InvestorMenuRoute
@@ -1063,6 +1103,7 @@ interface InvestorRouteChildren {
 }
 
 const InvestorRouteChildren: InvestorRouteChildren = {
+  InvestorAuditLogRoute: InvestorAuditLogRoute,
   InvestorBuyRoute: InvestorBuyRoute,
   InvestorFavoritesRoute: InvestorFavoritesRoute,
   InvestorMenuRoute: InvestorMenuRoute,
@@ -1124,6 +1165,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NotaryRoute: NotaryRouteWithChildren,
   ProjectRoute: ProjectRouteWithChildren,
+  SurveyTokenRoute: SurveyTokenRoute,
   PublicDossierShareTokenRoute: PublicDossierShareTokenRoute,
 }
 export const routeTree = rootRouteImport

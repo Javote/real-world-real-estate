@@ -2,13 +2,13 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './project.$projectId.index'
 
 vi.mock('leaflet', () => import('#/test/leaflet-falso'))
 
-const t = dictionary['es-AR']
+const t = esAR
 
 type Proyecto = Awaited<ReturnType<typeof api.getProject>>
 type Documento = Awaited<ReturnType<typeof api.listProjectDocuments>>[number]
@@ -21,6 +21,7 @@ const stage = (n: number, state: string) => ({
   sequenceOrder: n,
   state,
   validationCritical: true,
+  weightBps: 1000,
   certifiedAt: null,
   certifiedById: null,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -120,7 +121,33 @@ describe('/project/:projectId (investor)', () => {
     expect(p.getAttribute('data-testid')).toBe('INV-PROJECT-DETAIL-001')
   })
 
-  it('mientras carga: título genérico, sin estado ni entrega, y el botón de favorito ya está', async () => {
+  it.each([
+    [404, t['error.notFound']],
+    [500, t['error.generic']]
+  ])(
+    'INV-PROJECT-DETAIL-001: un %i dice el error en vez de cargar para siempre',
+    async (status, texto) => {
+      autenticarComo(INVESTOR_USER)
+      vi.spyOn(api, 'getProject').mockRejectedValue(new ApiError(status, 'no'))
+      vi.spyOn(api, 'listFavorites').mockResolvedValue([])
+      montarRuta(Route, '/project/$projectId', RUTAS, '/project/p1')
+
+      const detalle = await screen.findByTestId('INV-PROJECT-DETAIL-001')
+      expect((await within(detalle).findByRole('alert')).textContent).toBe(texto)
+      expect(within(detalle).queryByRole('status')).toBeNull()
+    }
+  )
+
+  it('INV-PROJECT-DOCS-002: si los documentos no llegan dice el error, no que no hay', async () => {
+    montarConDatos()
+    vi.spyOn(api, 'listProjectDocuments').mockRejectedValue(new ApiError(500, 'no'))
+
+    const docs = await screen.findByTestId('INV-PROJECT-DOCS-002')
+    expect((await within(docs).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(docs.textContent).not.toContain(t['investor.project.docsEmpty'])
+  })
+
+  it('mientras carga: título genérico e indicador de carga, sin estado, favorito ni link al desarrollador', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'getProject').mockReturnValue(new Promise(() => {}))
     vi.spyOn(api, 'listFavorites').mockReturnValue(new Promise(() => {}))
@@ -128,8 +155,9 @@ describe('/project/:projectId (investor)', () => {
 
     await screen.findByRole('heading', { name: t['panel.investor.title'] })
     const detalle = screen.getByTestId('INV-PROJECT-DETAIL-001')
+    expect(within(detalle).getByRole('status')).toBeTruthy()
     expect(detalle.textContent).not.toContain(t['project.status.in_progress'])
-    expect(screen.getByRole('button', { name: t['investor.favorites.save'] })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: t['investor.favorites.save'] })).toBeNull()
     expect(screen.queryByTestId('INV-DEVELOPER-LINK-004')).toBeNull()
   })
 
@@ -266,16 +294,22 @@ describe('/project/:projectId (investor)', () => {
     await userEvent.click(within(anclado).getByRole('button', { name: t['document.download'] }))
     await waitFor(() => expect(clic).toHaveBeenCalled())
     expect(api.downloadEvidence).toHaveBeenCalledWith('d1')
+    await waitFor(() =>
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'download')
+    )
   })
 
-  it('abrir un documento anclado muestra el visor verificado con descarga', async () => {
+  it('abrir un documento anclado lo muestra en el visor verificado, y queda registrado', async () => {
+    Object.defineProperty(navigator, 'pdfViewerEnabled', { value: true, configurable: true })
     const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     montarConDatos({ documentos: [documento('d1', { txid: 'tx-d1', anchorStatus: 'Confirmed' })] })
 
     await userEvent.click(await screen.findByRole('button', { name: 'd1.pdf' }))
 
     const visor = await screen.findByRole('dialog')
-    expect(visor.textContent).toContain('permit')
+    expect(within(visor).getByRole('heading').textContent).toBe(t['document.category.document'])
+    expect((await within(visor).findByTitle('d1.pdf')).getAttribute('src')).toBe('blob:falso')
+    expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('d1', 'document')
     expect(visor.textContent).toContain(t['status.verified'])
     await userEvent.click(within(visor).getByRole('button', { name: t['document.download'] }))
     await waitFor(() => expect(clic).toHaveBeenCalled())

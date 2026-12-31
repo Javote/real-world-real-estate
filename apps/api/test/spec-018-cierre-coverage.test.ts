@@ -1,12 +1,13 @@
 import { buildStageDatum, refToHex } from "@plataforma/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createId } from "../src/db/id";
-import { anchorCommitmentEvent } from "../src/domain/anchoring";
-import { notify, notifyUnitInvestors } from "../src/domain/notify";
-import { reconciliarParaLectura, repararHilosSospechosos } from "../src/domain/reconcile";
-import { anchorPort } from "../src/lib/anchor";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import { createId } from "../src/db/id.js";
+import { anchorCommitmentEvent } from "../src/domain/anchoring.js";
+import { notify, notifyUnitInvestors } from "../src/domain/notify.js";
+import { reconciliarParaLectura, repararHilosSospechosos } from "../src/domain/reconcile.js";
+import { anchorPort } from "../src/lib/anchor.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 
@@ -125,7 +126,7 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
           id,
           projectId: proyecto,
           name: "SPEC-018 cierre — findLiveThread falla",
-          sequenceOrder: Math.floor(Math.random() * 1_000_000) + 700_000,
+          sequenceOrder: siguienteOrden(),
           state: "InProgress",
           validationCritical: false,
           createdAt: ahora,
@@ -181,7 +182,7 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
           txid,
           network: "Simulated",
           outputRef: `${txid}#0`,
-          blockTimestamp: null,
+          blockTimestamp: new Date(),
           createdAt: new Date(),
           updatedAt: new Date()
         })
@@ -224,8 +225,8 @@ describe("repararHilosSospechosos — findLiveThread falla para UNO, sigue con l
       const reparados = await repararHilosSospechosos();
 
       expect(espia).toHaveBeenCalledWith(
-        "[reconcile] findLiveThread falló para un sospechoso",
-        expect.objectContaining({ eventId: eventoRompe })
+        "[reconcile] la sincronización de un hilo falló",
+        expect.objectContaining({ stageId: idRompe })
       );
       expect(reparados.map((r) => r.eventId)).not.toContain(eventoRompe);
       expect(reparados).toContainEqual({

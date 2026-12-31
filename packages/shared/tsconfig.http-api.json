@@ -1,0 +1,11 @@
+{
+  // El contrato en Effect (`src/http-api/`) se compila aparte y sin `.d.ts`: tsc no sabe nombrar en
+  // una declaración el `unique symbol` que `effect` pone en sus clases (TS4023). Los consumidores leen
+  // los tipos del fuente (`exports["./http-api"].types`), como los de `errors` y `evidence-rules`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "declaration": false
+  },
+  "include": ["src/http-api"],
+  "exclude": ["src/**/*.test.ts"]
+}

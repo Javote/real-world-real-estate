@@ -1,9 +1,9 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
 import type { ProjectCreated } from '#/api/types'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import * as L from '#/test/leaflet-falso'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.project.new'
@@ -11,7 +11,7 @@ import { Route } from './developer.project.new'
 vi.mock('leaflet', () => import('#/test/leaflet-falso'))
 vi.mock('leaflet/dist/leaflet.css', () => ({}))
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const creado = { id: 'p-nuevo' } as ProjectCreated
 const LIBERTADOR = { latitude: -34.547, longitude: -58.46, label: 'Av. del Libertador 7200, CABA' }
@@ -106,12 +106,15 @@ describe('/developer/project/new', () => {
     await userEvent.click(boton())
 
     await vi.waitFor(() =>
-      expect(crear).toHaveBeenCalledWith({
-        name: 'Torres del Palermo',
-        slug: 'torres-del-palermo',
-        latitude: -34.547,
-        longitude: -58.460001
-      })
+      expect(crear).toHaveBeenCalledWith(
+        {
+          name: 'Torres del Palermo',
+          slug: 'torres-del-palermo',
+          latitude: -34.547,
+          longitude: -58.460001
+        },
+        expect.any(String)
+      )
     )
     expect(buscar).not.toHaveBeenCalled()
   })
@@ -139,15 +142,18 @@ describe('/developer/project/new', () => {
     await userEvent.click(boton())
 
     await vi.waitFor(() =>
-      expect(crear).toHaveBeenCalledWith({
-        name: 'Torre Ñ',
-        slug: 'torre-n',
-        latitude: -34.547,
-        longitude: -58.46,
-        address: 'Av. del Libertador 7200',
-        totalUnits: 2,
-        estimatedDelivery: '2027-12-01'
-      })
+      expect(crear).toHaveBeenCalledWith(
+        {
+          name: 'Torre Ñ',
+          slug: 'torre-n',
+          latitude: -34.547,
+          longitude: -58.46,
+          address: 'Av. del Libertador 7200',
+          totalUnits: 2,
+          estimatedDelivery: '2027-12-01'
+        },
+        expect.any(String)
+      )
     )
   })
 
@@ -254,6 +260,20 @@ describe('/developer/project/new', () => {
     expect(crear).toHaveBeenCalledTimes(1)
   })
 
+  it('mientras se crea dice por qué tarda: cada etapa se registra en Cardano', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'createProject').mockReturnValue(new Promise(() => {}))
+    montar()
+
+    expect(screen.queryByText(t('developer.newProject.creating'))).toBeNull()
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    await userEvent.click(boton())
+
+    const aviso = await screen.findByText(t('developer.newProject.creating'))
+    expect(aviso.getAttribute('role')).toBe('status')
+  })
+
   it('si la API rechaza la creación muestra el error y deja reintentar', async () => {
     autenticarComo(DEVELOPER_USER)
     vi.spyOn(api, 'createProject').mockRejectedValue(new ApiError(400, 'invalid'))
@@ -266,6 +286,47 @@ describe('/developer/project/new', () => {
 
     await screen.findByText(t('developer.newProject.error'))
     expect((boton() as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('pasada la cuota de anclajes del día (SPEC-701 R4) dice eso, no el error genérico', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'createProject').mockRejectedValue(
+      new ApiError(429, 'quota', { code: 'ANCHOR_QUOTA_EXCEEDED', data: { quota: 50 } })
+    )
+    montar()
+
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    await userEvent.click(boton())
+
+    await screen.findByText(t('developer.error.ANCHOR_QUOTA_EXCEEDED'))
+    expect(screen.queryByText(t('developer.newProject.error'))).toBeNull()
+  })
+
+  it('si la API tiene el alta cerrada (D-113) dice eso, no el error genérico', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'createProject').mockRejectedValue(
+      new ApiError(403, 'closed', { code: 'PROJECT_CREATION_CLOSED' })
+    )
+    montar()
+
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    await userEvent.click(boton())
+
+    await screen.findByText(t('developer.error.PROJECT_CREATION_CLOSED'))
+  })
+
+  it('con el alta cerrada en la web, avisa de entrada y el botón no se habilita', async () => {
+    vi.stubEnv('VITE_ALTA_DE_PROYECTOS', 'false')
+    autenticarComo(DEVELOPER_USER)
+    montar()
+
+    await screen.findByText(t('developer.error.PROJECT_CREATION_CLOSED'))
+    await userEvent.type(await nombre(), 'Torre X')
+    await marcarLote()
+    expect((boton() as HTMLButtonElement).disabled).toBe(true)
+    vi.unstubAllEnvs()
   })
 
   it('la portada (D-099) es opcional, una sola imagen, JPG o PNG: el selector no ofrece PDF ni varios', async () => {
@@ -358,6 +419,154 @@ describe('/developer/project/new', () => {
     await screen.findByTestId('DEV-PROJECT-CREATE-001')
     expect(screen.getByText(`1. ${t('developer.newProject.stageTemplate.stage1')}`)).toBeTruthy()
     expect(screen.getByText(`10. ${t('developer.newProject.stageTemplate.stage10')}`)).toBeTruthy()
+  })
+
+  describe('el peso y la fecha límite de cada etapa (SPEC-902 G1-2)', () => {
+    const configurar = async () =>
+      userEvent.click(
+        await screen.findByRole('switch', { name: t('developer.newProject.stages.toggle') })
+      )
+    const etapa = (n: number, clave: TranslationKey) =>
+      within(screen.getByRole('group', { name: `${n}. ${t(clave)}` }))
+    const primera = () => etapa(1, 'developer.newProject.stageTemplate.stage1')
+    const decima = () => etapa(10, 'developer.newProject.stageTemplate.stage10')
+    const escribirPeso = (en: typeof primera, valor: string) =>
+      fireEvent.change(en().getByLabelText(t('developer.newProject.stages.weight')), {
+        target: { value: valor }
+      })
+    const elegirPlazo = (en: typeof primera, valor: string) =>
+      fireEvent.change(en().getByLabelText(t('developer.newProject.stages.deadline')), {
+        target: { value: valor }
+      })
+    const bloqueado = () => (boton() as HTMLButtonElement).disabled
+
+    it('arranca en partes iguales, y con coma o con punto manda puntos básicos enteros', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      expect(screen.getByText(/^Los pesos suman 100\s?%\.$/)).toBeTruthy()
+      expect(bloqueado()).toBe(false)
+
+      escribirPeso(primera, '12,55')
+      escribirPeso(decima, ' 7.45 ')
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      expect(crear.mock.calls[0]?.[0].stages).toEqual(
+        [1255, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 745].map((weightBps) => ({
+          weightBps
+        }))
+      )
+    })
+
+    it('si no suman 100 % dice cuánto suman y no se envía', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      escribirPeso(primera, '5,5')
+
+      expect(
+        screen.getByText(/^Los pesos suman 95,5\s?%\. .* tienen que sumar 100\s?%\.$/)
+      ).toBeTruthy()
+      expect(bloqueado()).toBe(true)
+      fireEvent.submit(screen.getByTestId('DEV-PROJECT-CREATE-001'))
+      expect(crear).not.toHaveBeenCalled()
+    })
+
+    it.each(['', '0', '0,00', '-5', '10,555', '101', 'diez'])(
+      'un peso "%s" no vale: lo dice en su etapa y no se envía',
+      async (valor) => {
+        autenticarComo(DEVELOPER_USER)
+        montar()
+
+        await userEvent.type(await nombre(), 'Torre X')
+        await marcarLote()
+        await configurar()
+        escribirPeso(primera, valor)
+
+        expect(primera().getByText(t('developer.newProject.stages.weightInvalid'))).toBeTruthy()
+        expect(decima().queryByText(t('developer.newProject.stages.weightInvalid'))).toBeNull()
+        expect(screen.queryByText(/^Los pesos suman/)).toBeNull()
+        expect(bloqueado()).toBe(true)
+      }
+    )
+
+    it('la fecha límite vence al terminar ese día, viaja en UTC y solo en la etapa que la tiene', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(decima, '2099-12-01')
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      const stages = crear.mock.calls[0]?.[0].stages
+      expect(stages?.[0]).toEqual({ weightBps: 1000 })
+      expect(stages?.[9]).toEqual({
+        weightBps: 1000,
+        deadline: new Date(2099, 11, 1, 23, 59, 59).toISOString()
+      })
+    })
+
+    it('una fecha límite que ya pasó no se envía, y borrarla lo destraba', async () => {
+      autenticarComo(DEVELOPER_USER)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(primera, '0027-12-01')
+      expect(primera().getByText(t('developer.newProject.stages.deadlineInvalid'))).toBeTruthy()
+      expect(bloqueado()).toBe(true)
+
+      elegirPlazo(primera, '')
+      expect(primera().queryByText(t('developer.newProject.stages.deadlineInvalid'))).toBeNull()
+      expect(bloqueado()).toBe(false)
+    })
+
+    it('si la API no puede aplicar las fechas límite dice eso, no el error genérico', async () => {
+      autenticarComo(DEVELOPER_USER)
+      vi.spyOn(api, 'createProject').mockRejectedValue(
+        new ApiError(400, 'policy', { code: 'STAGE_POLICY_INVALID' })
+      )
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      elegirPlazo(primera, '2099-12-01')
+      await userEvent.click(boton())
+
+      await screen.findByText(t('developer.error.STAGE_POLICY_INVALID'))
+    })
+
+    it('apagar la sección deja el alta como si no se hubiera tocado', async () => {
+      autenticarComo(DEVELOPER_USER)
+      const crear = vi.spyOn(api, 'createProject').mockResolvedValue(creado)
+      montar()
+
+      await userEvent.type(await nombre(), 'Torre X')
+      await marcarLote()
+      await configurar()
+      escribirPeso(primera, '50')
+      expect(bloqueado()).toBe(true)
+      await configurar()
+      await userEvent.click(boton())
+
+      await vi.waitFor(() => expect(crear).toHaveBeenCalledTimes(1))
+      expect(crear.mock.calls[0]?.[0]).not.toHaveProperty('stages')
+    })
   })
 
   it('la plantilla es una sola: el selector no cambia de valor aunque se intente', async () => {

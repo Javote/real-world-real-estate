@@ -1,9 +1,10 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -12,8 +13,7 @@ let tokenCertificador: string;
 let tokenAdmin: string;
 let proyecto: string;
 
-let siguienteSequenceOrder = Math.floor(Math.random() * 1_000_000) + 500_000;
-const proximoSequenceOrder = () => siguienteSequenceOrder++;
+const proximoSequenceOrder = siguienteOrden;
 
 async function crearStage(opts: { state: "Pending" | "InProgress"; validationCritical?: boolean }) {
   const ahora = new Date();
@@ -121,6 +121,45 @@ describe("GET /certifier/stages/:id", () => {
     expect(res.status).toBe(200);
     expect(res.body.id).toBe(stageId);
     expect(res.body.evidence).toEqual([]);
+    expect(res.body.bundle).toBeNull();
+    expect(res.body.history).toEqual([]);
+  });
+
+  it("su historia: cada transición en orden, y cada observación con su propia nota", async () => {
+    const stageId = await crearStage({ state: "InProgress" });
+    const mandar = (path: string, token: string, body: object = {}) =>
+      request(app).post(path).set("Authorization", `Bearer ${token}`).send(body);
+    const observar = (note: string) =>
+      mandar(`/api/v1/certifier/stages/${stageId}/observe`, tokenCertificador, { note });
+    const corregir = () =>
+      request(app)
+        .patch(`/api/v1/stages/${stageId}/state`)
+        .set("Authorization", `Bearer ${tokenAdmin}`)
+        .send({ state: "InProgress" });
+
+    for (const paso of [
+      () => observar("Falta el acta"),
+      corregir,
+      () => observar("El acta no está firmada"),
+      corregir,
+      () => mandar(`/api/v1/certifier/stages/${stageId}/certify`, tokenCertificador)
+    ]) {
+      expect((await paso()).ok).toBe(true);
+    }
+
+    const res = await request(app)
+      .get(`/api/v1/certifier/stages/${stageId}`)
+      .set("Authorization", `Bearer ${tokenCertificador}`);
+
+    expect(
+      res.body.history.map((h: { toState: string; note: string | null }) => [h.toState, h.note])
+    ).toEqual([
+      ["Observed", "Falta el acta"],
+      ["InProgress", null],
+      ["Observed", "El acta no está firmada"],
+      ["InProgress", null],
+      ["Completed", null]
+    ]);
   });
 });
 
@@ -145,6 +184,12 @@ describe("POST /certifier/stages/:id/certify", () => {
       .set("Authorization", `Bearer ${tokenCertificador}`);
 
     expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      defined: true,
+      code: "STAGE_TRANSITION_INVALID",
+      status: 409,
+      message: "Invalid stage transition: Pending → Completed"
+    });
   });
 });
 
@@ -170,6 +215,23 @@ describe("POST /certifier/stages/:id/observe", () => {
       .send({ note: "Falta el acta de replanteo" });
 
     expect(res.status).toBe(409);
+  });
+
+  it("sin nota, o con una clave de más, es 400 y la etapa no se mueve", async () => {
+    const stageId = await crearStage({ state: "InProgress" });
+    for (const cuerpo of [{}, { note: "" }, { note: "x", state: "Completed" }]) {
+      const res = await request(app)
+        .post(`/api/v1/certifier/stages/${stageId}/observe`)
+        .set("Authorization", `Bearer ${tokenCertificador}`)
+        .send(cuerpo);
+      expect(res.status).toBe(400);
+    }
+    const { state } = await db
+      .selectFrom("Stage")
+      .select("state")
+      .where("id", "=", stageId)
+      .executeTakeFirstOrThrow();
+    expect(state).toBe("InProgress");
   });
 });
 

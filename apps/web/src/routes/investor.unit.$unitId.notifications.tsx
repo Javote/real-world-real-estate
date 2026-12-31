@@ -1,117 +1,102 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import type { LucideIcon } from 'lucide-react'
-import { FileCheck2, FileText, ShieldCheck, Signature } from 'lucide-react'
-import { useState } from 'react'
-import { api } from '#/api/port'
-import type { AuditCategory } from '#/components/domain/AuditEventCard'
-import { CategoryChip } from '#/components/domain/Chips'
-import { Loading } from '#/components/domain/Loading'
+import { type ReactNode, useDeferredValue } from 'react'
+import { notificacionQueries, unidadQueries } from '#/api/queries'
 import { NotificationCard } from '#/components/domain/NotificationCard'
+import { RutaCargando, RutaConError, RutaNoEncontrada } from '#/components/EstadosDeRuta'
+import {
+  BORDE_DE_CATEGORIA,
+  FiltroDeNotificaciones,
+  ICONO_DE_CATEGORIA
+} from '#/components/FiltroDeNotificaciones'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatRelative } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
-import { reintentarSiNoEsAusencia } from '#/lib/investor'
+import { oNoEncontrado, PENDING_MS } from '#/lib/cargaDeRuta'
+import { categoriaDeLaUrl, type NotifCategory } from '#/lib/categoriaDeNotificacion'
+import { useAbrirNotificacion } from '#/lib/notificaciones'
 
-const CATEGORIAS = ['stage', 'document', 'release', 'signature', 'certificate'] as const
-type NotifCategory = (typeof CATEGORIAS)[number]
-
-const ICONO: Record<NotifCategory, LucideIcon> = {
-  stage: ShieldCheck,
-  document: FileText,
-  release: FileCheck2,
-  signature: Signature,
-  certificate: ShieldCheck
-}
-
-const BORDE: Record<NotifCategory, AuditCategory> = {
-  stage: 'etapa',
-  document: 'documento',
-  release: 'liberacion',
-  signature: 'firma',
-  certificate: 'certificador'
+function Marco({ children, context = null }: { children: ReactNode; context?: string | null }) {
+  const { unitId } = Route.useParams()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  return (
+    <PanelLayout
+      title={t('investor.unit.notifications')}
+      context={context}
+      back={{
+        label: t('investor.unit.back'),
+        onClick: () => void navigate({ to: '/investor/unit/$unitId', params: { unitId } })
+      }}
+    >
+      {children}
+    </PanelLayout>
+  )
 }
 
 export const Route = createFileRoute('/investor/unit/$unitId/notifications')({
+  validateSearch: categoriaDeLaUrl,
+  loaderDeps: ({ search }) => ({ category: search.category ?? null }),
+  loader: async ({ context: { queryClient }, params: { unitId }, deps }) => {
+    await Promise.all([
+      oNoEncontrado(queryClient.ensureQueryData(unidadQueries.detalle(unitId))),
+      queryClient.ensureQueryData(notificacionQueries.deUnidad(unitId, deps.category))
+    ])
+  },
+  pendingMs: PENDING_MS,
+  pendingComponent: () => <RutaCargando Marco={Marco} testId="INV-NOTIF-UNIT-001" />,
+  errorComponent: ({ error }) => (
+    <RutaConError Marco={Marco} testId="INV-NOTIF-UNIT-001" error={error} />
+  ),
+  notFoundComponent: () => <RutaNoEncontrada Marco={Marco} testId="INV-NOTIF-UNIT-001" />,
   component: InvestorUnitNotifications
 })
 
 function InvestorUnitNotifications() {
   const { unitId } = Route.useParams()
   const { t, tDinamico, locale } = useTranslation()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [filtro, setFiltro] = useState<NotifCategory | null>(null)
+  const navigate = useNavigate({ from: Route.fullPath })
+  const filtro = Route.useSearch().category ?? null
+  // Al filtrar queda a la vista la lista anterior, con `aria-busy`, mientras llega la nueva.
+  const mostrado = useDeferredValue(filtro)
 
-  const { data: unidad } = useQuery({
-    queryKey: ['investor', 'unit', unitId],
-    queryFn: () => api.getInvestorUnit(unitId),
-    retry: reintentarSiNoEsAusencia
-  })
+  const { data: unidad } = useSuspenseQuery(unidadQueries.detalle(unitId))
+  const { data: notificaciones } = useSuspenseQuery(notificacionQueries.deUnidad(unitId, mostrado))
 
-  const { data: notificaciones, isPending } = useQuery({
-    queryKey: ['notifications', unitId, filtro],
-    queryFn: () =>
-      api.listNotifications({
-        unitId,
-        ...(filtro ? { category: filtro } : {})
-      })
-  })
+  const abrirNotificacion = useAbrirNotificacion()
+  const filtrar = (categoria: NotifCategory | null) =>
+    void navigate({ search: categoria ? { category: categoria } : {}, replace: true })
 
-  const marcarLeida = useMutation({
-    mutationFn: (id: string) => api.markNotificationRead(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] })
-  })
-
-  const primeraSinLeer = notificaciones?.find((n) => n.readAt === null)?.id
+  const primeraSinLeer = notificaciones.find((n) => n.readAt === null)?.id
 
   return (
-    <PanelLayout
-      title={t('investor.unit.notifications')}
-      context={t('investor.unit.notificationsContext', {
-        unit: unidad?.unitReference ?? ''
-      })}
-      back={{
-        label: t('investor.unit.back'),
-        onClick: () => void navigate({ to: '/investor/unit/$unitId', params: { unitId } })
-      }}
-    >
-      <div className="-mx-s4 flex gap-s2 overflow-x-auto px-s4 pb-s1">
-        <CategoryChip selected={filtro === null} onSelect={() => setFiltro(null)}>
-          {t('developer.audit.all')}
-        </CategoryChip>
-        {CATEGORIAS.map((c) => (
-          <CategoryChip key={c} selected={filtro === c} onSelect={() => setFiltro(c)}>
-            {t(`audit.category.${BORDE[c]}`)}
-          </CategoryChip>
-        ))}
-      </div>
+    <Marco context={t('investor.unit.notificationsContext', { unit: unidad.unitReference })}>
+      <FiltroDeNotificaciones filtro={filtro} onFiltrar={filtrar} />
 
-      <section className="flex flex-col gap-s3" data-testid="INV-NOTIF-UNIT-001">
-        {isPending ? (
-          <Loading />
-        ) : notificaciones?.length ? (
-          notificaciones.map((n) => {
-            const categoria = n.category
-            return (
-              <NotificationCard
-                key={n.id}
-                icon={ICONO[categoria]}
-                title={tDinamico(n.titleKey, n.titleKey)}
-                timestampLabel={formatRelative(String(n.createdAt), locale)}
-                read={n.readAt !== null}
-                readLabel={t('investor.notifications.read')}
-                {...(n.id === primeraSinLeer ? { testId: 'INV-NOTIF-READ-002' } : {})}
-                {...(filtro ? { category: BORDE[categoria] } : {})}
-                onOpen={n.readAt === null ? () => marcarLeida.mutate(n.id) : undefined}
-              />
-            )
-          })
+      <section
+        className="flex flex-col gap-s3"
+        data-testid="INV-NOTIF-UNIT-001"
+        aria-busy={filtro !== mostrado}
+      >
+        {notificaciones.length ? (
+          notificaciones.map((n) => (
+            <NotificationCard
+              key={n.id}
+              icon={ICONO_DE_CATEGORIA[n.category]}
+              title={tDinamico(n.titleKey, n.titleKey)}
+              timestampLabel={formatRelative(n.createdAt, locale)}
+              read={n.readAt !== null}
+              readLabel={t('investor.notifications.read')}
+              {...(n.id === primeraSinLeer ? { testId: 'INV-NOTIF-READ-002' } : {})}
+              {...(mostrado ? { category: BORDE_DE_CATEGORIA[n.category] } : {})}
+              onOpen={abrirNotificacion(n)}
+            />
+          ))
         ) : (
           <p className={CARD_SHELL_EMPTY}>{t('investor.notifications.empty')}</p>
         )}
       </section>
-    </PanelLayout>
+    </Marco>
   )
 }

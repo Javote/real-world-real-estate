@@ -1,19 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { api } from '#/api/port'
-import {
-  type ActorRole,
-  type AuditCategory,
-  AuditEventCard
-} from '#/components/domain/AuditEventCard'
+import { auditoriaQueries } from '#/api/queries'
+import type { AuditCategory } from '#/components/domain/AuditEventCard'
 import { CategoryChip } from '#/components/domain/Chips'
-import { Loading } from '#/components/domain/Loading'
-import { TxidModal } from '#/components/domain/TxidModal'
+import { ListaDeEventos } from '#/components/ListaDeEventos'
 import { PanelLayout } from '#/components/PanelLayout'
-import { formatDateTime } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
-import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
 
 const CATEGORIAS: readonly AuditCategory[] = [
   'etapa',
@@ -31,29 +24,21 @@ function categoriaDe(action: string): AuditCategory {
   return 'etapa'
 }
 
-function rolDe(role: string | null): ActorRole {
-  if (role === 'verifier') return 'certifier'
-  if (role === 'notary') return 'notary'
-  if (role === 'buyer') return 'investor'
-  return 'developer'
-}
-
-export const Route = createFileRoute('/developer/audit-log')({ component: AuditLog })
+export const Route = createFileRoute('/developer/audit-log')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(auditoriaQueries.lista())
+  },
+  component: AuditLog
+})
 
 function AuditLog() {
-  const { t, locale } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [filtro, setFiltro] = useState<AuditCategory | null>(null)
-  const [verTxid, setVerTxid] = useState<{ txid: string; label: string; at: string } | null>(null)
 
-  const { data, isPending } = useQuery({
-    queryKey: ['developer', 'audit-log'],
-    queryFn: () => api.listAuditLog()
-  })
+  const { data, error } = useQuery(auditoriaQueries.lista())
 
-  const eventos = (data?.items ?? []).filter(
-    (e) => filtro === null || categoriaDe(e.action) === filtro
-  )
+  const eventos = data?.items.filter((e) => filtro === null || categoriaDe(e.action) === filtro)
 
   return (
     <PanelLayout
@@ -80,65 +65,14 @@ function AuditLog() {
 
       <section className="flex flex-col gap-s3" data-testid="DEV-AUDIT-LIST-001">
         <h2 className="sr-only">{t('developer.audit.context')}</h2>
-        {isPending ? (
-          <Loading />
-        ) : eventos.length ? (
-          eventos.map((e) => {
-            const txid = e.metadataJson
-              ? ((JSON.parse(e.metadataJson) as { txid?: string | null }).txid ?? null)
-              : null
-            const categoria = categoriaDe(e.action)
-
-            return (
-              <AuditEventCard
-                key={e.id}
-                timestampLabel={formatDateTime(e.createdAt, locale)}
-                title={t(`audit.action.${e.action}`) ?? e.action}
-                category={{ key: categoria, label: t(`audit.category.${categoria}`) }}
-                actor={{
-                  role: rolDe(e.actorRole),
-                  roleLabel: t(`role.${e.actorRole ?? 'developer'}`),
-                  name: e.actorName ?? t('developer.audit.system')
-                }}
-                txid={txid}
-                labels={{ copy: t('hash.copy'), copied: t('hash.copied') }}
-                onOpenProof={
-                  txid
-                    ? () =>
-                        setVerTxid({
-                          txid,
-                          label: t(`audit.action.${e.action}`) ?? e.action,
-                          at: e.createdAt
-                        })
-                    : undefined
-                }
-              />
-            )
-          })
-        ) : (
-          <p className={CARD_SHELL_EMPTY}>{t('developer.audit.empty')}</p>
-        )}
-      </section>
-
-      {verTxid ? (
-        <TxidModal
-          open
-          testId="DEV-AUDIT-VERIFY-001"
-          onClose={() => setVerTxid(null)}
-          label={verTxid.label}
-          anchoredAt={verTxid.at}
-          txid={verTxid.txid}
-          formatDateTime={(iso) => formatDateTime(iso, locale)}
-          labels={{
-            title: t('txidModal.title'),
-            anchoredAtLabel: t('txidModal.anchoredAt'),
-            txidLabel: t('hash.txidLabel'),
-            openExplorer: t('txidModal.openExplorer'),
-            copy: t('hash.copy'),
-            copied: t('hash.copied')
-          }}
+        <ListaDeEventos
+          eventos={eventos}
+          error={error}
+          vacio={t('developer.audit.empty')}
+          categoriaDe={categoriaDe}
+          modalTestId="DEV-AUDIT-VERIFY-001"
         />
-      ) : null}
+      </section>
     </PanelLayout>
   )
 }

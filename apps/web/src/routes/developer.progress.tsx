@@ -1,22 +1,34 @@
 import type { StageState } from '@plataforma/shared'
+import { AVISO_DEL_PLAZO_MS } from '@plataforma/shared/avance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { AlertCircle } from 'lucide-react'
+import { useEffect } from 'react'
+import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
+import { etapaQueries, invalidaciones, invalidar } from '#/api/queries'
+import type { ProgressRow } from '#/api/types'
 import { Loading } from '#/components/domain/Loading'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { ProgressTimeline, type TimelineStage } from '#/components/domain/ProgressTimeline'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
-import { formatMonthYear } from '#/i18n/format'
+import type { TranslationKey } from '#/i18n/dictionary'
+import { formatDate, formatMonthYear, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 import { claveEstadoStage } from '#/lib/investor'
+import { claveDelFirmante, pasosQueSeFirman } from '#/lib/reglasDeLaEtapa'
 import { avanceDeStages } from '#/lib/stageProgress'
 
-export const Route = createFileRoute('/developer/progress')({ component: DeveloperProgress })
+export const Route = createFileRoute('/developer/progress')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(etapaQueries.progreso())
+  },
+  component: DeveloperProgress
+})
 
 function nodoDe(state: string): TimelineStage['state'] {
   if (state === 'Completed') return 'completed'
@@ -24,10 +36,19 @@ function nodoDe(state: string): TimelineStage['state'] {
   return 'pending'
 }
 
+/** Lo mismo que avisa la campana, dicho en la etapa; una completada ya no espera nada. */
+function claveDelPlazo(deadline: string, state: StageState): TranslationKey {
+  const falta = Date.parse(deadline) - Date.now()
+  if (state === 'Completed' || falta > AVISO_DEL_PLAZO_MS) return 'stage.rules.summaryDeadline'
+  return falta < 0 ? 'stage.rules.summaryOverdue' : 'stage.rules.summaryDueSoon'
+}
+
 interface DetalleStage {
   stageId: string
   name: string
   state: StageState
+  weightBps: number
+  policy: ProgressRow['policy']
   certifiedAt: string | null
 }
 
@@ -36,15 +57,22 @@ function DeveloperProgress() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const { data: filas, isPending } = useQuery({
-    queryKey: ['developer', 'progress'],
-    queryFn: api.getDeveloperProgress
-  })
+  const { data: filas, error } = useQuery(etapaQueries.progreso())
 
   const reanudar = useMutation({
     mutationFn: (stageId: string) => api.setMilestoneState(stageId, 'InProgress'),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['developer', 'progress'] })
+    onSuccess: () => invalidar(queryClient, invalidaciones.etapaCambiada())
   })
+
+  // Verlos acá es leerlos: la campana del developer trae a esta pantalla.
+  const { mutate: marcarLeidos } = useMutation({
+    mutationFn: (ids: string[]) => Promise.all(ids.map((id) => api.markNotificationRead(id))),
+    onSuccess: () => invalidar(queryClient, invalidaciones.avisosDeEtapasLeidos())
+  })
+  useEffect(() => {
+    const sinLeer = (filas ?? []).flatMap((f) => f.noticeIds)
+    if (sinLeer.length > 0) marcarLeidos(sinLeer)
+  }, [filas, marcarLeidos])
 
   const observadas = (filas ?? []).filter((f) => f.state === 'Observed')
 
@@ -73,6 +101,8 @@ function DeveloperProgress() {
       stageId: f.stageId,
       name: f.stageName,
       state: f.state,
+      weightBps: f.weightBps,
+      policy: f.policy,
       certifiedAt: f.certifiedAt
     })
     porProyecto.set(f.projectId, actual)
@@ -82,6 +112,8 @@ function DeveloperProgress() {
   const completadas = etapas.filter((s) => s.state === 'completed').length
   const enCurso = etapas.filter((s) => s.state === 'current').length
   const pendientes = etapas.filter((s) => s.state === 'pending').length
+
+  const cuenta = (n: number) => (filas ? String(n) : t('panel.emptyValue'))
 
   return (
     <PanelLayout
@@ -93,9 +125,9 @@ function DeveloperProgress() {
       }}
     >
       <section className="grid grid-cols-3 gap-s3">
-        <StatCard value={String(completadas)} label={t('developer.progress.completed')} />
-        <StatCard value={String(enCurso)} label={t('developer.progress.inProgress')} />
-        <StatCard value={String(pendientes)} label={t('developer.progress.pending')} />
+        <StatCard value={cuenta(completadas)} label={t('developer.progress.completed')} />
+        <StatCard value={cuenta(enCurso)} label={t('developer.progress.inProgress')} />
+        <StatCard value={cuenta(pendientes)} label={t('developer.progress.pending')} />
       </section>
 
       {observadas.length ? (
@@ -120,6 +152,11 @@ function DeveloperProgress() {
                   <StatusPill tone="pending" className="self-start">
                     {t('status.observed')}
                   </StatusPill>
+                  {f.observationNote ? (
+                    <p className="whitespace-pre-line text-body-sm text-text-secondary">
+                      {t('developer.progress.observationNote', { note: f.observationNote })}
+                    </p>
+                  ) : null}
                 </div>
                 <PrimaryButton
                   testId="DEV-PROGRESS-RESUME-BTN"
@@ -136,13 +173,19 @@ function DeveloperProgress() {
       ) : null}
 
       <section className="flex flex-col gap-s3" data-testid="DEV-PROGRESS-001">
-        {isPending ? (
-          <Loading />
+        {!filas ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
         ) : porProyecto.size ? (
           [...porProyecto.entries()].map(([id, p]) => {
             const idxActual = p.stages.findIndex((s) => s.state === 'current')
             const total = p.stages.length
-            const porcentaje = avanceDeStages(p.detalle.map((s) => ({ state: s.state })))
+            const porcentaje = avanceDeStages(p.detalle)
             return (
               <article key={id} className={cn('flex flex-col gap-s4', CARD_SHELL)}>
                 <h2 className="text-body font-bold text-text-primary">{p.nombre}</h2>
@@ -207,6 +250,17 @@ function DeveloperProgress() {
                             })}
                             {s.certifiedAt ? ` · ${formatMonthYear(s.certifiedAt, locale)}` : ''}
                           </span>
+                          <span className="text-caption text-text-muted">
+                            {t('stage.rules.summary', {
+                              percent: formatPercent(s.weightBps / 10_000, locale, 2),
+                              deadline: s.policy?.deadline
+                                ? t(claveDelPlazo(s.policy.deadline, s.state), {
+                                    date: formatDate(s.policy.deadline, locale)
+                                  })
+                                : t('stage.rules.noDeadline')
+                            })}
+                          </span>
+                          <FirmasConfiguradas policy={s.policy} />
                         </span>
                         <StatusPill tone={s.state === 'Completed' ? 'verified' : 'pending'}>
                           {t(claveEstadoStage(s.state))}
@@ -223,5 +277,17 @@ function DeveloperProgress() {
         )}
       </section>
     </PanelLayout>
+  )
+}
+
+/** Los pasos que firma alguien más que el operador; sin ninguno, no hay nada que contar. */
+function FirmasConfiguradas({ policy }: { policy: ProgressRow['policy'] }) {
+  const { t } = useTranslation()
+  return pasosQueSeFirman(policy).map(({ paso, conjunto }) =>
+    conjunto ? (
+      <span key={paso} className="text-caption text-text-muted">
+        {t(paso)}: {t(...claveDelFirmante(conjunto))}
+      </span>
+    ) : null
   )
 }

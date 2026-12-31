@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { FIXTURES } from "./global-setup.js";
 
 let token: string;
 
@@ -19,7 +19,12 @@ describe("path params inválidos — 400 antes de tocar la base", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(400);
-    expect(res.body.fieldErrors).toBeDefined();
+    expect(res.body).toEqual({
+      defined: false,
+      code: "BAD_REQUEST",
+      status: 400,
+      message: 'Missing or invalid "id"'
+    });
   });
 
   it("un :id bien formado pero inexistente sigue dando 404 — no se confunden las dos cosas", async () => {
@@ -28,14 +33,6 @@ describe("path params inválidos — 400 antes de tocar la base", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(res.status).toBe(404);
-  });
-
-  it("un :fileHash que no es hex64 es 400", async () => {
-    const res = await request(app)
-      .get("/api/v1/evidence/aaaaaaaaaaaaaaaaaaaaaaaa/proof/no-es-un-hash")
-      .set("Authorization", `Bearer ${token}`);
-
-    expect(res.status).toBe(400);
   });
 
   it("un :stageNum que no es un entero positivo es 400", async () => {

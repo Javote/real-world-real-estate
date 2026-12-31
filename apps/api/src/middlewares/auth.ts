@@ -1,18 +1,38 @@
 import type { AuditEntityType } from "@plataforma/shared";
+import type {
+  EntidadConProyecto,
+  OwnerSource,
+  ProjectSource,
+  ReglaDeAcceso,
+  ReglaDeAutorizacion,
+  ReglaSimple
+} from "@plataforma/shared/contract";
 import type { NextFunction, Request, Response } from "express";
-import type { Database, MembershipRole, UserRole } from "../db/types";
-import { db } from "../lib/db";
-import { verifyToken } from "../lib/jwt";
-import { type ExpressionBuilder, type ExpressionWrapper, type SqlBool, sql } from "../lib/kysely";
+import type { Database, MembershipRole, UserRole } from "../db/types.js";
+import { db } from "../lib/db.js";
+import {
+  type ExpressionBuilder,
+  type ExpressionWrapper,
+  type SqlBool,
+  sql
+} from "../lib/kysely.js";
+import {
+  alcancePermite,
+  claseDeRutaExpress,
+  FUERA_DEL_ALCANCE,
+  PREFIJO_DE_TOKEN
+} from "../platform/agente.js";
+import { auth } from "../platform/better-auth.js";
+import { conAgente, type TokenDeAgente } from "../platform/canal.js";
+import { rolPermite, verificarToken } from "../platform/tokens-de-agente.js";
+
+export type Usuario = { id: string; email: string; role: UserRole };
 
 declare global {
   namespace Express {
     interface Request {
-      user?: {
-        id: string;
-        email: string;
-        role: UserRole;
-      };
+      user?: Usuario;
+      sesion?: Sesion;
     }
   }
 }
@@ -32,37 +52,69 @@ export function leerGuard(fn: unknown): GuardDescriptor | null {
   return (fn as unknown as Record<symbol, GuardDescriptor | undefined>)[GUARD] ?? null;
 }
 
-export async function authenticate(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
+/** Con `agente`, la sesión es la de un token de agente: su alcance acota las rutas (SPEC-701 R5). */
+export type Sesion = { usuario: Usuario; agente?: TokenDeAgente };
 
-  if (!authHeader?.startsWith("Bearer ")) {
-    return res.status(401).json({ message: "Missing or invalid token" });
-  }
+type Rechazo = { rechazo: "Missing or invalid token" | "Invalid token" | "User not active" };
 
+// Un token de agente no es una sesión de Better Auth: es una clave de `apiKey` con dueño y alcance. El
+// rol se mira de nuevo en cada pedido: si el de hoy ya no admite ese alcance, el token no entra.
+async function sesionDeAgente(clave: string): Promise<Sesion | Rechazo> {
   try {
-    const token = authHeader.slice("Bearer ".length);
-    const payload = verifyToken(token);
+    const token = await verificarToken(clave);
+    if (!token) return { rechazo: "Invalid token" };
 
-    const user = await db
+    const usuario = await db
       .selectFrom("User")
       .select(["id", "email", "role", "isActive"])
-      .where("id", "=", payload.userId)
+      .where("id", "=", token.userId)
       .executeTakeFirst();
+    if (!usuario?.isActive) return { rechazo: "User not active" };
+    if (!rolPermite(usuario.role, token.alcance)) return { rechazo: "Invalid token" };
 
-    if (!user?.isActive) {
-      return res.status(401).json({ message: "User not active" });
-    }
-
-    req.user = {
-      id: user.id,
-      email: user.email,
-      role: user.role
+    const { tokenId, nombre, alcance } = token;
+    return {
+      usuario: { id: usuario.id, email: usuario.email, role: usuario.role },
+      agente: { tokenId, nombre, alcance }
     };
-
-    next();
   } catch {
-    return res.status(401).json({ message: "Invalid token" });
+    return { rechazo: "Invalid token" };
   }
+}
+
+// La única costura de auth. La sesión la lee Better Auth de la base con el token firmado del header
+// (`bearer` con `requireSignature`), y con ella el usuario de ahora: su rol y su `isActive`. Nunca
+// rechaza: si la base falla es "Invalid token", como cuando el usuario se leía aparte.
+export async function sesionDesde(authHeader: string | undefined): Promise<Sesion | Rechazo> {
+  if (!authHeader?.startsWith("Bearer ")) return { rechazo: "Missing or invalid token" };
+
+  const credencial = authHeader.slice("Bearer ".length);
+  if (credencial.startsWith(PREFIJO_DE_TOKEN)) return sesionDeAgente(credencial);
+
+  let leida: Awaited<ReturnType<typeof auth.api.getSession>>;
+  try {
+    leida = await auth.api.getSession({ headers: new Headers({ authorization: authHeader }) });
+  } catch {
+    return { rechazo: "Invalid token" };
+  }
+
+  if (!leida) return { rechazo: "Invalid token" };
+  if (!leida.user.isActive) return { rechazo: "User not active" };
+
+  return {
+    usuario: { id: leida.user.id, email: leida.user.email, role: leida.user.role as UserRole }
+  };
+}
+
+export async function authenticate(req: Request, res: Response, next: NextFunction) {
+  // Una ruta anidada pasa por el `authenticate` de cada router: la sesión se lee una vez por request.
+  if (req.sesion) return next();
+
+  const sesion = await sesionDesde(req.headers.authorization);
+  if ("rechazo" in sesion) return res.status(401).json({ message: sesion.rechazo });
+
+  req.sesion = sesion;
+  conAgente(sesion.agente, next);
 }
 
 Object.defineProperty(authenticate, GUARD, {
@@ -105,99 +157,87 @@ export async function canAccessProject(
   return project !== undefined;
 }
 
-export type ProjectSource =
-  | { param: string }
-  | {
-      via: "Stage" | "Evidence" | "EvidenceBundle" | "Unit" | "Contract";
-      param: string;
-      en?: "path" | "body";
-      nombre?: string;
-    };
+// Una sola consulta: de qué proyecto es la entidad y si el usuario puede entrar. Sin fila, la
+// entidad no existe (404); con fila y `permitido` en falso, 403.
+async function accesoPorEntidad(
+  via: EntidadConProyecto,
+  key: string,
+  user: Usuario,
+  allowedMemberships: MembershipRole[]
+): Promise<{ permitido: boolean } | undefined> {
+  const permitido = (eb: ExpressionBuilder<Database, "Project">) =>
+    eb
+      .and([
+        eb("Project.id", "is not", null),
+        projectScope(eb, user.role, user.id, allowedMemberships)
+      ])
+      .as("permitido");
 
-async function proyectoDeLaEntidad(
-  via: "Stage" | "Evidence" | "EvidenceBundle" | "Unit" | "Contract",
-  key: string
-): Promise<string | null> {
-  if (via === "Contract") {
-    const fila = await db
-      .selectFrom("Contract")
-      .innerJoin("Unit", "Unit.id", "Contract.unitId")
-      .select("Unit.projectId as projectId")
-      .where("Contract.id", "=", key)
-      .executeTakeFirst();
-    return fila?.projectId ?? null;
-  }
+  const fila =
+    via === "Contract"
+      ? await db
+          .selectFrom("Contract")
+          .innerJoin("Unit", "Unit.id", "Contract.unitId")
+          .leftJoin("Project", "Project.id", "Unit.projectId")
+          .select((eb) => permitido(eb))
+          .where("Contract.id", "=", key)
+          .executeTakeFirst()
+      : await db
+          .selectFrom(via)
+          .leftJoin("Project", "Project.id", `${via}.projectId`)
+          .select((eb) => permitido(eb))
+          .where(`${via}.id`, "=", key)
+          .executeTakeFirst();
 
-  const fila = await db
-    .selectFrom(via)
-    .select("projectId")
-    .where("id", "=", key)
-    .executeTakeFirst();
-  return fila?.projectId ?? null;
+  return fila && { permitido: Boolean(fila.permitido) };
 }
 
-type Veredicto = { ok: true } | { ok: false; status: 400 | 403 | 404 | 500; message: string };
+export type Veredicto =
+  | { ok: true }
+  | { ok: false; status: 400 | 403 | 404 | 500; message: string };
+
+/** De dónde lee la regla sus params: del path en Express, del pedido crudo en el HttpApi. */
+export type LectorDeParam = (param: string, en: "path" | "query" | "body") => string | Veredicto;
 
 const PASA: Veredicto = { ok: true };
 const PROHIBIDO: Veredicto = { ok: false, status: 403, message: "Forbidden" };
 
-function leerParam(req: Request, param: string, en: "path" | "body" = "path"): string | Veredicto {
-  if (en === "body") {
-    const valor = (req.body as Record<string, unknown> | undefined)?.[param];
-    if (typeof valor !== "string" || !valor) {
+export const paramsDeRequest =
+  (req: Request): LectorDeParam =>
+  (param) => {
+    const key = req.params[param];
+    if (typeof key !== "string" || !key) {
       return {
         ok: false,
-        status: 400,
-        message: `Missing or invalid "${param}"`
+        status: 500,
+        message: `Route misconfiguration: param "${param}" must be a single path value`
       };
     }
-    return valor;
-  }
-
-  const key = req.params[param];
-  if (typeof key !== "string" || !key) {
-    return {
-      ok: false,
-      status: 500,
-      message: `Route misconfiguration: param "${param}" must be a single path value`
-    };
-  }
-  return key;
-}
+    return key;
+  };
 
 async function evaluarProyecto(
-  user: NonNullable<Request["user"]>,
-  req: Request,
+  user: Usuario,
+  leer: LectorDeParam,
   source: ProjectSource,
   allowedMemberships: MembershipRole[]
 ): Promise<Veredicto> {
-  const key = leerParam(req, source.param, "via" in source ? source.en : "path");
+  const key = leer(source.param, source.en ?? "path");
   if (typeof key !== "string") return key;
 
-  let projectId: string;
-
   if ("via" in source) {
-    const encontrado = await proyectoDeLaEntidad(source.via, key);
+    const acceso = await accesoPorEntidad(source.via, key, user, allowedMemberships);
 
-    if (encontrado === null) {
+    if (!acceso) {
       return { ok: false, status: 404, message: `${source.nombre ?? source.via} not found` };
     }
 
-    projectId = encontrado;
-  } else {
-    projectId = key;
+    return acceso.permitido ? PASA : PROHIBIDO;
   }
 
-  const allowed = await canAccessProject(user.id, user.role, projectId, allowedMemberships);
+  const allowed = await canAccessProject(user.id, user.role, key, allowedMemberships);
   return allowed ? PASA : PROHIBIDO;
 }
-
-export type OwnerSource =
-  | { via: "Unit"; param: string }
-  | { via: "Invitation"; param: string }
-  | { via: "CertifierInvitation"; param: string }
-  | { via: "ContractOfUnit"; param: string }
-  | { via: "Contract"; param: string };
 
 const NOMBRE_DE_ENTIDAD: Record<OwnerSource["via"], string> = {
   Unit: "Unit",
@@ -247,11 +287,11 @@ async function cargarDueño(
 }
 
 async function evaluarDueño(
-  user: NonNullable<Request["user"]>,
-  req: Request,
+  user: Usuario,
+  leer: LectorDeParam,
   source: OwnerSource
 ): Promise<Veredicto> {
-  const key = leerParam(req, source.param);
+  const key = leer(source.param, "path");
   if (typeof key !== "string") return key;
 
   const fila = await cargarDueño(source, key);
@@ -265,62 +305,79 @@ async function evaluarDueño(
   return fila.dueño !== null && fila.dueño === user[fila.contra] ? PASA : PROHIBIDO;
 }
 
-export type ReglaSimple =
-  | { proyecto: ProjectSource; membresias: MembershipRole[] }
-  | { dueño: OwnerSource }
-  | { scopeEnQuery: string }
-  | "soloRol";
-
-export type ReglaDeAcceso = ReglaSimple | { alguna: [ReglaSimple, ReglaSimple, ...ReglaSimple[]] };
-
 async function evaluarSimple(
-  user: NonNullable<Request["user"]>,
-  req: Request,
+  user: Usuario,
+  leer: LectorDeParam,
   regla: ReglaSimple
 ): Promise<Veredicto> {
   if (regla === "soloRol") return PASA;
 
   if ("scopeEnQuery" in regla) return PASA;
 
-  if ("proyecto" in regla) return evaluarProyecto(user, req, regla.proyecto, regla.membresias);
-  return evaluarDueño(user, req, regla.dueño);
+  if ("proyecto" in regla) return evaluarProyecto(user, leer, regla.proyecto, regla.membresias);
+  return evaluarDueño(user, leer, regla.dueño);
 }
 
 async function evaluarRegla(
-  user: NonNullable<Request["user"]>,
-  req: Request,
+  user: Usuario,
+  leer: LectorDeParam,
   regla: ReglaDeAcceso
 ): Promise<Veredicto> {
   if (typeof regla === "string" || !("alguna" in regla)) {
-    return evaluarSimple(user, req, regla);
+    return evaluarSimple(user, leer, regla);
   }
 
-  const veredictos: Veredicto[] = [];
-  for (const rama of regla.alguna) {
-    veredictos.push(await evaluarSimple(user, req, rama));
-  }
+  const veredictos = await Promise.all(regla.alguna.map((rama) => evaluarSimple(user, leer, rama)));
 
   const roto = veredictos.find((v) => !v.ok && (v.status === 500 || v.status === 400));
   if (roto) return roto;
 
-  if (veredictos.some((v) => v.ok)) return PASA;
+  const permitido = veredictos.find((v) => v.ok);
+  if (permitido) return permitido;
 
-  /* v8 ignore next -- @preserve: `alguna` exige dos ramas como mínimo (el tipo lo obliga), así que `veredictos[0]` siempre existe y el `?? PROHIBIDO` nunca corre */
-  return veredictos.find((v) => !v.ok && v.status === 403) ?? veredictos[0] ?? PROHIBIDO;
+  // `alguna` exige dos ramas como mínimo (el tipo lo obliga): `veredictos[0]` siempre existe.
+  return veredictos.find((v) => !v.ok && v.status === 403) ?? veredictos[0]!;
 }
 
-export function authorize(regla: { roles: UserRole[]; acceso: ReglaDeAcceso }) {
+function veredictoPara(
+  user: Usuario,
+  leer: LectorDeParam,
+  regla: ReglaDeAutorizacion
+): Promise<Veredicto> {
+  if (!regla.roles.includes(user.role)) return Promise.resolve(PROHIBIDO);
+  return evaluarRegla(user, leer, regla.acceso);
+}
+
+/** La regla, con el usuario que leyó la sesión. Lo usan `authorize` y `guardar`. */
+export async function autorizar(
+  sesion: Sesion,
+  leer: LectorDeParam,
+  regla: ReglaDeAutorizacion
+): Promise<{ usuario: Usuario; veredicto: Veredicto }> {
+  return { usuario: sesion.usuario, veredicto: await veredictoPara(sesion.usuario, leer, regla) };
+}
+
+export function authorize(regla: ReglaDeAutorizacion) {
   return marcar(
     async (req: Request, res: Response, next: NextFunction) => {
-      if (!req.user) {
+      const agente = req.sesion?.agente;
+      if (agente && !alcancePermite(agente.alcance, claseDeRutaExpress(req))) {
+        return res.status(403).json({ message: FUERA_DEL_ALCANCE });
+      }
+
+      const leer = paramsDeRequest(req);
+      let veredicto: Veredicto;
+
+      if (req.user) {
+        veredicto = await veredictoPara(req.user, leer, regla);
+      } else if (req.sesion) {
+        const resultado = await autorizar(req.sesion, leer, regla);
+        req.user = resultado.usuario;
+        veredicto = resultado.veredicto;
+      } else {
         return res.status(401).json({ message: "Unauthorized" });
       }
 
-      if (!regla.roles.includes(req.user.role)) {
-        return res.status(403).json({ message: "Forbidden" });
-      }
-
-      const veredicto = await evaluarRegla(req.user, req, regla.acceso);
       if (!veredicto.ok) {
         return res.status(veredicto.status).json({ message: veredicto.message });
       }
@@ -357,7 +414,15 @@ type AuditEntityScope = (
 ) => ExpressionWrapper<Database, "AuditLog", SqlBool>;
 
 function viaProyecto(
-  tabla: "Stage" | "Evidence" | "Invitation" | "CertifierInvitation" | "Unit" | "ProjectMember"
+  tabla:
+    | "Stage"
+    | "Evidence"
+    | "Invitation"
+    | "CertifierInvitation"
+    | "Unit"
+    | "ProjectMember"
+    | "Dispute"
+    | "NpsSurvey"
 ): AuditEntityScope {
   return (eb, misProyectos) =>
     eb.and([
@@ -384,6 +449,8 @@ const AUDIT_ENTITY_SCOPES = {
   CertifierInvitation: viaProyecto("CertifierInvitation"),
   Unit: viaProyecto("Unit"),
   ProjectMember: viaProyecto("ProjectMember"),
+  Dispute: viaProyecto("Dispute"),
+  NpsSurvey: viaProyecto("NpsSurvey"),
   Dossier: (eb, misProyectos) =>
     eb.and([
       eb("AuditLog.entityType", "=", "Dossier"),
@@ -393,6 +460,18 @@ const AUDIT_ENTITY_SCOPES = {
           .innerJoin("Unit", "Unit.id", "Dossier.unitId")
           .select(sql.lit(1).as("one"))
           .whereRef("Dossier.id", "=", "AuditLog.entityId")
+          .where("Unit.projectId", "in", misProyectos)
+      )
+    ]),
+  Contract: (eb, misProyectos) =>
+    eb.and([
+      eb("AuditLog.entityType", "=", "Contract"),
+      eb.exists(
+        eb
+          .selectFrom("Contract")
+          .innerJoin("Unit", "Unit.id", "Contract.unitId")
+          .select(sql.lit(1).as("one"))
+          .whereRef("Contract.id", "=", "AuditLog.entityId")
           .where("Unit.projectId", "in", misProyectos)
       )
     ]),
@@ -426,3 +505,11 @@ export function auditScope(
 
   return eb.or(Object.values(AUDIT_ENTITY_SCOPES).map((scope) => scope(eb, misProyectos)));
 }
+
+export type {
+  OwnerSource,
+  ProjectSource,
+  ReglaDeAcceso,
+  ReglaDeAutorizacion,
+  ReglaSimple
+} from "@plataforma/shared/contract";

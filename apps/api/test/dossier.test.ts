@@ -1,9 +1,12 @@
+import type { DossierArtifact } from "@plataforma/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { masterHashDe } from "../src/modules/dossier/rules.js";
+import { FIXTURES } from "./global-setup.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -44,6 +47,15 @@ beforeAll(async () => {
     .executeTakeFirstOrThrow();
   investorId = investor.id;
 });
+
+/** El hash que la pantalla del notary le muestra: el que firma o rechaza (H9). */
+const hashQueVe = async (id: string): Promise<string> =>
+  (
+    await request(app)
+      .get(`/api/v1/notary/dossiers/${id}`)
+      .set("Authorization", `Bearer ${tokenNotario}`)
+  ).body.masterHash;
+const HASH_CUALQUIERA = "0".repeat(64);
 
 afterAll(async () => {
   await db.destroy();
@@ -97,9 +109,34 @@ describe("GET /investor/units/:id/dossier/export.pdf", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.headers["content-disposition"]).toMatch(/^attachment; filename=".+\.pdf"$/);
     const cuerpo = res.body as Buffer;
     expect(cuerpo.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(cuerpo.subarray(-6).toString("latin1")).toContain("%%EOF");
+  });
+});
+
+describe("el PDF y el link público, servidos por el HttpApi (E4)", () => {
+  it("el PDF sin sesión es el 401 del guard, antes de tocar el dossier", async () => {
+    const res = await request(app).get(`/api/v1/investor/units/${unitId}/dossier/export.pdf`);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe("Missing or invalid token");
+  });
+
+  it("el link público lleva el limitador por path, y su 404 y su 400 tienen la forma de oRPC", async () => {
+    const noEsta = await request(app).get(`/api/v1/public/dossier/${"b".repeat(64)}`);
+    expect(noEsta.headers).toHaveProperty("ratelimit");
+    expect(noEsta.body).toEqual({
+      defined: true,
+      code: "NOT_FOUND",
+      status: 404,
+      message: "Dossier not found"
+    });
+
+    const malFormado = await request(app).get("/api/v1/public/dossier/nope");
+    expect(malFormado.body.data.issues).toEqual([
+      { path: ["shareToken"], message: "No es un hex de 64 caracteres" }
+    ]);
   });
 });
 
@@ -145,7 +182,8 @@ describe("los 404 de dossier inexistente en firmar y rechazar", () => {
   it("firmar un dossier inexistente da 404", async () => {
     const res = await request(app)
       .post(`/api/v1/notary/dossiers/${createId()}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash: HASH_CUALQUIERA });
     expect(res.status).toBe(404);
   });
 
@@ -153,7 +191,7 @@ describe("los 404 de dossier inexistente en firmar y rechazar", () => {
     const res = await request(app)
       .post(`/api/v1/notary/dossiers/${createId()}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "no existe" });
+      .send({ note: "no existe", masterHash: HASH_CUALQUIERA });
     expect(res.status).toBe(404);
   });
 });
@@ -190,7 +228,8 @@ describe("el flujo del notario", () => {
   it("firmar ancla y congela el hash firmado", async () => {
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash: await hashQueVe(dossierId) });
 
     expect(firma.status).toBe(201);
     expect(firma.body.masterHash).toMatch(/^[0-9a-f]{64}$/);
@@ -209,7 +248,8 @@ describe("el flujo del notario", () => {
   it("firmar dos veces devuelve la misma firma, no una segunda", async () => {
     const otra = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash: await hashQueVe(dossierId) });
 
     expect(otra.status).toBe(200);
 
@@ -223,34 +263,83 @@ describe("el flujo del notario", () => {
     expect(eventos).toHaveLength(1);
   });
 
-  it("rechazar un dossier sin firmar contesta 200 y deja la nota", async () => {
-    const unidad = await db
-      .insertInto("Unit")
-      .values({
-        id: createId(),
-        projectId,
-        unitReference: "RECHAZO",
-        status: "sold",
-        floor: 1,
-        sizeM2: 40,
-        priceMinorUnits: 5_000_000,
-        currency: "USD",
-        investorId: investorId,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      })
-      .returningAll()
+  it("una liberación registrada después de firmar no entra en el dossier firmado", async () => {
+    const firmado = await request(app)
+      .get(`/api/v1/notary/dossiers/${dossierId}`)
+      .set("Authorization", `Bearer ${tokenNotario}`);
+    const { signedAt } = await db
+      .selectFrom("Dossier")
+      .select("signedAt")
+      .where("id", "=", dossierId)
       .executeTakeFirstOrThrow();
 
+    const previo = await db
+      .selectFrom("Contract")
+      .select("id")
+      .where("unitId", "=", unitId)
+      .executeTakeFirst();
+    const contratoId = previo?.id ?? createId();
+    if (!previo) {
+      await db
+        .insertInto("Contract")
+        .values({
+          id: contratoId,
+          unitId,
+          investorId,
+          totalMinorUnits: 100_000,
+          currency: "USD",
+          signedAt: signedAt!,
+          createdAt: signedAt!
+        })
+        .execute();
+    }
+    const releaseId = createId();
+    await db
+      .insertInto("PaymentAttestation")
+      .values({
+        id: releaseId,
+        contractId: contratoId,
+        stageNumber: 1,
+        amountMinorUnits: 1,
+        releasedById: null,
+        releasedAt: signedAt! + 60_000
+      })
+      .execute();
+
+    try {
+      const releido = await request(app)
+        .get(`/api/v1/notary/dossiers/${dossierId}`)
+        .set("Authorization", `Bearer ${tokenNotario}`);
+
+      expect(releido.body.artifacts.some((a: DossierArtifact) => a.kind === "release")).toBe(false);
+      expect(releido.body.artifacts).toEqual(firmado.body.artifacts);
+      expect(masterHashDe(releido.body.artifacts)).toBe(releido.body.masterHash);
+    } finally {
+      await db.deleteFrom("PaymentAttestation").where("id", "=", releaseId).execute();
+      if (!previo) await db.deleteFrom("Contract").where("id", "=", contratoId).execute();
+    }
+  });
+
+  it("rechazar un dossier sin firmar contesta 200 y deja la nota", async () => {
+    const unidad = await sembrarUnidadVendida(db, {
+      projectId,
+      investorId,
+      unitReference: "RECHAZO",
+      floor: 1,
+      sizeM2: 40,
+      priceMinorUnits: 5_000_000,
+      currency: "USD"
+    });
+
     const compilado = await request(app)
-      .get(`/api/v1/investor/units/${unidad.id}/dossier`)
+      .get(`/api/v1/investor/units/${unidad.unitId}/dossier`)
       .set("Authorization", `Bearer ${tokenInvestor}`);
     expect(compilado.status).toBe(200);
 
     const rechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${compilado.body.id}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash: await hashQueVe(compilado.body.id) });
 
     expect(rechazo.status).toBe(200);
     expect(rechazo.body.status).toBe("rejected");
@@ -275,7 +364,7 @@ describe("el flujo del notario", () => {
     const res = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({});
+      .send({ masterHash: await hashQueVe(dossierId) });
 
     expect(res.status).toBe(400);
   });
@@ -284,7 +373,7 @@ describe("el flujo del notario", () => {
     const res = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash: await hashQueVe(dossierId) });
 
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("DOSSIER_SIGNED");
@@ -303,33 +392,26 @@ describe("el flujo del notario", () => {
 
   let dossierAjenoId: string;
   it("un segundo dossier, firmado por el admin", async () => {
-    const unidad = await db
-      .insertInto("Unit")
-      .values({
-        id: createId(),
-        projectId,
-        unitReference: "AJENO",
-        status: "sold",
-        floor: 2,
-        sizeM2: 45,
-        priceMinorUnits: 6_000_000,
-        currency: "USD",
-        investorId,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const unidad = await sembrarUnidadVendida(db, {
+      projectId,
+      investorId,
+      unitReference: "AJENO",
+      floor: 2,
+      sizeM2: 45,
+      priceMinorUnits: 6_000_000,
+      currency: "USD"
+    });
 
     const compilado = await request(app)
-      .get(`/api/v1/investor/units/${unidad.id}/dossier`)
+      .get(`/api/v1/investor/units/${unidad.unitId}/dossier`)
       .set("Authorization", `Bearer ${tokenInvestor}`);
     expect(compilado.status).toBe(200);
     dossierAjenoId = compilado.body.id;
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierAjenoId}/sign`)
-      .set("Authorization", `Bearer ${tokenAdmin}`);
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ masterHash: await hashQueVe(dossierAjenoId) });
     expect(firma.status).toBe(201);
   });
 

@@ -8,11 +8,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "test": "vitest run --exclude 'src/yaci.test.ts'",
     "test:coverage": "vitest run --exclude 'src/yaci.test.ts' --coverage",
-    "test:yaci": "YACI_TEST=1 vitest run src/yaci.test.ts",
-    "wallet:new": "node scripts/wallet-preprod.mjs",
+    "test:yaci": "YACI_TEST=1 bash ../../scripts/con-docker.sh vitest run src/yaci.test.ts",
+    "wallet:new": "node scripts/wallet-nueva.mjs",
     "ref:publish": "pnpm build && node scripts/publish-reference-script.mjs"
   },
   "dependencies": {
@@ -20,7 +20,8 @@
     "@harmoniclabs/cbor": "^1.6.6",
     "@harmoniclabs/pair": "^1.0.0",
     "@lucid-evolution/lucid": "^0.6.2",
-    "@plataforma/shared": "workspace:^"
+    "@plataforma/shared": "workspace:^",
+    "effect": "4.1.7"
   },
   "devDependencies": {
     "@lucid-evolution/provider": "^0.2.1",

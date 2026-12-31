@@ -5,11 +5,14 @@
 > las opciones con su costo real para que la decisión se tome sobre números, no sobre
 > "las cookies son más seguras".
 
+> **Cerrada el 2026-12-28 con la opción B** ([D-114](../DECISIONS.md)): `localStorage`, aviso entre pestañas y
+> 24 horas. Lo de abajo es lo que había al decidir. Las consecuencias 2 y 3 siguen; las ataca `BA4`.
+
 ## Lo que hay hoy, medido el 2026-09-30
 
 | Qué | Cómo |
 |---|---|
-| Token | JWT HS256, `expiresIn: "7d"`, sin refresh (`apps/api/src/lib/jwt.ts`) |
+| Token | El id de una fila de `Session` firmado con HMAC (Better Auth `bearer`, D-109), 7 días, sin refresh (`apps/api/src/platform/better-auth.ts`) |
 | Dónde vive | `sessionStorage['proptrust.session']`, con token y usuario (`apps/web/src/auth/session.ts`) |
 | Cómo viaja | `Authorization: Bearer`. CORS con lista blanca y `credentials` en false (`app.ts`) |
 | Revocación | **Solo por usuario**: `authenticate` relee `User` en cada request y corta si `isActive` es false |
@@ -46,7 +49,7 @@ URL que cita la evidencia de M3).
    request siguiente.
 2. **Ningún token, `jti` ni hash de password en logs** (regla 2, regla 4).
 3. **`/login` sigue en tiempo constante** (`auth-timing.test.ts`).
-4. El guard del front ([`SPEC-601`](SPEC-601-el-guard-de-rol-vive-en-el-router.md), si ya está)
+4. El guard del front ([`SPEC-601`](archive/SPEC-601-el-guard-de-rol-vive-en-el-router.md), si ya está)
    lee la sesión de un solo lugar. El cambio de storage toca `session.ts` y nada más.
 
 ## Qué se toca en el mismo commit

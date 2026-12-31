@@ -1,46 +1,31 @@
 import type {
-  AnchorDocumentInput,
-  Notification as AppNotification,
   AuditLogQuery,
   CapitalByProject,
   CapitalMonthlyPoint,
   CapitalSummary,
-  CertifierAssignment,
-  CertifierCertificate,
-  CertifierKpis,
-  CertifierStageView,
-  CreateDeveloperProjectInput,
   CreateInvitationInput,
   CreateUnitInput,
-  DeveloperDocument,
-  DeveloperDocumentListQuery,
-  DeveloperKpis,
-  Dossier,
-  DossierShare,
-  GeocodeResult,
   InvestorDirectoryEntry,
-  InviteCertifierInput,
   LoginRequest,
-  NotaryKpis,
-  NotarySignature,
-  NotificationQuery,
-  ObserveStageInput,
-  PendingDossier,
   Profile,
-  ProjectListQuery,
-  RejectDossierInput,
-  StageTransitionInput,
-  UnreadCount,
+  ReleasePaymentInput,
   UpdateNotificationPrefsInput,
   UpdateProfileInput,
   UpdateUnitInput
 } from '@plataforma/shared'
-import { clearSession, getSession } from '../auth/session'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
+import { IDEMPOTENCY_HEADER } from '@plataforma/shared/idempotencia'
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  RegistrationResponseJSON
+} from '@simplewebauthn/browser'
+import { API_BASE, ApiError, fetchConSesion } from './transporte'
 import type {
   AuditEvent,
   BuildingSchematicFloor,
   BundleFiles,
   CertifierInvitation,
+  ContractDocument,
   ContractRelease,
   DeveloperContract,
   DeveloperProfile,
@@ -58,6 +43,7 @@ import type {
   LoginResponse,
   MeResponse,
   MerkleProof,
+  PaymentAttestation,
   ProgressRow,
   Project,
   ProjectCover,
@@ -65,54 +51,22 @@ import type {
   ProjectDetail,
   ProjectDocument,
   ProjectStageDetail,
-  PublicDossier,
   Stage,
   StageEvidenceAnchor,
   StageState,
   UserSummary
 } from './types'
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public body?: unknown
-  ) {
-    super(message)
-  }
-}
-
-const API_BASE = import.meta.env.VITE_API_ORIGIN ?? ''
+export { ApiError }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const session = getSession()
-  const headers = new Headers(init.headers)
-  if (session) headers.set('Authorization', `Bearer ${session.token}`)
-
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers })
-
-  if (res.status === 401) clearSession()
-  if (!res.ok) {
-    let message = res.statusText
-    let cuerpo: unknown
-    try {
-      const body = await res.json()
-      cuerpo = body
-      message = body?.message ?? JSON.stringify(body)
-    } catch {}
-    throw new ApiError(res.status, message, cuerpo)
-  }
+  const res = await fetchConSesion(`${API_BASE}${path}`, init)
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
 async function requestBlob(path: string): Promise<Blob> {
-  const session = getSession()
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: session ? { Authorization: `Bearer ${session.token}` } : {}
-  })
-  if (res.status === 401) clearSession()
-  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  const res = await fetchConSesion(`${API_BASE}${path}`)
   return res.blob()
 }
 
@@ -135,6 +89,15 @@ function jsonInit<B>(method: string, body: B): RequestInit {
   }
 }
 
+// Un alta lleva su clave de idempotencia (SPEC-701 R3): el reintento con la misma no crea otra vez.
+function altaInit<B>(body: B, clave: string): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: clave },
+    body: JSON.stringify(body)
+  }
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<LoginResponse>(
@@ -144,7 +107,7 @@ export const api = {
 
   me: () => request<MeResponse>('/api/v1/auth/me'),
 
-  listProjects: (params?: ProjectListQuery) => {
+  listProjects: (params?: typeof Esquemas.FiltroDeProyectos.Type) => {
     const q = new URLSearchParams()
     if (params?.status) q.set('status', params.status)
     if (params?.q) q.set('q', params.q)
@@ -155,11 +118,17 @@ export const api = {
     return request<Project[]>(`/api/v1/projects${qs ? `?${qs}` : ''}`)
   },
 
-  getDeveloperKpis: () => request<DeveloperKpis>('/api/v1/developer/kpis'),
-  getCertifierKpis: () => request<CertifierKpis>('/api/v1/certifier/kpis'),
-  getCertifierAssignments: () => request<CertifierAssignment[]>('/api/v1/certifier/assignments'),
-  getNotaryKpis: () => request<NotaryKpis>('/api/v1/notary/kpis'),
-  getNotaryPendingDossiers: () => request<PendingDossier[]>('/api/v1/notary/dossiers/pending'),
+  getDeveloperKpis: () =>
+    request<EnElCable<typeof Esquemas.KpisDelDeveloper>>('/api/v1/developer/kpis'),
+  getCertifierKpis: () =>
+    request<EnElCable<typeof Esquemas.KpisDelCertifier>>('/api/v1/certifier/kpis'),
+  getCertifierAssignments: () =>
+    request<EnElCable<typeof Esquemas.AsignacionDelCertifier>[]>('/api/v1/certifier/assignments'),
+  getNotaryKpis: () => request<EnElCable<typeof Esquemas.NotaryKpis>>('/api/v1/notary/kpis'),
+  getPilotMetrics: () =>
+    request<EnElCable<typeof Esquemas.InformeDelPiloto>>('/api/v1/admin/pilot-metrics'),
+  getNotaryPendingDossiers: () =>
+    request<EnElCable<typeof Esquemas.PendingDossier>[]>('/api/v1/notary/dossiers/pending'),
 
   getProject: (id: string) => request<ProjectDetail>(`/api/v1/projects/${id}`),
 
@@ -169,7 +138,7 @@ export const api = {
   setMilestoneState: (stageId: string, state: StageState) =>
     request<Stage>(
       `/api/v1/stages/${stageId}/state`,
-      jsonInit<StageTransitionInput>('PATCH', { state })
+      jsonInit<EnElCable<typeof Esquemas.TransicionDeEtapa>>('PATCH', { state })
     ),
 
   listDeveloperProjects: () => request<DeveloperProject[]>('/api/v1/developer/projects'),
@@ -191,15 +160,17 @@ export const api = {
     return request<Paginated<AuditEvent>>(`/api/v1/developer/audit-log${qs ? `?${qs}` : ''}`)
   },
 
+  listOwnAuditLog: () => request<Paginated<AuditEvent>>('/api/v1/investor/audit-log?limit=100'),
+
   listDeveloperUnits: () => request<DeveloperUnit[]>('/api/v1/developer/units'),
 
   listProjectUnits: (projectId: string) =>
     request<DeveloperProjectUnit[]>(`/api/v1/developer/projects/${projectId}/units`),
 
-  createProjectUnit: (projectId: string, unidad: CreateUnitInput) =>
+  createProjectUnit: (projectId: string, unidad: CreateUnitInput, clave: string) =>
     request<DeveloperProjectUnit>(
       `/api/v1/developer/projects/${projectId}/units`,
-      jsonInit<CreateUnitInput>('POST', unidad)
+      altaInit<CreateUnitInput>(unidad, clave)
     ),
 
   updateUnit: (unitId: string, cambios: UpdateUnitInput) =>
@@ -211,10 +182,28 @@ export const api = {
   listProjectContracts: (projectId: string) =>
     request<DeveloperContract[]>(`/api/v1/developer/projects/${projectId}/contracts`),
 
-  createInvitation: (projectId: string, invitacion: CreateInvitationInput) =>
+  uploadContractDocument: (contractId: string, archivo: File) => {
+    const form = new FormData()
+    form.append('file', archivo)
+    return request<ContractDocument>(`/api/v1/developer/contracts/${contractId}/document`, {
+      method: 'PUT',
+      body: form
+    })
+  },
+
+  confirmContractDocument: (contractId: string, sha256Hash: string) =>
+    request<ContractDocument>(
+      `/api/v1/investor/contracts/${contractId}/document/confirm`,
+      jsonInit<EnElCable<typeof Esquemas.ConfirmarDocumentoDelContrato>>('POST', { sha256Hash })
+    ),
+
+  downloadContractDocument: (contractId: string) =>
+    requestBlob(`/api/v1/contracts/${contractId}/document`),
+
+  createInvitation: (projectId: string, invitacion: CreateInvitationInput, clave: string) =>
     request<Invitation>(
       `/api/v1/developer/projects/${projectId}/invitations`,
-      jsonInit<CreateInvitationInput>('POST', invitacion)
+      altaInit<CreateInvitationInput>(invitacion, clave)
     ),
 
   getDeveloperProgress: () => request<ProgressRow[]>('/api/v1/developer/progress'),
@@ -228,12 +217,14 @@ export const api = {
   getCapitalByProject: () => request<CapitalByProject[]>('/api/v1/developer/capital/by-project'),
 
   geocodeAddress: (q: string) =>
-    request<GeocodeResult>(`/api/v1/developer/geocode?${new URLSearchParams({ q })}`),
+    request<EnElCable<typeof Esquemas.PuntoEncontrado>>(
+      `/api/v1/developer/geocode?${new URLSearchParams({ q })}`
+    ),
 
-  createProject: (proyecto: CreateDeveloperProjectInput) =>
+  createProject: (proyecto: EnElCable<typeof Esquemas.CrearProyectoDelDeveloper>, clave: string) =>
     request<ProjectCreated>(
       '/api/v1/developer/projects',
-      jsonInit<CreateDeveloperProjectInput>('POST', proyecto)
+      altaInit<EnElCable<typeof Esquemas.CrearProyectoDelDeveloper>>(proyecto, clave)
     ),
 
   uploadProjectCover: (projectId: string, archivo: File) => {
@@ -245,15 +236,17 @@ export const api = {
     })
   },
 
-  listDeveloperDocuments: (status?: DeveloperDocumentListQuery['status']) => {
+  listDeveloperDocuments: (status?: (typeof Esquemas.FiltroDeDocumentos.Type)['status']) => {
     const qs = status ? `?status=${status}` : ''
-    return request<DeveloperDocument[]>(`/api/v1/developer/documents${qs}`)
+    return request<EnElCable<typeof Esquemas.DocumentoDelDeveloper>[]>(
+      `/api/v1/developer/documents${qs}`
+    )
   },
 
   anchorDocument: (evidenceId: string) =>
     request<StageEvidenceAnchor>(
       '/api/v1/developer/documents',
-      jsonInit<AnchorDocumentInput>('POST', { evidenceId })
+      jsonInit<EnElCable<typeof Esquemas.AnclarDocumento>>('POST', { evidenceId })
     ),
 
   listInvestorUnits: () => request<InvestorUnit[]>('/api/v1/investor/units'),
@@ -288,16 +281,32 @@ export const api = {
   listContractReleases: (contractId: string) =>
     request<ContractRelease[]>(`/api/v1/contracts/${contractId}/releases`),
 
-  getUnitDossier: (id: string) => request<Dossier>(`/api/v1/investor/units/${id}/dossier`),
+  releasePayment: (contractId: string, stageNumber: number, amountMinorUnits: number) =>
+    request<PaymentAttestation>(
+      `/api/v1/developer/contracts/${contractId}/releases/${stageNumber}`,
+      jsonInit<ReleasePaymentInput>('POST', { amountMinorUnits })
+    ),
+
+  getUnitDossier: (id: string) =>
+    request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/investor/units/${id}/dossier`),
 
   exportUnitDossier: (id: string): Promise<Blob> =>
     requestBlob(`/api/v1/investor/units/${id}/dossier/export.pdf`),
 
   shareUnitDossier: (id: string) =>
-    request<DossierShare>(`/api/v1/investor/units/${id}/dossier/share`, jsonInit('POST', {})),
+    request<EnElCable<typeof Esquemas.DossierCompartido>>(
+      `/api/v1/investor/units/${id}/dossier/share`,
+      { method: 'POST' }
+    ),
 
   getPublicDossier: (shareToken: string) =>
-    request<PublicDossier>(`/api/v1/public/dossier/${shareToken}`),
+    request<EnElCable<typeof Esquemas.DossierPublico>>(`/api/v1/public/dossier/${shareToken}`),
+
+  respondNpsSurvey: (token: string, respuesta: EnElCable<typeof Esquemas.ResponderEncuesta>) =>
+    request<void>(
+      `/api/v1/investor/surveys/${token}/respond`,
+      jsonInit<EnElCable<typeof Esquemas.ResponderEncuesta>>('POST', respuesta)
+    ),
 
   getBundleFiles: (bundleId: string) => request<BundleFiles>(`/api/v1/evidence/${bundleId}/files`),
 
@@ -315,21 +324,38 @@ export const api = {
   declineInvitation: (id: string) =>
     request<void>(`/api/v1/investor/invitations/${id}/decline`, { method: 'POST' }),
 
-  listNotifications: (params?: NotificationQuery) => {
-    const q = new URLSearchParams()
-    if (params?.unitId) q.set('unitId', params.unitId)
-    if (params?.category) q.set('category', params.category)
-    const qs = q.toString()
-    return request<AppNotification[]>(`/api/v1/investor/notifications${qs ? `?${qs}` : ''}`)
+  listNotifications: (filtro: EnElCable<typeof Esquemas.FiltroDeNotificaciones> = {}) => {
+    const qs = new URLSearchParams(filtro).toString()
+    return request<EnElCable<typeof Esquemas.Notificacion>[]>(
+      `/api/v1/investor/notifications${qs ? `?${qs}` : ''}`
+    )
   },
 
   markNotificationRead: (id: string) =>
     request<void>(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
 
-  getUnreadCount: () => request<UnreadCount>('/api/v1/notifications/unread-count'),
+  getUnreadCount: () =>
+    request<EnElCable<typeof Esquemas.NoLeidas>>('/api/v1/notifications/unread-count'),
+
+  listOpenDisputes: (projectId: string) =>
+    request<EnElCable<typeof Esquemas.Disputa>[]>(
+      `/api/v1/disputes?${new URLSearchParams({ projectId, status: 'Open' })}`
+    ),
+
+  openDispute: (disputa: EnElCable<typeof Esquemas.AbrirDisputa>) =>
+    request<EnElCable<typeof Esquemas.Disputa>>('/api/v1/disputes', jsonInit('POST', disputa)),
+
+  resolveDispute: ({
+    id,
+    ...resolucion
+  }: EnElCable<typeof Esquemas.ResolverDisputa> & { id: string }) =>
+    request<EnElCable<typeof Esquemas.Disputa>>(
+      `/api/v1/disputes/${id}/resolve`,
+      jsonInit('POST', resolucion)
+    ),
 
   getCertifierStage: (stageId: string) =>
-    request<CertifierStageView>(`/api/v1/certifier/stages/${stageId}`),
+    request<EnElCable<typeof Esquemas.EtapaDelCertifier>>(`/api/v1/certifier/stages/${stageId}`),
 
   certifyStage: (stageId: string) =>
     request<{ anchor: { txid: string | null; status: string } }>(
@@ -340,11 +366,11 @@ export const api = {
   observeStage: (stageId: string, note: string) =>
     request<{ anchor: { txid: string | null; status: string } }>(
       `/api/v1/certifier/stages/${stageId}/observe`,
-      jsonInit<ObserveStageInput>('POST', { note })
+      jsonInit<EnElCable<typeof Esquemas.ObservarEtapa>>('POST', { note })
     ),
 
   listCertificates: (cursor?: string) =>
-    request<Paginated<CertifierCertificate>>(
+    request<EnElCable<typeof Esquemas.PaginaDeCertificados>>(
       `/api/v1/certifier/certificates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
     ),
 
@@ -356,7 +382,7 @@ export const api = {
   inviteCertifier: (projectId: string, certifierId: string) =>
     request<CertifierInvitation>(
       `/api/v1/projects/${projectId}/certifier-invitations`,
-      jsonInit<InviteCertifierInput>('POST', { certifierId })
+      jsonInit<EnElCable<typeof Esquemas.InvitarCertifier>>('POST', { certifierId })
     ),
 
   getMyCertifierInvitations: () => request<CertifierInvitation[]>('/api/v1/certifier/invitations'),
@@ -373,23 +399,39 @@ export const api = {
       jsonInit('POST', {})
     ),
 
-  getDossier: (dossierId: string) => request<Dossier>(`/api/v1/notary/dossiers/${dossierId}`),
+  // Los sirve el HttpApi (E3, E4): el cliente fino de D2, con el tipo del cable del mismo esquema.
+  getDossier: (dossierId: string) =>
+    request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/notary/dossiers/${dossierId}`),
 
-  signDossier: (dossierId: string) =>
-    request<{ dossierId: string; masterHash: string; anchor: { txid: string | null } }>(
-      `/api/v1/notary/dossiers/${dossierId}/sign`,
-      jsonInit('POST', {})
+  getDossierSections: (dossierId: string) =>
+    request<EnElCable<typeof Esquemas.SeccionesDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sections`
     ),
 
-  rejectDossier: (dossierId: string, note: string) =>
-    request<{ dossierId: string; status: string }>(
+  reviewDossierSection: (dossierId: string, visto: EnElCable<typeof Esquemas.RevisarSeccion>) =>
+    request<EnElCable<typeof Esquemas.SeccionesDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sections`,
+      jsonInit<EnElCable<typeof Esquemas.RevisarSeccion>>('POST', visto)
+    ),
+
+  downloadNotaryContractDocument: (contractId: string) =>
+    requestBlob(`/api/v1/notary/contracts/${contractId}/document`),
+
+  signDossier: (dossierId: string, masterHash: string) =>
+    request<EnElCable<typeof Esquemas.FirmaDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sign`,
+      jsonInit('POST', { masterHash })
+    ),
+
+  rejectDossier: (dossierId: string, note: string, masterHash: string) =>
+    request<EnElCable<typeof Esquemas.RechazoDelDossier>>(
       `/api/v1/notary/dossiers/${dossierId}/reject`,
-      jsonInit<RejectDossierInput>('POST', { note })
+      jsonInit('POST', { note, masterHash })
     ),
 
   listSignatures: (cursor?: string) =>
-    request<Paginated<NotarySignature>>(
-      `/api/v1/notary/signatures${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
+    request<EnElCable<typeof Esquemas.PaginaDeFirmas>>(
+      `/api/v1/notary/signatures${cursor ? `?${new URLSearchParams({ cursor })}` : ''}`
     ),
 
   getProfile: () => request<Profile>('/api/v1/profile'),
@@ -403,6 +445,45 @@ export const api = {
       jsonInit<UpdateNotificationPrefsInput>('PATCH', prefs)
     ),
 
+  listPasskeys: () => request<EnElCable<typeof Esquemas.Passkey>[]>('/api/v1/passkeys'),
+
+  passkeyRegistrationOptions: () =>
+    request<PublicKeyCredentialCreationOptionsJSON>('/api/v1/passkeys/registration-options', {
+      method: 'POST'
+    }),
+
+  registerPasskey: (respuesta: RegistrationResponseJSON) =>
+    request<EnElCable<typeof Esquemas.Passkey>>(
+      '/api/v1/passkeys',
+      jsonInit<RegistrationResponseJSON>('POST', respuesta)
+    ),
+
+  getWallet: () => request<EnElCable<typeof Esquemas.WalletPropia>>('/api/v1/wallets'),
+
+  requestWalletChallenge: () =>
+    request<EnElCable<typeof Esquemas.MensajeParaLaWallet>>('/api/v1/wallets/challenge', {
+      method: 'POST'
+    }),
+
+  linkWallet: (firma: EnElCable<typeof Esquemas.VincularWallet>) =>
+    request<EnElCable<typeof Esquemas.Wallet>>(
+      '/api/v1/wallets',
+      jsonInit<EnElCable<typeof Esquemas.VincularWallet>>('POST', firma)
+    ),
+
+  revokeWallet: (id: string) => request<void>(`/api/v1/wallets/${id}`, { method: 'DELETE' }),
+
+  revokePasskey: (id: string) => request<void>(`/api/v1/passkeys/${id}`, { method: 'DELETE' }),
+
   downloadEvidence: (evidenceId: string): Promise<Blob> =>
-    requestBlob(`/api/v1/evidence/${evidenceId}/download`)
+    requestBlob(`/api/v1/evidence/${evidenceId}/download`),
+
+  recordUnitOpen: (unitId: string) =>
+    request<void>(`/api/v1/investor/units/${unitId}/opens`, { method: 'POST' }),
+
+  recordStageOpen: (stageId: string) =>
+    request<void>(`/api/v1/stages/${stageId}/opens`, { method: 'POST' }),
+
+  recordEvidenceOpen: (evidenceId: string, view: 'document' | 'proof' | 'download') =>
+    request<void>(`/api/v1/evidence/${evidenceId}/opens`, jsonInit('POST', { view }))
 }

@@ -163,7 +163,7 @@ describe('PanelLayout (D-074)', () => {
 describe('PanelLayout · campana y perfil, por rol', () => {
   const casos: Array<[Exclude<Rol, 'admin'>, string, string]> = [
     ['investor', '/investor/notifications', '/investor/profile'],
-    ['developer', '/developer', '/developer/profile'],
+    ['developer', '/developer/progress', '/developer/profile'],
     ['notary', '/notary', '/notary/profile'],
     ['certifier', '/certifier', '/certifier/profile']
   ]

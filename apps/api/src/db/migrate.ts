@@ -1,14 +1,16 @@
 import "dotenv/config";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { type Client, createClient } from "../lib/libsql-client";
-import { esBaseLocal } from "./credentials";
-import { asegurarDirectorioLocal, urlDeLaBase } from "./local-db";
+import { type Client, createClient } from "../lib/libsql-client.js";
+import { correrSiEsPuntoDeEntrada } from "../lib/punto-de-entrada.js";
+import { entorno, requireBetterAuthSecret } from "../platform/config.js";
+import { esBaseLocal } from "./credentials.js";
+import { asegurarDirectorioLocal, urlDeLaBase } from "./local-db.js";
 
 export const MIGRATIONS_DIR = (() => {
   const candidatos = [
-    path.join(__dirname, "..", "..", "migrations"),
-    path.join(__dirname, "..", "..", "..", "migrations")
+    path.join(import.meta.dirname, "..", "..", "migrations"),
+    path.join(import.meta.dirname, "..", "..", "..", "migrations")
   ];
   const encontrado = candidatos.find((dir) => existsSync(dir));
   if (!encontrado) {
@@ -83,19 +85,20 @@ export async function conTecho<T>(
       })
     ]);
   } finally {
-    /* v8 ignore if -- @preserve: el executor de `new Promise(...)` corre sincrónico, así que `reloj` ya está asignado en cualquier camino que llegue a este `finally` */
-    if (reloj) clearTimeout(reloj);
+    clearTimeout(reloj);
   }
 }
 
 export async function migrar(url: string = urlDeLaBase()): Promise<string[]> {
+  requireBetterAuthSecret();
   asegurarDirectorioLocal(url);
 
   console.log("[migrate] conectando a la base");
 
+  const { DATABASE_AUTH_TOKEN } = entorno();
   const client = createClient({
     url,
-    ...(process.env.DATABASE_AUTH_TOKEN ? { authToken: process.env.DATABASE_AUTH_TOKEN } : {})
+    ...(DATABASE_AUTH_TOKEN ? { authToken: DATABASE_AUTH_TOKEN } : {})
   });
 
   const aplicadas = await conTecho(applyPendingMigrations(client), "la base");
@@ -123,10 +126,9 @@ export async function migrarSoloLocal(url: string = urlDeLaBase()): Promise<stri
   return migrar(url);
 }
 
-/* v8 ignore if -- @preserve: guardia para que importar el módulo no migre; solo corre como CLI */
-if (require.main === module) {
-  (process.argv.includes("--solo-local") ? migrarSoloLocal() : migrar()).catch((e) => {
-    console.error(e);
-    process.exit(1);
-  });
+/** Lo que corre `node migrate.js`: con `--solo-local`, la de `pnpm dev`; sin él, la del deploy. */
+export function migrarDesdeCli(argv: readonly string[] = process.argv, url?: string) {
+  return argv.includes("--solo-local") ? migrarSoloLocal(url) : migrar(url);
 }
+
+correrSiEsPuntoDeEntrada(import.meta.url, migrarDesdeCli);

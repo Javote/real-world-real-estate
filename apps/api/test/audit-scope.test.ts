@@ -1,10 +1,10 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { en } from "../src/lib/arrays";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { en } from "../src/lib/arrays.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 const ACCION = "TEST_AUDIT_SCOPE";
 
@@ -119,5 +119,48 @@ describe("GET /developer/audit-log · scope por proyecto", () => {
     expect(vistos).toEqual(
       expect.arrayContaining([deLoMio, deOtroProyecto, deUnUsuario, deUnStagePropio])
     );
+  });
+});
+
+describe("GET /investor/audit-log · solo lo que hizo esa persona", () => {
+  const propios = async (f: { email: string; password: string }) =>
+    request(app)
+      .get("/api/v1/investor/audit-log?limit=100")
+      .set("Authorization", `Bearer ${await tokenDe(f)}`);
+
+  it("el comprador ve lo suyo, y no lo de otra persona ni lo del sistema", async () => {
+    const idDe = async (email: string) =>
+      (
+        await db
+          .selectFrom("User")
+          .select("id")
+          .where("email", "=", email)
+          .executeTakeFirstOrThrow()
+      ).id;
+    const comprador = await idDe(FIXTURES.investor.email);
+    const fila = (actorUserId: string) => ({
+      id: createId(),
+      actorUserId,
+      action: ACCION,
+      entityType: "Invitation",
+      entityId: createId(),
+      metadataJson: null,
+      createdAt: new Date()
+    });
+    const suya = fila(comprador);
+    const ajena = fila(await idDe(FIXTURES.activo.email));
+    await db.insertInto("AuditLog").values([suya, ajena]).execute();
+
+    const res = await propios(FIXTURES.investor);
+
+    expect(res.status).toBe(200);
+    const vistos = (res.body.items as { id: string }[]).map((i) => i.id);
+    expect(vistos).toContain(suya.id);
+    expect(vistos).not.toContain(ajena.id);
+    expect(vistos).not.toContain(deLoMio);
+  });
+
+  it("un developer no entra", async () => {
+    expect((await propios(FIXTURES.activo)).status).toBe(403);
   });
 });

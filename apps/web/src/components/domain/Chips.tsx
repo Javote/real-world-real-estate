@@ -34,24 +34,8 @@ export function FilterPill({
   )
 }
 
-export function CategoryChip({
-  selected,
-  onSelect,
-  disabled,
-  className,
-  children
-}: ChipBaseProps & { children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={cn(BASE, 'shrink-0', selected ? SELECCIONADO : SIN_SELECCIONAR, className)}
-    >
-      {children}
-    </button>
-  )
+export function CategoryChip({ className, ...props }: React.ComponentProps<typeof FilterPill>) {
+  return <FilterPill {...props} className={cn('shrink-0', className)} />
 }
 
 interface StageChipProps extends ChipBaseProps {

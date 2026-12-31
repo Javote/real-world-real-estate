@@ -21,6 +21,14 @@ export function formatCurrencyCompact(
   }).format(minorUnits / 100)
 }
 
+/** Una proporción de 0 a 1 como porcentaje, con un decimal como mucho si no se pide otra cosa. */
+export function formatPercent(proporcion: number, locale: Locale, decimales = 1): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'percent',
+    maximumFractionDigits: decimales
+  }).format(proporcion)
+}
+
 function fechaDe(iso: string | number): Date {
   if (typeof iso === 'number') return new Date(iso)
   if (/^\d{13}$/.test(iso)) return new Date(Number(iso))
@@ -46,6 +54,20 @@ export function formatDateTime(iso: string | number, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
     fechaDe(iso)
   )
+}
+
+/**
+ * La hora del reloj de una cámara, tal cual: sin zona no es un instante, y pasarla a la hora de quien mira
+ * la cambiaría. Si la foto declaró la zona, se dice.
+ */
+export function formatHoraDeCamara(hora: string, locale: Locale): string {
+  const zona = hora.slice(19)
+  const reloj = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC'
+  }).format(new Date(`${hora.slice(0, 19)}Z`))
+  return zona ? `${reloj} (UTC${zona})` : reloj
 }
 
 export function formatRelative(

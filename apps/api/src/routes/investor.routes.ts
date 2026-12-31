@@ -1,48 +1,44 @@
-import { randomBytes } from "node:crypto";
-import type { InvitationStatus, NotificationCategory, UnitStatus } from "@plataforma/shared";
+import type { InvitationStatus, UnitStatus } from "@plataforma/shared";
 import {
   acceptInvitationResultSchema,
+  auditLogEntrySchema,
+  auditLogQuerySchema,
+  avanceDeEtapas,
   cuidParamSchema,
-  dossierSchema,
-  dossierShareSchema,
   investorContractSchema,
   investorInvitationDetailSchema,
   investorUnitDetailSchema,
   investorUnitListItemSchema,
-  notificationQuerySchema,
-  notificationSchema,
+  MAQUINA_INVITACION,
+  MAQUINA_UNIDAD,
+  paginatedResponseSchema,
   projectListItemSchema,
   unitNewsEventSchema
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import { createId } from "../db/id";
-import type { UserRole } from "../db/types";
-import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring";
-import { compileDossier } from "../domain/dossier";
-import { reconciliarParaLectura } from "../domain/reconcile";
-import { ultimoBundlePorStage } from "../domain/stage-transition";
-import { db } from "../lib/db";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc";
-import { authenticate, authorize } from "../middlewares/auth";
-import { paramValidator } from "../middlewares/validate-params";
-import { writeAuditLog } from "../utils/audit";
-import { renderTextPdf } from "../utils/pdf";
-import { avancePorProyecto, conStages } from "./_shared";
+import { createId } from "../db/id.js";
+import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring.js";
+import { cronogramasDe } from "../domain/cronograma.js";
+import { paginaDelHistorial } from "../domain/historial.js";
+import { reconciliarParaLectura } from "../domain/reconcile.js";
+import { ultimoBundlePorStage } from "../domain/stage-transition.js";
+import { agrupar } from "../lib/arrays.js";
+import { db, enLote } from "../lib/db.js";
+import { sql } from "../lib/kysely.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
+import { authenticate, authorize } from "../middlewares/auth.js";
+import { paramValidator } from "../middlewares/validate-params.js";
+import { documentoDe } from "../modules/contratos/rules.js";
+import { auditDonde } from "../platform/audit.js";
+import { columnasDeProyecto } from "../platform/estado-del-proyecto.js";
+import { transicionar } from "../platform/transicion.js";
+import { writeAuditLog } from "../utils/audit.js";
+import { conStages } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/investor";
 
-export type InvestorContext = { user: { id: string; email: string; role: UserRole } };
-const orpc = os.$context<InvestorContext>();
-
 const router = Router();
-
-async function dossierDeLaUnidad(unitId: string) {
-  const dossier = await compileDossier(unitId);
-  /* v8 ignore start -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) en las tres rutas que la llaman */
-  return dossier ? { dossier } : { error: 404 as const };
-  /* v8 ignore stop -- @preserve */
-}
 
 router.param("id", paramValidator(cuidParamSchema));
 router.param("projectId", paramValidator(cuidParamSchema));
@@ -53,17 +49,16 @@ router.use(authenticate);
 const favoritesProcedure = orpc
   .route({ method: "GET", path: "/favorites" })
   .output(z.array(projectListItemSchema))
-  .handler(async ({ context }) =>
-    conStages(
-      await db
-        .selectFrom("Favorite")
+  .handler(({ context }) => {
+    const favoritos = db.selectFrom("Favorite").where("Favorite.userId", "=", context.user.id);
+    return conStages(
+      favoritos
         .innerJoin("Project", "Project.id", "Favorite.projectId")
-        .selectAll("Project")
-        .where("Favorite.userId", "=", context.user.id)
-        .orderBy("Favorite.createdAt", "desc")
-        .execute()
-    )
-  );
+        .select(columnasDeProyecto())
+        .orderBy("Favorite.createdAt", "desc"),
+      favoritos.select("Favorite.projectId")
+    );
+  });
 const favoritesHandler = new OpenAPIHandler({ favoritesProcedure });
 
 router.get(
@@ -122,32 +117,35 @@ const unitsProcedure = orpc
   .route({ method: "GET", path: "/units" })
   .output(z.array(investorUnitListItemSchema))
   .handler(async ({ context }) => {
-    const unidades = await db
-      .selectFrom("Unit")
-      .innerJoin("Project", "Project.id", "Unit.projectId")
-      .select([
-        "Unit.id as id",
-        "Unit.unitReference as unitReference",
-        "Unit.status as status",
-        "Unit.sizeM2 as sizeM2",
-        "Unit.priceMinorUnits as priceMinorUnits",
-        "Unit.currency as currency",
-        "Project.id as projectId",
-        "Project.name as projectName",
-        "Project.city as city",
-        "Project.coverUpdatedAt as coverUpdatedAt"
-      ])
-      .where("Unit.investorId", "=", context.user.id)
-      .execute();
-
-    const avance = await avancePorProyecto([...new Set(unidades.map((u) => u.projectId))]);
+    const mias = db.selectFrom("Unit").where("Unit.investorId", "=", context.user.id);
+    const [unidades, stages] = await Promise.all([
+      mias
+        .innerJoin("Project", "Project.id", "Unit.projectId")
+        .select([
+          "Unit.id as id",
+          "Unit.unitReference as unitReference",
+          "Unit.status as status",
+          "Unit.sizeM2 as sizeM2",
+          "Unit.priceMinorUnits as priceMinorUnits",
+          "Unit.currency as currency",
+          "Project.id as projectId",
+          "Project.name as projectName",
+          "Project.city as city",
+          "Project.coverUpdatedAt as coverUpdatedAt"
+        ])
+        .execute(),
+      db
+        .selectFrom("Stage")
+        .select(["projectId", "state", "weightBps"])
+        .where("projectId", "in", mias.select("Unit.projectId"))
+        .execute()
+    ]);
+    const stagesDe = agrupar(stages, (s) => s.projectId);
 
     return unidades.map((u) => ({
       ...u,
       status: u.status as UnitStatus,
-      /* v8 ignore start -- @preserve: avancePorProyecto setea un valor para cada id que recibe */
-      progress: avance.get(u.projectId) ?? 0
-      /* v8 ignore stop -- @preserve */
+      progress: avanceDeEtapas(stagesDe.get(u.projectId) ?? [])
     }));
   });
 const unitsHandler = new OpenAPIHandler({ unitsProcedure });
@@ -163,49 +161,48 @@ const unitDetailProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(investorUnitDetailSchema)
   .handler(async ({ input }) => {
-    const unidad = await db
-      .selectFrom("Unit")
-      .innerJoin("Project", "Project.id", "Unit.projectId")
-      .select([
-        "Unit.id as id",
-        "Unit.unitReference as unitReference",
-        "Unit.status as status",
-        "Unit.sizeM2 as sizeM2",
-        "Unit.floor as floor",
-        "Unit.priceMinorUnits as priceMinorUnits",
-        "Unit.currency as currency",
-        "Unit.investorId as investorId",
-        "Project.id as projectId",
-        "Project.name as projectName",
-        "Project.city as city",
-        "Project.country as country"
-      ])
-      .where("Unit.id", "=", input.id)
-      .executeTakeFirst();
-
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) */
-    if (!unidad) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
-
-    const stages = await db
-      .selectFrom("Stage")
-      .leftJoin(ultimoBundlePorStage, "EvidenceBundle.stageId", "Stage.id")
-      .leftJoin("OnChainEvent", (join) =>
-        join
-          .onRef("OnChainEvent.stageId", "=", "Stage.id")
-          .on("OnChainEvent.eventType", "=", "STAGE_TRANSITION")
-          .on("OnChainEvent.toState", "=", "Completed")
-      )
-      .select([
-        "Stage.id as stageId",
-        "Stage.name as name",
-        "Stage.sequenceOrder as sequenceOrder",
-        "Stage.state as state",
-        "EvidenceBundle.id as bundleId",
-        "OnChainEvent.txid as txid"
-      ])
-      .where("Stage.projectId", "=", unidad.projectId)
-      .orderBy("Stage.sequenceOrder", "asc")
-      .execute();
+    const laUnidad = db.selectFrom("Unit").where("Unit.id", "=", input.id);
+    const [unidad, stages] = await Promise.all([
+      laUnidad
+        .innerJoin("Project", "Project.id", "Unit.projectId")
+        .select([
+          "Unit.id as id",
+          "Unit.unitReference as unitReference",
+          "Unit.status as status",
+          "Unit.sizeM2 as sizeM2",
+          "Unit.floor as floor",
+          "Unit.priceMinorUnits as priceMinorUnits",
+          "Unit.currency as currency",
+          "Unit.investorId as investorId",
+          "Project.id as projectId",
+          "Project.name as projectName",
+          "Project.city as city",
+          "Project.country as country"
+        ])
+        .executeTakeFirstOrThrow(),
+      db
+        .selectFrom("Stage")
+        .leftJoin(ultimoBundlePorStage, "EvidenceBundle.stageId", "Stage.id")
+        // El anclaje del paquete de evidencia, no el de la etapa: M2-D4 P9 marca anclada la etapa cuya
+        // evidencia tiene TXID, y su chip abre ese paquete. Que esté terminada lo dice el timeline.
+        .leftJoin("OnChainEvent", (join) =>
+          join
+            .onRef("OnChainEvent.referenceId", "=", "EvidenceBundle.id")
+            .on("OnChainEvent.eventType", "=", "EVIDENCE_ANCHOR")
+        )
+        .select([
+          "Stage.id as stageId",
+          "Stage.name as name",
+          "Stage.sequenceOrder as sequenceOrder",
+          "Stage.state as state",
+          "Stage.weightBps as weightBps",
+          "EvidenceBundle.id as bundleId",
+          "OnChainEvent.txid as txid"
+        ])
+        .where("Stage.projectId", "in", laUnidad.select("Unit.projectId"))
+        .orderBy("Stage.sequenceOrder", "asc")
+        .execute()
+    ]);
 
     return { ...unidad, status: unidad.status as UnitStatus, stages };
   });
@@ -222,17 +219,11 @@ const unitNewsProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.array(unitNewsEventSchema))
   .handler(async ({ input }) => {
-    const unidad = await db
-      .selectFrom("Unit")
-      .select(["id", "projectId", "investorId"])
-      .where("id", "=", input.id)
-      .executeTakeFirst();
+    const suProyecto = db.selectFrom("Unit").select("Unit.projectId").where("id", "=", input.id);
 
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) */
-    if (!unidad) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
+    await reconciliarParaLectura({ projectIds: suProyecto });
 
-    await reconciliarParaLectura({ projectId: unidad.projectId });
-
+    // El contrato de otra unidad lo ven solo sus partes (SPEC-902, decisión 16).
     return db
       .selectFrom("OnChainEvent")
       .leftJoin("Stage", "Stage.id", "OnChainEvent.stageId")
@@ -245,7 +236,15 @@ const unitNewsProcedure = os
         "OnChainEvent.createdAt as createdAt",
         "Stage.name as stageName"
       ])
-      .where("OnChainEvent.projectId", "=", unidad.projectId)
+      .where("OnChainEvent.projectId", "in", suProyecto)
+      .where((eb) =>
+        eb.or([
+          eb("OnChainEvent.eventType", "!=", "CONTRACT_DOCUMENT"),
+          eb("OnChainEvent.referenceId", "in", (s) =>
+            s.selectFrom("Contract").select("Contract.id").where("Contract.unitId", "=", input.id)
+          )
+        ])
+      )
       .orderBy("OnChainEvent.createdAt", "desc")
       .limit(50)
       .execute();
@@ -256,164 +255,6 @@ router.get(
   "/units/:id/news",
   authorize({ roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }),
   delegarAOrpc(unitNewsHandler, PREFIJO_ABSOLUTO)
-);
-
-const dossierProcedure = os
-  .route({ method: "GET", path: "/units/{id}/dossier" })
-  .input(z.strictObject({ id: cuidParamSchema }))
-  .output(dossierSchema)
-  .handler(async ({ input }) => {
-    const resultado = await dossierDeLaUnidad(input.id);
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) */
-    if (resultado.error === 404) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
-
-    const { investorId: _investorId, ...dossier } = resultado.dossier;
-    return dossier;
-  });
-const dossierHandler = new OpenAPIHandler({ dossierProcedure });
-
-router.get(
-  "/units/:id/dossier",
-  authorize({ roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }),
-  delegarAOrpc(dossierHandler, PREFIJO_ABSOLUTO)
-);
-
-const dossierExportProcedure = orpc
-  .route({ method: "GET", path: "/units/{id}/dossier/export.pdf", outputStructure: "detailed" })
-  .input(z.strictObject({ id: cuidParamSchema }))
-  .output(
-    z.object({ headers: z.record(z.string(), z.string()).optional(), body: z.instanceof(File) })
-  )
-  .handler(async ({ input, context }) => {
-    const resultado = await dossierDeLaUnidad(input.id);
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) */
-    if (resultado.error === 404) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
-
-    const d = resultado.dossier;
-    const pdf = renderTextPdf([
-      "PropNexus - Proof dossier",
-      "",
-      `Project:      ${d.projectName}`,
-      `Unit:         ${d.unitReference}`,
-      `Compiled at:  ${d.compiledAt.toISOString()}`,
-      `Status:       ${d.status}`,
-      `Master hash:  ${d.masterHash}`,
-      `Notary TXID:  ${d.signatureTxid ?? "(pending)"}`,
-      `Completeness: ${d.completeness}% of artifacts have an on-chain reference`,
-      "",
-      "This document asserts only that these hashes were registered at these times,",
-      "and, where a signature TXID is present, that a notary attested to reviewing them.",
-      "It certifies nothing about the construction itself.",
-      "",
-      "Artifacts",
-      "---------",
-      ...d.artifacts.flatMap((a) => [
-        `[${a.kind}] ${a.label}`,
-        `  sha256: ${a.sha256 ?? "(none)"}`,
-        `  txid:   ${a.txid ?? "(pending)"}`
-      ])
-    ]);
-
-    await writeAuditLog({
-      actorUserId: context.user.id,
-      action: "EXPORT_DOSSIER",
-      entityType: "Dossier",
-      entityId: d.id,
-      metadata: { masterHash: d.masterHash }
-    });
-
-    const nombreArchivo = `dossier-${d.unitReference.replace(/[^\w.-]/g, "_")}.pdf`;
-    return {
-      headers: { "content-disposition": `attachment; filename="${nombreArchivo}"` },
-      body: new File([Uint8Array.from(pdf)], nombreArchivo, { type: "application/pdf" })
-    };
-  });
-const dossierExportHandler = new OpenAPIHandler({ dossierExportProcedure });
-
-router.get(
-  "/units/:id/dossier/export.pdf",
-  authorize({ roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }),
-  delegarAOrpc(dossierExportHandler, PREFIJO_ABSOLUTO, conUsuario)
-);
-
-const shareDossierProcedure = orpc
-  .route({ method: "POST", path: "/units/{id}/dossier/share", successStatus: 201 })
-  .input(z.strictObject({ id: cuidParamSchema }))
-  .output(dossierShareSchema)
-  .handler(async ({ input, context }) => {
-    const resultado = await dossierDeLaUnidad(input.id);
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Unit) */
-    if (resultado.error === 404) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
-
-    const d = resultado.dossier;
-
-    const fila = await db
-      .selectFrom("Dossier")
-      .select("shareToken")
-      .where("id", "=", d.id)
-      .executeTakeFirstOrThrow();
-
-    let token = fila.shareToken;
-    if (!token) {
-      token = randomBytes(32).toString("hex");
-      await db.updateTable("Dossier").set({ shareToken: token }).where("id", "=", d.id).execute();
-
-      await writeAuditLog({
-        actorUserId: context.user.id,
-        action: "SHARE_DOSSIER",
-        entityType: "Dossier",
-        entityId: d.id
-      });
-    }
-
-    return {
-      shareToken: token,
-      path: `/api/v1/public/dossier/${token}`,
-      masterHash: d.masterHash
-    };
-  });
-const shareDossierHandler = new OpenAPIHandler({ shareDossierProcedure });
-
-router.post(
-  "/units/:id/dossier/share",
-  authorize({ roles: ["admin", "buyer"], acceso: { dueño: { via: "Unit", param: "id" } } }),
-  delegarAOrpc(shareDossierHandler, PREFIJO_ABSOLUTO, conUsuario)
-);
-
-const notificationsProcedure = orpc
-  .route({ method: "GET", path: "/notifications" })
-  .input(notificationQuerySchema)
-  .output(z.array(notificationSchema))
-  .handler(async ({ input, context }) => {
-    let query = db
-      .selectFrom("Notification")
-      .select(["id", "category", "titleKey", "paramsJson", "unitId", "readAt", "createdAt"])
-      .where("userId", "=", context.user.id);
-
-    if (input.unitId) query = query.where("unitId", "=", input.unitId);
-    if (input.category) query = query.where("category", "=", input.category);
-
-    const filas = await query.orderBy("createdAt", "desc").limit(100).execute();
-
-    return filas.map((fila) => ({
-      id: fila.id,
-      category: fila.category as NotificationCategory,
-      titleKey: fila.titleKey,
-      params: fila.paramsJson ? JSON.parse(fila.paramsJson) : {},
-      unitId: fila.unitId,
-      readAt: fila.readAt,
-      createdAt: fila.createdAt
-    }));
-  });
-const notificationsHandler = new OpenAPIHandler({ notificationsProcedure });
-
-router.get(
-  "/notifications",
-  authorize({
-    roles: ["admin", "buyer"],
-    acceso: { scopeEnQuery: "Notification.userId = usuario" }
-  }),
-  delegarAOrpc(notificationsHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
 const invitationDetailProcedure = os
@@ -436,10 +277,7 @@ const invitationDetailProcedure = os
         "Project.name as projectName"
       ])
       .where("Invitation.id", "=", input.id)
-      .executeTakeFirst();
-
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Invitation) */
-    if (!invitacion) throw new ORPCError("NOT_FOUND", { message: "Invitation not found" });
+      .executeTakeFirstOrThrow();
 
     return { ...invitacion, status: invitacion.status as InvitationStatus };
   });
@@ -462,83 +300,126 @@ const acceptInvitationProcedure = orpc
   .handler(async ({ input, context, errors }) => {
     const ahora = new Date();
 
-    const { contrato, invitacion } = await db.transaction().execute(async (trx) => {
-      const invitacion = await trx
-        .selectFrom("Invitation")
-        .selectAll()
-        .where("id", "=", input.id)
-        .executeTakeFirst();
-
-      /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Invitation) */
-      if (!invitacion) throw new ORPCError("NOT_FOUND", { message: "Invitation not found" });
-
-      const actualizada = await trx
-        .updateTable("Invitation")
-        .set({ status: "accepted", respondedAt: ahora })
-        .where("id", "=", invitacion.id)
-        .where("status", "=", "pending")
-        .executeTakeFirst();
-
-      if (Number(actualizada.numUpdatedRows) === 0) {
-        throw errors.INVITATION_NOT_PENDING({
-          message: `Invitation already ${invitacion.status}`
-        });
-      }
-
-      const unidad = await trx
-        .selectFrom("Unit")
-        .select(["status"])
-        .where("id", "=", invitacion.unitId)
-        .executeTakeFirstOrThrow();
-
-      if (unidad.status === "sold") {
-        throw errors.UNIT_NOT_AVAILABLE({ message: "Unit is no longer available" });
-      }
-
-      const contratoPrevio = await trx
-        .selectFrom("Contract")
-        .select("id")
-        .where("unitId", "=", invitacion.unitId)
-        .executeTakeFirst();
-
-      if (contratoPrevio) {
-        throw errors.UNIT_NOT_AVAILABLE({ message: "Unit is no longer available" });
-      }
-
-      await trx
-        .updateTable("Unit")
-        .set({ status: "sold", investorId: context.user.id, updatedAt: ahora })
-        .where("id", "=", invitacion.unitId)
-        .execute();
-
-      await trx
-        .insertInto("ProjectMember")
-        .values({
-          id: createId(),
-          userId: context.user.id,
-          projectId: invitacion.projectId,
-          membershipRole: "buyer",
-          createdAt: ahora
-        })
-        .onConflict((oc) => oc.doNothing())
-        .execute();
-
-      const contrato = await trx
+    // Un solo lote (SPEC-618): el UPDATE reclama la invitación solo si la unidad sigue disponible; el
+    // contrato entra solo si lo reclamó (`changes()` es el de la sentencia anterior), y la venta de la
+    // unidad, la membresía y el dossier, solo si ese contrato existe. Dos aceptaciones a la vez dan un
+    // ganador.
+    const contratoId = createId();
+    const [[invitacion], contratos] = await enLote(
+      transicionar(db, "Invitation", input.id, MAQUINA_INVITACION.aceptar, { respondedAt: ahora })
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("Unit")
+                .select("Unit.id")
+                .whereRef("Unit.id", "=", "Invitation.unitId")
+                .where("Unit.status", "=", "sold")
+            )
+          )
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("Contract")
+                .select("Contract.id")
+                .whereRef("Contract.unitId", "=", "Invitation.unitId")
+            )
+          )
+        )
+        .returningAll(),
+      db
         .insertInto("Contract")
-        .values({
-          id: createId(),
-          unitId: invitacion.unitId,
-          investorId: context.user.id,
-          totalMinorUnits: invitacion.amountMinorUnits,
-          currency: invitacion.currency,
-          signedAt: ahora,
-          createdAt: ahora
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
+        .columns([
+          "id",
+          "unitId",
+          "investorId",
+          "totalMinorUnits",
+          "currency",
+          "signedAt",
+          "createdAt"
+        ])
+        .expression(
+          db
+            .selectFrom("Invitation")
+            .select((eb) => [
+              eb.val(contratoId).as("id"),
+              "unitId",
+              eb.val(context.user.id).as("investorId"),
+              "amountMinorUnits",
+              "currency",
+              eb.val(ahora).as("signedAt"),
+              eb.val(ahora).as("createdAt")
+            ])
+            .where("id", "=", input.id)
+            .where(sql<number>`changes()`, "=", 1)
+        )
+        .returningAll(),
+      db
+        .updateTable("Unit")
+        .set({ status: MAQUINA_UNIDAD.vender.hacia, investorId: context.user.id, updatedAt: ahora })
+        .where("id", "=", (eb) =>
+          eb.selectFrom("Contract").select("Contract.unitId").where("Contract.id", "=", contratoId)
+        )
+        .where("status", "in", [...MAQUINA_UNIDAD.vender.desde]),
+      db
+        .insertInto("ProjectMember")
+        .columns(["id", "userId", "projectId", "membershipRole", "createdAt"])
+        .expression(
+          db
+            .selectFrom("Invitation")
+            .select((eb) => [
+              eb.val(createId()).as("id"),
+              eb.val(context.user.id).as("userId"),
+              "projectId",
+              eb.val("buyer").as("membershipRole"),
+              eb.val(ahora).as("createdAt")
+            ])
+            .where("id", "=", input.id)
+            .where((eb) =>
+              eb.exists(
+                eb
+                  .selectFrom("Contract")
+                  .select("Contract.id")
+                  .where("Contract.id", "=", contratoId)
+              )
+            )
+        )
+        .onConflict((oc) => oc.doNothing()),
+      // El dossier nace con la venta (SPEC-615 decisión 2): las lecturas lo calculan y no escriben.
+      // `masterHash` vacío hasta que el notary decida: es el hash que firmó o que rechazó.
+      db
+        .insertInto("Dossier")
+        .columns(["id", "unitId", "masterHash", "compiledAt", "status"])
+        .expression(
+          db
+            .selectFrom("Contract")
+            .select((eb) => [
+              eb.val(createId()).as("id"),
+              "unitId",
+              eb.val("").as("masterHash"),
+              eb.val(ahora).as("compiledAt"),
+              eb.val("compiled").as("status")
+            ])
+            .where("Contract.id", "=", contratoId)
+        )
+        .onConflict((oc) => oc.column("unitId").doNothing())
+    );
 
-      return { contrato, invitacion };
-    });
+    if (!invitacion) {
+      const fila = await db
+        .selectFrom("Invitation")
+        .select("status")
+        .where("id", "=", input.id)
+        .executeTakeFirstOrThrow();
+      if (fila.status !== "pending") {
+        throw errors.INVITATION_NOT_PENDING({ message: `Invitation already ${fila.status}` });
+      }
+      throw errors.UNIT_NOT_AVAILABLE({ message: "Unit is no longer available" });
+    }
+    // Con la invitación reclamada, el contrato entró en el mismo lote.
+    const contrato = contratos[0]!;
 
     const anchor = await anchorCommitmentEvent({
       projectId: invitacion.projectId,
@@ -574,37 +455,68 @@ const declineInvitationProcedure = orpc
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.void())
   .handler(async ({ input, context }) => {
-    const invitacion = await db
+    const { unitId } = await db
       .selectFrom("Invitation")
-      .selectAll()
+      .select("unitId")
       .where("id", "=", input.id)
-      .executeTakeFirst();
+      .executeTakeFirstOrThrow();
 
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (Invitation) */
-    if (!invitacion) throw new ORPCError("NOT_FOUND", { message: "Invitation not found" });
-    if (invitacion.status !== "pending") {
-      throw new ORPCError("CONFLICT", { message: `Invitation already ${invitacion.status}` });
-    }
-
+    // Un solo lote (SPEC-618): rechazar es la transición `pending → declined`, y la unidad vuelve a
+    // `available` solo si ese rechazo ganó, la unidad sigue `reserved`, nadie la compró y no le
+    // queda otra invitación pendiente. Rechazar nunca deshace una venta.
     const ahora = new Date();
-    await db
-      .updateTable("Invitation")
-      .set({ status: "declined", respondedAt: ahora })
-      .where("id", "=", invitacion.id)
-      .execute();
+    const [[rechazada]] = await enLote(
+      transicionar(db, "Invitation", input.id, MAQUINA_INVITACION.rechazar, {
+        respondedAt: ahora
+      }).returning("id"),
+      transicionar(db, "Unit", unitId, MAQUINA_UNIDAD.liberar, { updatedAt: ahora })
+        .where(sql<number>`changes()`, "=", 1)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb.selectFrom("Contract").select("Contract.id").where("Contract.unitId", "=", unitId)
+            )
+          )
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom("Invitation")
+                .select("Invitation.id")
+                .where("Invitation.unitId", "=", unitId)
+                .where("Invitation.status", "=", "pending")
+            )
+          )
+        ),
+      auditDonde(
+        db,
+        {
+          actorUserId: context.user.id,
+          action: "DECLINE_INVITATION",
+          entityType: "Invitation",
+          entityId: input.id
+        },
+        (eb) =>
+          eb.exists(
+            eb
+              .selectFrom("Invitation")
+              .select("Invitation.id")
+              .where("Invitation.id", "=", input.id)
+              .where("Invitation.status", "=", MAQUINA_INVITACION.rechazar.hacia)
+              .where("Invitation.respondedAt", "=", ahora.getTime())
+          )
+      )
+    );
 
-    await db
-      .updateTable("Unit")
-      .set({ status: "available", updatedAt: ahora })
-      .where("id", "=", invitacion.unitId)
-      .execute();
-
-    await writeAuditLog({
-      actorUserId: context.user.id,
-      action: "DECLINE_INVITATION",
-      entityType: "Invitation",
-      entityId: invitacion.id
-    });
+    if (!rechazada) {
+      const { status } = await db
+        .selectFrom("Invitation")
+        .select("status")
+        .where("id", "=", input.id)
+        .executeTakeFirstOrThrow();
+      throw new ORPCError("CONFLICT", { message: `Invitation already ${status}` });
+    }
   });
 const declineInvitationHandler = new OpenAPIHandler({ declineInvitationProcedure });
 
@@ -619,24 +531,43 @@ const contractProcedure = os
   .input(z.strictObject({ unitId: cuidParamSchema }))
   .output(investorContractSchema)
   .handler(async ({ input }) => {
-    const contrato = await db
+    const { projectId, sha256Hash, uploadedAt, confirmedAt, documentTxid, ...contrato } = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
+      .leftJoin("ContractDocument", (join) =>
+        join
+          .onRef("ContractDocument.contractId", "=", "Contract.id")
+          .on("ContractDocument.replacedAt", "is", null)
+      )
+      .leftJoin("OnChainEvent", (join) =>
+        join
+          .onRef("OnChainEvent.referenceId", "=", "Contract.id")
+          .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
+      )
       .select([
         "Contract.id as id",
         "Contract.totalMinorUnits as totalMinorUnits",
         "Contract.currency as currency",
         "Contract.signedAt as signedAt",
         "Contract.investorId as investorId",
-        "Unit.unitReference as unitReference"
+        "ContractDocument.sha256Hash as sha256Hash",
+        "ContractDocument.uploadedAt as uploadedAt",
+        "ContractDocument.confirmedAt as confirmedAt",
+        "OnChainEvent.txid as documentTxid",
+        "Unit.unitReference as unitReference",
+        "Unit.projectId as projectId"
       ])
       .where("Contract.unitId", "=", input.unitId)
-      .executeTakeFirst();
+      .executeTakeFirstOrThrow();
 
-    /* v8 ignore if -- @preserve: authorize({ dueño }) ya cargó la fila (ContractOfUnit) */
-    if (!contrato) throw new ORPCError("NOT_FOUND", { message: "Contract not found" });
+    await reconciliarParaLectura({ projectId });
+    const cronogramas = await cronogramasDe(projectId, [contrato]);
 
-    return contrato;
+    return {
+      ...contrato,
+      document: documentoDe({ sha256Hash, uploadedAt, confirmedAt, documentTxid }),
+      schedule: cronogramas.get(contrato.id)!
+    };
   });
 const contractHandler = new OpenAPIHandler({ contractProcedure });
 
@@ -649,6 +580,25 @@ router.get(
   delegarAOrpc(contractHandler, PREFIJO_ABSOLUTO)
 );
 
+// Solo lo que hizo esta persona (M2-D1 §4: "Investor sees own events"). El admin ve también los suyos.
+const auditLogProcedure = orpc
+  .route({ method: "GET", path: "/audit-log" })
+  .input(auditLogQuerySchema)
+  .output(paginatedResponseSchema(auditLogEntrySchema))
+  .handler(({ input, context }) =>
+    paginaDelHistorial(input, (eb) => eb("AuditLog.actorUserId", "=", context.user.id))
+  );
+const auditLogHandler = new OpenAPIHandler({ auditLogProcedure });
+
+router.get(
+  "/audit-log",
+  authorize({
+    roles: ["admin", "buyer"],
+    acceso: { scopeEnQuery: "AuditLog.actorUserId = usuario" }
+  }),
+  delegarAOrpc(auditLogHandler, PREFIJO_ABSOLUTO, conUsuario)
+);
+
 export const investorOrpcRouter = {
   favoritesProcedure,
   addFavoriteProcedure,
@@ -656,14 +606,11 @@ export const investorOrpcRouter = {
   unitsProcedure,
   unitDetailProcedure,
   unitNewsProcedure,
-  dossierProcedure,
-  dossierExportProcedure,
-  shareDossierProcedure,
-  notificationsProcedure,
   invitationDetailProcedure,
   acceptInvitationProcedure,
   declineInvitationProcedure,
-  contractProcedure
+  contractProcedure,
+  auditLogProcedure
 };
 
 export default router;

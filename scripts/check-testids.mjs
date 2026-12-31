@@ -123,6 +123,11 @@ const declarados = new Set(readFileSync(path.join(RAIZ, ENTREGABLE), "utf8").mat
  * incomparable con la vara del ≥95% que fija M2-D5 §8.
  */
 const FUERA_DEL_BACKLOG = new Map([
+  ["INV-AUDIT-LIST-001", "M2-D1 §4 · GM-3 · los eventos propios del comprador"],
+  ["INV-AUDIT-VERIFY-002", "M2-D1 §4 · GM-3 · el comprobante de un evento propio"],
+  ["NOT-SECTION-IDENTITY-001", "M2-D2 captura 52 · GM-1 · la constancia de identidad"],
+  ["NOT-SECTION-LEGAL-002", "M2-D2 captura 52 · GM-1 · la documentación legal"],
+  ["NOT-SECTION-FINANCIAL-003", "M2-D2 captura 52 · GM-1 · la documentación financiera"],
   ["INV-DEVELOPER-PROFILE-001", "M2-D2 capturas 59-60 · SPEC-220"],
   ["INV-DEVELOPER-PREVIOUS-002", "M2-D2 captura 59 · SPEC-220"],
   ["INV-DEVELOPER-ACTIVE-003", "M2-D2 captura 60 · SPEC-220"],
@@ -131,7 +136,13 @@ const FUERA_DEL_BACKLOG = new Map([
   // invita a un certifier y el certifier responde desde su panel. Mismo trato
   // que los de arriba — declarado, fuera del denominador. Los `ADMIN-*` de la
   // pantalla del admin no hace falta listarlos: el patrón no los reclama.
-  ["CER-INVITATIONS-003", "D-095 · SPEC-221 · invitaciones a certificar en el panel"]
+  ["CER-INVITATIONS-003", "D-095 · SPEC-221 · invitaciones a certificar en el panel"],
+  // Tampoco sale de una captura: la encuesta NPS de M4 no tiene superficie en `docs/` (D-104).
+  ["INV-SURVEY-NPS-001", "D-104 · SPEC-503 · la pantalla para responder la encuesta"],
+  ["DEV-EVIDENCE-SIGNATURE-001", "D-112 · SPEC-901 F4 · el aviso cuando la firma del lote no sale"],
+  ["DEV-PASSKEY-REGISTER-001", "D-112 · SPEC-901 F4 · registrar una passkey en este dispositivo"],
+  ["DEV-CONTRACT-DOCUMENT-001", "SPEC-902 G3-3b · el PDF del contrato firmado por las dos partes"],
+  ["INV-CONTRACT-CONFIRM-003", "SPEC-902 G3-3c · el comprador confirma que ese es su contrato"]
 ]);
 
 const reclamados = new Map();

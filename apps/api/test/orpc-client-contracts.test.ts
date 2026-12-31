@@ -2,12 +2,13 @@ import type http from "node:http";
 import type { AddressInfo } from "node:net";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { contractsOrpcRouter } from "../src/routes/contracts.routes";
-import { FIXTURES } from "./global-setup";
-import { createORPCClient, OpenAPILink, type RouterClient } from "./helpers/orpc";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { contractsOrpcRouter } from "../src/routes/contracts.routes.js";
+import { FIXTURES } from "./global-setup.js";
+import { escuchar } from "./helpers/escuchar.js";
+import { createORPCClient, OpenAPILink, type RouterClient } from "./helpers/orpc.js";
 
 function crearCliente(link: InstanceType<typeof OpenAPILink>) {
   return createORPCClient<RouterClient<typeof contractsOrpcRouter>>(link);
@@ -18,7 +19,7 @@ let baseUrl: string;
 let contratoId: string;
 
 beforeAll(async () => {
-  servidor = app.listen(0);
+  servidor = await escuchar(app);
   const { port } = servidor.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${port}/api/v1/contracts`;
 

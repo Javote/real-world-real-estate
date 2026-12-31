@@ -1,10 +1,12 @@
+import { montosPorEtapa } from "@plataforma/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
-import { crearStageMinteado } from "./helpers/stages";
+import app from "../src/app.js";
+import { sembrarProyecto, sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { crearStageMinteado } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -193,7 +195,7 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
     expect(uno.commitment).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("un miembro del proyecto que no es el dueño también ve las releases", async () => {
+  it("el developer del proyecto, que no es el dueño, también ve las releases", async () => {
     const res = await request(app)
       .get(`/api/v1/contracts/${contractId}/releases`)
       .set("Authorization", `Bearer ${tokenDev}`);
@@ -253,8 +255,39 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
     expect(contrato.txid).toBeTruthy();
     expect(contrato.commitment).toMatch(/^[0-9a-f]{64}$/);
 
-    expect(contrato.releases).toBeUndefined();
-    expect(contrato.stagesReleased).toBeUndefined();
+    const etapas = await db
+      .selectFrom("Stage")
+      .select(["sequenceOrder", "weightBps"])
+      .where("projectId", "=", projectId)
+      .orderBy("sequenceOrder", "asc")
+      .execute();
+    const montos = montosPorEtapa(
+      contrato.totalMinorUnits,
+      etapas.map((e) => e.weightBps)
+    );
+    type EnElCronograma = { stageNumber: number; amountMinorUnits: number; release: unknown };
+    const cronograma: EnElCronograma[] = contrato.schedule;
+    expect(cronograma.map((e) => [e.stageNumber, e.amountMinorUnits])).toEqual(
+      etapas.map((e, i) => [e.sequenceOrder, montos[i]])
+    );
+    expect(montos.reduce((a, b) => a + b, 0)).toBe(contrato.totalMinorUnits);
+
+    const { body: liberaciones } = await request(app)
+      .get(`/api/v1/contracts/${contractId}/releases`)
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .expect(200);
+    expect(liberaciones).toHaveLength(1);
+    const { stageNumber, ...release } = liberaciones[0];
+    expect(release.txid).toBeTruthy();
+    expect(cronograma.filter((e) => e.release !== null)).toEqual([
+      expect.objectContaining({ stageNumber, release })
+    ]);
+
+    const { body: delComprador } = await request(app)
+      .get(`/api/v1/investor/contracts/${unitId}`)
+      .set("Authorization", `Bearer ${tokenInvestor}`)
+      .expect(200);
+    expect(delComprador.schedule).toEqual(cronograma);
   });
 
   it("una segunda invitación aceptada sobre la unidad no duplica ni cruza el anclaje", async () => {
@@ -300,7 +333,7 @@ describe("el ciclo unidad → invitación → contrato → release", () => {
         txid: "ajeno".padEnd(64, "0"),
         network: "Simulated",
         outputRef: null,
-        blockTimestamp: null,
+        blockTimestamp: ahora,
         createdAt: ahora,
         updatedAt: ahora
       })
@@ -353,6 +386,34 @@ describe("inventario de unidades", () => {
     expect(res.body.length).toBeGreaterThanOrEqual(1);
     const referencias = res.body.map((u: { unitReference: string }) => u.unitReference);
     expect(referencias).toContain("7C");
+  });
+
+  it("una unidad de un proyecto sin etapas va con avance 0", async () => {
+    const proyecto = await sembrarProyecto(db, {
+      slug: `sin-etapas-${createId()}`,
+      name: "Sin etapas",
+      totalUnits: 1
+    });
+    const { id: investorId } = await db
+      .selectFrom("User")
+      .select("id")
+      .where("email", "=", FIXTURES.investor.email)
+      .executeTakeFirstOrThrow();
+    const { unitId: sinEtapas } = await sembrarUnidadVendida(db, {
+      projectId: proyecto,
+      investorId,
+      unitReference: "SIN-ETAPAS",
+      floor: 1,
+      sizeM2: 50,
+      priceMinorUnits: 1_000_000,
+      currency: "USD"
+    });
+
+    const res = await request(app)
+      .get("/api/v1/investor/units")
+      .set("Authorization", `Bearer ${tokenInvestor}`);
+
+    expect(res.body.find((u: { id: string }) => u.id === sinEtapas).progress).toBe(0);
   });
 
   it("cada unidad trae la versión de la portada de su proyecto, como fecha ISO (D-099)", async () => {

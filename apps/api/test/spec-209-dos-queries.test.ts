@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { notifyUnitInvestors } from "../src/domain/notify";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
-import { crearStageMinteado } from "./helpers/stages";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { notifyUnitInvestors } from "../src/domain/notify.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { firmaPara } from "./helpers/passkey.js";
+import { crearStageMinteado } from "./helpers/stages.js";
 
 const token = async (email: string, password: string) => {
   const res = await request(app).post("/api/v1/auth/login").send({ email, password });
@@ -40,7 +40,6 @@ async function crearInvestor(email: string) {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash("spec209pass", 10),
       fullName: "Investor SPEC-209",
       role: "buyer",
       isActive: true,
@@ -124,7 +123,6 @@ describe("notifyUnitInvestors (B-13): un INSERT en vez de N SELECT+INSERT", () =
         name: "SPEC-209 sin ventas",
         slug: `spec209-sin-ventas-${createId()}`,
         totalUnits: 0,
-        status: "planning",
         createdAt: ahora,
         updatedAt: ahora
       })
@@ -149,12 +147,14 @@ describe("notifyUnitInvestors (B-13): un INSERT en vez de N SELECT+INSERT", () =
       actorUserId: dev.id
     });
 
+    const plano = Buffer.from("%PDF-1.4\nx\n%%EOF\n");
     const res = await request(app)
       .post(`/api/v1/developer/projects/${proyectoAislado.id}/stages/${stage.id}/evidence`)
       .set("Authorization", `Bearer ${tokenDev}`)
       .field("evidenceType", "document")
       .field("category", "plano")
-      .attach("file", Buffer.from("%PDF-1.4\nx\n%%EOF\n"), {
+      .field("signature", await firmaPara(tokenDev, stage.id, [plano]))
+      .attach("file", plano, {
         filename: "sin-investors.pdf",
         contentType: "application/pdf"
       });
@@ -218,7 +218,7 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
           txid: opts.txid,
           network: opts.txid ? "Preprod" : null,
           outputRef: null,
-          blockTimestamp: null,
+          blockTimestamp: opts.txid ? ahora : null,
           createdAt: ahora,
           updatedAt: ahora
         })
@@ -297,7 +297,7 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
     for (const d of res.body) expect(d.txid).toBeNull();
   });
 
-  it("una evidencia con dos OnChainEvent (el leftJoin la duplica) cuenta igual con y sin status", async () => {
+  it("una evidencia con dos OnChainEvent sale una vez, con el que tiene txid, y cuenta igual con y sin status", async () => {
     const evidenceId = await crearEvidenciaConAnclaje({
       txid: "f".repeat(64),
       extraEventoSinTxid: true
@@ -307,7 +307,8 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
       .get("/api/v1/developer/documents")
       .set("Authorization", `Bearer ${tokenDev}`);
     const filasSinFiltro = sinFiltro.body.filter((d: { id: string }) => d.id === evidenceId);
-    expect(filasSinFiltro).toHaveLength(2);
+    expect(filasSinFiltro).toHaveLength(1);
+    expect(filasSinFiltro[0].txid).toBe("f".repeat(64));
 
     const anchored = await request(app)
       .get("/api/v1/developer/documents")
@@ -321,6 +322,6 @@ describe("GET /developer/documents?status= (B-14): filtro en SQL, no en memoria"
       .query({ status: "pending" })
       .set("Authorization", `Bearer ${tokenDev}`);
     const filasPending = pending.body.filter((d: { id: string }) => d.id === evidenceId);
-    expect(filasPending).toHaveLength(1);
+    expect(filasPending).toHaveLength(0);
   });
 });

@@ -2,13 +2,13 @@ import type { CapitalByProject, CapitalMonthlyPoint, CapitalSummary } from '@pla
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { ApiError, api } from '#/api/port'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { formatCurrency } from '#/i18n/format'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.capital'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const resumen = (sobre: Partial<CapitalSummary> = {}): CapitalSummary => ({
   raisedMinorUnits: 1000000,
@@ -61,6 +61,18 @@ describe('/developer/capital', () => {
     await screen.findByRole('status')
     expect(screen.queryByTestId('DEV-CAPITAL-SUMMARY-001')).toBeNull()
   })
+
+  it.each(['getCapitalSummary', 'getCapitalMonthly', 'getCapitalByProject'] as const)(
+    'si %s falla dice el error, no que no se levantó nada',
+    async (metodo) => {
+      mockear(resumen(), [], [])
+      vi.spyOn(api, metodo).mockRejectedValue(new ApiError(500, 'no'))
+      montarRuta(Route, '/developer/capital')
+
+      expect((await screen.findByRole('alert')).textContent).toBe(esAR['error.generic'])
+      expect(screen.queryByTestId('DEV-CAPITAL-SUMMARY-001')).toBeNull()
+    }
+  )
 
   it('con moneda única muestra el total levantado, una barra por mes y una card por proyecto', async () => {
     mockear(

@@ -1,14 +1,14 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { AuditEvent } from '#/api/types'
 import { truncateHash } from '#/components/domain/HashChip'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.audit-log'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const TXID = 'a'.repeat(64)
 
@@ -75,6 +75,16 @@ describe('/developer/audit-log', () => {
 
     const lista = await screen.findByTestId('DEV-AUDIT-LIST-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('developer.audit.empty'))).toBeNull()
+  })
+
+  it('si el registro no llega dice el error, no que no hay eventos', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'listAuditLog').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/audit-log')
+
+    const lista = await screen.findByTestId('DEV-AUDIT-LIST-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
     expect(screen.queryByText(t('developer.audit.empty'))).toBeNull()
   })
 

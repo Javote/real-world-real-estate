@@ -1,10 +1,10 @@
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { guardarCredencial, hashearPassword } from "../src/platform/credencial.js";
+import { FIXTURES } from "./global-setup.js";
 
 const login = async (email: string, password: string) =>
   (await request(app).post("/api/v1/auth/login").send({ email, password })).body.token as string;
@@ -17,7 +17,6 @@ const crearUsuarioBuyer = async (email: string, password: string) => {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash(password, 10),
       fullName: "Comprador de prueba",
       role: "buyer",
       isActive: true,
@@ -25,6 +24,7 @@ const crearUsuarioBuyer = async (email: string, password: string) => {
       updatedAt: ahora
     })
     .execute();
+  await guardarCredencial(db, id, await hashearPassword(password)).execute();
   return id;
 };
 
@@ -94,7 +94,12 @@ describe("emitir una invitación (punto 3)", () => {
 
   it("una unidad `sold` no admite invitación — 409 UNIT_NOT_AVAILABLE", async () => {
     const unidad = await crearUnidad(`SPEC201-C-${createId()}`);
-    await db.updateTable("Unit").set({ status: "sold" }).where("id", "=", unidad).execute();
+    await crearUsuarioBuyer("c0@spec201.local", "spec201pass");
+    const venta = await emitirInvitacion(unidad, "c0@spec201.local");
+    const vendida = await request(app)
+      .post(`/api/v1/investor/invitations/${venta.body.id}/accept`)
+      .set("Authorization", `Bearer ${await login("c0@spec201.local", "spec201pass")}`);
+    expect(vendida.status).toBe(201);
 
     const res = await emitirInvitacion(unidad, "c@spec201.local");
     expect(res.status).toBe(409);
@@ -218,6 +223,13 @@ describe("aceptar una invitación (transacción atómica)", () => {
       )
       .execute();
     expect(membresias).toHaveLength(1);
+
+    const dossiers = await db
+      .selectFrom("Dossier")
+      .select("id")
+      .where("unitId", "=", unidad)
+      .execute();
+    expect(dossiers).toHaveLength(1);
   });
 
   it("una invitación `pending` sobre una unidad ya `sold` a otro investor — 409 UNIT_NOT_AVAILABLE, sin tocar nada", async () => {
@@ -232,6 +244,13 @@ describe("aceptar una invitación (transacción atómica)", () => {
     const inv1 = await emitirInvitacion(unidad, email1);
     const invitacion1Id = inv1.body.id as string;
 
+    const aceptar1 = await request(app)
+      .post(`/api/v1/investor/invitations/${invitacion1Id}/accept`)
+      .set("Authorization", `Bearer ${token1}`);
+    expect(aceptar1.status).toBe(201);
+
+    // Dos pendientes a la vez ya no existen (H6, `Invitation_pending_key`): la que queda colgada de una
+    // unidad vendida es la de una base anterior a la 0016.
     const ahora = new Date();
     const invitacion2Id = createId();
     await db
@@ -249,11 +268,6 @@ describe("aceptar una invitación (transacción atómica)", () => {
         respondedAt: null
       })
       .execute();
-
-    const aceptar1 = await request(app)
-      .post(`/api/v1/investor/invitations/${invitacion1Id}/accept`)
-      .set("Authorization", `Bearer ${token1}`);
-    expect(aceptar1.status).toBe(201);
 
     const aceptar2 = await request(app)
       .post(`/api/v1/investor/invitations/${invitacion2Id}/accept`)

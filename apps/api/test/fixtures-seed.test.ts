@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { sembrarOrganizacion, sembrarProyecto, sembrarStages } from "../src/db/fixtures";
-import { db } from "../src/lib/db";
+import { sembrarOrganizacion, sembrarProyecto, sembrarStages } from "../src/db/fixtures.js";
+import { db } from "../src/lib/db.js";
 
 afterAll(async () => {
   await db.destroy();
@@ -52,8 +52,7 @@ describe("sembrarStages", () => {
     const projectId = await sembrarProyecto(db, {
       slug: "spec-017-proyecto-stages",
       name: "Proyecto de prueba de stages",
-      totalUnits: 1,
-      status: "planning"
+      totalUnits: 1
     });
 
     await sembrarStages(db, projectId, [
@@ -78,8 +77,7 @@ describe("sembrarStages", () => {
     const projectId = await sembrarProyecto(db, {
       slug: "spec-017-proyecto-stages-idempotente",
       name: "Proyecto de prueba idempotente",
-      totalUnits: 1,
-      status: "planning"
+      totalUnits: 1
     });
 
     const etapas = [{ name: "Fundación", sequenceOrder: 1, state: "InProgress" as const }];

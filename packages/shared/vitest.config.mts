@@ -5,7 +5,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "html"],
-      include: ["src/**"],
+      include: ["src/**/*.ts"],
       thresholds: {
         statements: 100,
         branches: 100,

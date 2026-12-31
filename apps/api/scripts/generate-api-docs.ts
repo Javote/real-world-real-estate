@@ -1,8 +1,10 @@
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { en } from "../src/lib/arrays";
-import { describeGuardEn, leerMontaje } from "../src/lib/route-inventory";
+import { en } from "../src/lib/arrays.js";
+import { esPuntoDeEntrada } from "../src/lib/punto-de-entrada.js";
+import { describeGuardEn, leerHttpApi, leerMontaje } from "../src/lib/route-inventory.js";
+import { PREFIJO_API } from "../src/platform/prefijo.js";
 
 type EjemploBody =
   | { modo: "raw"; body: Record<string, unknown> }
@@ -25,20 +27,6 @@ const EJEMPLOS_CAMINO_FELIZ: Record<string, EjemploBody> = {
       totalUnits: 24,
       status: "planning"
     }
-  },
-  "POST /api/v1/projects/:id/stages": {
-    modo: "raw",
-    body: { name: "Cimentación", sequenceOrder: 1, progressPercentage: 15 }
-  },
-  "POST /api/v1/projects/:id/evidence": {
-    modo: "formdata",
-    campos: [
-      { key: "file", type: "file" },
-      { key: "stageId", type: "text", value: "" },
-      { key: "evidenceType", type: "text", value: "document" },
-      { key: "category", type: "text", value: "permits" },
-      { key: "authoritative", type: "text", value: "false" }
-    ]
   },
   "POST /api/v1/investor/invitations/:id/accept": { modo: "raw", body: {} },
   "PATCH /api/v1/stages/:id/state": { modo: "raw", body: { state: "InProgress" } },
@@ -74,6 +62,16 @@ function agruparPorPrefijo(): Map<string, Map<string, string>> {
     for (const [clave, guards] of rutas) {
       existente.set(clave, guards.map(describeGuardEn).join(" + ") || "—");
     }
+    porPrefijo.set(prefijo, existente);
+  }
+
+  // Las del HttpApi, en la carpeta de su primer segmento: `/api/v1/notary/kpis`
+  // va en `/api/v1/notary`.
+  for (const [clave, { guards }] of leerHttpApi()) {
+    const segmento = en(en(clave.split(" "), 1).slice(PREFIJO_API.length).split("/"), 1);
+    const prefijo = `${PREFIJO_API}/${segmento}`;
+    const existente = porPrefijo.get(prefijo) ?? new Map<string, string>();
+    existente.set(clave, guards.map(describeGuardEn).join(" + ") || "—");
     porPrefijo.set(prefijo, existente);
   }
 
@@ -114,7 +112,14 @@ function aItemPostman(clave: string, descripcionGuards: string): PostmanRequestI
 }
 
 export function buildPostmanCollection(): object {
-  const folders: PostmanFolder[] = [...agruparPorPrefijo()]
+  const porPrefijo = agruparPorPrefijo();
+  const montadas = new Set([...porPrefijo.values()].flatMap((rutas) => [...rutas.keys()]));
+  const huerfanos = Object.keys(EJEMPLOS_CAMINO_FELIZ).filter((clave) => !montadas.has(clave));
+  if (huerfanos.length > 0) {
+    throw new Error(`[docs:api] ejemplo de una ruta que no está montada: ${huerfanos.join(", ")}`);
+  }
+
+  const folders: PostmanFolder[] = [...porPrefijo]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([prefijo, rutas]) => ({
       name: prefijo,
@@ -142,21 +147,19 @@ export function buildPostmanCollection(): object {
   };
 }
 
+// El vivo. El de `specs/evidencia-m3/2-api/` es la foto de M3 y no se regenera (D-103).
+export const ARCHIVO_POSTMAN = path.join(
+  import.meta.dirname,
+  "..",
+  "api-docs",
+  "propnexus.postman_collection.json"
+);
+
 function main() {
-  const salida = path.join(
-    __dirname,
-    "..",
-    "..",
-    "..",
-    "specs",
-    "evidencia-m3",
-    "2-api",
-    "postman"
-  );
-  mkdirSync(salida, { recursive: true });
-  const archivo = path.join(salida, "propnexus.postman_collection.json");
+  const archivo = ARCHIVO_POSTMAN;
+  mkdirSync(path.dirname(archivo), { recursive: true });
   writeFileSync(archivo, `${JSON.stringify(buildPostmanCollection(), null, 2)}\n`);
   console.log(`[docs:api] escrito ${archivo}`);
 }
 
-if (require.main === module) main();
+if (esPuntoDeEntrada(import.meta.url)) main();

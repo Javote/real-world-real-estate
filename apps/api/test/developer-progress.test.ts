@@ -1,9 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
-import { crearStageMinteado } from "./helpers/stages";
+import app from "../src/app.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { crearStageMinteado, siguienteOrden } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -40,7 +40,7 @@ beforeAll(async () => {
   const stage = await crearStageMinteado({
     projectId,
     name: "Stage con fecha de certificación",
-    sequenceOrder: Math.floor(Math.random() * 1_000_000) + 400_000,
+    sequenceOrder: siguienteOrden(),
     actorUserId: actorId
   });
   await db
@@ -52,7 +52,7 @@ beforeAll(async () => {
   await crearStageMinteado({
     projectId,
     name: "Stage sin certificar",
-    sequenceOrder: Math.floor(Math.random() * 1_000_000) + 500_000,
+    sequenceOrder: siguienteOrden(),
     actorUserId: actorId
   });
 });

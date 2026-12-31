@@ -2,11 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './project.$projectId.progress'
 
-const t = dictionary['es-AR']
+const t = esAR
 
 type Proyecto = Awaited<ReturnType<typeof api.getProject>>
 type Stages = Awaited<ReturnType<typeof api.listProjectStages>>
@@ -79,6 +79,16 @@ describe('/project/:projectId/progress (investor)', () => {
     expect(p.getAttribute('data-testid')).toBe('INV-PROJECT-STAGES-001')
   })
 
+  it('si las etapas no llegan dice el error, no que no hay ninguna', async () => {
+    mockear()
+    vi.spyOn(api, 'listProjectStages').mockRejectedValue(new ApiError(500, 'no'))
+    montar()
+
+    const seccion = await screen.findByTestId('INV-PROJECT-STAGES-001')
+    expect((await within(seccion).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(seccion.textContent).not.toContain(t['developer.progress.empty'])
+  })
+
   it('mientras carga: spinner, sin lista ni aviso de vacío', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'getProject').mockReturnValue(new Promise(() => {}))
@@ -103,7 +113,7 @@ describe('/project/:projectId/progress (investor)', () => {
     montar()
 
     const seccion = await screen.findByTestId('INV-PROJECT-STAGES-001')
-    await within(seccion).findByRole('button', { name: /^Etapa-3Etapa / })
+    await within(seccion).findByRole('button', { name: /^Etapa-3 ?Etapa / })
     expect(seccion.textContent).toContain('Etapa 1 de 3')
     expect(seccion.textContent).toContain('Etapa 3 de 3')
     expect(seccion.textContent).toContain(t['stage.state.Completed'])
@@ -118,7 +128,7 @@ describe('/project/:projectId/progress (investor)', () => {
     montar()
 
     const seccion = await screen.findByTestId('INV-PROJECT-STAGES-001')
-    await within(seccion).findByRole('button', { name: /^Etapa-3Etapa / })
+    await within(seccion).findByRole('button', { name: /^Etapa-3 ?Etapa / })
     expect(seccion.textContent).not.toContain('Finalización')
   })
 
@@ -127,7 +137,7 @@ describe('/project/:projectId/progress (investor)', () => {
     montar()
 
     const seccion = await screen.findByTestId('INV-PROJECT-STAGES-001')
-    await within(seccion).findByRole('button', { name: /^Etapa-2Etapa / })
+    await within(seccion).findByRole('button', { name: /^Etapa-2 ?Etapa / })
     expect(seccion.textContent).not.toContain('Etapa actual')
   })
 
@@ -142,9 +152,9 @@ describe('/project/:projectId/progress (investor)', () => {
     })
     montar()
 
-    const primera = await screen.findByRole('button', { name: /^Etapa-1Etapa / })
+    const primera = await screen.findByRole('button', { name: /^Etapa-1 ?Etapa / })
     await waitFor(() => expect(primera.textContent).toContain('+2'))
-    const segunda = screen.getByRole('button', { name: /^Etapa-2Etapa / })
+    const segunda = screen.getByRole('button', { name: /^Etapa-2 ?Etapa / })
     expect(segunda.textContent).not.toContain('+')
   })
 
@@ -152,7 +162,7 @@ describe('/project/:projectId/progress (investor)', () => {
     mockear()
     montar()
 
-    await userEvent.click(await screen.findByRole('button', { name: /^Etapa-3Etapa / }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Etapa-3 ?Etapa / }))
 
     await screen.findByText('/project/$projectId/stage/$stageId')
   })

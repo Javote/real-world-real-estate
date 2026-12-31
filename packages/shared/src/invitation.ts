@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { CURRENCY, MINOR_UNITS } from "./descripciones";
 
 export const createInvitationSchema = z.strictObject({
   unitId: z.string().min(1),
   investorEmail: z.email(),
-  amountMinorUnits: z.number().int().positive(),
-  currency: z.string().length(3)
+  amountMinorUnits: z.number().int().positive().describe(MINOR_UNITS),
+  currency: z.string().length(3).describe(CURRENCY)
 });
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 

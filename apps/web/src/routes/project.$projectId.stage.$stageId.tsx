@@ -2,31 +2,44 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { FileText, Images } from 'lucide-react'
 import { useState } from 'react'
-import { ApiError, api } from '#/api/port'
-import type { MerkleProof } from '#/api/types'
+import { claveDeError } from '#/api/claveDeError'
+import { archivoQueries, etapaQueries, evidenciaQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
-import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
-import { HashChip } from '#/components/domain/HashChip'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
-import { MerkleRootProof } from '#/components/domain/MerkleRootProof'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { TxidModal } from '#/components/domain/TxidModal'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
+import { PruebaDelPaquete } from '#/components/PruebaDelPaquete'
+import { ReglasDeLaEtapa } from '#/components/ReglasDeLaEtapa'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
-import { formatDate, formatDateTime, formatMonthYear } from '#/i18n/format'
+import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
+import {
+  formatCoordinate,
+  formatDate,
+  formatDateTime,
+  formatHoraDeCamara,
+  formatMonthYear
+} from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
+import { descargarEvidencia, useRegistrarApertura } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
+import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
+import { etiquetasDeDocumento, etiquetasDeGaleria, etiquetasDeTxid } from '#/lib/etiquetas'
 import {
   anclajeVigenteDelStage,
   esFoto,
   formatoArchivo,
   reintentarSiNoEsAusencia
 } from '#/lib/investor'
-import { bajarBlob } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/project/$projectId/stage/$stageId')({
+  loader: ({ context: { queryClient }, params: { projectId, stageId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.etapas(projectId))
+    void queryClient.prefetchQuery(etapaQueries.detalle(projectId, stageId))
+    void queryClient.prefetchQuery(proyectoQueries.documentos(projectId))
+  },
   component: InvestorStageDetail
 })
 
@@ -39,15 +52,14 @@ function InvestorStageDetail() {
   const [fotoInicial, setFotoInicial] = useState(0)
   const [docId, setDocId] = useState<string | null>(null)
   const [hito, setHito] = useState(false)
-  const [prueba, setPrueba] = useState<MerkleProof | null>(null)
+  const [pruebaDe, setPruebaDe] = useState<string | null>(null)
   const [txidModal, setTxidModal] = useState<{ txid: string; at: string; label: string } | null>(
     null
   )
   const objectUrl = useObjectUrls()
 
   const { data: stages } = useQuery({
-    queryKey: ['project', projectId, 'stages'],
-    queryFn: () => api.listProjectStages(projectId),
+    ...proyectoQueries.etapas(projectId),
     retry: reintentarSiNoEsAusencia
   })
 
@@ -56,48 +68,46 @@ function InvestorStageDetail() {
     error,
     isPending
   } = useQuery({
-    queryKey: ['project', projectId, 'stage', stageId],
-    queryFn: () => api.getProjectStage(projectId, stageId),
+    ...etapaQueries.detalle(projectId, stageId),
     retry: reintentarSiNoEsAusencia
   })
 
   const { data: bundleFiles } = useQuery({
-    queryKey: ['bundle', stage?.bundle?.id, 'files'],
-    queryFn: () => api.getBundleFiles(stage!.bundle!.id),
+    ...evidenciaQueries.delBundle(stage?.bundle?.id ?? ''),
     enabled: hito && Boolean(stage?.bundle?.id)
   })
 
-  const { data: documentosDelProyecto } = useQuery({
-    queryKey: ['project', projectId, 'documents'],
-    queryFn: () => api.listProjectDocuments(projectId),
+  const { data: documentosDelProyecto, error: errorDocumentos } = useQuery({
+    ...proyectoQueries.documentos(projectId),
     retry: reintentarSiNoEsAusencia
   })
+
+  useRegistrarApertura(stage ? { de: 'etapa', id: stage.id } : null)
 
   const fotos = (stage?.evidences ?? []).filter((e) => esFoto(e.evidenceType, e.mimeType))
   const docs = (stage?.evidences ?? []).filter((e) => !esFoto(e.evidenceType, e.mimeType))
 
   const { data: urls } = useQuery({
-    queryKey: ['stage-photos', stageId, fotos.map((f) => f.id).join(',')],
-    queryFn: async () => {
-      const pares = await Promise.all(
-        fotos.map(async (f) => ({
-          id: f.id,
-          url: objectUrl(await api.downloadEvidence(f.id))
-        }))
-      )
-      return Object.fromEntries(pares.map((p) => [p.id, p.url])) as Record<string, string>
-    },
-    gcTime: 0,
+    ...archivoQueries.fotosDeEtapa(
+      stageId,
+      fotos.map((f) => f.id),
+      objectUrl
+    ),
     enabled: fotos.length > 0
   })
 
   const docAbierto = docs.find((d) => d.id === docId)
 
-  if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+  const abrirHito = (evidenceId: string | null) => {
+    setPruebaDe(evidenceId)
+    setHito(true)
+  }
+
+  if (error && !stage) {
     return (
       <PanelLayout title={t('investor.project.stages')}>
-        <p data-testid="INV-STAGE-DETAIL-001">
-          {error.status === 403 ? t('error.forbidden') : t('error.notFound')}
+        <p role="alert" className={CARD_SHELL_EMPTY} data-testid="INV-STAGE-DETAIL-001">
+          {t(claveDeError(error))}
         </p>
       </PanelLayout>
     )
@@ -123,19 +133,24 @@ function InvestorStageDetail() {
   const total = stages?.length ?? 0
   const visibles = fotos.slice(0, 5)
 
-  const etiquetasDoc = {
-    verified: t('status.verified'),
-    pending: t('status.pending'),
-    view: t('document.view'),
-    download: t('document.download'),
-    copy: t('hash.copy'),
-    copied: t('hash.copied'),
-    hashLabel: t('hash.label')
+  const etiquetasDoc = etiquetasDeDocumento(t)
+
+  const loQueDeclara = (f: (typeof fotos)[number]) => {
+    const { photoTakenAt: hora, photoLatitudeE6: lat, photoLongitudeE6: lng } = f
+    const datos = [
+      ...(hora ? [formatHoraDeCamara(hora, locale)] : []),
+      ...(lat != null && lng != null
+        ? [`${formatCoordinate(lat / 1e6, locale)} / ${formatCoordinate(lng / 1e6, locale)}`]
+        : [])
+    ]
+    return datos.length
+      ? { caption: t('investor.stage.photoDeclares', { datos: datos.join(' · ') }) }
+      : {}
   }
 
   const imagenes = fotos.flatMap((f) => {
     const url = urls?.[f.id]
-    return url ? [{ url, alt: t('investor.stage.photos') }] : []
+    return url ? [{ url, alt: t('investor.stage.photos'), ...loQueDeclara(f) }] : []
   })
 
   return (
@@ -195,6 +210,7 @@ function InvestorStageDetail() {
                           src={urls[f.id]}
                           alt={t('investor.stage.photos')}
                           className="aspect-square w-full object-cover"
+                          decoding="async"
                         />
                       ) : (
                         <span className="flex aspect-square items-center justify-center">
@@ -229,6 +245,11 @@ function InvestorStageDetail() {
                 <FileText className="size-icon-inline text-primary" aria-hidden="true" />
                 {t('investor.stage.docs')}
               </h2>
+              {errorDocumentos && !documentosDelProyecto ? (
+                <p role="alert" className={CARD_SHELL_EMPTY}>
+                  {t(claveDeError(errorDocumentos))}
+                </p>
+              ) : null}
               {docs.length ? (
                 docs.map((d) => (
                   <DocumentCard
@@ -241,14 +262,8 @@ function InvestorStageDetail() {
                     showHash
                     labels={etiquetasDoc}
                     onView={() => setDocId(d.id)}
-                    onDownload={
-                      txidDe(d.id)
-                        ? () =>
-                            void api
-                              .downloadEvidence(d.id)
-                              .then((blob) => bajarBlob(blob, d.originalFilename))
-                        : undefined
-                    }
+                    onOpenProof={stage?.bundle ? () => abrirHito(d.id) : undefined}
+                    onDownload={txidDe(d.id) ? () => void descargarEvidencia(d) : undefined}
                   />
                 ))
               ) : (
@@ -258,8 +273,10 @@ function InvestorStageDetail() {
           </>
         )}
 
+        {stage ? <ReglasDeLaEtapa weightBps={stage.weightBps} policy={stage.policy} /> : null}
+
         {stage?.bundle ? (
-          <PrimaryButton onClick={() => setHito(true)}>
+          <PrimaryButton onClick={() => abrirHito(null)}>
             {t('investor.stage.openMilestone')}
           </PrimaryButton>
         ) : null}
@@ -270,83 +287,27 @@ function InvestorStageDetail() {
         onClose={() => setGaleria(false)}
         images={imagenes}
         initialIndex={fotoInicial}
-        labels={{
-          title: t('investor.stage.photos'),
-          close: t('investor.gallery.close'),
-          previous: t('investor.gallery.prev'),
-          next: t('investor.gallery.next'),
-          counter: (a, totalN) =>
-            t('investor.unit.galleryCounter', { actual: String(a), total: String(totalN) })
-        }}
+        labels={etiquetasDeGaleria(t, 'investor.stage.photos')}
       />
 
-      <DocumentViewerModal
-        open={Boolean(docAbierto)}
+      <VisorDeEvidencia
+        evidencia={docAbierto}
+        txid={docAbierto ? txidDe(docAbierto.id) : null}
         onClose={() => setDocId(null)}
         testId="INV-STAGE-DOCVIEW-002"
-        title={docAbierto?.category ?? t('investor.stage.docs')}
-        filename={docAbierto?.originalFilename ?? ''}
-        pageUrl=""
-        dateLabel={docAbierto ? formatDate(String(docAbierto.uploadedAt), locale) : ''}
-        txid={docAbierto ? txidDe(docAbierto.id) : null}
-        onDownload={
-          docAbierto && txidDe(docAbierto.id)
-            ? () =>
-                void api
-                  .downloadEvidence(docAbierto.id)
-                  .then((blob) => bajarBlob(blob, docAbierto.originalFilename))
-            : undefined
-        }
-        labels={{
-          verified: t('status.verified'),
-          pending: t('status.pending'),
-          download: t('document.download'),
-          watermark: t('document.watermark')
-        }}
       />
 
       {hitoDelStage ? (
-        <Dialog
-          open={hito}
-          onOpenChange={() => {
-            setHito(false)
-            setPrueba(null)
-          }}
-        >
+        <Dialog open={hito} onOpenChange={() => setHito(false)}>
           <DialogContent data-testid="INV-STAGE-MILESTONE-001">
             <DialogTitle className="text-h2 font-bold text-text-primary">
               {hitoDelStage.name}
             </DialogTitle>
-            <p className="text-body-sm text-text-muted">{t('investor.stage.verifiedDocs')}</p>
-            {(bundleFiles?.files ?? []).map((f) => (
-              <div
-                key={f.sha256Hash}
-                className="flex flex-col gap-s1 rounded-lg bg-surface-alt p-s3"
-              >
-                <span className="truncate text-body font-medium text-text-primary">
-                  {f.filename ?? f.sha256Hash}
-                </span>
-                <VerificationBadge
-                  txid={txidDelBundle}
-                  verifiedLabel={t('status.verified')}
-                  pendingLabel={t('status.pending')}
-                />
-                <HashChip
-                  hash={f.sha256Hash}
-                  copyLabel={t('hash.copy')}
-                  copiedLabel={t('hash.copied')}
-                />
-              </div>
-            ))}
-            <MerkleRootProof
-              testId="INV-MERKLE-PROOF-002"
-              merkleRoot={bundleFiles?.merkleRoot ?? hitoDelStage.raiz}
+            <PruebaDelPaquete
+              paquete={bundleFiles}
+              raiz={hitoDelStage.raiz}
               txid={txidDelBundle}
-              archivos={(bundleFiles?.files ?? []).map((f) => ({
-                id: f.sha256Hash,
-                nombre: f.filename ?? f.sha256Hash,
-                sha256: f.sha256Hash
-              }))}
+              evidenciaInicial={pruebaDe}
               onOpenTxid={
                 txidDelBundle && anclajeDelBundle
                   ? () =>
@@ -357,34 +318,7 @@ function InvestorStageDetail() {
                       })
                   : undefined
               }
-              onOpenArchivo={(archivo) => {
-                void api.getMerkleProof(hitoDelStage.bundleId, archivo.sha256).then(setPrueba)
-              }}
-              labels={{
-                rootLabel: t('merkle.root'),
-                txidLabel: t('hash.txidLabel'),
-                filesLabel: t('merkle.files'),
-                pending: t('status.pending'),
-                pendingRoot: t('merkle.pendingRoot'),
-                copy: t('hash.copy'),
-                copied: t('hash.copied')
-              }}
             />
-            {prueba?.proof.length ? (
-              <div className="flex flex-col gap-s2">
-                <span className="text-label font-bold uppercase text-text-muted">
-                  {t('merkle.proofPath')}
-                </span>
-                {prueba.proof.map((paso, i) => (
-                  <HashChip
-                    key={`${paso.sibling}-${i}`}
-                    hash={paso.sibling}
-                    copyLabel={t('hash.copy')}
-                    copiedLabel={t('hash.copied')}
-                  />
-                ))}
-              </div>
-            ) : null}
           </DialogContent>
         </Dialog>
       ) : null}
@@ -397,14 +331,7 @@ function InvestorStageDetail() {
           anchoredAt={txidModal.at}
           txid={txidModal.txid}
           formatDateTime={(iso) => formatDateTime(iso, locale)}
-          labels={{
-            title: t('txidModal.title'),
-            anchoredAtLabel: t('txidModal.anchoredAt'),
-            txidLabel: t('hash.txidLabel'),
-            openExplorer: t('txidModal.openExplorer'),
-            copy: t('hash.copy'),
-            copied: t('hash.copied')
-          }}
+          labels={etiquetasDeTxid(t)}
         />
       ) : null}
     </PanelLayout>

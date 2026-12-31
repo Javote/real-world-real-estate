@@ -1,12 +1,13 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { load } from "js-yaml";
 import { afterEach, describe, expect, it } from "vitest";
-import { motivoParaNoAnclar } from "../src/lib/anchor";
-import { en } from "../src/lib/arrays";
+import { motivoParaNoAnclar } from "../src/lib/anchor.js";
+import { en } from "../src/lib/arrays.js";
+import { VARIABLES_DEL_ENTORNO } from "../src/platform/config.js";
 
-const RAIZ = join(__dirname, "..", "..", "..");
+const RAIZ = join(import.meta.dirname, "..", "..", "..");
 
 interface EnvVar {
   key: string;
@@ -17,117 +18,260 @@ interface EnvVar {
 
 interface Servicio {
   name: string;
+  plan?: string;
   envVars?: EnvVar[];
   startCommand?: string;
   buildCommand?: string;
+  autoDeployTrigger?: string;
+  buildFilter?: { paths?: string[]; ignoredPaths?: string[] };
+  headers?: { path: string; name: string; value: string }[];
 }
 
-function servicioPorNombre(nombre: string): Servicio {
-  const doc = load(readFileSync(join(RAIZ, "render.yaml"), "utf8")) as {
-    services: Servicio[];
-  };
-  const servicio = doc.services.find((s) => s.name === nombre);
-  if (!servicio) throw new Error(`render.yaml no declara el servicio \`${nombre}\``);
+const PREPROD = "render.yaml";
+const MAINNET = "render.mainnet.yaml";
+
+function servicios(archivo: string): Servicio[] {
+  return (load(readFileSync(join(RAIZ, archivo), "utf8")) as { services: Servicio[] }).services;
+}
+
+function servicioPorNombre(nombre: string, archivo = PREPROD): Servicio {
+  const servicio = servicios(archivo).find((s) => s.name === nombre);
+  if (!servicio) throw new Error(`${archivo} no declara el servicio \`${nombre}\``);
   return servicio;
 }
 
 const servicioApi = () => servicioPorNombre("propnexus-api");
 const servicioWeb = () => servicioPorNombre("propnexus-web");
+const servicioApiMainnet = () => servicioPorNombre("propnexus-api-mainnet", MAINNET);
+const servicioWebMainnet = () => servicioPorNombre("propnexus-web-mainnet", MAINNET);
 
-const envDeclaradas = (): Map<string, EnvVar> =>
-  new Map((servicioApi().envVars ?? []).map((v) => [v.key, v]));
+const envDe = (servicio: Servicio): Map<string, EnvVar> =>
+  new Map((servicio.envVars ?? []).map((v) => [v.key, v]));
 
-describe("render.yaml — el anclaje que quedaría desplegado", () => {
-  const ANCHOR_MODE = process.env.ANCHOR_MODE;
-  const DATABASE_URL = process.env.DATABASE_URL;
+const APIS = [
+  ["propnexus-api", servicioApi, "Preprod"],
+  ["propnexus-api-mainnet", servicioApiMainnet, "Mainnet"]
+] as const;
+
+const TODOS = [
+  ["propnexus-api", servicioApi],
+  ["propnexus-web", servicioWeb],
+  ["propnexus-api-mainnet", servicioApiMainnet],
+  ["propnexus-web-mainnet", servicioWebMainnet]
+] as const;
+
+describe.each(APIS)("%s — el anclaje que quedaría desplegado", (_nombre, servicio, red) => {
+  const guardadas = {
+    ANCHOR_MODE: process.env.ANCHOR_MODE,
+    DATABASE_URL: process.env.DATABASE_URL,
+    CARDANO_NETWORK: process.env.CARDANO_NETWORK
+  };
 
   afterEach(() => {
-    if (ANCHOR_MODE === undefined) delete process.env.ANCHOR_MODE;
-    else process.env.ANCHOR_MODE = ANCHOR_MODE;
-    if (DATABASE_URL === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = DATABASE_URL;
+    for (const [clave, valor] of Object.entries(guardadas)) {
+      if (valor === undefined) delete process.env[clave];
+      else process.env[clave] = valor;
+    }
   });
 
-  it("no queda inhabilitado con el ANCHOR_MODE que declara el Blueprint", () => {
-    const declarado = envDeclaradas().get("ANCHOR_MODE");
-    expect(declarado?.value, "ANCHOR_MODE tiene que estar declarado con `value:`").toBeDefined();
+  it("no queda inhabilitado con el ANCHOR_MODE y la red que declara el Blueprint", () => {
+    const env = envDe(servicio());
+    const modo = env.get("ANCHOR_MODE");
+    expect(modo?.value, "ANCHOR_MODE tiene que estar declarado con `value:`").toBeDefined();
 
-    process.env.ANCHOR_MODE = String(declarado?.value);
+    process.env.ANCHOR_MODE = String(modo?.value);
+    process.env.CARDANO_NETWORK = String(env.get("CARDANO_NETWORK")?.value);
     process.env.DATABASE_URL = "libsql://propnexus-javote.aws-us-east-1.turso.io";
 
     expect(motivoParaNoAnclar()).toBeNull();
   });
 
   it("declara el modo en el Blueprint y no lo deja librado al dashboard", () => {
-    expect(envDeclaradas().get("ANCHOR_MODE")).toMatchObject({ value: expect.anything() });
+    expect(envDe(servicio()).get("ANCHOR_MODE")).toMatchObject({ value: expect.anything() });
   });
 
   it("declara los dos secretos del modo real, y como secretos", () => {
-    const env = envDeclaradas();
+    const env = envDe(servicio());
     for (const clave of ["BLOCKFROST_API_KEY", "SERVICE_WALLET_PRIVATE_KEY"]) {
-      expect(env.get(clave), `${clave} no está declarada en render.yaml`).toBeDefined();
+      expect(env.get(clave), `${clave} no está declarada`).toBeDefined();
       expect(env.get(clave), `${clave} no puede viajar con \`value:\``).toMatchObject({
         sync: false
       });
     }
   });
 
-  it("apunta a Preprod", () => {
-    expect(envDeclaradas().get("CARDANO_NETWORK")).toMatchObject({ value: "Preprod" });
+  it(`apunta a ${red}`, () => {
+    expect(envDe(servicio()).get("CARDANO_NETWORK")).toMatchObject({ value: red });
+  });
+});
+
+describe("las dos redes no se cruzan (D-013)", () => {
+  it("render.yaml no declara ningún servicio fuera de Preprod", () => {
+    const redes = servicios(PREPROD)
+      .map((s) => envDe(s).get("CARDANO_NETWORK")?.value)
+      .filter((v) => v !== undefined);
+
+    expect(redes).toEqual(["Preprod"]);
+  });
+
+  it("render.mainnet.yaml no declara ningún servicio fuera de Mainnet", () => {
+    const redes = servicios(MAINNET)
+      .map((s) => envDe(s).get("CARDANO_NETWORK")?.value)
+      .filter((v) => v !== undefined);
+
+    expect(redes).toEqual(["Mainnet"]);
+  });
+
+  it("los nombres de los servicios no se repiten entre los dos Blueprints", () => {
+    const preprod = servicios(PREPROD).map((s) => s.name);
+    const mainnet = servicios(MAINNET).map((s) => s.name);
+
+    expect(mainnet.every((n) => n.endsWith("-mainnet"))).toBe(true);
+    expect(preprod.some((n) => n.endsWith("-mainnet"))).toBe(false);
+  });
+
+  it("el bucket de mainnet no es el de Preprod", () => {
+    const bucket = (s: Servicio) => envDe(s).get("S3_BUCKET")?.value;
+
+    expect(bucket(servicioApiMainnet())).toBeDefined();
+    expect(bucket(servicioApiMainnet())).not.toBe(bucket(servicioApi()));
+  });
+
+  it("la web de mainnet lleva sus TXID al explorador de mainnet", () => {
+    expect(envDe(servicioWebMainnet()).get("VITE_EXPLORER_BASE")).toMatchObject({
+      value: "https://cardanoscan.io"
+    });
+  });
+
+  it("las dos redes anclan por Koios, sin clave (D-111, MCP-K y MCP-BF)", () => {
+    expect(envDe(servicioApi()).get("CARDANO_PROVIDER")).toMatchObject({ value: "koios" });
+    expect(envDe(servicioApiMainnet()).get("CARDANO_PROVIDER")).toMatchObject({ value: "koios" });
+  });
+
+  it("/mcp está encendido en Preprod y apagado en mainnet hasta la revisión legal (D-107)", () => {
+    expect(envDe(servicioApi()).get("MCP_HABILITADO")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("MCP_HABILITADO")).toMatchObject({ value: "false" });
+  });
+
+  it("en mainnet no se crean proyectos ni hilos v2 hasta G5, en la API y en la web (D-113)", () => {
+    expect(envDe(servicioApi()).get("ALTA_DE_PROYECTOS")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApi()).get("HILOS_V2")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("ALTA_DE_PROYECTOS")).toMatchObject({ value: "false" });
+    expect(envDe(servicioApiMainnet()).get("HILOS_V2")).toMatchObject({ value: "false" });
+    expect(envDe(servicioApi()).get("FIRMAS_DE_PERSONAS")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("FIRMAS_DE_PERSONAS")).toMatchObject({
+      value: "false"
+    });
+    expect(envDe(servicioWebMainnet()).get("VITE_ALTA_DE_PROYECTOS")).toMatchObject({
+      value: "false"
+    });
+  });
+
+  it("la API de mainnet va en free mientras Preprod está suspendida (D-105)", () => {
+    expect(servicioApiMainnet().plan).toBe("free");
+  });
+});
+
+describe("render.mainnet.yaml es render.yaml con otra red, no otra receta", () => {
+  it.each([
+    ["la API", servicioApi, servicioApiMainnet],
+    ["la web", servicioWeb, servicioWebMainnet]
+  ])("%s: mismo buildCommand y startCommand", (_cual, preprod, mainnet) => {
+    expect(mainnet().buildCommand).toBe(preprod().buildCommand);
+    expect(mainnet().startCommand).toBe(preprod().startCommand);
+  });
+
+  it("la API: las mismas variables, y los mismos secretos como secretos", () => {
+    const preprod = envDe(servicioApi());
+    const mainnet = envDe(servicioApiMainnet());
+
+    expect([...mainnet.keys()].sort()).toEqual([...preprod.keys()].sort());
+    for (const [clave, variable] of preprod) {
+      if (variable.sync === false) expect(mainnet.get(clave), clave).toMatchObject({ sync: false });
+    }
+  });
+
+  it("la web: solo `/assets/`, que lleva hash en el nombre, se cachea para siempre", () => {
+    expect(servicioWeb().headers).toEqual([
+      {
+        path: "/assets/*",
+        name: "Cache-Control",
+        value: "public, max-age=31536000, immutable"
+      }
+    ]);
+    expect(servicioWebMainnet().headers).toEqual(servicioWeb().headers);
+  });
+
+  it("la web: las mismas variables, más el explorador y el alta cerrada", () => {
+    const preprod = [
+      ...envDe(servicioWeb()).keys(),
+      "VITE_ALTA_DE_PROYECTOS",
+      "VITE_EXPLORER_BASE"
+    ].sort();
+
+    expect([...envDe(servicioWebMainnet()).keys()].sort()).toEqual(preprod);
   });
 });
 
 describe("render.yaml — cobertura de variables", () => {
-  const OPCIONALES = new Set(["PORT", "BLOCKFROST_URL", "NODE_ENV"]);
+  // `PORT` lo pone Render, `NODE_ENV` va inline en el startCommand y `BLOCKFROST_URL` tiene
+  // default en el adaptador. Los `SEED_*` son del seed de producción, que se corre a mano (RUNBOOK §1.3).
+  const OPCIONALES = new Set([
+    "PORT",
+    "BLOCKFROST_URL",
+    "NODE_ENV",
+    "SEED_ADMIN_EMAIL",
+    "SEED_ADMIN_PASSWORD",
+    "SEED_DEMO_PASSWORD"
+  ]);
 
-  function variablesQueElCodigoLee(): string[] {
-    const salida = execFileSync(
+  it.each(APIS)(
+    "%s declara toda variable del schema del entorno, salvo las opcionales conocidas",
+    (_nombre, servicio) => {
+      const declaradas = envDe(servicio());
+      const faltantes = VARIABLES_DEL_ENTORNO.filter(
+        (v) => !OPCIONALES.has(v) && !declaradas.has(v)
+      );
+
+      expect(faltantes, `sin declarar: ${faltantes.join(", ")}`).toEqual([]);
+    }
+  );
+
+  it("no exime variables que el schema ya no tiene", () => {
+    const leidas = new Set<string>(VARIABLES_DEL_ENTORNO);
+    const sobrantes = [...OPCIONALES].filter((v) => !leidas.has(v));
+
+    expect(sobrantes, `sobran en OPCIONALES: ${sobrantes.join(", ")}`).toEqual([]);
+  });
+
+  it("ningún archivo de la API lee `process.env` por su cuenta: todo pasa por `entorno()`", () => {
+    const { stdout } = spawnSync(
       "grep",
       [
-        "-rhoE",
+        "-rnE",
         "--include=*.ts",
         "--exclude=*.test.ts",
-        "\\benv\\.[A-Z][A-Z0-9_]{2,}",
+        "process\\.env(\\.|\\[)",
         join(RAIZ, "apps", "api", "src"),
         join(RAIZ, "packages", "cardano", "src")
       ],
       { encoding: "utf8" }
     );
 
-    return [
-      ...new Set(
-        salida
-          .split("\n")
-          .filter(Boolean)
-          .map((l) => l.replace("env.", ""))
-      )
-    ].sort();
-  }
-
-  it("declara toda variable que el código lee, salvo las opcionales conocidas", () => {
-    const declaradas = envDeclaradas();
-    const faltantes = variablesQueElCodigoLee().filter(
-      (v) => !OPCIONALES.has(v) && !declaradas.has(v)
-    );
-
-    expect(faltantes, `sin declarar en render.yaml: ${faltantes.join(", ")}`).toEqual([]);
-  });
-
-  it("no exime variables que el código ya no lee", () => {
-    const leidas = new Set(variablesQueElCodigoLee());
-    const sobrantes = [...OPCIONALES].filter((v) => !leidas.has(v));
-
-    expect(sobrantes, `sobran en OPCIONALES: ${sobrantes.join(", ")}`).toEqual([]);
+    expect(stdout).toBe("");
   });
 });
 
-describe("render.yaml — startCommand", () => {
+describe.each(APIS)("%s — startCommand", (_nombre, servicio) => {
   it("toda ruta de --require/-r/--loader/--import empieza con ./ o /", () => {
-    const comando = servicioApi().startCommand ?? "";
+    const comando = servicio().startCommand ?? "";
     const flags = /(?:--require|-r|--loader|--import)[= ]([^\s&]+)/g;
     const rutas = [...comando.matchAll(flags)].map((m) => en(m, 1));
 
-    expect(rutas.length, "no se encontró ningún --require en el startCommand").toBeGreaterThan(0);
+    expect(
+      rutas.length,
+      "no se encontró ningún flag de precarga en el startCommand"
+    ).toBeGreaterThan(0);
 
     const sinPrefijo = rutas.filter((r) => !r.startsWith("./") && !r.startsWith("/"));
     expect(
@@ -137,20 +281,29 @@ describe("render.yaml — startCommand", () => {
   });
 
   it("NODE_ENV nunca es una env var del servicio — rompe pnpm install en el build", () => {
-    expect(envDeclaradas().has("NODE_ENV")).toBe(false);
+    expect(envDe(servicio()).has("NODE_ENV")).toBe(false);
   });
 
   it("el startCommand fija NODE_ENV=production inline, para el proceso del servidor", () => {
-    expect(servicioApi().startCommand ?? "").toMatch(/\bNODE_ENV=production\b/);
+    expect(servicio().startCommand ?? "").toMatch(/\bNODE_ENV=production\b/);
   });
 });
 
 describe("render.yaml — buildCommand instala devDependencies pase lo que pase", () => {
-  it.each([
-    ["propnexus-api", servicioApi],
-    ["propnexus-web", servicioWeb]
-  ])("%s fuerza NODE_ENV=development antes de pnpm install", (_nombre, servicio) => {
+  it.each(TODOS)("%s fuerza NODE_ENV=development antes de pnpm install", (_nombre, servicio) => {
     const comando = servicio().buildCommand ?? "";
     expect(comando).toMatch(/NODE_ENV=development\s+pnpm install/);
+  });
+});
+
+describe("render.yaml — ningún deploy con CI en rojo", () => {
+  it.each(TODOS)("%s despliega solo cuando pasan los checks", (_nombre, servicio) => {
+    expect(servicio().autoDeployTrigger).toBe("checksPass");
+  });
+});
+
+describe("render.yaml — producción corre siempre el último commit (dueño, 2026-12-15)", () => {
+  it.each(TODOS)("%s despliega todo push, sin filtrar por archivos", (_nombre, servicio) => {
+    expect(servicio().buildFilter).toBeUndefined();
   });
 });

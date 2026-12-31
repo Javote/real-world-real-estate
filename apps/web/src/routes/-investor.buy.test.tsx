@@ -1,16 +1,16 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { Project } from '#/api/types'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { dispararMoveend, marker } from '#/test/leaflet-falso'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './investor.buy'
 
 vi.mock('leaflet', () => import('#/test/leaflet-falso'))
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const proyecto = (sobre: Partial<Project>): Project => ({
   id: 'p1',
@@ -83,6 +83,18 @@ describe('/investor/buy', () => {
       expect(within(lista).getByText(t('project.status.planning'))).toBeTruthy()
     })
 
+    it.each([
+      ['el listado', RUTA],
+      ['el mapa', `${RUTA}?view=map`]
+    ])('si los proyectos no llegan, %s dice el error', async (_, entrada) => {
+      preparar()
+      vi.spyOn(api, 'listProjects').mockRejectedValue(new ApiError(500, 'no'))
+      montar(entrada)
+
+      expect((await screen.findByRole('alert')).textContent).toBe(t('error.generic'))
+      expect(screen.queryByText(t('panel.investor.empty'))).toBeNull()
+    })
+
     it('sin proyectos y sin búsqueda muestra el vacío del panel', async () => {
       preparar([])
       montar()
@@ -106,6 +118,21 @@ describe('/investor/buy', () => {
 
       await waitFor(() => expect(router.state.location.pathname).toBe('/project/p1'))
     })
+  })
+
+  it('al buscar, el listado anterior queda a la vista mientras llega el nuevo', async () => {
+    const listar = preparar()
+    montar('/investor/buy?view=search')
+    await screen.findByText('Torre A')
+    listar.mockReturnValue(new Promise(() => {}))
+
+    await userEvent.type(screen.getByLabelText(t('buy.searchLabel')), 'Torre')
+
+    await waitFor(() =>
+      expect(screen.getByTestId('INV-BUY-LIST-001').getAttribute('aria-busy')).toBe('true')
+    )
+    expect(within(screen.getByTestId('INV-BUY-LIST-001')).getByText('Torre A')).toBeDefined()
+    expect(screen.queryByText(t('common.loading'))).toBeNull()
   })
 
   describe('favoritos', () => {
@@ -136,6 +163,88 @@ describe('/investor/buy', () => {
 
       await userEvent.click(screen.getByRole('button', { name: t('investor.favorites.unsave') }))
       expect(quitar).toHaveBeenCalledWith('p1')
+    })
+
+    it('el corazón cambia antes de que conteste la API', async () => {
+      preparar([TORRE_A, TORRE_B], [TORRE_A])
+      vi.spyOn(api, 'addFavorite').mockReturnValue(new Promise(() => {}))
+      montar()
+
+      await screen.findByText('Torre B')
+      await userEvent.click(
+        await screen.findByRole('button', { name: t('investor.favorites.save') })
+      )
+
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: t('investor.favorites.unsave') })
+        ).toHaveLength(2)
+      )
+    })
+
+    it('si la API falla, el corazón vuelve a como estaba', async () => {
+      preparar([TORRE_A, TORRE_B], [TORRE_A])
+      vi.mocked(api.listFavorites)
+        .mockResolvedValueOnce([TORRE_A])
+        .mockReturnValue(new Promise(() => {}))
+      const agregar = vi.spyOn(api, 'addFavorite').mockRejectedValue(new Error('caída'))
+      montar()
+
+      await screen.findByText('Torre B')
+      await userEvent.click(
+        await screen.findByRole('button', { name: t('investor.favorites.save') })
+      )
+
+      await waitFor(() => expect(agregar).toHaveBeenCalledWith('p2'))
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: t('investor.favorites.save') })).toHaveLength(
+          1
+        )
+      )
+      expect(screen.getAllByRole('button', { name: t('investor.favorites.unsave') })).toHaveLength(
+        1
+      )
+    })
+
+    it('dos cambios seguidos salen en orden, y solo el último refresca la lista', async () => {
+      preparar([TORRE_A, TORRE_B], [TORRE_A])
+      let terminarAgregar = () => {}
+      let terminarQuitar = () => {}
+      vi.spyOn(api, 'addFavorite').mockReturnValue(
+        new Promise<void>((r) => {
+          terminarAgregar = r
+        })
+      )
+      vi.spyOn(api, 'removeFavorite').mockReturnValue(
+        new Promise<void>((r) => {
+          terminarQuitar = r
+        })
+      )
+      montar()
+
+      await screen.findByText('Torre B')
+      await userEvent.click(
+        await screen.findByRole('button', { name: t('investor.favorites.save') })
+      )
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: t('investor.favorites.unsave') })
+        ).toHaveLength(2)
+      )
+      await userEvent.click(
+        screen.getAllByRole('button', { name: t('investor.favorites.unsave') })[0] as HTMLElement
+      )
+      expect(screen.getAllByRole('button', { name: t('investor.favorites.unsave') })).toHaveLength(
+        1
+      )
+      expect(api.removeFavorite).not.toHaveBeenCalled()
+
+      terminarAgregar()
+      await waitFor(() => expect(api.removeFavorite).toHaveBeenCalledWith('p1'))
+      expect(api.listFavorites).toHaveBeenCalledTimes(1)
+
+      terminarQuitar()
+      await waitFor(() => expect(api.listFavorites).toHaveBeenCalledTimes(2))
     })
 
     it('el corazón del listado no lleva el test ID de la pantalla de favoritos', async () => {
@@ -173,7 +282,7 @@ describe('/investor/buy', () => {
 
     it('un estado inválido en la URL no llega al pedido de proyectos', async () => {
       const listar = preparar()
-      montar(`${RUTA}?status=otro&sort=otro`)
+      montar(`${RUTA}?status=delayed&sort=otro`)
 
       await screen.findByText('Torre A')
       expect(listar).toHaveBeenCalledWith({})
@@ -181,17 +290,17 @@ describe('/investor/buy', () => {
 
     it('los valores válidos llegan a la pantalla y al pedido de proyectos', async () => {
       const listar = preparar()
-      const router = montar(`${RUTA}?q=torre&status=delayed&sort=name&city=Rosario`)
+      const router = montar(`${RUTA}?q=torre&status=in_progress&sort=name&city=Rosario`)
 
       await screen.findByText('Torre A')
       expect(busqueda(router)).toEqual({
         q: 'torre',
-        status: 'delayed',
+        status: 'in_progress',
         sort: 'name',
         city: 'Rosario'
       })
       expect(listar).toHaveBeenCalledWith({
-        status: 'delayed',
+        status: 'in_progress',
         q: 'torre',
         sort: 'name',
         city: 'Rosario'
@@ -327,17 +436,17 @@ describe('/investor/buy', () => {
       montar()
 
       await screen.findByText('Torre A')
-      expect(screen.queryByRole('button', { name: t('project.status.delayed') })).toBeNull()
+      expect(screen.queryByRole('button', { name: t('project.status.in_progress') })).toBeNull()
     })
 
     it('el chip de la búsqueda la quita; el del estado quita el estado', async () => {
       preparar()
-      const router = montar(`${RUTA}?q=torre&status=delayed`)
+      const router = montar(`${RUTA}?q=torre&status=in_progress`)
 
       await userEvent.click(await screen.findByRole('button', { name: 'torre' }))
-      await waitFor(() => expect(busqueda(router)).toEqual({ status: 'delayed' }))
+      await waitFor(() => expect(busqueda(router)).toEqual({ status: 'in_progress' }))
 
-      await userEvent.click(screen.getByRole('button', { name: t('project.status.delayed') }))
+      await userEvent.click(screen.getByRole('button', { name: t('project.status.in_progress') }))
       await waitFor(() => expect(busqueda(router)).toEqual({}))
     })
 
@@ -361,6 +470,18 @@ describe('/investor/buy', () => {
 
       await userEvent.clear(campo)
       await waitFor(() => expect(busqueda(router)).toEqual({ view: 'search' }))
+    })
+
+    it('si el campo ya tiene la `q` de la URL, la espera no navega', async () => {
+      preparar()
+      const router = montar(`${RUTA}?view=search&q=Des`)
+      await screen.findByLabelText(t('buy.searchLabel'))
+      const navegar = vi.spyOn(router, 'navigate')
+
+      await new Promise((r) => setTimeout(r, 350))
+
+      expect(navegar).not.toHaveBeenCalled()
+      expect(busqueda(router)).toEqual({ view: 'search', q: 'Des' })
     })
 
     it('el campo arranca con la `q` de la URL y muestra hasta cinco sugerencias', async () => {

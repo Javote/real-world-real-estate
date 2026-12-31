@@ -1,4 +1,6 @@
-import type { GeocodeResult } from "@plataforma/shared";
+import type { Esquemas } from "@plataforma/shared/http-api";
+
+type Resultado = typeof Esquemas.PuntoEncontrado.Type;
 
 export const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 export const USER_AGENT = "PropNexus/1.0 (+https://propnexus-web.onrender.com)";
@@ -31,11 +33,11 @@ export function crearGeocodificador({
   timeout = 8000,
   tamanoCache = 500
 }: Opciones = {}) {
-  const cache = new Map<string, GeocodeResult>();
+  const cache = new Map<string, Resultado>();
   let cola: Promise<unknown> = Promise.resolve();
   let ultimo = 0;
 
-  async function pedir(q: string): Promise<GeocodeResult> {
+  async function pedir(q: string): Promise<Resultado> {
     const espera = ultimo + espaciado - Date.now();
     if (espera > 0) await new Promise((r) => setTimeout(r, espera));
     ultimo = Date.now();
@@ -72,7 +74,7 @@ export function crearGeocodificador({
   }
 
   return {
-    buscar(q: string): Promise<GeocodeResult> {
+    buscar(q: string): Promise<Resultado> {
       const clave = q.trim().toLowerCase();
       const guardado = cache.get(clave);
       if (guardado) return Promise.resolve(guardado);

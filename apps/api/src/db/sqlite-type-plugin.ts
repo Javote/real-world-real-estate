@@ -5,7 +5,7 @@ import type {
   QueryResult,
   RootOperationNode,
   UnknownRow
-} from "../lib/kysely";
+} from "../lib/kysely.js";
 
 const TIMESTAMP_COLUMNS = new Set([
   "createdAt",
@@ -14,12 +14,19 @@ const TIMESTAMP_COLUMNS = new Set([
   "estimatedDelivery",
   "uploadedAt",
   "blockTimestamp",
-  "coverUpdatedAt"
+  "coverUpdatedAt",
+  "confirmedAt"
 ]);
 
-const BOOLEAN_COLUMNS = new Set(["isActive", "authoritative", "validationCritical"]);
+const BOOLEAN_COLUMNS = new Set([
+  "isActive",
+  "authoritative",
+  "validationCritical",
+  "emailVerified",
+  "banned"
+]);
 
-function coerceRow(row: UnknownRow): UnknownRow {
+export function coerceRow(row: UnknownRow): UnknownRow {
   const out: UnknownRow = {};
   for (const [key, value] of Object.entries(row)) {
     if (value !== null && TIMESTAMP_COLUMNS.has(key) && typeof value === "number") {

@@ -2,10 +2,12 @@ import {
   createInvitationSchema,
   createUnitSchema,
   cuidParamSchema,
+  DOMINIO_UNIDAD,
   developerContractSchema,
   developerUnitDirectoryEntrySchema,
   type InvitationStatus,
   invitationSchema,
+  MAQUINA_UNIDAD,
   paymentAttestationSchema,
   paymentReleaseResultSchema,
   positiveIntParamSchema,
@@ -17,31 +19,27 @@ import {
 } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import { createId } from "../db/id";
-import type { UserRole } from "../db/types";
-import { anchorCommitmentEvent, commitmentOf } from "../domain/anchoring";
-import { notify } from "../domain/notify";
-import { db } from "../lib/db";
-import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc";
-import { authenticate, authorize, projectScope } from "../middlewares/auth";
-import { paramValidator } from "../middlewares/validate-params";
-import { writeAuditLog } from "../utils/audit";
-import { relanzarRestriccionComoOrpc } from "./_shared";
+import { createId } from "../db/id.js";
+import { anchorCommitmentEvent, commitmentOf, reanclarDe } from "../domain/anchoring.js";
+import { cronogramasDe } from "../domain/cronograma.js";
+import { notify } from "../domain/notify.js";
+import { reconciliarParaLectura } from "../domain/reconcile.js";
+import { porProyecto, porReferencia } from "../lib/arrays.js";
+import { db, enLote } from "../lib/db.js";
+import { sql } from "../lib/kysely.js";
+import { conUsuario, delegarAOrpc, OpenAPIHandler, ORPCError, orpc, os } from "../lib/orpc.js";
+import { authenticate, authorize } from "../middlewares/auth.js";
+import { paramValidator } from "../middlewares/validate-params.js";
+import { documentoDe } from "../modules/contratos/rules.js";
+import * as encuestas from "../modules/encuestas/casos.js";
+import { auditSiGano } from "../platform/audit.js";
+import { idempotente } from "../platform/idempotencia.js";
+import { correr } from "../platform/servicios/correr.js";
+import { transicionar } from "../platform/transicion.js";
+import { writeAuditLog } from "../utils/audit.js";
+import { proyectosDe, relanzarRestriccionComoOrpc } from "./_shared.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/developer";
-
-type DeveloperContext = { user: { id: string; role: UserRole } };
-const orpc = os.$context<DeveloperContext>();
-
-class ReleaseExceedsContractError extends Error {
-  constructor(
-    readonly totalMinorUnits: number,
-    readonly releasedMinorUnits: number
-  ) {
-    super("Release would exceed the contract total");
-    this.name = "ReleaseExceedsContractError";
-  }
-}
 
 const router = Router();
 
@@ -59,10 +57,9 @@ const unitsOfProjectProcedure = os
       .selectFrom("Unit")
       .selectAll()
       .where("projectId", "=", input.id)
-      .orderBy("unitReference", "asc")
       .execute();
 
-    return unidades.map((u) => ({ ...u, status: u.status as UnitStatus }));
+    return unidades.sort(porReferencia).map((u) => ({ ...u, status: u.status as UnitStatus }));
   });
 const unitsOfProjectHandler = new OpenAPIHandler({ unitsOfProjectProcedure });
 
@@ -91,7 +88,7 @@ const createUnitProcedure = orpc
         id: createId(),
         projectId: input.id,
         unitReference: input.unitReference,
-        status: "available",
+        status: DOMINIO_UNIDAD.inicial,
         floor: input.floor ?? null,
         sizeM2: input.sizeM2 ?? null,
         priceMinorUnits: input.priceMinorUnits ?? null,
@@ -121,6 +118,7 @@ router.post(
     roles: ["admin", "developer"],
     acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
   }),
+  idempotente,
   delegarAOrpc(createUnitHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
@@ -131,14 +129,10 @@ const updateUnitProcedure = orpc
   .handler(async ({ input, context }) => {
     const { id, ...cambios } = input;
 
-    const unidad = await db.selectFrom("Unit").selectAll().where("id", "=", id).executeTakeFirst();
-    /* v8 ignore if -- @preserve: authorize({ proyecto: { via: "Unit" } }) ya cargó la unidad */
-    if (!unidad) throw new ORPCError("NOT_FOUND", { message: "Unit not found" });
-
     const actualizada = await db
       .updateTable("Unit")
       .set({ ...cambios, updatedAt: new Date() })
-      .where("id", "=", unidad.id)
+      .where("id", "=", id)
       .returningAll()
       .executeTakeFirstOrThrow();
 
@@ -146,7 +140,7 @@ const updateUnitProcedure = orpc
       actorUserId: context.user.id,
       action: "UPDATE_UNIT",
       entityType: "Unit",
-      entityId: unidad.id
+      entityId: id
     });
 
     return { ...actualizada, status: actualizada.status as UnitStatus };
@@ -166,15 +160,6 @@ const unitsProcedure = orpc
   .route({ method: "GET", path: "/units" })
   .output(z.array(developerUnitDirectoryEntrySchema))
   .handler(async ({ context }) => {
-    const proyectos = await db
-      .selectFrom("Project")
-      .select("id")
-      .where((eb) => projectScope(eb, context.user.role, context.user.id, ["developer"]))
-      .execute();
-
-    const ids = proyectos.map((p) => p.id);
-    if (ids.length === 0) return [];
-
     const unidades = await db
       .selectFrom("Unit")
       .innerJoin("Project", "Project.id", "Unit.projectId")
@@ -188,10 +173,14 @@ const unitsProcedure = orpc
         "Project.id as projectId",
         "Project.name as projectName"
       ])
-      .where("Unit.projectId", "in", ids)
+      .where("Unit.projectId", "in", proyectosDe(context.user, ["developer"]))
       .execute();
 
-    return unidades.map((u) => ({ ...u, status: u.status as UnitStatus }));
+    // Dos pasadas estables: el orden por referencia sobrevive dentro de cada proyecto.
+    return unidades
+      .sort(porReferencia)
+      .sort(porProyecto)
+      .map((u) => ({ ...u, status: u.status as UnitStatus }));
   });
 const unitsHandler = new OpenAPIHandler({ unitsProcedure });
 
@@ -216,40 +205,59 @@ const createInvitationProcedure = orpc
 
     if (!unidad) throw new ORPCError("BAD_REQUEST", { message: "Unit does not belong to project" });
 
-    if (unidad.status !== "available") {
-      throw errors.UNIT_NOT_AVAILABLE({ message: `Unit is ${unidad.status}, not available` });
-    }
-
+    // Un solo lote (SPEC-618): reclamar la unidad es la transición `available → reserved`, y la
+    // invitación y su audit entran solo si ese reclamo ganó. Dos invitaciones a la vez dan un ganador.
     const ahora = new Date();
-    const invitacion = await db
-      .insertInto("Invitation")
-      .values({
-        id: createId(),
-        projectId: input.id,
-        unitId: unidad.id,
-        investorEmail: input.investorEmail,
-        amountMinorUnits: input.amountMinorUnits,
-        currency: input.currency,
-        status: "pending",
-        createdById: context.user.id,
-        createdAt: ahora,
-        respondedAt: null
+    const invitacionId = createId();
+    const [, [invitacion]] = await enLote(
+      transicionar(db, "Unit", unidad.id, MAQUINA_UNIDAD.reservar, { updatedAt: ahora }),
+      db
+        .insertInto("Invitation")
+        .columns([
+          "id",
+          "projectId",
+          "unitId",
+          "investorEmail",
+          "amountMinorUnits",
+          "currency",
+          "status",
+          "createdById",
+          "createdAt",
+          "respondedAt"
+        ])
+        .expression(
+          db
+            .selectNoFrom((eb) => [
+              eb.val(invitacionId).as("id"),
+              eb.val(input.id).as("projectId"),
+              eb.val(unidad.id).as("unitId"),
+              eb.val(input.investorEmail).as("investorEmail"),
+              eb.val(input.amountMinorUnits).as("amountMinorUnits"),
+              eb.val(input.currency).as("currency"),
+              eb.val("pending").as("status"),
+              eb.val(context.user.id).as("createdById"),
+              eb.val(ahora).as("createdAt"),
+              eb.val(null).as("respondedAt")
+            ])
+            .where(sql<number>`changes()`, "=", 1)
+        )
+        .returningAll(),
+      auditSiGano(db, {
+        actorUserId: context.user.id,
+        action: "CREATE_INVITATION",
+        entityType: "Invitation",
+        entityId: invitacionId
       })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    );
 
-    await db
-      .updateTable("Unit")
-      .set({ status: "reserved", updatedAt: ahora })
-      .where("id", "=", unidad.id)
-      .execute();
-
-    await writeAuditLog({
-      actorUserId: context.user.id,
-      action: "CREATE_INVITATION",
-      entityType: "Invitation",
-      entityId: invitacion.id
-    });
+    if (!invitacion) {
+      const { status } = await db
+        .selectFrom("Unit")
+        .select("status")
+        .where("id", "=", unidad.id)
+        .executeTakeFirstOrThrow();
+      throw errors.UNIT_NOT_AVAILABLE({ message: `Unit is ${status}, not available` });
+    }
 
     const invitado = await db
       .selectFrom("User")
@@ -275,6 +283,7 @@ router.post(
     roles: ["admin", "developer"],
     acceso: { proyecto: { param: "id" }, membresias: ["developer"] }
   }),
+  idempotente,
   delegarAOrpc(createInvitationHandler, PREFIJO_ABSOLUTO, conUsuario)
 );
 
@@ -283,15 +292,31 @@ const contractsOfProjectProcedure = os
   .input(z.strictObject({ id: cuidParamSchema }))
   .output(z.array(developerContractSchema))
   .handler(async ({ input }) => {
+    await reconciliarParaLectura({ projectId: input.id });
+
     const contratos = await db
       .selectFrom("Contract")
       .innerJoin("Unit", "Unit.id", "Contract.unitId")
       .innerJoin("User", "User.id", "Contract.investorId")
+      .leftJoin("ContractDocument", (join) =>
+        join
+          .onRef("ContractDocument.contractId", "=", "Contract.id")
+          .on("ContractDocument.replacedAt", "is", null)
+      )
+      .leftJoin("OnChainEvent", (join) =>
+        join
+          .onRef("OnChainEvent.referenceId", "=", "Contract.id")
+          .on("OnChainEvent.eventType", "=", "CONTRACT_DOCUMENT")
+      )
       .select([
         "Contract.id as id",
         "Contract.totalMinorUnits as totalMinorUnits",
         "Contract.currency as currency",
         "Contract.signedAt as signedAt",
+        "ContractDocument.sha256Hash as sha256Hash",
+        "ContractDocument.uploadedAt as uploadedAt",
+        "ContractDocument.confirmedAt as confirmedAt",
+        "OnChainEvent.txid as documentTxid",
         "Unit.id as unitId",
         "Unit.unitReference as unitReference",
         "Unit.status as unitStatus",
@@ -301,51 +326,56 @@ const contractsOfProjectProcedure = os
       .where("Unit.projectId", "=", input.id)
       .execute();
 
-    const unitIds = [...new Set(contratos.map((c) => c.unitId))];
+    if (contratos.length === 0) return [];
 
-    const anclajes = unitIds.length
-      ? await db
-          .selectFrom("Invitation")
-          .innerJoin("OnChainEvent", (join) =>
-            join
-              .onRef("OnChainEvent.referenceId", "=", "Invitation.id")
-              .on("OnChainEvent.eventType", "=", "INVITATION_ACCEPTED")
-          )
-          .select([
-            "Invitation.unitId as unitId",
-            "Invitation.investorEmail as investorEmail",
-            "Invitation.respondedAt as respondedAt",
-            "OnChainEvent.txid as txid",
-            "OnChainEvent.commitment as commitment"
-          ])
-          .where("Invitation.unitId", "in", unitIds)
-          .where("Invitation.status", "=", "accepted")
-          .execute()
-      : [];
+    const [anclajes, cronogramas] = await Promise.all([
+      db
+        .selectFrom("Invitation")
+        .innerJoin("OnChainEvent", (join) =>
+          join
+            .onRef("OnChainEvent.referenceId", "=", "Invitation.id")
+            .on("OnChainEvent.eventType", "=", "INVITATION_ACCEPTED")
+        )
+        .select([
+          "Invitation.unitId as unitId",
+          "Invitation.investorEmail as investorEmail",
+          "Invitation.respondedAt as respondedAt",
+          "OnChainEvent.txid as txid",
+          "OnChainEvent.commitment as commitment"
+        ])
+        .where("Invitation.unitId", "in", [...new Set(contratos.map((c) => c.unitId))])
+        .where("Invitation.status", "=", "accepted")
+        .execute(),
+      cronogramasDe(input.id, contratos)
+    ]);
 
-    return contratos.map(({ investorEmail, ...contrato }) => {
-      const candidatos = anclajes.filter(
-        (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
-      );
+    return contratos.map(
+      ({ investorEmail, sha256Hash, uploadedAt, confirmedAt, documentTxid, ...contrato }) => {
+        const candidatos = anclajes.filter(
+          (a) => a.unitId === contrato.unitId && a.investorEmail === investorEmail
+        );
 
-      const firmado = contrato.signedAt;
-      const anclaje = candidatos.reduce<(typeof candidatos)[number] | null>((mejor, a) => {
-        if (mejor === null) return a;
-        if (firmado === null) return mejor;
-        const distancia = (c: (typeof candidatos)[number]) => {
-          const respondido = c.respondedAt;
-          return respondido === null ? Number.POSITIVE_INFINITY : Math.abs(respondido - firmado);
+        const firmado = contrato.signedAt;
+        const anclaje = candidatos.reduce<(typeof candidatos)[number] | null>((mejor, a) => {
+          if (mejor === null) return a;
+          if (firmado === null) return mejor;
+          const distancia = (c: (typeof candidatos)[number]) => {
+            const respondido = c.respondedAt;
+            return respondido === null ? Number.POSITIVE_INFINITY : Math.abs(respondido - firmado);
+          };
+          return distancia(a) < distancia(mejor) ? a : mejor;
+        }, null);
+
+        return {
+          ...contrato,
+          unitStatus: contrato.unitStatus as UnitStatus,
+          txid: anclaje?.txid ?? null,
+          commitment: anclaje?.commitment ?? null,
+          document: documentoDe({ sha256Hash, uploadedAt, confirmedAt, documentTxid }),
+          schedule: cronogramas.get(contrato.id)!
         };
-        return distancia(a) < distancia(mejor) ? a : mejor;
-      }, null);
-
-      return {
-        ...contrato,
-        unitStatus: contrato.unitStatus as UnitStatus,
-        txid: anclaje?.txid ?? null,
-        commitment: anclaje?.commitment ?? null
-      };
-    });
+      }
+    );
   });
 const contractsOfProjectHandler = new OpenAPIHandler({ contractsOfProjectProcedure });
 
@@ -384,15 +414,13 @@ const releasePaymentProcedure = orpc
       .select([
         "Contract.id as id",
         "Contract.unitId as unitId",
+        "Contract.investorId as investorId",
         "Contract.currency as currency",
         "Contract.totalMinorUnits as totalMinorUnits",
         "Unit.projectId as projectId"
       ])
       .where("Contract.id", "=", input.id)
-      .executeTakeFirst();
-
-    /* v8 ignore if -- @preserve: authorize({ proyecto: { via: "Contract" } }) ya cargó el contrato, con el mismo join a Unit */
-    if (!contrato) throw new ORPCError("NOT_FOUND", { message: "Contract not found" });
+      .executeTakeFirstOrThrow();
 
     const stage = await db
       .selectFrom("Stage")
@@ -408,56 +436,60 @@ const releasePaymentProcedure = orpc
 
     const ahora = new Date();
 
-    const resultado = await db
-      .transaction()
-      .execute(async (trx) => {
-        const previa = await trx
-          .selectFrom("PaymentAttestation")
-          .selectAll()
-          .where("contractId", "=", contrato.id)
-          .where("stageNumber", "=", stageNumber)
-          .executeTakeFirst();
+    const previaDe = () =>
+      db
+        .selectFrom("PaymentAttestation")
+        .selectAll()
+        .where("contractId", "=", contrato.id)
+        .where("stageNumber", "=", stageNumber)
+        .executeTakeFirst();
 
-        if (previa) return { fila: previa, yaExistia: true as const };
+    // Una sola sentencia (SPEC-618): la regla de no pasarse del total va en el WHERE, así no hay
+    // ventana entre sumar lo liberado y escribir. Si la etapa ya tenía su liberación, el UNIQUE
+    // (contractId, stageNumber) la deja sin fila y se devuelve esa (200), aunque haya ganado otra a la vez.
+    const liberar = () =>
+      db
+        .insertInto("PaymentAttestation")
+        .columns([
+          "id",
+          "contractId",
+          "stageNumber",
+          "amountMinorUnits",
+          "releasedById",
+          "releasedAt"
+        ])
+        .expression(
+          db
+            .selectNoFrom((eb) => [
+              eb.val(createId()).as("id"),
+              eb.val(contrato.id).as("contractId"),
+              eb.val(stageNumber).as("stageNumber"),
+              eb.val(input.amountMinorUnits).as("amountMinorUnits"),
+              eb.val(context.user.id).as("releasedById"),
+              eb.val(ahora).as("releasedAt")
+            ])
+            .where(
+              sql<number>`(select coalesce(sum(${sql.ref("amountMinorUnits")}), 0) from ${sql.table("PaymentAttestation")} where ${sql.ref("contractId")} = ${contrato.id}) + ${input.amountMinorUnits}`,
+              "<=",
+              contrato.totalMinorUnits
+            )
+        )
+        .onConflict((oc) => oc.columns(["contractId", "stageNumber"]).doNothing())
+        .returningAll()
+        .executeTakeFirst();
 
-        const liberado = await trx
-          .selectFrom("PaymentAttestation")
-          .select((eb) => eb.fn.sum<number>("amountMinorUnits").as("total"))
-          .where("contractId", "=", contrato.id)
-          .executeTakeFirst();
-
-        const liberadoHastaAhora = Number(liberado?.total ?? 0);
-        if (liberadoHastaAhora + input.amountMinorUnits > contrato.totalMinorUnits) {
-          throw new ReleaseExceedsContractError(contrato.totalMinorUnits, liberadoHastaAhora);
-        }
-
-        const fila = await trx
-          .insertInto("PaymentAttestation")
-          .values({
-            id: createId(),
-            contractId: contrato.id,
-            stageNumber,
-            amountMinorUnits: input.amountMinorUnits,
-            releasedById: context.user.id,
-            releasedAt: ahora
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-
-        return { fila, yaExistia: false as const };
-      })
-      .catch((err) => {
-        if (err instanceof ReleaseExceedsContractError) {
-          throw errors[RELEASE_EXCEEDS_CONTRACT]({
-            message: "Release would exceed the contract total"
-          });
-        }
-        throw err;
+    const release = await liberar();
+    if (!release) {
+      const previa = await previaDe();
+      if (previa) {
+        // Liberar de nuevo reancla la liberación cuyo anclaje quedó sin salir (H10).
+        await reanclarDe("PAYMENT_RELEASE", previa.id);
+        return { status: 200 as const, body: previa };
+      }
+      throw errors[RELEASE_EXCEEDS_CONTRACT]({
+        message: "Release would exceed the contract total"
       });
-
-    const { fila: release, yaExistia } = resultado;
-
-    if (yaExistia) return { status: 200 as const, body: release };
+    }
 
     const anchor = await anchorCommitmentEvent({
       projectId: contrato.projectId,
@@ -479,6 +511,14 @@ const releasePaymentProcedure = orpc
       entityId: release.id,
       metadata: { stageNumber, txid: anchor.txid }
     });
+
+    await correr(
+      encuestas.enviarPorPrimeraLiberacion({
+        investorId: contrato.investorId,
+        projectId: contrato.projectId,
+        unitId: contrato.unitId
+      })
+    );
 
     return { status: 201 as const, body: { ...release, anchor } };
   });

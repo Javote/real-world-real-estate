@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cargarDiccionario } from './dictionary'
 import { LocaleProvider, useTranslation } from './useTranslation'
 
 function Probe() {
@@ -66,10 +67,18 @@ describe('LocaleProvider / useTranslation', () => {
       )
     }
 
+    const vistos: [locale: string, lang: string][] = []
+    function Espia() {
+      const { locale } = useTranslation()
+      vistos.push([locale, document.documentElement.lang])
+      return null
+    }
+
     render(
       <LocaleProvider>
         <Probe />
         <Toggle />
+        <Espia />
       </LocaleProvider>
     )
     await screen.findByText('locale: es-AR')
@@ -79,6 +88,7 @@ describe('LocaleProvider / useTranslation', () => {
 
     await screen.findByText('locale: en-US')
     expect(document.documentElement.lang).toBe('en-US')
+    expect(vistos.filter(([locale, lang]) => locale !== lang)).toEqual([])
   })
 
   it('persiste la locale elegida entre montajes (localStorage)', async () => {
@@ -91,6 +101,20 @@ describe('LocaleProvider / useTranslation', () => {
     )
 
     await screen.findByText('Sign in')
+  })
+
+  it('con en-US guardado y su diccionario ya bajado, el primer render ya sale en inglés', async () => {
+    window.localStorage.setItem('propnexus.lang', 'en-US')
+    await cargarDiccionario('en-US')
+
+    render(
+      <LocaleProvider>
+        <Probe />
+      </LocaleProvider>
+    )
+
+    expect(screen.getByText('Sign in')).not.toBeNull()
+    expect(document.documentElement.lang).toBe('en-US')
   })
 
   it('tDinamico: devuelve la traducción si la clave existe en el diccionario', async () => {

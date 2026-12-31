@@ -1,27 +1,19 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { InvestorInvitation } from '#/api/types'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
+import { fabrica } from '#/test/fabrica'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './investor.notifications'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const ahora = new Date().toISOString()
 
-const notificacion = (id: string, sobre: Record<string, unknown> = {}) =>
-  ({
-    id,
-    category: 'stage',
-    titleKey: 'notif.titulo.inexistente',
-    params: {},
-    unitId: null,
-    readAt: null,
-    createdAt: ahora,
-    ...sobre
-  }) as never
+const notificacion = (id: string, sobre: Parameters<typeof fabrica.notificacion>[0] = {}) =>
+  fabrica.notificacion({ id, titleKey: 'notif.titulo.inexistente', createdAt: ahora, ...sobre })
 
 const invitacion = (sobre: Partial<InvestorInvitation> = {}): InvestorInvitation => ({
   id: 'inv-1',
@@ -87,6 +79,34 @@ describe('/investor/notifications', () => {
     expect(marcar).toHaveBeenCalledTimes(1)
   })
 
+  it('la encuesta NPS lleva a su pantalla con el token, y la marca leída solo si no lo estaba', async () => {
+    autenticarComo(INVESTOR_USER)
+    vi.spyOn(api, 'listNotifications').mockResolvedValue([
+      notificacion('n-1', {
+        category: 'release',
+        titleKey: 'notifications.survey.nps',
+        params: { surveyToken: 'tok-1' }
+      }),
+      notificacion('n-2', {
+        category: 'release',
+        titleKey: 'clave.leida',
+        params: { surveyToken: 'tok-2' },
+        readAt: ahora
+      })
+    ])
+    const marcar = vi.spyOn(api, 'markNotificationRead').mockResolvedValue(undefined as never)
+    const router = montarRuta(Route, '/investor/notifications', ['/survey/$token'])
+
+    await userEvent.click(await screen.findByText(t('notifications.survey.nps')))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/survey/tok-1'))
+    expect(marcar).toHaveBeenCalledWith('n-1')
+
+    await router.navigate({ to: '/investor/notifications' })
+    await userEvent.click(await screen.findByText('clave.leida'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/survey/tok-2'))
+    expect(marcar).toHaveBeenCalledTimes(1)
+  })
+
   it('una clave de título que el diccionario conoce se muestra traducida', async () => {
     autenticarComo(INVESTOR_USER)
     vi.spyOn(api, 'listNotifications').mockResolvedValue([
@@ -97,7 +117,7 @@ describe('/investor/notifications', () => {
     await screen.findByText(t('investor.notifications.empty'))
   })
 
-  it('filtrar por categoría pide solo esa categoría; "Todas" vuelve a pedir sin filtro', async () => {
+  it('filtrar por categoría pide solo esa categoría; "Todas" vuelve a la lista sin filtro, de la caché', async () => {
     autenticarComo(INVESTOR_USER)
     const listar = vi
       .spyOn(api, 'listNotifications')
@@ -109,8 +129,29 @@ describe('/investor/notifications', () => {
     await userEvent.click(screen.getByRole('button', { name: t('audit.category.documento') }))
     await waitFor(() => expect(listar).toHaveBeenLastCalledWith({ category: 'document' }))
 
-    await userEvent.click(screen.getByRole('button', { name: t('developer.audit.all') }))
-    await waitFor(() => expect(listar).toHaveBeenLastCalledWith(undefined))
+    const todas = screen.getByRole('button', { name: t('developer.audit.all') })
+    await userEvent.click(todas)
+    await waitFor(() => expect(todas.getAttribute('aria-pressed')).toBe('true'))
+    screen.getByText('clave.doc')
+    expect(listar).toHaveBeenCalledTimes(2)
+  })
+
+  it('al cambiar el filtro, la lista anterior queda a la vista mientras llega la nueva', async () => {
+    autenticarComo(INVESTOR_USER)
+    const listar = vi
+      .spyOn(api, 'listNotifications')
+      .mockResolvedValue([notificacion('n-1', { category: 'document', titleKey: 'clave.doc' })])
+    montarRuta(Route, '/investor/notifications')
+    await screen.findByText('clave.doc')
+    listar.mockReturnValue(new Promise(() => {}))
+
+    await userEvent.click(screen.getByRole('button', { name: t('audit.category.documento') }))
+
+    await waitFor(() =>
+      expect(screen.getByTestId('INV-NOTIF-LIST-001').getAttribute('aria-busy')).toBe('true')
+    )
+    expect(screen.getByText('clave.doc')).toBeDefined()
+    expect(screen.queryByText(t('common.loading'))).toBeNull()
   })
 
   it('cada categoría del filtro se puede elegir', async () => {
@@ -243,7 +284,11 @@ describe('/investor/notifications', () => {
   })
 
   describe('la invitación que llega como notificación (sin link)', () => {
-    const aviso = (id: string, invitationId: unknown, sobre: Record<string, unknown> = {}) =>
+    const aviso = (
+      id: string,
+      invitationId: string | undefined,
+      sobre: Parameters<typeof fabrica.notificacion>[0] = {}
+    ) =>
       notificacion(id, {
         titleKey: 'notifications.invitation.received',
         params: invitationId === undefined ? {} : { invitationId },
@@ -355,5 +400,46 @@ describe('/investor/notifications', () => {
     await waitFor(() => expect(screen.queryByTestId('INV-INVITE-VIEW-001')).toBeNull())
     expect(aceptar).not.toHaveBeenCalled()
     expect(rechazar).not.toHaveBeenCalled()
+  })
+
+  it('entrar con ?category= pide esa categoría, y una que no existe se descarta', async () => {
+    autenticarComo(INVESTOR_USER)
+    const listar = vi.spyOn(api, 'listNotifications').mockResolvedValue([])
+    montarRuta(Route, '/investor/notifications', [], '/investor/notifications?category=release')
+
+    await screen.findByText(t('investor.notifications.empty'))
+    expect(listar).toHaveBeenCalledWith({ category: 'release' })
+    expect(
+      screen
+        .getByRole('button', { name: t('audit.category.liberacion') })
+        .getAttribute('aria-pressed')
+    ).toBe('true')
+  })
+
+  it('rechazar con un filtro puesto saca la invitación de la URL y deja el filtro', async () => {
+    autenticarComo(INVESTOR_USER)
+    vi.spyOn(api, 'listNotifications').mockResolvedValue([])
+    vi.spyOn(api, 'getInvitation').mockResolvedValue(invitacion())
+    vi.spyOn(api, 'declineInvitation').mockResolvedValue(undefined as never)
+    const router = montarRuta(
+      Route,
+      '/investor/notifications',
+      [],
+      '/investor/notifications?invitation=inv-1&category=stage'
+    )
+
+    await userEvent.click(await screen.findByText(t('investor.invite.cta')))
+    await userEvent.click(await screen.findByTestId('INV-INVITE-DECLINE-003'))
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ category: 'stage' }))
+  })
+
+  it('si la lista falla, el error, no el vacío', async () => {
+    autenticarComo(INVESTOR_USER)
+    vi.spyOn(api, 'listNotifications').mockRejectedValue(new ApiError(500, 'boom'))
+    montarRuta(Route, '/investor/notifications')
+
+    expect((await screen.findByRole('alert')).textContent).toBe(t('error.generic'))
+    expect(screen.queryByText(t('investor.notifications.empty'))).toBeNull()
   })
 })

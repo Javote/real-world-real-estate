@@ -1,14 +1,14 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { DeveloperProject } from '#/api/types'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { formatCurrency, formatMonthYear } from '#/i18n/format'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.projects'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const completo = (sobre: Partial<DeveloperProject> = {}): DeveloperProject => ({
   id: 'p1',
@@ -64,6 +64,16 @@ describe('/developer/projects', () => {
 
     const lista = await screen.findByTestId('DEV-PROJECTS-LIST-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('developer.projects.empty'))).toBeNull()
+  })
+
+  it('si la consulta falla dice el error, no que no hay ninguno', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'listDeveloperProjects').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/projects')
+
+    const lista = await screen.findByTestId('DEV-PROJECTS-LIST-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
     expect(screen.queryByText(t('developer.projects.empty'))).toBeNull()
   })
 

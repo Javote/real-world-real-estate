@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import * as Sentry from '@sentry/react'
 import { describe, expect, it, vi } from 'vitest'
+import { reportarError } from './observability'
 import { registrarServiceWorker } from './pwa'
 
-vi.mock('@sentry/react', () => ({ captureException: vi.fn() }))
+vi.mock('./observability', () => ({ reportarError: vi.fn() }))
 
 const WEB = join(import.meta.dirname, '..', '..')
 
@@ -40,7 +40,7 @@ describe('registrarServiceWorker', () => {
     const contenedor = contenedorFalso(() => Promise.reject(error))
     registrarServiceWorker(true, contenedor)
     window.dispatchEvent(new Event('load'))
-    await vi.waitFor(() => expect(Sentry.captureException).toHaveBeenCalledWith(error))
+    await vi.waitFor(() => expect(reportarError).toHaveBeenCalledWith(error))
   })
 })
 

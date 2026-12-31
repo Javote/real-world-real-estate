@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { DollarSign, FileText, Home, TrendingUp, Upload, Users } from 'lucide-react'
-import { api } from '#/api/port'
+import { capitalQueries, proyectoQueries } from '#/api/queries'
 import { ActionCard } from '#/components/domain/ActionCard'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
@@ -13,6 +14,10 @@ import { cn } from '#/lib/cn'
 import { avanceDeStages, TONO_PROYECTO } from '#/lib/stageProgress'
 
 export const Route = createFileRoute('/developer/project/$projectId/')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.detalleDelDeveloper(projectId))
+    void queryClient.prefetchQuery(capitalQueries.porProyecto())
+  },
   component: DeveloperProjectDetail
 })
 
@@ -21,15 +26,9 @@ function DeveloperProjectDetail() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: proyecto } = useQuery({
-    queryKey: ['developer', 'project', projectId],
-    queryFn: () => api.getDeveloperProject(projectId)
-  })
+  const { data: proyecto, error } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
-  const { data: capitalPorProyecto } = useQuery({
-    queryKey: ['developer', 'capital', 'by-project'],
-    queryFn: api.getCapitalByProject
-  })
+  const { data: capitalPorProyecto } = useQuery(capitalQueries.porProyecto())
 
   const capital = capitalPorProyecto?.find((p) => p.projectId === projectId)
   const ubicacion = [proyecto?.city, proyecto?.country].filter(Boolean).join(', ')
@@ -37,7 +36,7 @@ function DeveloperProjectDetail() {
   return (
     <PanelLayout
       title={proyecto?.name ?? t('developer.project.title')}
-      {...(ubicacion ? { context: ubicacion } : {})}
+      context={proyecto ? ubicacion : null}
       back={{
         label: t('nav.back'),
         onClick: () => void navigate({ to: '/developer/projects' })
@@ -56,7 +55,9 @@ function DeveloperProjectDetail() {
               {t(`project.status.${proyecto.status}`)}
             </StatusPill>
           </article>
-        ) : null}
+        ) : (
+          <CargandoOError error={error} />
+        )}
 
         <div className="grid grid-cols-2 gap-s3">
           <ActionCard
@@ -107,7 +108,7 @@ function DeveloperProjectDetail() {
 
         <div className="grid grid-cols-3 gap-s3">
           <StatCard
-            value={`${avanceDeStages(proyecto?.stages ?? [])}%`}
+            value={proyecto ? `${avanceDeStages(proyecto.stages)}%` : t('panel.emptyValue')}
             label={t('developer.project.progress')}
             icon={TrendingUp}
             tone="trend"
@@ -123,7 +124,7 @@ function DeveloperProjectDetail() {
             tone="financial"
           />
           <StatCard
-            value={String(capital?.investors ?? 0)}
+            value={capitalPorProyecto ? String(capital?.investors ?? 0) : t('panel.emptyValue')}
             label={t('developer.project.investors')}
             icon={Users}
             tone="people"

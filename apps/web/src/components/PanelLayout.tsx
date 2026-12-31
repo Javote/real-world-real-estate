@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { User } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useLayoutEffect, useState } from 'react'
-import { api } from '#/api/port'
+import { notificacionQueries } from '#/api/queries'
 import { getSession } from '#/auth/session'
 import { BottomNav } from '#/components/domain/BottomNav'
 import { GradientHeader } from '#/components/domain/GradientHeader'
@@ -17,7 +17,7 @@ type Rol = keyof typeof NAV_TABS
 
 interface Cabecera {
   title: string
-  context?: string
+  context?: string | null
   back?: { label: string; onClick: () => void }
   headerAction?: ReactNode
 }
@@ -73,10 +73,7 @@ function EncabezadoDelPanel({ rol, cabecera }: { rol: Rol; cabecera: CabeceraSto
 
   useLayoutEffect(() => cabecera.suscribir(() => setActual(cabecera.leer())), [cabecera])
 
-  const { data: unread } = useQuery({
-    queryKey: ['notifications', 'unread-count'],
-    queryFn: api.getUnreadCount
-  })
+  const { data: unread } = useQuery(notificacionQueries.noLeidas())
 
   const esAdmin = getSession()?.user.role === 'admin'
 
@@ -102,7 +99,8 @@ function EncabezadoDelPanel({ rol, cabecera }: { rol: Rol; cabecera: CabeceraSto
       case 'investor':
         return void navigate({ to: '/investor/notifications' })
       case 'developer':
-        return void navigate({ to: '/developer' })
+        // No tiene bandeja propia: sus avisos son de etapas, y se leen en Avance.
+        return void navigate({ to: '/developer/progress' })
       case 'notary':
         return void navigate({ to: '/notary' })
       case 'certifier':
@@ -115,7 +113,7 @@ function EncabezadoDelPanel({ rol, cabecera }: { rol: Rol; cabecera: CabeceraSto
   return (
     <GradientHeader
       title={title}
-      {...(context ? { context } : {})}
+      {...(context !== undefined ? { context } : {})}
       {...(back ? { back } : {})}
       {...(headerAction ? { titleAction: headerAction } : {})}
       right={

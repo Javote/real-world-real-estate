@@ -1,18 +1,48 @@
 import type { MembershipRole } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import {
+  Banknote,
+  ClipboardCheck,
+  Coins,
+  FileSignature,
+  Layers,
+  Scale,
+  ThumbsUp,
+  Wallet
+} from 'lucide-react'
 import { useState } from 'react'
 import { ApiError, api } from '#/api/port'
+import {
+  invalidaciones,
+  invalidar,
+  invitacionQueries,
+  kpiQueries,
+  proyectoQueries,
+  usuarioQueries
+} from '#/api/queries'
 import type { CertifierInvitation } from '#/api/types'
+import { Loading } from '#/components/domain/Loading'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
+import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill, type StatusTone } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
 import type { TranslationKey } from '#/i18n/dictionary'
+import { formatCurrency, formatPercent } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
+import { useKpiValue } from '#/lib/useKpiValue'
 
-export const Route = createFileRoute('/admin/')({ component: AdminPanel })
+export const Route = createFileRoute('/admin/')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.lista())
+    void queryClient.prefetchQuery(usuarioQueries.lista())
+    void queryClient.prefetchQuery(kpiQueries.piloto())
+  },
+  component: AdminPanel
+})
 
 const ERRORES_CON_NOMBRE: Record<string, TranslationKey> = {
   CERTIFIER_NOT_ELIGIBLE: 'admin.error.CERTIFIER_NOT_ELIGIBLE',
@@ -38,30 +68,22 @@ function AdminPanel() {
   const [elegido, setElegido] = useState('')
   const [certifierId, setCertifierId] = useState('')
 
-  const { data: proyectos } = useQuery({
-    queryKey: ['admin', 'projects'],
-    queryFn: () => api.listProjects()
-  })
+  const { data: proyectos } = useQuery(proyectoQueries.lista())
 
   const ordenados = [...(proyectos ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const projectId = elegido || ordenados[0]?.id || ''
 
   const { data: detalle } = useQuery({
-    queryKey: ['admin', 'project', projectId],
-    queryFn: () => api.getProject(projectId),
+    ...proyectoQueries.detalle(projectId),
     enabled: projectId !== ''
   })
 
   const { data: invitaciones } = useQuery({
-    queryKey: ['admin', 'certifier-invitations', projectId],
-    queryFn: () => api.listProjectCertifierInvitations(projectId),
+    ...invitacionQueries.aCertificadoresDelProyecto(projectId),
     enabled: projectId !== ''
   })
 
-  const { data: usuarios } = useQuery({
-    queryKey: ['admin', 'users'],
-    queryFn: api.listUsers
-  })
+  const { data: usuarios } = useQuery(usuarioQueries.lista())
 
   const miembros = detalle?.members ?? []
   const yaCertifican = new Set(
@@ -78,7 +100,7 @@ function AdminPanel() {
     mutationFn: () => api.inviteCertifier(projectId, certifierId),
     onSuccess: () => {
       setCertifierId('')
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'certifier-invitations'] })
+      invalidar(queryClient, invalidaciones.certificadorInvitado(projectId))
     }
   })
 
@@ -107,6 +129,8 @@ function AdminPanel() {
           placeholder={t('admin.selectProject')}
         />
       </section>
+
+      <MetricasDelPiloto />
 
       {projectId ? (
         <>
@@ -180,5 +204,105 @@ function AdminPanel() {
         </>
       ) : null}
     </PanelLayout>
+  )
+}
+
+/** Las métricas del piloto (SPEC-501), del total de los proyectos. Sin dato, `—`: nunca un 0. */
+function MetricasDelPiloto() {
+  const { t, locale } = useTranslation()
+  const valor = useKpiValue()
+  const { data } = useQuery(kpiQueries.piloto())
+  const vacio = t('panel.emptyValue')
+  const porcentaje = (p: number | null) => (p === null ? vacio : formatPercent(p, locale))
+
+  const tarjetas = (m: EnElCable<typeof Esquemas.MetricasDelPiloto>) => [
+    {
+      key: 'contratos',
+      icon: FileSignature,
+      tone: 'entity' as const,
+      value: valor(m.signedContractsCount),
+      label: t('admin.metrics.signedContracts')
+    },
+    {
+      key: 'bundles',
+      icon: Layers,
+      tone: 'portfolio' as const,
+      value: valor(m.evidenceBundlesCount),
+      label: t('admin.metrics.evidenceBundles')
+    },
+    {
+      key: 'liberaciones',
+      icon: Banknote,
+      tone: 'financial' as const,
+      value: valor(m.releasesCount),
+      label: t('admin.metrics.releases')
+    },
+    {
+      key: 'valor',
+      icon: Coins,
+      tone: 'financial' as const,
+      value:
+        m.declaredValueByCurrency.length === 0
+          ? vacio
+          : m.declaredValueByCurrency
+              .map((v) => formatCurrency(v.totalMinorUnits, v.currency, locale))
+              .join(' · '),
+      label: t('admin.metrics.declaredValue')
+    },
+    {
+      key: 'completitud',
+      icon: ClipboardCheck,
+      tone: 'verification' as const,
+      value: porcentaje(m.documentCompletenessRate),
+      label: t('admin.metrics.documentCompleteness')
+    },
+    {
+      key: 'disputas',
+      icon: Scale,
+      tone: 'trend' as const,
+      value: porcentaje(m.disputeRate),
+      label: t('admin.metrics.disputeRate'),
+      helper: t('admin.metrics.disputes', { count: String(m.disputesCount) })
+    },
+    {
+      key: 'nps',
+      icon: ThumbsUp,
+      tone: 'people' as const,
+      value: m.nps.score === null ? vacio : valor(Math.round(m.nps.score)),
+      label: t('admin.metrics.nps'),
+      helper: [
+        t('admin.metrics.npsResponses', {
+          responses: String(m.nps.responseCount),
+          sent: String(m.nps.sentCount)
+        }),
+        ...(m.nps.belowMinimum
+          ? [t('admin.metrics.npsLowSample', { min: String(m.nps.minimumResponses) })]
+          : [])
+      ].join(' · ')
+    },
+    {
+      key: 'wallets',
+      icon: Wallet,
+      tone: 'portfolio' as const,
+      value: valor(m.uniqueWalletsCount),
+      label: t('admin.metrics.uniqueWallets'),
+      helper: t('admin.metrics.walletsNotMeasured')
+    }
+  ]
+
+  return (
+    <section className={CARD_SHELL} data-testid="ADMIN-PILOT-METRICS-005">
+      <h2 className="text-h2 font-bold text-text-primary">{t('admin.metrics.title')}</h2>
+      <p className="text-body-sm text-text-muted">{t('admin.metrics.help')}</p>
+      {data ? (
+        <div className="grid grid-cols-1 gap-s3 sm:grid-cols-2">
+          {tarjetas(data.total).map(({ key, ...tarjeta }) => (
+            <StatCard key={key} {...tarjeta} />
+          ))}
+        </div>
+      ) : (
+        <Loading />
+      )}
+    </section>
   )
 }

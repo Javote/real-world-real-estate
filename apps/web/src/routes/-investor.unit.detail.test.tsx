@@ -2,7 +2,8 @@ import { focusManager } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { ANCLAJE_MS } from '#/api/queries/frescura'
+import { esAR } from '#/i18n/dictionary'
 import * as L from '#/test/leaflet-falso'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './investor.unit.$unitId.index'
@@ -15,7 +16,7 @@ vi.mock('#/lib/announce', async (importarOriginal) => ({
   useAnnounce: () => anunciar
 }))
 
-const t = dictionary['es-AR']
+const t = esAR
 
 type Unidad = Awaited<ReturnType<typeof api.getInvestorUnit>>
 type Novedad = Awaited<ReturnType<typeof api.getInvestorUnitNews>>[number]
@@ -35,6 +36,7 @@ const etapas = [
     name: 'Cimientos',
     sequenceOrder: 1,
     state: 'Completed',
+    weightBps: 1000,
     bundleId: 'b1',
     txid: TX1
   },
@@ -43,6 +45,7 @@ const etapas = [
     name: 'Cimientos',
     sequenceOrder: 1,
     state: 'Completed',
+    weightBps: 1000,
     bundleId: 'b1',
     txid: TX1
   },
@@ -51,6 +54,7 @@ const etapas = [
     name: 'Estructura',
     sequenceOrder: 2,
     state: 'InProgress',
+    weightBps: 1000,
     bundleId: 'b2',
     txid: null
   },
@@ -59,6 +63,7 @@ const etapas = [
     name: 'Terminaciones',
     sequenceOrder: 3,
     state: 'Pending',
+    weightBps: 1000,
     bundleId: null,
     txid: null
   }
@@ -153,7 +158,8 @@ const montar = (entrada = '/investor/unit/u1') =>
       '/investor/units',
       '/investor/unit/$unitId/notifications',
       '/investor/unit/$unitId/contract',
-      '/investor/unit/$unitId/dossier'
+      '/investor/unit/$unitId/dossier',
+      '/project/$projectId'
     ],
     entrada
   )
@@ -204,12 +210,23 @@ describe('/investor/unit/$unitId', () => {
     URL.revokeObjectURL = vi.fn()
   })
   afterEach(() => {
+    // Desmontar antes de devolver el foco: si no, la pantalla refetchea contra la API sin mock.
+    cleanup()
     vi.restoreAllMocks()
     focusManager.setFocused(undefined)
     anunciar.mockClear()
   })
 
   describe('datos de la unidad', () => {
+    it('el nombre del proyecto lleva a su pantalla', async () => {
+      preparar()
+      const router = montar()
+
+      fireEvent.click(await screen.findByRole('link', { name: 'Torre A' }))
+
+      await waitFor(() => expect(router.state.location.pathname).toBe('/project/p1'))
+    })
+
     it('INV-UNIT-DETAIL-001: unidad completa — cada dato con su etiqueta', async () => {
       preparar()
       montar()
@@ -258,6 +275,15 @@ describe('/investor/unit/$unitId', () => {
       expect(screen.queryByText(t['investor.unit.investment'])).toBeNull()
     })
 
+    it('abrir la unidad queda registrado una sola vez', async () => {
+      preparar()
+      montar()
+      const detalle = await screen.findByTestId('INV-UNIT-DETAIL-001')
+      await waitFor(() => expect(detalle.textContent).toContain('Torre A'))
+      expect(api.recordUnitOpen).toHaveBeenCalledTimes(1)
+      expect(api.recordEvidenceOpen).not.toHaveBeenCalled()
+    })
+
     it('mientras la unidad carga, el título es el genérico y no hay filas de datos', async () => {
       preparar({ unidad: 'cargando' })
       montar()
@@ -274,6 +300,7 @@ describe('/investor/unit/$unitId', () => {
 
       await screen.findByText(t['error.forbidden'])
       expect(screen.queryByText(t['investor.unit.details'])).toBeNull()
+      expect(api.recordUnitOpen).not.toHaveBeenCalled()
     })
 
     it('unidad inexistente (404) — no se encontró', async () => {
@@ -315,6 +342,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: null,
               txid: null
             }
@@ -392,6 +420,9 @@ describe('/investor/unit/$unitId', () => {
         novedad({ id: 'b', status: 'Confirmed' }),
         novedad({ id: 'c', status: 'Confirmed' })
       ])
+      // El foco solo vuelve a pedir lo anclado pasada la ventana en que se reusa.
+      const ahora = Date.now.bind(Date)
+      vi.spyOn(Date, 'now').mockImplementation(() => ahora() + ANCLAJE_MS)
       focusManager.setFocused(false)
       focusManager.setFocused(true)
       await waitFor(() => expect(getNews).toHaveBeenCalledTimes(2))
@@ -559,12 +590,24 @@ describe('/investor/unit/$unitId', () => {
       expect(screen.queryByTestId('INV-UNIT-LOC-001')).toBeNull()
     })
 
-    it('mientras carga el proyecto el mapa tampoco se puede abrir', async () => {
+    it('con la unidad y las novedades en camino: "Cargando…", no "no hay novedades"', async () => {
+      const { getNews } = preparar()
+      getNews.mockReturnValue(new Promise(() => {}))
+      montar()
+
+      const noticias = await screen.findByTestId('INV-UNIT-NEWS-002')
+      expect(noticias.textContent).toContain(t['common.loading'])
+      expect(noticias.textContent).not.toContain(t['investor.unit.newsEmpty'])
+    })
+
+    it('mientras carga la unidad: indicador de carga y ni mapa ni tarjetas', async () => {
       preparar({ unidad: 'cargando' })
       montar()
 
-      const boton = await screen.findByRole('button', { name: t['investor.unit.openMap'] })
-      expect((boton as HTMLButtonElement).disabled).toBe(true)
+      const detalle = await screen.findByTestId('INV-UNIT-DETAIL-001')
+      expect(within(detalle).getByRole('status')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: t['investor.unit.openMap'] })).toBeNull()
+      expect(detalle.textContent).not.toContain(t['investor.unit.newsEmpty'])
     })
 
     it('con coordenadas abre el modal del mapa y lo cierra con Escape', async () => {
@@ -725,6 +768,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: null,
               txid: TX1
             }
@@ -773,6 +817,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b1',
               txid: null
             }
@@ -802,6 +847,7 @@ describe('/investor/unit/$unitId', () => {
         leaf: HASH_A,
         proof: [{ sibling: HERMANO, position: 'right' }],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: '2026-09-01T00:00:00.000Z'
@@ -819,18 +865,19 @@ describe('/investor/unit/$unitId', () => {
       expect(camino).toHaveBeenCalledWith('b1', HASH_A)
     })
 
-    it('un camino de Merkle vacío no dibuja la sección', async () => {
+    it('un paquete de un solo archivo lo dice; quedan registradas la etapa y su prueba, no la lista', async () => {
       preparar()
       vi.spyOn(api, 'getBundleFiles').mockResolvedValue({
         bundleId: 'b1',
         merkleRoot: RAIZ,
         files: [{ evidenceId: 'e1', sha256Hash: HASH_A, filename: 'plano.pdf' }]
       })
-      const camino = vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
+      vi.spyOn(api, 'getMerkleProof').mockResolvedValue({
         merkleRoot: RAIZ,
         leaf: HASH_A,
         proof: [],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: null
@@ -847,8 +894,10 @@ describe('/investor/unit/$unitId', () => {
         )[0] as HTMLElement
       )
 
-      await waitFor(() => expect(camino).toHaveBeenCalled())
-      expect(within(modal).queryByText(t['merkle.proofPath'])).toBeNull()
+      await within(modal).findByText(t['merkle.singleFile'])
+      expect(api.recordStageOpen).toHaveBeenCalledTimes(1)
+      expect(api.recordEvidenceOpen).toHaveBeenCalledExactlyOnceWith('e1', 'proof')
+      expect(api.recordUnitOpen).toHaveBeenCalledTimes(1)
     })
 
     it('el hito se cierra con Escape y descarta el camino cargado', async () => {
@@ -877,6 +926,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Cimientos',
               sequenceOrder: 1,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b1',
               txid: TX1
             },
@@ -885,6 +935,7 @@ describe('/investor/unit/$unitId', () => {
               name: 'Estructura',
               sequenceOrder: 2,
               state: 'Completed',
+              weightBps: 1000,
               bundleId: 'b2',
               txid: TX2
             }
@@ -892,6 +943,7 @@ describe('/investor/unit/$unitId', () => {
         })
       })
       vi.spyOn(api, 'getBundleFiles').mockImplementation(async (id) => ({
+        weightBps: 1000,
         bundleId: id,
         merkleRoot: RAIZ,
         files: [{ evidenceId: 'e1', sha256Hash: HASH_A, filename: `archivo-${id}.pdf` }]
@@ -901,6 +953,7 @@ describe('/investor/unit/$unitId', () => {
         leaf: HASH_A,
         proof: [{ sibling: HERMANO, position: 'left' }],
         signerUserId: 'u1',
+        signature: null,
         anchorStatus: 'Confirmed',
         txid: TX1,
         timestamp: null

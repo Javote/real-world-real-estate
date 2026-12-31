@@ -1,89 +1,73 @@
-import type { NotificationCategory } from "@plataforma/shared";
-import { createId } from "../db/id";
-import { db } from "../lib/db";
+import { db } from "../lib/db.js";
+import {
+  type EntradaDeNotificacion,
+  type EntradasDeNotificacion,
+  notify as notificar
+} from "../platform/notify.js";
 
-export async function notify(input: {
-  userId: string;
-  category: NotificationCategory;
-  titleKey: string;
-  params?: Record<string, string | number>;
-  unitId?: string | null;
-}): Promise<void> {
+// La forma vieja, sobre `notify()` de `platform/`: después del commit y tragándose el error. Las
+// llamadas se van con su módulo en A4 (SPEC-616), a la nueva, que va en el lote de la mutación.
+async function notificarSinTirar(entradas: EntradasDeNotificacion): Promise<void> {
   try {
-    await db
-      .insertInto("Notification")
-      .values({
-        id: createId(),
-        userId: input.userId,
-        category: input.category,
-        titleKey: input.titleKey,
-        paramsJson: input.params ? JSON.stringify(input.params) : null,
-        unitId: input.unitId ?? null,
-        readAt: null,
-        createdAt: new Date()
-      })
-      .execute();
+    await notificar(db, entradas).execute();
   } catch (error) {
-    console.error("[notify] no se pudo registrar la notificación", {
-      titleKey: input.titleKey,
-      error
-    });
+    console.error(
+      Array.isArray(entradas)
+        ? "[notify] no se pudieron registrar las notificaciones"
+        : "[notify] no se pudo registrar la notificación",
+      { titleKey: (Array.isArray(entradas) ? entradas[0] : entradas).titleKey, error }
+    );
   }
 }
 
-export async function notifyUnitInvestor(input: {
-  unitId: string;
-  category: NotificationCategory;
-  titleKey: string;
-  params?: Record<string, string | number>;
-}): Promise<void> {
-  const unidad = await db
-    .selectFrom("Unit")
-    .select("investorId")
-    .where("id", "=", input.unitId)
-    .executeTakeFirst();
-
-  if (!unidad?.investorId) return;
-
-  await notify({
-    userId: unidad.investorId,
-    category: input.category,
-    titleKey: input.titleKey,
-    ...(input.params ? { params: input.params } : {}),
-    unitId: input.unitId
-  });
+export async function notify(input: EntradaDeNotificacion): Promise<void> {
+  await notificarSinTirar(input);
 }
+
+type AvisoDeProyecto = Pick<EntradaDeNotificacion, "category" | "titleKey" | "params">;
 
 export async function notifyUnitInvestors(
   units: { unitId: string; investorId: string }[],
-  input: {
-    category: NotificationCategory;
-    titleKey: string;
-    params?: Record<string, string | number>;
-  }
+  input: AvisoDeProyecto
 ): Promise<void> {
-  if (units.length === 0) return;
+  const [primera, ...resto] = units.map((u) => ({
+    userId: u.investorId,
+    category: input.category,
+    titleKey: input.titleKey,
+    ...(input.params ? { params: input.params } : {}),
+    unitId: u.unitId
+  }));
+  if (!primera) return;
+  await notificarSinTirar([primera, ...resto]);
+}
 
-  try {
-    await db
-      .insertInto("Notification")
-      .values(
-        units.map((u) => ({
-          id: createId(),
-          userId: u.investorId,
-          category: input.category,
-          titleKey: input.titleKey,
-          paramsJson: input.params ? JSON.stringify(input.params) : null,
-          unitId: u.unitId,
-          readAt: null,
-          createdAt: new Date()
-        }))
-      )
-      .execute();
-  } catch (error) {
-    console.error("[notify] no se pudieron registrar las notificaciones", {
-      titleKey: input.titleKey,
-      error
-    });
-  }
+/** A quien compró una unidad del proyecto, un aviso por unidad. */
+export async function notifyProjectInvestors(
+  projectId: string,
+  aviso: AvisoDeProyecto
+): Promise<void> {
+  const unidades = await db
+    .selectFrom("Unit")
+    .select(["id as unitId", "investorId"])
+    .where("projectId", "=", projectId)
+    .where("investorId", "is not", null)
+    .$narrowType<{ investorId: string }>()
+    .execute();
+  await notifyUnitInvestors(unidades, aviso);
+}
+
+/** A cada developer del proyecto. */
+export async function notifyProjectDevelopers(
+  projectId: string,
+  aviso: AvisoDeProyecto
+): Promise<void> {
+  const [primero, ...resto] = await db
+    .selectFrom("ProjectMember")
+    .select("userId")
+    .where("projectId", "=", projectId)
+    .where("membershipRole", "=", "developer")
+    .execute();
+  if (!primero) return;
+  const entrada = ({ userId }: { userId: string }) => ({ userId, ...aviso });
+  await notificarSinTirar([entrada(primero), ...resto.map(entrada)]);
 }

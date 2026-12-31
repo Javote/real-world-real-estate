@@ -115,6 +115,40 @@ describe('UnitCard', () => {
   })
 })
 
+describe('las cards que navegan avisan la intención de abrir', () => {
+  it('ProjectCard: el foco en la card llama a onIntent', () => {
+    const onIntent = vi.fn()
+    render(
+      <ProjectCard
+        name="Torre A"
+        status={{ label: 'En obra', tone: 'info' }}
+        onOpen={vi.fn()}
+        onIntent={onIntent}
+        labels={{ from: 'Desde' }}
+      />
+    )
+    screen.getByText('Torre A').closest('button')?.focus()
+    expect(onIntent).toHaveBeenCalledTimes(1)
+  })
+
+  it('UnitCard: el foco en la card llama a onIntent', () => {
+    const onIntent = vi.fn()
+    render(
+      <UnitCard
+        variant="investor"
+        unitReference="3B"
+        projectName="Torre A"
+        progress={40}
+        status={{ label: 'En obra', tone: 'info' }}
+        onOpen={vi.fn()}
+        onIntent={onIntent}
+      />
+    )
+    screen.getByText('3B').closest('button')?.focus()
+    expect(onIntent).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('ProgressTimeline', () => {
   it('dibuja un nodo por stage real, no diez fijos', () => {
     render(
@@ -779,6 +813,19 @@ describe('DocumentCard · variantes', () => {
       />
     )
     await userEvent.click(screen.getByText('aaaaaa...aaaa'))
+    expect(onOpenProof).toHaveBeenCalledOnce()
+  })
+
+  it('"Ver prueba" la abre con texto, y sin anclaje no se ofrece', async () => {
+    const onOpenProof = vi.fn()
+    const conPrueba = { ...labels, openProof: 'Ver prueba' }
+    const { rerender } = render(
+      <DocumentCard {...base} txid={null} labels={conPrueba} onOpenProof={onOpenProof} />
+    )
+    expect(screen.queryByRole('button', { name: 'Ver prueba' })).toBeNull()
+
+    rerender(<DocumentCard {...base} txid={TXID} labels={conPrueba} onOpenProof={onOpenProof} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ver prueba' }))
     expect(onOpenProof).toHaveBeenCalledOnce()
   })
 })

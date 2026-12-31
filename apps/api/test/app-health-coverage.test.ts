@@ -13,7 +13,7 @@ async function appFresca(): Promise<Express> {
 }
 
 afterEach(async () => {
-  vi.doUnmock("../src/lib/kysely");
+  vi.doUnmock("../src/lib/kysely.js");
   if (dbActual) {
     await dbActual.destroy();
     dbActual = undefined;
@@ -31,8 +31,8 @@ describe("GET /health", { timeout: 20_000 }, () => {
   });
 
   it("503 cuando la base no responde — el catch", async () => {
-    vi.doMock("../src/lib/kysely", async (importOriginal) => {
-      const real = await importOriginal<typeof import("../src/lib/kysely")>();
+    vi.doMock("../src/lib/kysely.js", async (importOriginal) => {
+      const real = await importOriginal<typeof import("../src/lib/kysely.js")>();
       return {
         ...real,
         sql: () => ({ execute: () => Promise.reject(new Error("la base se cayó")) })
@@ -61,5 +61,19 @@ describe("una ruta que no existe", { timeout: 20_000 }, () => {
 
     expect(respuesta.status).toBe(404);
     expect(respuesta.body).toEqual({ message: "Not found" });
+  });
+});
+
+describe("un error que llega a Express", { timeout: 20_000 }, () => {
+  it("un JSON roto en una ruta que todavía es de Express es 400 en JSON", async () => {
+    const app = await appFresca();
+
+    const respuesta = await request(app)
+      .post("/api/v1/developer/projects/p/units")
+      .set("Content-Type", "application/json")
+      .send("{roto");
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.type).toBe("application/json");
   });
 });

@@ -20,7 +20,7 @@
 | `logo192.png` / `logo512.png` | Los del boilerplate, no la marca de PropNexus |
 | `index.html` | Tiene `theme-color` `#6D4AFF`, pero **no linkea el manifest** ni tiene `apple-touch-icon` |
 | Service worker | No hay: `/sw.js` da `404` en producción y nada lo registra |
-| Cabeceras de Render | Los estáticos salen con `Cache-Control: public, max-age=0, s-maxage=300`. Sirve para un `sw.js`: el navegador siempre lo revalida |
+| Cabeceras de Render | Los estáticos salen con `Cache-Control: public, max-age=0, s-maxage=300`, salvo `/assets/*`, que se cachea un año (`headers` de los Blueprints). Sirve para un `sw.js`: el navegador siempre lo revalida |
 | `specs/stack.md` | Ya lo lista como ○ (decidido, no corre). Lo que no cuadraba era `CLAUDE.md` |
 
 ## Alcance
@@ -102,7 +102,7 @@ manual contra producción, no el código.
 | Worker | `apps/web/public/sw.js` |
 | Precache | `src/lib/swPrecache.ts`, aplicado por el plugin `precache-del-service-worker` de `vite.config.ts` sobre `dist/sw.js`: escribe la lista de `/assets/` del build y una versión derivada de ella. En el fuente las dos líneas son `const VERSION = 'dev'` y `const PRECACHE = []`; si falta una, el build falla |
 | Rollback | `apps/web/sw-baja.js`, **fuera de `public/`** para que no se publique. `RUNBOOK-deploy.md` §3 (y su versión en inglés en `specs/evidencia-m3/5-ops/runbook.md`) |
-| Registro | `apps/web/src/lib/pwa.ts`, llamado desde `main.tsx` con `import.meta.env.PROD` y `navigator.serviceWorker` como argumentos, así el módulo se testea sin tocar el entorno. Un registro que falla va a Sentry |
+| Registro | `apps/web/src/lib/pwa.ts`, llamado desde `main.tsx` con `import.meta.env.PROD` y `navigator.serviceWorker` como argumentos, así el módulo se testea sin tocar el entorno. Un registro que falla va a Sentry por `reportarError` (`lib/observability.ts`), sin importarlo: un `import` estático lo mete en el JS inicial |
 | Tests | `src/lib/pwa.test.ts` (el registro, y que manifest, íconos e `index.html` se correspondan, con los tamaños leídos de la cabecera de cada PNG), `src/lib/sw.test.ts` (los dos workers corridos tal cual sobre un scope falso: cada regla de arriba tiene su caso) y `src/lib/swPrecache.test.ts` |
 
 **Cuatro correcciones al plan:**
@@ -158,3 +158,14 @@ El dueño lo partió en dos (2026-10-02):
   estado vacío sin aviso: es el caso "API caída", que queda para la Fase 2.
 - **De fondo, en la Fase 2 (W3/W4):** ninguna pantalla termina su migración sin su `error`. Eso
   cubre también la API caída, que el aviso no ve.
+
+## Al día con `main` (2026-12-31)
+
+- **El merge de 330 commits chocó en 7 archivos.** En todos se tomó la versión de `main` y se volvió a aplicar lo
+  que agregaba la rama.
+- **La prueba sin conexión es un test** (`e2e/pwa.spec.ts`), sobre el build de producción, en móvil y escritorio: con
+  el worker a cargo se corta la red, se recarga y la app abre, avisa, y en la caché hay solo `index.html` y
+  `/assets/`. Corre en CI con los demás (`E2E_BUILD=1`); sin el build se saltea. Los otros e2e bloquean el worker.
+- **Se cerró lo que quedaba abierto en `/investor/buy`:** sin red ya no dice "Todavía no hay desarrollos
+  publicados." Muestra el aviso y "Cargando…". Lo resolvió `main` con las pantallas que distinguen el error.
+- La suite de la web, 2200 de 2200 con coverage 100.

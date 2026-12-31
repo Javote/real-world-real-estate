@@ -80,7 +80,7 @@ describe('request: errores y bordes', () => {
       vi.fn(async () => respuesta('{}', { status: 401 }))
     )
     await expect(api.me()).rejects.toBeInstanceOf(ApiError)
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
   })
 })
 
@@ -92,7 +92,7 @@ describe('requestBlob: descarga', () => {
     setSession({ token: 'tok', user: USER })
     await api.downloadEvidence('e1')
     const init = (f.mock.calls[1] as unknown as [string, RequestInit])[1]
-    expect(init.headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer tok')
   })
 
   it('un error tira ApiError, y un 401 borra la sesión', async () => {
@@ -105,6 +105,6 @@ describe('requestBlob: descarga', () => {
       status: 401,
       message: 'Unauthorized'
     })
-    expect(window.sessionStorage.getItem('proptrust.session')).toBeNull()
+    expect(window.localStorage.getItem('proptrust.session')).toBeNull()
   })
 })

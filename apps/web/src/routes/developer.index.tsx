@@ -10,14 +10,21 @@ import {
   TrendingUp,
   Users
 } from 'lucide-react'
-import { api } from '#/api/port'
+import { claveDeError } from '#/api/claveDeError'
+import { kpiQueries } from '#/api/queries'
 import { ActionCard } from '#/components/domain/ActionCard'
 import { StatCard } from '#/components/domain/StatCard'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
+import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { useKpiValue } from '#/lib/useKpiValue'
 
-export const Route = createFileRoute('/developer/')({ component: DeveloperPanel })
+export const Route = createFileRoute('/developer/')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(kpiQueries.developer())
+  },
+  component: DeveloperPanel
+})
 
 function DeveloperPanel() {
   const { session } = Route.useRouteContext()
@@ -25,16 +32,19 @@ function DeveloperPanel() {
   const kpi = useKpiValue()
   const navigate = useNavigate()
 
-  const { data } = useQuery({
-    queryKey: ['developer', 'kpis'],
-    queryFn: api.getDeveloperKpis
-  })
+  const { data, error } = useQuery(kpiQueries.developer())
 
   return (
     <PanelLayout
       title={t('panel.developer.title')}
       context={t('panel.welcome', { name: session.user.fullName })}
     >
+      {error && !data ? (
+        <p role="alert" className={CARD_SHELL_EMPTY}>
+          {t(claveDeError(error))}
+        </p>
+      ) : null}
+
       <section className="grid grid-cols-2 gap-s4" data-testid="DEV-PANEL-KPIS-001">
         <ActionCard
           title={t('panel.developer.newProject')}

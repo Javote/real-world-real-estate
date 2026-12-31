@@ -1,16 +1,15 @@
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { compileDossier } from "../src/domain/dossier";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 const ganchos = vi.hoisted(() => ({ anchorFalla: false }));
 
-vi.mock("../src/domain/anchoring", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../src/domain/anchoring")>();
+vi.mock("../src/domain/anchoring.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/domain/anchoring.js")>();
   return {
     ...real,
     anchorCommitmentEvent: async (input: Parameters<typeof real.anchorCommitmentEvent>[0]) => {
@@ -35,7 +34,6 @@ async function crearInvestor(email: string) {
     .values({
       id,
       email,
-      passwordHash: await bcrypt.hash("notary-coverage-pass", 10),
       fullName: "Investor SPEC-018 A5",
       role: "buyer",
       isActive: true,
@@ -47,23 +45,16 @@ async function crearInvestor(email: string) {
 }
 
 async function crearUnidadVendida(reference: string, investorId: string) {
-  const ahora = new Date();
-  const id = createId();
-  await db
-    .insertInto("Unit")
-    .values({
-      id,
-      projectId: proyecto,
-      unitReference: reference,
-      status: "sold",
-      priceMinorUnits: 5_000_000,
-      currency: "USD",
-      investorId,
-      createdAt: ahora,
-      updatedAt: ahora
-    })
-    .execute();
-  return id;
+  const { unitId } = await sembrarUnidadVendida(db, {
+    projectId: proyecto,
+    investorId,
+    unitReference: reference,
+    floor: 1,
+    sizeM2: 40,
+    priceMinorUnits: 5_000_000,
+    currency: "USD"
+  });
+  return unitId;
 }
 
 beforeAll(async () => {
@@ -85,9 +76,7 @@ afterAll(async () => {
 describe("GET /notary/kpis con un dossier compiled (sin firmar)", () => {
   it("cuenta en pendingDossiers y en unitsUnderReview", async () => {
     const investorId = await crearInvestor(`notary-coverage-pend-${createId()}@test.local`);
-    const unitId = await crearUnidadVendida(`SPEC018-A5-KPI-${createId()}`, investorId);
-
-    await compileDossier(unitId);
+    await crearUnidadVendida(`SPEC018-A5-KPI-${createId()}`, investorId);
 
     const res = await request(app)
       .get("/api/v1/notary/kpis")
@@ -103,7 +92,6 @@ describe("POST /notary/dossiers/:id/sign — re-firmar sin evento de firma", () 
   it("devuelve 200 con anchor undefined, no revienta ni duplica la firma", async () => {
     const investorId = await crearInvestor(`notary-coverage-race-${createId()}@test.local`);
     const unitId = await crearUnidadVendida(`SPEC018-A5-RACE-${createId()}`, investorId);
-    await compileDossier(unitId);
 
     const dossier = await db
       .selectFrom("Dossier")
@@ -111,11 +99,18 @@ describe("POST /notary/dossiers/:id/sign — re-firmar sin evento de firma", () 
       .where("unitId", "=", unitId)
       .executeTakeFirstOrThrow();
 
+    const { masterHash } = (
+      await request(app)
+        .get(`/api/v1/notary/dossiers/${dossier.id}`)
+        .set("Authorization", `Bearer ${tokenNotario}`)
+    ).body;
+
     ganchos.anchorFalla = true;
     try {
       const primeraFirma = await request(app)
         .post(`/api/v1/notary/dossiers/${dossier.id}/sign`)
-        .set("Authorization", `Bearer ${tokenNotario}`);
+        .set("Authorization", `Bearer ${tokenNotario}`)
+        .send({ masterHash });
       expect(primeraFirma.status).toBe(500);
     } finally {
       ganchos.anchorFalla = false;
@@ -130,7 +125,8 @@ describe("POST /notary/dossiers/:id/sign — re-firmar sin evento de firma", () 
 
     const segundaFirma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossier.id}/sign`)
-      .set("Authorization", `Bearer ${tokenAdmin}`);
+      .set("Authorization", `Bearer ${tokenAdmin}`)
+      .send({ masterHash });
 
     expect(segundaFirma.status).toBe(200);
     expect(segundaFirma.body.anchor).toBeUndefined();

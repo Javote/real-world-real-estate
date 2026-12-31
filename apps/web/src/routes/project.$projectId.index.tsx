@@ -1,5 +1,5 @@
 import type { ProjectStatus } from '@plataforma/shared'
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import {
   Building2,
@@ -11,29 +11,33 @@ import {
   PencilRuler
 } from 'lucide-react'
 import { useState } from 'react'
-import { ApiError, api, projectCoverUrl } from '#/api/port'
+import { claveDeError } from '#/api/claveDeError'
+import { ApiError, projectCoverUrl } from '#/api/port'
+import { archivoQueries, favoritoQueries, proyectoQueries } from '#/api/queries'
 import { DocumentCard } from '#/components/domain/DocumentCard'
-import { DocumentViewerModal } from '#/components/domain/DocumentViewerModal'
 import { ImageGalleryModal } from '#/components/domain/ImageGalleryModal'
 import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
 import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
-import { ProgressTimeline } from '#/components/domain/ProgressTimeline'
 import { type StatusTone, TONOS } from '#/components/domain/StatusPill'
 import { PanelLayout } from '#/components/PanelLayout'
+import { TimelineDelProyecto } from '#/components/TimelineDelProyecto'
+import { VisorDeEvidencia } from '#/components/VisorDeEvidencia'
 import { formatDate, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
+import { descargarEvidencia } from '#/lib/aperturas'
 import { useObjectUrls } from '#/lib/blobUrls'
-import { CARD_SHELL } from '#/lib/cardShell'
+import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { etiquetasDeDocumento, etiquetasDeGaleria } from '#/lib/etiquetas'
+import { useFavoritos } from '#/lib/favoritos'
 import { esFoto, formatoArchivo, reintentarSiNoEsAusencia } from '#/lib/investor'
-import { avanceDeStages, bajarBlob, TONO_PROYECTO, timelineDeStages } from '#/lib/stageProgress'
+import { avanceDeStages, TONO_PROYECTO, timelineDeStages } from '#/lib/stageProgress'
 
 // Ninguno es un tilde: un tilde verde se lee como "verificado" (regla 17).
 const ICONO_DE_ESTADO: Record<ProjectStatus, LucideIcon> = {
   planning: PencilRuler,
   in_progress: HardHat,
-  delayed: HardHat,
   completed: KeyRound
 }
 
@@ -45,6 +49,11 @@ const BORDE_DE_TONO: Record<StatusTone, string> = {
 }
 
 export const Route = createFileRoute('/project/$projectId/')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.detalle(projectId))
+    void queryClient.prefetchQuery(proyectoQueries.documentos(projectId))
+    void queryClient.prefetchQuery(favoritoQueries.lista())
+  },
   component: InvestorProjectDetail
 })
 
@@ -52,7 +61,6 @@ function InvestorProjectDetail() {
   const { projectId } = Route.useParams()
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
 
   const [galeria, setGaleria] = useState(false)
   const [mapa, setMapa] = useState(false)
@@ -64,31 +72,24 @@ function InvestorProjectDetail() {
     error,
     isSuccess
   } = useQuery({
-    queryKey: ['project', projectId],
-    queryFn: () => api.getProject(projectId),
+    ...proyectoQueries.detalle(projectId),
     retry: reintentarSiNoEsAusencia
   })
 
-  const { data: documentos, isPending: documentosPending } = useQuery({
-    queryKey: ['project', projectId, 'documents'],
-    queryFn: () => api.listProjectDocuments(projectId),
+  const { data: documentos, error: errorDocumentos } = useQuery({
+    ...proyectoQueries.documentos(projectId),
     enabled: isSuccess,
     retry: reintentarSiNoEsAusencia
   })
 
-  const { data: favoritos } = useQuery({
-    queryKey: ['investor', 'favorites'],
-    queryFn: api.listFavorites
-  })
+  const favoritos = useFavoritos()
 
   const fotos = (documentos ?? []).filter((d) => esFoto(d.evidenceType, d.mimeType))
   const docs = (documentos ?? []).filter((d) => !esFoto(d.evidenceType, d.mimeType))
 
   const blobs = useQueries({
     queries: fotos.map((f) => ({
-      queryKey: ['evidence-blob', f.id],
-      queryFn: async () => objectUrl(await api.downloadEvidence(f.id)),
-      gcTime: 0,
+      ...archivoQueries.url(f.id, objectUrl),
       enabled: isSuccess && galeria
     }))
   })
@@ -104,13 +105,7 @@ function InvestorProjectDetail() {
 
   const docAbierto = docs.find((d) => d.id === docId)
 
-  const idsFavoritos = new Set((favoritos ?? []).map((p) => p.id))
-  const esFavorito = idsFavoritos.has(projectId)
-
-  const toggleFavorito = useMutation({
-    mutationFn: () => (esFavorito ? api.removeFavorite(projectId) : api.addFavorite(projectId)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['investor', 'favorites'] })
-  })
+  const esFavorito = favoritos.esFavorito(projectId)
 
   if (error instanceof ApiError && error.status === 403) {
     return (
@@ -130,211 +125,194 @@ function InvestorProjectDetail() {
   )
   const actual = timeline.find((s) => s.state === 'current')
 
-  const etiquetasDoc = {
-    verified: t('status.verified'),
-    pending: t('status.pending'),
-    view: t('document.view'),
-    download: t('document.download'),
-    copy: t('hash.copy'),
-    copied: t('hash.copied'),
-    hashLabel: t('hash.label')
-  }
+  const etiquetasDoc = etiquetasDeDocumento(t)
 
   return (
     <PanelLayout
       title={proyecto?.name ?? t('panel.investor.title')}
-      {...(ubicacion ? { context: ubicacion } : {})}
+      context={proyecto ? ubicacion : null}
       back={{
         label: t('nav.back'),
         onClick: () => void navigate({ to: '/investor/buy' })
       }}
     >
       <section className="flex flex-col gap-s4" data-testid="INV-PROJECT-DETAIL-001">
-        <div className="relative overflow-hidden rounded-xl bg-surface-alt">
-          <button
-            type="button"
-            className="block w-full"
-            onClick={() => (portada || fotos.length) && setGaleria(true)}
-            aria-label={t('investor.unit.openGallery')}
-          >
-            {portada ? (
-              <img src={portada} alt="" className="aspect-video w-full object-cover" />
-            ) : (
-              <span className="flex aspect-video w-full items-center justify-center text-disabled">
-                <Building2 size={32} aria-hidden="true" />
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            aria-pressed={esFavorito}
-            aria-label={esFavorito ? t('investor.favorites.unsave') : t('investor.favorites.save')}
-            onClick={() => toggleFavorito.mutate()}
-            className="absolute right-s3 bottom-s3 rounded-full bg-card/90 p-s2 text-primary shadow-e1"
-          >
-            <Heart size={20} aria-hidden="true" className={esFavorito ? 'fill-primary' : ''} />
-          </button>
-        </div>
+        {!proyecto ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
+        ) : (
+          <>
+            <div className="relative overflow-hidden rounded-xl bg-surface-alt">
+              <button
+                type="button"
+                className="block w-full"
+                onClick={() => (portada || fotos.length) && setGaleria(true)}
+                aria-label={t('investor.unit.openGallery')}
+              >
+                {portada ? (
+                  <img
+                    src={portada}
+                    alt=""
+                    className="aspect-video w-full object-cover"
+                    fetchPriority="high"
+                  />
+                ) : (
+                  <span className="flex aspect-video w-full items-center justify-center text-disabled">
+                    <Building2 size={32} aria-hidden="true" />
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                aria-pressed={esFavorito}
+                aria-label={
+                  esFavorito ? t('investor.favorites.unsave') : t('investor.favorites.save')
+                }
+                onClick={() => favoritos.alternar(proyecto)}
+                className="absolute right-s3 bottom-s3 rounded-full bg-card/90 p-s2 text-primary shadow-e1"
+              >
+                <Heart size={20} aria-hidden="true" className={esFavorito ? 'fill-primary' : ''} />
+              </button>
+            </div>
 
-        <div className="grid grid-cols-2 gap-s3">
-          <article
-            className={cn(
-              'flex flex-col items-center justify-center gap-s2 text-center',
-              CARD_SHELL,
-              proyecto?.status ? TONOS[TONO_PROYECTO[proyecto.status]] : undefined,
-              proyecto?.status ? BORDE_DE_TONO[TONO_PROYECTO[proyecto.status]] : undefined
-            )}
-          >
-            {proyecto?.status ? (
-              <>
+            <div className="grid grid-cols-2 gap-s3">
+              <article
+                className={cn(
+                  'flex flex-col items-center justify-center gap-s2 text-center',
+                  CARD_SHELL,
+                  TONOS[TONO_PROYECTO[proyecto.status]],
+                  BORDE_DE_TONO[TONO_PROYECTO[proyecto.status]]
+                )}
+              >
                 <EstadoIcono status={proyecto.status} />
                 <span className="text-h2 font-bold">{t(`project.status.${proyecto.status}`)}</span>
-              </>
-            ) : null}
-            {proyecto?.estimatedDelivery ? (
-              <p className="text-body-sm text-text-secondary">
-                {t('investor.project.delivery', {
-                  date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                })}
-              </p>
-            ) : null}
-          </article>
+                {proyecto?.estimatedDelivery ? (
+                  <p className="text-body-sm text-text-secondary">
+                    {t('investor.project.delivery', {
+                      date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
+                    })}
+                  </p>
+                ) : null}
+              </article>
 
-          {proyecto?.latitude != null && proyecto.longitude != null ? (
-            <button
-              type="button"
-              onClick={() => setMapa(true)}
-              className="overflow-hidden rounded-xl bg-card text-left shadow-e1"
-              aria-label={t('investor.project.location')}
-            >
-              <span className="block aspect-video">
-                <LocationMapModal
-                  open
-                  variant="preview"
-                  latitude={proyecto.latitude}
-                  longitude={proyecto.longitude}
-                  labels={{
-                    title: t('investor.project.location'),
-                    close: t('map.close'),
-                    marker: t('map.marker')
-                  }}
-                />
-              </span>
-              {ubicacion ? (
-                <span className="block truncate px-s3 py-s2 text-caption text-text-muted">
-                  {ubicacion}
-                </span>
-              ) : null}
-            </button>
-          ) : (
-            <article className={cn('flex flex-col justify-center', CARD_SHELL)}>
-              {ubicacion ? (
-                <p className="text-body-sm text-text-muted">{ubicacion}</p>
+              {proyecto?.latitude != null && proyecto.longitude != null ? (
+                <button
+                  type="button"
+                  onClick={() => setMapa(true)}
+                  className="overflow-hidden rounded-xl bg-card text-left shadow-e1"
+                  aria-label={t('investor.project.location')}
+                >
+                  <span className="block aspect-video">
+                    <LocationMapModal
+                      open
+                      variant="preview"
+                      latitude={proyecto.latitude}
+                      longitude={proyecto.longitude}
+                      labels={{
+                        title: t('investor.project.location'),
+                        close: t('map.close'),
+                        marker: t('map.marker')
+                      }}
+                    />
+                  </span>
+                  {ubicacion ? (
+                    <span className="block truncate px-s3 py-s2 text-caption text-text-muted">
+                      {ubicacion}
+                    </span>
+                  ) : null}
+                </button>
               ) : (
-                <p className="text-body-sm text-text-muted">{t('investor.project.location')}</p>
+                <article className={cn('flex flex-col justify-center', CARD_SHELL)}>
+                  {ubicacion ? (
+                    <p className="text-body-sm text-text-muted">{ubicacion}</p>
+                  ) : (
+                    <p className="text-body-sm text-text-muted">{t('investor.project.location')}</p>
+                  )}
+                </article>
               )}
-            </article>
-          )}
-        </div>
-
-        <section className="flex flex-col gap-s3" data-testid="INV-PROJECT-DOCS-002">
-          <h2 className="text-h2 font-bold text-text-primary">{t('investor.project.docs')}</h2>
-          {documentosPending ? (
-            <Loading />
-          ) : docs.length ? (
-            <div className="grid grid-cols-2 gap-s3">
-              {docs.map((d) => (
-                <DocumentCard
-                  key={d.id}
-                  filename={d.originalFilename}
-                  uploadedAtLabel={formatDate(String(d.uploadedAt), locale)}
-                  format={formatoArchivo(d.mimeType, d.category)}
-                  sha256={d.sha256Hash}
-                  txid={d.txid}
-                  showHash
-                  labels={etiquetasDoc}
-                  onView={() => setDocId(d.id)}
-                  onDownload={
-                    d.txid
-                      ? () =>
-                          void api
-                            .downloadEvidence(d.id)
-                            .then((blob) => bajarBlob(blob, d.originalFilename))
-                      : undefined
-                  }
-                />
-              ))}
             </div>
-          ) : (
-            <p className="text-body-sm text-text-muted">{t('investor.project.docsEmpty')}</p>
-          )}
-        </section>
 
-        {proyecto?.organizationId ? (
-          <SecondaryButton
-            testId="INV-DEVELOPER-LINK-004"
-            onClick={() =>
-              void navigate({ to: '/project/$projectId/developer', params: { projectId } })
-            }
-          >
-            {t('investor.developer.link')}
-          </SecondaryButton>
-        ) : null}
+            <section className="flex flex-col gap-s3" data-testid="INV-PROJECT-DOCS-002">
+              <h2 className="text-h2 font-bold text-text-primary">{t('investor.project.docs')}</h2>
+              {!documentos ? (
+                errorDocumentos ? (
+                  <p role="alert" className={CARD_SHELL_EMPTY}>
+                    {t(claveDeError(errorDocumentos))}
+                  </p>
+                ) : (
+                  <Loading />
+                )
+              ) : docs.length ? (
+                <div className="grid grid-cols-2 gap-s3">
+                  {docs.map((d) => (
+                    <DocumentCard
+                      key={d.id}
+                      filename={d.originalFilename}
+                      uploadedAtLabel={formatDate(String(d.uploadedAt), locale)}
+                      format={formatoArchivo(d.mimeType, d.category)}
+                      sha256={d.sha256Hash}
+                      txid={d.txid}
+                      showHash
+                      labels={etiquetasDoc}
+                      onView={() => setDocId(d.id)}
+                      onDownload={d.txid ? () => void descargarEvidencia(d) : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-body-sm text-text-muted">{t('investor.project.docsEmpty')}</p>
+              )}
+            </section>
 
-        <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
-          <h2 className="text-h2 font-bold text-text-primary">{t('investor.project.progress')}</h2>
-          <ProgressTimeline
-            stages={timeline}
-            ariaLabel={t('investor.project.timelineAria')}
-            currentLabel={
-              actual ? t('investor.project.currentStage', { name: actual.name }) : undefined
-            }
-            finalizationLabel={
-              proyecto?.estimatedDelivery
-                ? t('investor.project.delivery', {
-                    date: formatMonthYear(String(proyecto.estimatedDelivery), locale)
-                  })
-                : undefined
-            }
-            onSelectStage={(s) => {
-              void navigate({
-                to: '/project/$projectId/stage/$stageId',
-                params: { projectId, stageId: idPorOrden[s.sequenceOrder] }
-              })
-            }}
-          />
-          {actual ? (
-            <p className="flex items-center justify-between gap-s2 text-body-sm">
-              <span className="text-text-primary">{actual.name}</span>
-              <span className="text-text-muted">{avanceDeStages(stages)}%</span>
-            </p>
-          ) : null}
-          <PrimaryButton
-            onClick={() =>
-              void navigate({ to: '/project/$projectId/progress', params: { projectId } })
-            }
-          >
-            <Images className="size-icon-inline" aria-hidden="true" />
-            {t('investor.project.viewProgress')}
-          </PrimaryButton>
-        </article>
+            {proyecto?.organizationId ? (
+              <SecondaryButton
+                testId="INV-DEVELOPER-LINK-004"
+                onClick={() =>
+                  void navigate({ to: '/project/$projectId/developer', params: { projectId } })
+                }
+              >
+                {t('investor.developer.link')}
+              </SecondaryButton>
+            ) : null}
+
+            <article className={cn('flex flex-col gap-s3', CARD_SHELL)}>
+              <h2 className="text-h2 font-bold text-text-primary">
+                {t('investor.project.progress')}
+              </h2>
+              <TimelineDelProyecto
+                stages={timeline}
+                entrega={proyecto?.estimatedDelivery}
+                navegable={{ projectId, idPorOrden }}
+              />
+              {actual ? (
+                <p className="flex items-center justify-between gap-s2 text-body-sm">
+                  <span className="text-text-primary">{actual.name}</span>
+                  <span className="text-text-muted">{avanceDeStages(stages)}%</span>
+                </p>
+              ) : null}
+              <PrimaryButton
+                onClick={() =>
+                  void navigate({ to: '/project/$projectId/progress', params: { projectId } })
+                }
+              >
+                <Images className="size-icon-inline" aria-hidden="true" />
+                {t('investor.project.viewProgress')}
+              </PrimaryButton>
+            </article>
+          </>
+        )}
       </section>
 
       <ImageGalleryModal
         open={galeria}
         onClose={() => setGaleria(false)}
         images={imagenes}
-        labels={{
-          title: t('investor.unit.gallery'),
-          close: t('investor.gallery.close'),
-          previous: t('investor.gallery.prev'),
-          next: t('investor.gallery.next'),
-          counter: (actualN, total) =>
-            t('investor.unit.galleryCounter', {
-              actual: String(actualN),
-              total: String(total)
-            })
-        }}
+        labels={etiquetasDeGaleria(t, 'investor.unit.gallery')}
       />
 
       {proyecto?.latitude != null && proyecto.longitude != null ? (
@@ -352,28 +330,10 @@ function InvestorProjectDetail() {
         />
       ) : null}
 
-      <DocumentViewerModal
-        open={Boolean(docAbierto)}
-        onClose={() => setDocId(null)}
-        title={docAbierto?.category ?? t('investor.project.docs')}
-        filename={docAbierto?.originalFilename ?? ''}
-        pageUrl=""
-        dateLabel={docAbierto ? formatDate(String(docAbierto.uploadedAt), locale) : ''}
+      <VisorDeEvidencia
+        evidencia={docAbierto}
         txid={docAbierto?.txid ?? null}
-        onDownload={
-          docAbierto?.txid
-            ? () =>
-                void api
-                  .downloadEvidence(docAbierto.id)
-                  .then((blob) => bajarBlob(blob, docAbierto.originalFilename))
-            : undefined
-        }
-        labels={{
-          verified: t('status.verified'),
-          pending: t('status.pending'),
-          download: t('document.download'),
-          watermark: t('document.watermark')
-        }}
+        onClose={() => setDocId(null)}
       />
     </PanelLayout>
   )

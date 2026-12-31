@@ -13,13 +13,15 @@ describe("DisabledAnchorAdapter", () => {
   });
 
   const llamadas: [string, () => Promise<unknown>][] = [
+    ["firmaElOperador", () => puerto.firmaElOperador({} as never, "InProgress")],
     ["openThread", () => puerto.openThread({} as never)],
     ["advanceThread", () => puerto.advanceThread({} as never)],
     ["anchorCommitment", () => puerto.anchorCommitment({ sha256: TXID, reference: "r" })],
     ["findLiveThread", () => puerto.findLiveThread("stage-ref")],
     ["verify", () => puerto.verify(TXID)],
     ["awaitConfirmation", () => puerto.awaitConfirmation(TXID)],
-    ["confirmedAt", () => puerto.confirmedAt(TXID)]
+    ["confirmedAt", () => puerto.confirmedAt(TXID)],
+    ["horasDeBloque", () => puerto.horasDeBloque([TXID])]
   ];
 
   it.each(llamadas)("%s rechaza y no devuelve", async (_nombre, llamar) => {

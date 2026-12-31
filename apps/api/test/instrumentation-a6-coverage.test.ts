@@ -1,12 +1,31 @@
+import type { MessagePort } from "node:worker_threads";
+import { context } from "@opentelemetry/api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sentryInit = vi.fn();
-vi.mock("@sentry/node", () => ({ init: sentryInit }));
+class SentryContextManager {
+  enable() {
+    return this;
+  }
+}
+vi.mock("@sentry/node", () => ({
+  init: sentryInit,
+  SentryContextManager,
+  getDefaultIntegrationsWithoutPerformance: () => [],
+  expressIntegration: () => ({ name: "Express" })
+}));
+// El hook se registra una vez por proceso, y acá el módulo se evalúa en cada test: este solo confirma.
+vi.mock("import-in-the-middle/register-hooks.mjs", () => ({
+  register: ({ addHookMessagePort: puerto }: { addHookMessagePort: MessagePort }) =>
+    puerto.on("message", () => puerto.postMessage("ack")).unref()
+}));
 
 let previoSentryDsn: string | undefined;
 let previoNodeEnv: string | undefined;
 
 beforeEach(() => {
+  vi.spyOn(context, "disable").mockImplementation(() => {});
+  vi.spyOn(context, "setGlobalContextManager").mockReturnValue(true);
   previoSentryDsn = process.env.SENTRY_DSN;
   previoNodeEnv = process.env.NODE_ENV;
   process.env.SENTRY_DSN = "https://example.invalid/coverage";
@@ -15,6 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   if (previoSentryDsn === undefined) delete process.env.SENTRY_DSN;
   else process.env.SENTRY_DSN = previoSentryDsn;
   if (previoNodeEnv === undefined) delete process.env.NODE_ENV;
@@ -62,8 +82,12 @@ describe("initOpenTelemetry — el catch del shutdown en SIGTERM", () => {
     initOpenTelemetry({
       NodeSDK,
       getNodeAutoInstrumentations: vi.fn().mockReturnValue([]),
-      OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {}),
-      OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {}),
+      OTLPTraceExporter: vi.fn().mockImplementation(function OTLPTraceExporter() {
+        return { export: vi.fn() };
+      }),
+      OTLPMetricExporter: vi.fn().mockImplementation(function OTLPMetricExporter() {
+        return { export: vi.fn() };
+      }),
       PeriodicExportingMetricReader: vi
         .fn()
         .mockImplementation(function PeriodicExportingMetricReader() {}),
@@ -84,5 +108,6 @@ describe("initOpenTelemetry — el catch del shutdown en SIGTERM", () => {
 
     expect(shutdown).toHaveBeenCalledTimes(1);
     await expect(shutdown.mock.results[0]?.value).rejects.toThrow("shutdown roto");
-  });
+    // El import de arriba carga OTel y Sentry de cero: con la suite entera en paralelo pasa los 5 s.
+  }, 30_000);
 });

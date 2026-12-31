@@ -1,32 +1,19 @@
 import "dotenv/config";
 
-import express from "express";
+import express, { type RequestHandler } from "express";
 import helmet from "helmet";
-import { Sentry } from "./instrumentation";
-import { db } from "./lib/db";
-import { statusDeError } from "./lib/error-status";
-import { sql } from "./lib/kysely";
-import { errorHandler } from "./middlewares/errorHandler";
-import { trustProxyHops } from "./middlewares/rateLimit";
-import auditRoutes from "./routes/audit.routes";
-import authRoutes from "./routes/auth.routes";
-import capitalRoutes from "./routes/capital.routes";
-import certifierRoutes from "./routes/certifier.routes";
-import contractsRoutes from "./routes/contracts.routes";
-import developerRoutes from "./routes/developer.routes";
-import developerComercialRoutes from "./routes/developer-comercial.routes";
-import developerEvidenciaRoutes from "./routes/developer-evidencia.routes";
-import evidenceRoutes from "./routes/evidence.routes";
-import investorRoutes from "./routes/investor.routes";
-import notaryRoutes from "./routes/notary.routes";
-import notificationsRoutes from "./routes/notifications.routes";
-import profileRoutes from "./routes/profile.routes";
-import projectCoverRoutes from "./routes/project-cover.routes";
-import projectsRoutes from "./routes/projects.routes";
-import projectsObraRoutes from "./routes/projects-obra.routes";
-import publicRoutes from "./routes/public.routes";
-import stagesRoutes from "./routes/stages.routes";
-import usersRoutes from "./routes/users.routes";
+import { Sentry } from "./instrumentation.js";
+import { db } from "./lib/db.js";
+import { statusDeError } from "./lib/error-status.js";
+import { sql } from "./lib/kysely.js";
+import { errorHandler } from "./middlewares/errorHandler.js";
+import { dossierRateLimiter, loginRateLimiter, trustProxyHops } from "./middlewares/rateLimit.js";
+import { entorno } from "./platform/config.js";
+import { montarHttpApi } from "./platform/http-api.js";
+import capitalRoutes from "./routes/capital.routes.js";
+import contractsRoutes from "./routes/contracts.routes.js";
+import developerComercialRoutes from "./routes/developer-comercial.routes.js";
+import investorRoutes from "./routes/investor.routes.js";
 
 const app = express();
 
@@ -36,12 +23,19 @@ app.use(helmet());
 
 app.disable("x-powered-by");
 
-const origenesPermitidos = (process.env.WEB_ORIGIN ?? "http://localhost:3000")
-  .split(",")
-  .map((o) => o.trim())
-  .filter(Boolean);
+// Antes que CORS y que `express.json()`: `/mcp` no le responde a un navegador y el SDK lee su body.
+// Apagado sigue al 404, y el SDK de MCP con el generador del OpenAPI no se carga hasta el primer pedido.
+const mcp: RequestHandler = async (req, res, next) => {
+  if (!entorno().MCP_HABILITADO) return next();
+  const { routerDeMcp } = await import("./platform/mcp.js");
+  return routerDeMcp(req, res, next);
+};
+app.use("/mcp", mcp);
 
-app.use((req, res, next) => {
+const origenesPermitidos = entorno().WEB_ORIGIN;
+
+// Con nombre: es el que lleva el span del middleware en Tempo.
+const cors: RequestHandler = (req, res, next) => {
   const origen = req.headers.origin;
 
   if (origen && origenesPermitidos.includes(origen)) {
@@ -50,14 +44,39 @@ app.use((req, res, next) => {
     res.setHeader("Vary", "Origin");
     // `curl` no hace preflight: un método que falte acá solo falla en el navegador.
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization,Content-Type");
+    // Los tres de traza los manda Sentry desde la web para que OTel continúe la misma traza, y
+    // `Idempotency-Key` va en las altas (SPEC-701 R3): si falta uno, el preflight falla y la web no
+    // puede llamar a la API.
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Authorization,Content-Type,Idempotency-Key,traceparent,sentry-trace,baggage"
+    );
     res.setHeader("Access-Control-Max-Age", "86400");
   }
 
   if (req.method === "OPTIONS") return res.sendStatus(204);
 
   return next();
-});
+};
+
+app.use(cors);
+
+// El login lo sirve el HttpApi: su limitador va delante, como iba delante del procedimiento.
+app.post("/api/v1/auth/login", loginRateLimiter());
+
+// El link público se lee sin sesión: el límite va en su path, delante del HttpApi que lo sirve
+// (SPEC-211, E4).
+const limitador = dossierRateLimiter();
+const limiteDelLinkPublico: RequestHandler = (req, res, next) => limitador(req, res, next);
+app.use("/api/v1/public/dossier", limiteDelLinkPublico);
+
+// La encuesta NPS también se responde sin sesión, con un token en el path (SPEC-503).
+const limitadorDeEncuestas = dossierRateLimiter();
+const limiteDeEncuestas: RequestHandler = (req, res, next) => limitadorDeEncuestas(req, res, next);
+app.use("/api/v1/investor/surveys", limiteDeEncuestas);
+
+// Antes del parser, que se comería el cuerpo, y por eso antes que Express (E4, SPEC-803).
+app.use(montarHttpApi());
 
 app.use(express.json());
 
@@ -73,25 +92,10 @@ app.get("/health", async (_req, res) => {
 
 // El orden es semántico: dos routers con el mismo prefijo comparten pipeline, y el test de guards lee esta tabla.
 export const MONTAJE = [
-  { prefijo: "/api/v1/auth", router: authRoutes },
-  { prefijo: "/api/v1/users", router: usersRoutes },
-  { prefijo: "/api/v1/projects", router: projectsRoutes },
-  { prefijo: "/api/v1/projects", router: projectsObraRoutes },
-  { prefijo: "/api/v1/stages", router: stagesRoutes },
-  { prefijo: "/api/v1/evidence", router: evidenceRoutes },
   { prefijo: "/api/v1/contracts", router: contractsRoutes },
-  { prefijo: "/api/v1/notifications", router: notificationsRoutes },
-  { prefijo: "/api/v1/profile", router: profileRoutes },
-  { prefijo: "/api/v1/audit-logs", router: auditRoutes },
-  { prefijo: "/api/v1/public", router: publicRoutes },
   { prefijo: "/api/v1/investor", router: investorRoutes },
-  { prefijo: "/api/v1/developer", router: developerRoutes },
   { prefijo: "/api/v1/developer", router: developerComercialRoutes },
-  { prefijo: "/api/v1/developer", router: developerEvidenciaRoutes },
-  { prefijo: "/api/v1/developer", router: capitalRoutes },
-  { prefijo: "/api/v1/developer", router: projectCoverRoutes },
-  { prefijo: "/api/v1/notary", router: notaryRoutes },
-  { prefijo: "/api/v1/certifier", router: certifierRoutes }
+  { prefijo: "/api/v1/developer", router: capitalRoutes }
 ] as const;
 
 for (const { prefijo, router } of MONTAJE) {
@@ -103,9 +107,11 @@ Sentry.setupExpressErrorHandler(app, {
   shouldHandleError: (err) => statusDeError(err) >= 500
 });
 
-app.use((_req, res) => {
+const rutaInexistente: RequestHandler = (_req, res) => {
   res.status(404).json({ message: "Not found" });
-});
+};
+
+app.use(rutaInexistente);
 
 app.use(errorHandler);
 

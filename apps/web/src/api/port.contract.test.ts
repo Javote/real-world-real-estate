@@ -19,10 +19,7 @@ interface EsquemaJson {
 }
 
 const DOC = JSON.parse(
-  readFileSync(
-    resolve(process.cwd(), '../../specs/evidencia-m3/2-api/openapi/propnexus.openapi.json'),
-    'utf8'
-  )
+  readFileSync(resolve(process.cwd(), '../api/api-docs/propnexus.openapi.json'), 'utf8')
 ) as { paths: Record<string, Record<string, Operacion>> }
 
 const PLANTILLAS = Object.keys(DOC.paths)
@@ -40,7 +37,11 @@ interface Captura {
   url: URL
   cuerpo: unknown
   multipart: boolean
+  headers: string[]
 }
+
+// Los que manda todo pedido: el resto, cada operación los declara como parámetro `in: header`.
+const HEADERS_DE_TODOS = new Set(['content-type', 'authorization'])
 
 let capturas: Captura[] = []
 let api: Api
@@ -57,7 +58,8 @@ beforeAll(async () => {
         metodo: (init.method ?? 'GET').toUpperCase(),
         url: new URL(url, 'http://relativa.invalid'),
         cuerpo: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
-        multipart
+        multipart,
+        headers: [...new Headers(init.headers).keys()].map((h) => h.toLowerCase())
       })
       return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
@@ -81,10 +83,43 @@ const CASOS: Record<keyof Api, Caso> = {
       api.listProjects({ status: 'in_progress', q: 'x', bbox: '0,0,1,1', sort: 'name', city: 'c' })
   ],
   getDeveloperKpis: [() => api.getDeveloperKpis()],
-  getCertifierKpis: [() => api.getCertifierKpis()],
-  getCertifierAssignments: [() => api.getCertifierAssignments()],
+  getDossier: [() => api.getDossier('d1')],
   getNotaryKpis: [() => api.getNotaryKpis()],
   getNotaryPendingDossiers: [() => api.getNotaryPendingDossiers()],
+  getUnitDossier: [() => api.getUnitDossier('u1')],
+  getPublicDossier: [() => api.getPublicDossier('a'.repeat(64))],
+  listSignatures: [() => api.listSignatures(), () => api.listSignatures('k1')],
+  getWallet: [() => api.getWallet()],
+  requestWalletChallenge: [() => api.requestWalletChallenge()],
+  linkWallet: [() => api.linkWallet({ message: 'm', address: 'ab', signature: 'cd', key: 'ef' })],
+  revokeWallet: [() => api.revokeWallet('w1')],
+  getDossierSections: [() => api.getDossierSections('d1')],
+  reviewDossierSection: [
+    () =>
+      api.reviewDossierSection('d1', {
+        section: 'legal',
+        masterHash: 'a'.repeat(64),
+        contractSha256: null
+      })
+  ],
+  downloadNotaryContractDocument: [() => api.downloadNotaryContractDocument('c1')],
+  signDossier: [() => api.signDossier('d1', 'a'.repeat(64))],
+  rejectDossier: [() => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64))],
+  shareUnitDossier: [() => api.shareUnitDossier('u1')],
+  getCertifierKpis: [() => api.getCertifierKpis()],
+  getCertifierAssignments: [() => api.getCertifierAssignments()],
+  getPilotMetrics: [() => api.getPilotMetrics()],
+  listNotifications: [
+    () => api.listNotifications(),
+    () => api.listNotifications({ unitId: 'u1', category: 'stage' })
+  ],
+  markNotificationRead: [() => api.markNotificationRead('n1')],
+  getUnreadCount: [() => api.getUnreadCount()],
+  listOpenDisputes: [() => api.listOpenDisputes('p1')],
+  openDispute: [() => api.openDispute({ stageId: 's1', reason: 'No corresponde' })],
+  resolveDispute: [
+    () => api.resolveDispute({ id: 'd1', outcome: 'Dismissed', resolution: 'Listo' })
+  ],
   getProject: [() => api.getProject('p1')],
   getProjectDeveloper: [() => api.getProjectDeveloper('p1')],
   setMilestoneState: [() => api.setMilestoneState('s1', 'InProgress')],
@@ -92,19 +127,29 @@ const CASOS: Record<keyof Api, Caso> = {
   getDeveloperProject: [() => api.getDeveloperProject('p1')],
   uploadStageEvidence: [() => api.uploadStageEvidence('p1', 's1', new FormData())],
   listAuditLog: [() => api.listAuditLog(), () => api.listAuditLog({ category: 'c', cursor: 'k' })],
+  listOwnAuditLog: [() => api.listOwnAuditLog()],
   listDeveloperUnits: [() => api.listDeveloperUnits()],
   listProjectUnits: [() => api.listProjectUnits('p1')],
-  createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' })],
+  createProjectUnit: [() => api.createProjectUnit('p1', { unitReference: 'A-1' }, 'k1')],
   updateUnit: [() => api.updateUnit('u1', { floor: 2 })],
   listProjectContracts: [() => api.listProjectContracts('p1')],
+  uploadContractDocument: [
+    () => api.uploadContractDocument('c1', new File(['x'], 'c.pdf', { type: 'application/pdf' }))
+  ],
+  confirmContractDocument: [() => api.confirmContractDocument('c1', 'ab'.repeat(32))],
+  downloadContractDocument: [() => api.downloadContractDocument('c1')],
   createInvitation: [
     () =>
-      api.createInvitation('p1', {
-        unitId: 'u1',
-        investorEmail: 'a@b.co',
-        amountMinorUnits: 100,
-        currency: 'USD'
-      })
+      api.createInvitation(
+        'p1',
+        {
+          unitId: 'u1',
+          investorEmail: 'a@b.co',
+          amountMinorUnits: 100,
+          currency: 'USD'
+        },
+        'k1'
+      )
   ],
   getDeveloperProgress: [() => api.getDeveloperProgress()],
   listInvestors: [() => api.listInvestors()],
@@ -115,7 +160,7 @@ const CASOS: Record<keyof Api, Caso> = {
     () => api.uploadProjectCover('p1', new File(['x'], 'render.png', { type: 'image/png' }))
   ],
   createProject: [
-    () => api.createProject({ name: 'n', slug: 's', latitude: -34.6, longitude: -58.4 })
+    () => api.createProject({ name: 'n', slug: 's', latitude: -34.6, longitude: -58.4 }, 'k1')
   ],
   geocodeAddress: [() => api.geocodeAddress('Av. del Libertador 7200')],
   listDeveloperDocuments: [
@@ -135,21 +180,17 @@ const CASOS: Record<keyof Api, Caso> = {
   getInvestorUnitNews: [() => api.getInvestorUnitNews('u1')],
   getInvestorContract: [() => api.getInvestorContract('u1')],
   listContractReleases: [() => api.listContractReleases('c1')],
-  getUnitDossier: [() => api.getUnitDossier('u1')],
+  releasePayment: [() => api.releasePayment('c1', 1, 100)],
   exportUnitDossier: [() => api.exportUnitDossier('u1')],
-  shareUnitDossier: [() => api.shareUnitDossier('u1')],
-  getPublicDossier: [() => api.getPublicDossier('tok')],
+  respondNpsSurvey: [
+    () => api.respondNpsSurvey('tok', { score: 9 }),
+    () => api.respondNpsSurvey('tok', { score: 3, comment: 'nota' })
+  ],
   getBundleFiles: [() => api.getBundleFiles('b1')],
   getMerkleProof: [() => api.getMerkleProof('b1', 'ab'.repeat(32))],
   getInvitation: [() => api.getInvitation('i1')],
   acceptInvitation: [() => api.acceptInvitation('i1')],
   declineInvitation: [() => api.declineInvitation('i1')],
-  listNotifications: [
-    () => api.listNotifications(),
-    () => api.listNotifications({ unitId: 'u1', category: 'stage' })
-  ],
-  markNotificationRead: [() => api.markNotificationRead('n1')],
-  getUnreadCount: [() => api.getUnreadCount()],
   getCertifierStage: [() => api.getCertifierStage('s1')],
   certifyStage: [() => api.certifyStage('s1')],
   listUsers: [() => api.listUsers()],
@@ -160,14 +201,17 @@ const CASOS: Record<keyof Api, Caso> = {
   declineCertifierInvitation: [() => api.declineCertifierInvitation('i1')],
   observeStage: [() => api.observeStage('s1', 'nota')],
   listCertificates: [() => api.listCertificates(), () => api.listCertificates('k')],
-  getDossier: [() => api.getDossier('d1')],
-  signDossier: [() => api.signDossier('d1')],
-  rejectDossier: [() => api.rejectDossier('d1', 'nota')],
-  listSignatures: [() => api.listSignatures(), () => api.listSignatures('k')],
   getProfile: [() => api.getProfile()],
   updateProfile: [() => api.updateProfile('Nombre')],
   updateNotificationPrefs: [() => api.updateNotificationPrefs({})],
-  downloadEvidence: [() => api.downloadEvidence('e1')]
+  listPasskeys: [() => api.listPasskeys()],
+  passkeyRegistrationOptions: [() => api.passkeyRegistrationOptions()],
+  registerPasskey: [() => api.registerPasskey({} as never)],
+  revokePasskey: [() => api.revokePasskey('k1')],
+  downloadEvidence: [() => api.downloadEvidence('e1')],
+  recordUnitOpen: [() => api.recordUnitOpen('u1')],
+  recordStageOpen: [() => api.recordStageOpen('s1')],
+  recordEvidenceOpen: [() => api.recordEvidenceOpen('e1', 'document')]
 }
 
 async function capturar(llamada: () => unknown): Promise<Captura> {
@@ -178,7 +222,7 @@ async function capturar(llamada: () => unknown): Promise<Captura> {
 }
 
 describe('ApiPort contra el OpenAPI de la API', () => {
-  it('CASOS cubre exactamente los métodos de `api` (nada sin contrastar, nada de más)', () => {
+  it('CASOS cubre exactamente los métodos de `api`', () => {
     expect(Object.keys(CASOS).sort()).toEqual(Object.keys(api).sort())
   })
 
@@ -201,6 +245,16 @@ describe('ApiPort contra el OpenAPI de la API', () => {
         const declarados = (operacion?.parameters ?? [])
           .filter((p) => p.in === 'query')
           .map((p) => p.name)
+        const headersDeclarados = (operacion?.parameters ?? [])
+          .filter((p) => p.in === 'header')
+          .map((p) => p.name.toLowerCase())
+        for (const header of c.headers.filter((h) => !HEADERS_DE_TODOS.has(h))) {
+          expect(
+            headersDeclarados,
+            `el header "${header}" no está declarado en ${ruta?.plantilla}`
+          ).toContain(header)
+        }
+
         for (const clave of c.url.searchParams.keys()) {
           expect(
             declarados,

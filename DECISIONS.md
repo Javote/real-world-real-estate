@@ -36,8 +36,6 @@ Todos se comunican en la entrega.
 |---|---|---|---|
 | M3 SOM: "Plutus **V2** state machine" | El proyecto Aiken compila **Plutus V3**, que es lo que Aiken 1.1.x emite. Ningún entregable fija versión de Aiken | (b) redacción | D-019 |
 | M3 SOM: "reserva → **escrow**" | La plataforma nunca custodia ni transfiere valor. El "escrow" es el contrato anclado, nunca fondos retenidos | (c) verdad del producto | D-021 |
-| M3 SOM: "**percentages** configurables" (un `%` de avance por stage) | Ningún entregable de M2/M3 lo define (ni M2-D1, ni M2-D3, ni la captura 34C) — nació de leer el SOM en vez de los entregables. El avance es **derivado**, `completadas/total` por proyecto, sin peso por etapa | (c) verdad del producto + techo de precedencia | D-090, D-091 |
-| M3 SOM: "**signers** configurables" (rol configurable por stage) | Lo que el SOM pide ya existe, con otra forma: D-020 fija **qué rol autoriza cada transición**, construido y testeado — "configurable por proyecto" no aparece en ningún entregable. No se agrega una UI para reasignarlo | (c) verdad del producto + techo de precedencia | D-090, D-092 |
 | M2-D3 §LanguageToggle: "icon plus the **active** locale code" (captura 1: "文A EN") | Se muestran **los dos** códigos, ES y EN, con el activo resaltado y `aria-pressed`. Con uno solo no se sabía qué hacía el botón ni cuál era la alternativa, y el lector de pantalla anunciaba solo "Idioma" | (c) verdad del producto: accesibilidad, pedida por el dueño | D-096 |
 | M2-D3 §Visual Language fija `Verified #14B8A6`, `Pending #F97316`, `Info #3B82F6`, `People #EC4899`, `Danger #EF4444` y `Text muted #6B7280`; M2-D3 §Accessibility exige 4.5:1 para texto y labels | Ganan los 4.5:1: los seis tokens se oscurecen hasta pasar en todos sus fondos reales (2.13–4.29:1 → 4.68–5.75:1). Los rellenos claros de los pills no cambian | (a) contradicción interna, decidida por el dueño | D-098 |
 | M2-D3 §ProjectCard exige "**Cover image** (16:9)" y las capturas 2 y 6 la muestran; el alta de las capturas 34b/34C no tiene dónde cargarla | El alta suma un campo **Portada**, opcional (una imagen JPG o PNG), con el `FileDropzone` que M2-D3 ya define. Es un dato comercial del proyecto, **no evidencia**: no se hashea ni se ancla | (a) contradicción interna, decidida por el dueño | D-099 |
@@ -49,7 +47,6 @@ Todos se comunican en la entrega.
 | M2-D5 fila 42-43 lista un componente `Chart` que M2-D3 no define entre sus 36 | Las barras de la captura 42 son **composición de esa pantalla**, no una entrada nueva de la biblioteca | (a) contradicción interna | D-073 |
 | M2-D2 dibuja headers distintos en secciones hermanas del developer (46 sin logo, 49 con logo) y omite campana / perfil / idioma; M2-D3 dice *never omit the logo* y reserva el slot derecho a esas utilidades | Header autenticado unificado: logo + campana + perfil + idioma; `back` no reemplaza al logo | (a) contradicción interna + (c) verdad del producto | D-074 |
 | M2-D5 §3 asume tRPC-libre "REST over HTTPS"… y lo marca `[ASSUMPTION]` anulable | **Se confirma, no se anula**: la columna de endpoints de las 53 filas y la verificación externa por `curl` dependen de REST | — | D-066 |
-| M3 SOM: state machine "with parameterized roles and ≥8 construction stages, **timeouts, and fallback branches**" | Nada en `docs/` (el `.puml` canónico de M1-D2, el resumen del whitepaper) define timeouts ni una rama de fallback en la FSM on-chain. Se releen como robustez del **pipeline de anclaje**, no como una feature nueva del validador: ver D-089 | (c) verdad del producto | D-089 |
 
 ---
 
@@ -152,9 +149,9 @@ aristas que salen de ahí son suyas. Confirmada por el dueño el 2026-09-08.
 | Transición | Quién | Mecanismo | Dónde vive |
 |---|---|---|---|
 | `Pending → InProgress` | developer, **automático** | la primera evidencia subida | `developer-evidencia.routes.ts` |
-| `Observed → InProgress` | developer, **manual** | "Reanudar etapa" (`/developer/progress`) | `stages.routes.ts` · `PATCH /:id/state` |
-| `InProgress → Completed` | certifier, **exclusivo** | "Certificar" | `certifier.routes.ts` |
-| `InProgress → Observed` | certifier, **exclusivo** | "Observar" | `certifier.routes.ts` |
+| `Observed → InProgress` | developer, **manual** | "Reanudar etapa" (`/developer/progress`) | `modules/stage` · `PATCH /stages/:id/state` |
+| `InProgress → Completed` | certifier, **exclusivo** | "Certificar" | `modules/certifier` |
+| `InProgress → Observed` | certifier, **exclusivo** | "Observar" | `modules/certifier` |
 | cualquiera | admin | sin restricción | — |
 
 Por qué las dos entradas a `InProgress` tienen mecanismos distintos: el diagrama canónico
@@ -207,6 +204,13 @@ todo proyecto, construida y testeada (`STAGE_TRANSITION_FORBIDDEN`, D-088). No e
 porque nada en `docs/` pide que lo sea; es **determinística y completa**, que es lo que un signer
 schema hace de verdad cuando no hay dos roles compitiendo por la misma transición.
 
+**Y que no estén en el validador es lo que pide M2-D6 §13.3**: lógica de validador por fases,
+*"introducing richer validator-based logic only where justified by product, trust, or governance
+requirements"*. Con el operador como único firmante (D-058), un rol on-chain sería su palabra sin
+nada que la contraste. Pasa a justificarse cuando un rol firme con su clave —la co-firma CIP-30 del
+certifier (D-009)—, y M4 le pone disparador: *"≥120 unique wallets"* no se alcanza con una sola
+clave (decisión 18 de `PLAN-2026-10-05-mainnet-y-fase-2.md`).
+
 **El criterio 3 del SOM queda sin código pendiente.** Documentación de cierre en `specs/README.md`
 y `M3-3.4`.
 
@@ -220,9 +224,14 @@ pruebas del proyecto.
 
 La plataforma no valida la firma: **registra la declaración de origen y la atestación de revisión**.
 Evidencia sin firmar es (a) la declarada `authoritative` sin atribución de autoridad
-(`issuingAuthority`), o (b) un bundle que ningún revisor atestiguó. **El rechazo ocurre en la
-transición, no en el upload**: subir siempre se puede; avanzar no.
-*Estado: implementado el piso (exige que haya evidencia). Faltan las columnas de (a) y (b).*
+(`issuingAuthority`), o (b) un bundle que ningún revisor atestiguó. Subir evidencia no
+autoritativa siempre se puede; **la declarada `authoritative` sin `issuingAuthority` se rechaza al
+subirla y al editarla** (400 `EVIDENCE_UNATTRIBUTED`), y la transición a `Completed` la sigue
+frenando (409 `STAGE_EVIDENCE_UNATTRIBUTED`) por las filas anteriores. Hasta el 2026-10-05 solo la
+frenaba la transición, y era un bug: el upload la aceptaba y el `PATCH` no dejaba cargar la autoridad
+después, así que el stage quedaba trabado hasta desmarcarla como autoritativa. La regla es una sola,
+`evidenciaSinAtribuir` en `packages/shared`.
+*Estado: (a) implementada.*
 **Acotada por D-084**, que sacó `authorityReference` de (a), y por **D-086**, que eliminó (b):
 la atestación se registra, pero ya no condiciona el avance.
 
@@ -276,7 +285,7 @@ demo es de una vez.
 **Lo que cuesta, medido antes de decidir.** Producción tenía 5 usuarios, 1 proyecto, 2 stages, 1
 evidencia, 1 bundle y 4 filas de `AuditLog`. `OnChainEvent` ya estaba en 0, así que **no se pierde
 ningún anclaje**. Las cuentas demo **no cambian de password** si se re-siembra con las mismas
-`SEED_ADMIN_PASSWORD` y `SEED_DEMO_PASSWORD`: el seed las lee de ahí (`db/credentials.ts`). Lo único
+`SEED_ADMIN_PASSWORD` y `SEED_DEMO_PASSWORD`: `db:seed:produccion` las lee de ahí (D-047). Lo único
 irrecuperable son las 4 filas de auditoría, que son de datos sembrados.
 
 **El borrado tiene que incluir `_migrations`, y esto es lo que puede salir mal en silencio.**
@@ -295,6 +304,9 @@ verdad— esto no se puede volver a hacer. La próxima vez que el esquema cambie
 migración nueva y la cadena empieza ahí.
 
 ## D-086 — La atestación del revisor deja de ser condición para avanzar
+
+> **D-113:** certificar u observar podrá llevar la firma de quien lo hace (`G3-2`, opcional). La revisión de otro
+> sigue sin ser condición.
 
 **Se cae la mitad (b) de D-028.** Ya no se exige que un revisor haya atestiguado un bundle para que
 el stage pueda avanzar. El criterio 7 del SOM —*"rejects unsigned evidence"*— queda sostenido solo
@@ -364,6 +376,9 @@ las capturas piden (son teléfonos). App nativa: **no** — el día que se quier
 prerenderizada cuando haga falta; no bloquea M3.
 
 ## D-070 — La plataforma no administra fondos: el "ciclo de dinero" de M2-D1 §6 no se transcribe
+
+> **D-113:** desde `G1-4a` (2026-12-28) los contratos muestran su cronograma y lo liberado, y desde `G1-4c` el
+> developer **registra** una liberación desde la app. Sigue sin ejecutar ni administrar pagos.
 
 **Desvío legítimo por la causal (c)** de la jerarquía de precedencia: *seguir el entregable al pie
 contradiría una verdad del producto declarada por el dueño* (2026-08-24).
@@ -601,8 +616,11 @@ un cliente o un bug); el validador valida al anclar (protege contra nosotros).
 ## D-042 — En la superficie 🔴 el default inseguro no existe
 
 Si falta configuración crítica, el proceso **revienta al arrancar** — no en la primera request con
-un usuario esperando. Aplica a `JWT_SECRET` y a `STORAGE_DRIVER=s3`: sin ellos no hay forma segura
-de seguir sirviendo.
+un usuario esperando. Aplica a `BETTER_AUTH_SECRET` (firma el token de sesión, D-109) y a
+`STORAGE_DRIVER=s3`: sin ellos no hay forma segura de seguir sirviendo. **El secreto lo pide también
+la migración, antes de tocar la base**: el `startCommand` migra y después arranca, y una migración
+aplicada con un código que no arranca deja a la versión anterior corriendo sobre el esquema nuevo
+(`requireBetterAuthSecret`, `platform/config.ts`).
 
 **Ya no aplica al anclaje**, porque ahí sí la hay — ver D-075.
 
@@ -620,12 +638,17 @@ la app queda inusable.
 
 En 0.1 CPU un KDF memory-hard es la forma equivocada. La **política** (mín. 8 caracteres, máx. 72
 bytes rechazando en vez de truncar, sin reglas de composición) vive en `passwordSchema` de
-`packages/shared` y se aplica donde la password se **escribe**, nunca en el login. Jamás loguear ni
-devolver `passwordHash`.
+`packages/shared` y se aplica donde la password se **escribe**, nunca en el login. El hash vive en
+`Account.password` (la credencial de Better Auth, D-109), lo escribe solo `guardarCredencial`
+(`platform/credencial.ts`), y jamás se loguea ni se devuelve.
 
-## D-047 — El seed de demo se niega a sembrar credenciales publicadas fuera de local
+## D-047 — Las credenciales publicadas no salen de local
 
-Contra cualquier base que no sea un SQLite local exige `SEED_ADMIN_PASSWORD`/`SEED_DEMO_PASSWORD`.
+Son dos seeds sobre el mismo mundo demo (`apps/api/src/db/demo.ts`): `db:seed`, el local, usa las
+passwords del repo, ignora `SEED_*` y se niega a correr contra una base que no sea un SQLite en
+disco; `db:seed:produccion` exige `SEED_ADMIN_PASSWORD`/`SEED_DEMO_PASSWORD`, sin defaults, y nunca
+las imprime. Hasta el 2026-10-07 era un solo seed que elegía según la base, y el `.env` local con
+las passwords de producción terminaba sembrándolas en la base local y tipeándolas en el e2e.
 
 ## D-035 · D-036 — Zod 4 en el contrato · Multer 2.x
 
@@ -671,7 +694,23 @@ upload anclaría borradores.
 
 # Cadena
 
-## D-013 — Preprod siempre. Mainnet fuera del alcance de M3
+## D-013 — Mainnet solo en los servicios `-mainnet`; en local y en CI, nunca
+
+**Revisada por el dueño el 2026-10-23** (decisión 1 de `specs/PLAN-2026-10-05-mainnet-y-fase-2.md`
+§1). Decía *"Preprod siempre, mainnet fuera del alcance de M3"*.
+
+**Qué obliga:**
+
+- **Preprod no se toca**: es la red de `render.yaml`, de la evidencia de M3 y de lo que Catalyst
+  revisa. Preprod y no Preview, porque espeja los parámetros de protocolo de mainnet.
+- **Mainnet vive en un Blueprint aparte, `render.mainnet.yaml`**, con base, bucket, wallet, proyecto
+  de Blockfrost y observabilidad propios. Un push no lo crea: lo da de alta el dueño
+  (`specs/RUNBOOK-mainnet-cutover.md` §1).
+- **`motivoParaNoAnclar()` inhabilita el puerto si `CARDANO_NETWORK=Mainnet` llega sin
+  `ANCHOR_MODE=real` o contra una base local**: en una máquina de desarrollo o en CI, mainnet no
+  ancla. Sin `CARDANO_NETWORK`, la red es Preprod.
+- **`render-config.test.ts` defiende las dos redes**: cada Blueprint apunta solo a la suya, y el de
+  mainnet repite los comandos, filtros y variables del de Preprod.
 
 ## D-005 — Lucid Evolution + Blockfrost
 
@@ -712,13 +751,22 @@ arranque (`AnchorPort listo en modo "disabled"` más el motivo), el motivo adent
 y un producto que sigue funcionando. `"disabled"` no es un valor de `ANCHOR_MODE`: no se elige, se
 cae en él.
 
+**De una falla de la red se sale solo (2026-12-28).** El puerto se construía una vez por proceso, y un
+corte o un 429 de Koios en ese momento dejaba la instancia sin anclar hasta el próximo reinicio: pasó en
+2 de 41 arranques, uno en cada red. Ahora el arranque prueba de nuevo a 1, 2 y 4 segundos, y si no
+alcanzó, cada uso prueba otra vez: quien ancla espera ese intento (`anchorPortListo`), quien lee no
+(`anchorPortParaLeer`). Los simultáneos comparten uno solo. La configuración rota (`AnchorConfigError`)
+no se reintenta. Lo hace Effect (`repeat` con `Schedule` y `cachedWithTTL`), sin cron ni temporizador propio
+(D-003). `/health` no cambia: el anclaje no decide si la API está viva.
+
 ## D-076 — `render.yaml` tiene contrato y lo verifica la suite
 
 `apps/api/test/render-config.test.ts` carga el Blueprint y (a) ejecuta las reglas de arranque de la
 API contra el `ANCHOR_MODE` declarado y una `DATABASE_URL` con forma de Turso, exigiendo que el
 puerto no quede inhabilitado; (b) exige que los secretos del modo real estén como `sync: false`;
-(c) exige que **toda** variable que el backend lee esté declarada, con una lista corta de opcionales
-que a su vez se verifica que no envejezca.
+(c) exige que **toda** variable del schema del entorno (`apps/api/src/platform/config.ts`, `SPEC-612`)
+esté declarada, con una lista corta de opcionales que a su vez se verifica que no envejezca, y que
+ningún archivo de la API lea `process.env` por su cuenta.
 
 **Por qué existe.** El 2026-08-31 se pusheó un commit sabiendo que dejaría el anclaje inhabilitado
 en producción, y eso se verificó *después*, leyendo los logs del deploy. Saber el resultado no es un
@@ -787,7 +835,78 @@ nombra la consecuencia que D-058 no nombraba — que ese firmante único, al ser
 es además irremplazable sin abandonar los hilos vivos.
 
 **Antes del primer mint en mainnet, elegir entre las tres opciones que `SPEC-304` deja registradas**
-(dejarlo así, multisig M-de-N, o un segundo VKH de recuperación) — no después.
+(dejarlo así, multisig M-de-N, o un segundo VKH de recuperación) — no después. **Elegida: dejarlo
+así** (D-105).
+
+## D-105 — Mainnet sale con el validador de hoy, la clave simple y las 2 ADA por etapa
+
+**Decisiones del dueño, 2026-10-23** (las 2, 3, 4, 5 y 6 de `specs/PLAN-2026-10-05-mainnet-y-fase-2.md`
+§1).
+
+**Qué obliga:**
+
+- **La clave del `admin` queda simple** (D-093, `SPEC-304`): sin multisig ni VKH de recuperación. El
+  control es la custodia —clave fresca, guardada offline en dos lugares, en ninguna máquina de
+  desarrollo— y la detección a mano del plan (§4). *"Por ahora"* vale para los hilos que nazcan
+  después de un cambio, que serían otro script hash; los que ya se acuñaron quedan atados a esta
+  clave para siempre.
+- **El validador no se recompila** (`SPEC-305`, ninguna de sus dos partes): mainnet corre el mismo
+  código Aiken que ancló los 180 eventos de Preprod, y solo cambia el parámetro `admin`. La unicidad
+  del hilo la sostiene el backend (`SPEC-301`), y un duplicado se ve on-chain: el supply del asset
+  name pasa a 2.
+- **Las 2 ADA bloqueadas por etapa se aceptan** (`THREAD_MIN_LOVELACE`, sin burn por D-058): 20 ADA
+  permanentes por proyecto de 10 etapas. Las alternativas, abajo.
+- **Mainnet sale en free tier: Render, Turso y R2** (dueño, 2026-10-31; el 2026-10-23 había
+  elegido Render Starter, Turso Developer y R2 pago). La API de Preprod se suspende, y la de
+  mainnet toma las 750 h/mes del workspace. **El riesgo aceptado:** se duerme a los 15 min (~1 min
+  de arranque en frío para el primero que entra), en free un reinicio por health check perdió 4
+  anclajes de la prueba de volumen, Turso free tiene 1 día de point-in-time restore en vez de 10, y
+  los 10 GB de R2 free son de la cuenta, compartidos con el bucket de Preprod: el piloto entero
+  (10 etapas × 4 × 200 MB) llega a 8 GB. Volver a Starter es cambiar `plan:` en
+  `render.mainnet.yaml` y el test que lo fija. **Sentry, PostHog y Grafana reusan los proyectos de
+  Preprod**: sus planes free admiten uno, y con Preprod suspendida no hay dos redes que mezclar.
+
+**Las alternativas a las 2 ADA, para cuando el costo pese.** Ninguna se toma hoy; están ordenadas de
+la más barata a la más cara.
+
+| Alternativa | Qué ahorra | Qué cuesta |
+|---|---|---|
+| Calcular el mínimo real del output en vez del `THREAD_MIN_LOVELACE` fijo (`packages/cardano/src/real.ts`) | La diferencia entre 2 ADA y lo que pide el ledger por el tamaño del UTxO (`coinsPerUTxOByte`). **Sin medir** | No cambia el script hash. Un datum que crece al completar (el `evidence_root`) exige más ADA en el output de continuación: el cálculo va en cada `advanceThread`, no solo al acuñar |
+| Hilo solo para los stages `validationCritical`; el resto se ancla con metadata, sin UTxO | 2 ADA por stage no crítico | No cambia el script hash, pero esos stages pierden la secuencia validada on-chain (D-008), y la verificación pasa a depender del tipo de stage |
+| Burn al llegar a `Completed`, con el ADA de vuelta a la wallet | Casi las 2 ADA, menos la fee | Cambia el script hash y revierte "sin burn" (D-058, `SPEC-302`): el estado final deja de leerse en un UTxO vivo y hay que reconstruirlo desde el historial de transacciones |
+| Un hilo por proyecto en vez de uno por stage | Paga 2 ADA por proyecto en vez de por etapa | Rediseño del validador y del datum; todas las transiciones de un proyecto se serializan sobre un solo UTxO |
+| Datum por hash en vez de inline | Lo que pesa el datum en el output | **Descartada**: el datum deja de leerse on-chain y la verificación independiente depende de que se lo demos nosotros |
+
+## D-106 — El piloto de mainnet: un proyecto real, base nueva y PDFs de hasta 200 MB
+
+**Decisiones del dueño, 2026-10-30.** M3 está aprobado; lo que sigue es un piloto con datos reales
+en mainnet: **un proyecto, sus 10 etapas, hasta 4 archivos de evidencia por etapa**, en 10 lotes.
+
+**Qué obliga:**
+
+- **La base de mainnet nace vacía**, con el esquema de `0000_init.sql` y nada más: ni la demo, ni un
+  dato de Preprod. La siembra `db:seed:admin` (solo el admin, con `SEED_ADMIN_EMAIL` y
+  `SEED_ADMIN_PASSWORD`, sin defaults); **el resto de las cuentas las crea el admin desde la app,
+  ninguna con credenciales de Preprod**. *Revisado el 2026-10-31 (dueño):* se sembraron las cinco
+  cuentas con los emails de Preprod (`admin@`, `developer@`, `buyer@`, `verifier@`,
+  `notary@example.com`) y passwords nuevas, `SEED_MAINNET_*` en `apps/api/.env`. La base de Preprod no se toca ni se borra.
+- **La base de mainnet va en el mismo grupo y región que la de Preprod** (`aws-us-west-2`, cerca de
+  la API en Oregon), con delete protection.
+- **El tope por archivo sube de 50 a 200 MB** (`EVIDENCE_MAX_FILE_MB`, `packages/shared`): los PDF
+  de planos de ~50 páginas con imágenes en alta pasan los 50. El tope de archivos por lote sigue
+  en 10. Rige para las dos redes: es un solo número que leen la API y el front.
+- **La API acepta 30 min por pedido** (`server.requestTimeout`): con los 5 min por defecto de Node,
+  un lote de 4 × 200 MB se corta con un uplink de menos de ~2,7 MB/s. **El proxy de Render no pone
+  tope hasta 1000 MB**: medido el 2026-10-30 contra una ruta inexistente de la API de Preprod,
+  cuerpos de 60, 120, 420 y 1000 MB llegaron enteros a la app (404 de Express, no 413 del proxy;
+  los 1000 MB, en 206 s a ~5 MB/s). Más arriba no se midió.
+- **El reference script de mainnet se publica después del alta**, a mano y por el dueño
+  (`RUNBOOK-mainnet-cutover.md` §1.9); hasta entonces, nada se ancla en mainnet.
+
+**Lo que no cambia:** subir sigue siendo un pedido por lote, por streaming a disco y de ahí a R2, y
+el hash se calcula leyendo el archivo de disco: 200 MB no pasan por la memoria de la API. En el
+navegador, el SHA-256 del aviso de repetidos es de a un archivo (`SPEC-218`), así que el peor caso en
+memoria es 200 MB.
 
 ## D-077 — La reconciliación la dispara la lectura, no un cron
 
@@ -814,6 +933,9 @@ enterarse.
 que hay en la base — `Pending`, que es la verdad de lo que podemos sustanciar. Es SPEC-013
 §Invariante 2 extendido a la lectura. Con el puerto inhabilitado (D-075) ni siquiera consulta la
 base: en una instancia sin secretos eso sería todas las lecturas.
+
+**Ni demorarla (2026-12-28).** Una lectura espera a la cadena 3 s en total, conexión incluida, y después
+responde con lo que falta en `Pending` (`SPEC-804`). El barrido no tiene ese plazo.
 
 **El costo, acotado a propósito:** tope de 5 anclajes por lectura. En la práctica hay cero o uno —un
 evento confirma en un bloque y deja de estar `Pending`—; lo que quede lo levanta la lectura
@@ -1003,7 +1125,8 @@ sin `acceso` **no compila** (`test/require-project-access.test.ts`).
 
 **Lo que destrabó, y no era el objetivo:** `{ alguna: [...] }` expresa disyunciones, que una cadena
 de middlewares no puede porque una cadena es un AND. `GET /contracts/:contractId/releases` —dueño
-del contrato **o** miembro del proyecto— dejó de autorizar adentro del handler. Para que eso fuera
+del contrato **o** miembro del proyecto (desde el 2026-12-16 solo su developer: M2-D1 no les da los
+pagos ajenos a otro comprador ni al certifier)— dejó de autorizar adentro del handler. Para que eso fuera
 posible hubo que separar **evaluar** de **responder**: los evaluadores devuelven un `Veredicto` y
 `authorize` decide, porque un middleware que ya contestó 403 no deja probar la segunda rama.
 
@@ -1073,8 +1196,8 @@ significa `Confirmed` en el código que los llama.
 propio recibo. `anchorEvent` (state-thread) y `anchorCommitmentEvent`/`POST /evidence/:id/anchor`
 (metadata) hacen ese chequeo **en el mismo request**, así que en la práctica un anclaje simulado
 sigue confirmando al toque —su ledger queda listo desde el `commit`— pero ya no porque el recibo lo
-afirme: porque algo lo preguntó. Contra Preprod, el chequeo no encuentra nada todavía y el evento
-queda `Pending` hasta que alguien reconcilie — que es exactamente lo que ya pasaba.
+afirme: porque algo lo preguntó. Contra una red real no se pregunta recién enviada, porque el
+bloque tarda ~20 s (`SPEC-804`, EFF-CONF): el evento queda `Pending` hasta que alguien reconcilie.
 
 **No cambia ningún test.** Los que afirman `Confirmed` contra el simulador lo siguen viendo así,
 porque el chequeo inmediato lo sigue encontrando; lo que cambia es que ya no hay ningún código que
@@ -1086,6 +1209,8 @@ suelta, quien tenga la wallet puede publicar cualquier secuencia. Con state-thre
 gasta el UTxO anterior: la secuencia queda encadenada y **ni nosotros podemos falsificarla después**.
 
 ## D-058 — Un thread token por stage, `mint` validado, ids opacos, el operador como único firmante
+
+> **D-113:** con `G2` construido, el operador deja de ser el único firmante; sigue firmando todo.
 
 **El firmante es el operador y es definitivo** — el whitepaper §System Overview dice que las
 interacciones con la cadena las hace el backend del operador. **Consecuencia que hay que decir en voz
@@ -1168,7 +1293,7 @@ cruzando el catálogo de capturas contra las rutas, no el backlog contra las rut
 `pnpm testids` mide y por eso no podía verlo.
 
 **Qué se construye (SPEC-220).** La pantalla, con todo lo que se puede **derivar del registro**:
-obras entregadas (`Project.status = 'completed'`), unidades vendidas (`Unit.status = 'sold'`),
+obras entregadas (todas sus etapas `Completed`, D-110), unidades vendidas (`Unit.status = 'sold'`),
 compradores distintos, los dos listados de obras partidos por estado, y el "desde" y el rango de
 metros de cada card. Se **guarda** solo lo autodeclarado: nombre, bio y año de fundación, en una
 tabla `Organization` nueva (migración 0010).
@@ -1421,3 +1546,281 @@ backlog. Login y las páginas públicas no lo llevan.
 **Lo que no cubre.** Con red y la API caída `navigator.onLine` sigue en `true`, y la pantalla sigue
 mostrando su estado vacío. Eso se cierra en la Fase 2 (W3/W4): ninguna pantalla termina su migración
 sin su `error` (`AUDITORIA-2026-10-01` §9). Es una medida "por el momento", en palabras del dueño.
+
+## D-102 — La API es un router oRPC con el contrato en `shared`, en ESM; Express queda como carcasa
+
+**Decisión del dueño, 2026-10-01** (el plan en dos fases de
+[`AUDITORIA-2026-10-01`](specs/AUDITORIA-2026-10-01-arquitectura-api-y-web.md) §9), escrita el
+2026-10-02 con las specs de la Fase 2 ([`SPEC-611`](specs/SPEC-611-la-migracion-fase-2.md)).
+
+**Qué obliga:**
+
+- **`apps/api` es ESM** (`"type": "module"`, `module: nodenext`). Los `require()` con
+  `resolution-mode` desaparecen. `packages/shared` y `packages/cardano` siguen en CommonJS mientras
+  nada pida otra cosa: un módulo ESM los importa sin shims.
+- **El contrato de cada endpoint vive una vez, en `packages/shared`**: path, método, input, output,
+  errores y `meta` con la regla de autorización. La API lo implementa con un solo router oRPC; la web
+  arma su cliente desde el mismo contrato (`OpenAPILink`, detrás de `port.ts`).
+- **La autorización es un middleware de oRPC que lee la `meta`.** Reemplaza la invariante 3 de
+  [`SPEC-212`](specs/archive/SPEC-212-contrato-en-la-firma-de-la-ruta.md) (`authorize` en Express,
+  antes que oRPC), que era una regla para migrar sin cambiar la semántica de seguridad, no un destino.
+  **Lo que no cambia:** la `MATRIZ` de `route-guards.test.ts`, 401 antes que 403 y 403 antes que 400.
+- **Reabre la opción B de [`SPEC-111`](specs/archive/SPEC-111-callsites-de-apps-web-al-cliente-orpc.md)**
+  (el cliente de la web sale del contrato). Sus tres objeciones están contestadas en `SPEC-609`.
+- **Express 5 se queda** como transporte (D-054, D-066): helmet, CORS, rate limit, Multer, Sentry,
+  `/health`. La subida multipart sigue en Express, como excepción con nombre (`SPEC-218`).
+- **Los paths REST de M2-D5 no se mueven.** `RPCLink` queda descartado: manda a `/rpc/...`.
+
+**Mientras dura la migración** conviven las dos formas: lo nuevo atiende lo que conoce y lo viejo, lo
+demás. Cada commit deja la API y la web andando, con CI en verde.
+
+## D-103 — La evidencia de M3 se congela; la documentación viva de la API va en `apps/api/api-docs/`
+
+**Decisión del dueño, 2026-10-07** (`SPEC-615` §Decisiones, la tercera): A3 es el primer paso que
+cambia el OpenAPI, y M3 todavía no fue aceptado.
+
+**Qué obliga:**
+
+- **`specs/evidencia-m3/2-api/` no se regenera**: es la foto de M3 al commit `bba2237`. Los
+  `README` de la evidencia lo dicen en inglés.
+- **`docs:openapi` y `docs:api` escriben en `apps/api/api-docs/`**, y `openapi-freshness`,
+  `api-docs-freshness` y `port.contract.test.ts` comparan contra esa copia.
+- **Un cambio de contrato regenera solo la copia viva**, no la evidencia ni sus PDF.
+
+## D-104 — Las métricas del piloto de M4: qué se cuenta y sobre qué universo
+
+**Decisiones del dueño, 2026-10-21**, al pedir la serie `5xx` (las preguntas abiertas que cada spec
+le dejaba).
+
+**Qué obliga:**
+
+- **`disputeRate` es por liberación** (`SPEC-502`): toda disputa abierta, sea cual sea su desenlace,
+  sobre la cantidad de `PaymentAttestation`. Sin liberaciones es `null`, no 0.
+- **La encuesta NPS sale con la primera liberación** (`SPEC-503`): la primera `PaymentAttestation`
+  de un contrato del investor le manda la encuesta, una sola vez por investor y proyecto. Mide el
+  servicio, no la venta.
+- **Las métricas se ven en una sección de `/admin`** (`SPEC-501`, `ADMIN-PILOT-METRICS-005`): ningún
+  entregable dibuja un panel de métricas, y el dueño eligió la pantalla del admin que ya existía
+  (`SPEC-221`) antes que solo la API. Solo `StatCard` de M2-D3, y los totales de todos los
+  proyectos; el desglose por proyecto queda en la respuesta de `GET /admin/pilot-metrics`.
+- **La encuesta se responde en `/survey/$token`** (`SPEC-503`, `INV-SURVEY-NPS-001`; dueño, el mismo
+  día): una ruta pública como `/public/dossier/$shareToken`, porque el token es la llave y la ruta de
+  la API no pide sesión. La notificación lleva ahí. Ninguna captura la dibuja, así que se arma solo
+  con componentes de M2-D3: `GradientHeader` con `LanguageToggle`, once `CategoryChip` del 0 al 10,
+  `TextArea` y `PrimaryButton`.
+
+## D-107 — El MCP de la app: tokens de agente primero, el developer en v1, también en mainnet
+
+**Decisiones del dueño, 2026-12-01** (R0 de [`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)
+§Decisiones). Hay un consumidor concreto: se hace entero, R1–R8. **D-108 revisa** dónde se monta
+`/mcp` (en Express, ya) y vuelve condicional que los tokens sean de Better Auth.
+
+**Qué obliga:**
+
+- **La credencial del agente es un token propio** (`pnx_…`, R5), para clientes como Claude Code y
+  Cursor. **Los conectores de claude.ai y ChatGPT (OAuth 2.1) van después, en una spec propia**
+  (`SPEC-702`, por escribir), sobre las mismas clases de procedimiento y los mismos guards: OAuth
+  cambia cómo se obtiene la credencial, no qué puede hacer.
+- **v1 es del developer**: las tools de clase `lectura` y `libre` y el alta de proyecto como única
+  `ancla`, con su clave de idempotencia (R3) y la cuota de anclajes (R4). **El buyer entra solo para
+  leer** (P6 del plan de D-108, 2026-12-16). **El admin no tiene token de
+  agente**, y la clase `nunca` no se expone en ningún rol.
+- **Mainnet también.** `MCP_HABILITADO` va en los dos Blueprints. El orden es Preprod primero (la
+  verificación de R8) y mainnet después, con la cuota de anclajes vigente: cada anclaje paga fee con
+  la wallet del servicio.
+- **Datos personales hacia el proveedor del LLM** (R0.5, dueño, 2026-12-01): **se minimiza y el
+  developer se hace cargo.** Ninguna tool devuelve email ni teléfono; un comprador sale por id opaco y
+  nombre de pila (R6). Al emitir el token, el developer acepta que lo que lee su agente va a su
+  proveedor y que responde por eso; la política de privacidad para compradores lo dice. **El texto de
+  esa aceptación y de la política lo revisa un abogado antes de encender el MCP en mainnet** (la Ley
+  25.326 restringe transferir datos personales a países sin protección adecuada).
+- **R5 y R7 esperan al stack nuevo** (dueño, 2026-12-01: [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md)
+  está en marcha). Los tokens se hacen sobre Better Auth y `/mcp` sobre el HttpApi, no en Express: hacerlos
+  ahora sería hacerlos dos veces. La clase por procedimiento (R2), la idempotencia (R3) y la cuota (R4)
+  son dato y dominio, y se mudan con cada módulo.
+
+## D-108 — La semana de los tres frentes: el recorte del stack, Better Auth antes que R4 y `/mcp` en Express
+
+**Decisiones del dueño, 2026-12-02** (D1–D7 de
+[`PLAN-2026-12-02`](specs/PLAN-2026-12-02-la-semana-de-los-tres-frentes.md) §1, tal como las
+recomendaba). Revisa el orden de [`PLAN-2026-12-01-stack-nuevo`](specs/PLAN-2026-12-01-stack-nuevo.md)
+y dos puntos de D-107.
+
+**Qué obliga:**
+
+- **A4 y A5 se suspenden** (`SPEC-616`, `SPEC-617`): los módulos pasan directo de Express/oRPC a
+  HttpApi (R3). Esta semana entran R2, R3 de los módulos sin estado y Better Auth; R1, R4, R6 y R7
+  quedan fuera.
+- **La web habla con la API por un cliente fino** que importa solo los tipos del contrato
+  (`SPEC-800` §5: `HttpApiClient` suma 62 kB gz). `HttpApiClient` queda para los consumidores Node.
+- **Better Auth (R5) va antes que R4**, con la sesión por header (plugin `bearer`), detrás de
+  `sesionDesde`. No depende del *rewrite* de Render; la cookie y `SPEC-606` esperan a que se mida.
+  Los hashes siguen en bcrypt cost 10 (D-046).
+- **Los tokens de agente son el plugin `apiKey` de Better Auth** si su spike (B0) confirma que guarda
+  hasheado, con prefijo, vencimiento y permisos por clave. Si no, la tabla `AgentToken` de
+  `SPEC-701` R5. **Revisa D-107**, que los hacía sobre Better Auth sin condición. **B0 lo confirmó
+  el 2026-12-02** ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)): son `apiKey`, del
+  paquete `@better-auth/api-key`, con su rate limit por defecto apagado.
+- **`/mcp` se monta en Express ya**, con las tools llamando a la API por loopback con el token de
+  quien llama. **Revisa D-107**, que lo ponía sobre el HttpApi: el loopback lo vuelve independiente
+  del transporte, y en R4 es mover una línea. **P0 eligió el SDK oficial**
+  (`@modelcontextprotocol/server`, 2026-12-02): ni xmcp ni, hasta R4, el `McpServer` de Effect
+  (`SPEC-701` §R7). Las tools son un catálogo de datos y el SDK se importa en un solo archivo.
+- **Se verifica en local con `ANCHOR_MODE=real` contra Preprod**, y en mainnet con
+  `MCP_HABILITADO=false`. Preprod (suspendida, D-105) se reanuda un día, solo para verificar el MCP.
+
+## D-109 — Better Auth detrás de `sesionDesde`, sin su handler
+
+**B2 del [`PLAN-2026-12-02`](specs/PLAN-2026-12-02-la-semana-de-los-tres-frentes.md), sobre lo que
+midió B0 ([`SPEC-801`](specs/SPEC-801-b0-el-spike-de-better-auth.md)). Aprobada por el dueño el
+2026-12-04 con una condición: que cada obligación de abajo tuviera su test en verde** (BA1). Las
+tienen en `sesion-better-auth.test.ts`, `auth.test.ts`, `migration-0017-better-auth.test.ts`,
+`viajes-por-request.test.ts` y `rate-limit.test.ts`. Implementa D-108 (Better Auth antes que R4,
+sesión por header).
+
+**Qué obliga:**
+
+- **La sesión es una fila de `Session`**, y el token que viaja en `Authorization` es su id firmado
+  con `BETTER_AUTH_SECRET` (`bearer({ requireSignature: true })`): una copia de la base no alcanza
+  para entrar. Vence a las 24 horas (D-114), y leerla no la estira (`disableSessionRefresh`).
+- **`sesionDesde` es la única costura** y lee sesión y usuario en **una** consulta
+  (`advanced.database.joins`). Rol e `isActive` salen de la base en cada pedido. **Cuesta un viaje en
+  serie más en las rutas cuya regla consulta la base** (`GET /projects/:id` pasa de 2 a 3): quién
+  pide no se sabe hasta leer la sesión, y con el JWT la regla corría en paralelo con esa lectura.
+  `test/viajes-por-request.test.ts` lo fija.
+- **No se monta el handler HTTP de Better Auth.** `POST /auth/login` delega en `signInEmail` y
+  sigue escribiendo el `AuditLog`; el alta, la edición y la baja de usuarios siguen en `/users`, con
+  la credencial en `Account` (`guardarCredencial`) y la revocación en el mismo `enLote` que desactiva.
+  Exponer una ruta de Better Auth es una decisión nueva.
+- **El rate limit del login sigue siendo el de D-045** (`express-rate-limit` con `TRUST_PROXY_HOPS`):
+  el de Better Auth vive en su handler, que no se monta.
+- **`User` no tiene credencial**: la migración `0017` la mudó a `Account` sin rehashear y borró
+  `passwordHash`. `isActive` sigue siendo nuestra fuente; `banned` (del plugin `admin`) existe y
+  también deja afuera, pero nada lo escribe.
+- **Un despliegue que lleva `0017` necesita `BETTER_AUTH_SECRET` cargado antes** (D-042) y cierra
+  todas las sesiones de la web: los JWT emitidos dejan de valer y cada usuario vuelve a entrar.
+
+## D-110 — El estado del proyecto sale de sus etapas, y nadie lo escribe
+
+**Dueño, 2026-12-03**, sobre la pregunta que dejaron M7 y M9 de las máquinas de estado
+(`AUDITORIA-2026-12-01` P9). M2-D1 (*My Projects*, línea 149) pide las pastillas *Pre-construction /
+Under construction / Delivered* con *Stage state* como prueba; hasta acá el alta las dejaba en
+`planning` para siempre y solo el admin las cambiaba, a mano y sin guarda.
+
+**Qué obliga:**
+
+- **`Project.status` se calcula al leer**, con `estadoDelProyecto` (`shared/src/project.ts`):
+  ninguna etapa arrancada (o ninguna etapa) es `planning`, todas `Completed` es `completed`, y lo
+  demás `in_progress`. La API lo hace en SQL con `columnasDeProyecto()` y `estadoDelProyectoSql()`
+  (`platform/estado-del-proyecto.ts`), también en el filtro `?status=`.
+- **Nadie lo escribe y la base no lo guarda**: `POST` y `PATCH /projects` (admin) no aceptan
+  `status` (uno en el body se descarta), y la migración `0019` borró la columna `Project.status` con
+  sus dos triggers de la `0016`.
+- **Son tres estados, los de M2-D1: `planning`, `in_progress` y `completed`.** `delayed` salió del
+  enum (dueño, 2026-12-03): ninguna combinación de etapas lo producía, y calcularlo con
+  `estimatedDelivery` sería la plataforma afirmando que una obra está atrasada (D-026). Un
+  `?status=delayed` es 400 en la API y la web lo descarta de la URL.
+
+## D-111 — Koios como segundo proveedor de Cardano, sin clave, elegido por `CARDANO_PROVIDER`
+
+**Dueño, 2026-12-04:** "no importa cómo, solo importa que el costo sea 0, pero necesitamos una demo
+de punta a punta usando MCP". Blockfrost cierra (Preview el 2026-12-15, Preprod el 2026-12-30,
+mainnet el 2027-01-31), la clave de Preprod ya da 403 y la cuenta no deja entrar. Koios tiene un
+nivel público sin cuenta, y Lucid trae su provider.
+
+**Qué obliga:**
+
+- **`CARDANO_PROVIDER` elige el provider: `blockfrost` (default) o `koios`.** Con `koios`,
+  `BLOCKFROST_API_KEY` no se pide y la URL sale de la red (`api`, `preprod` o `preview.koios.rest`);
+  `Custom` no tiene URL pública y rechaza al arrancar. El default deja a mainnet como estaba.
+- **La hora de confirmación sale de `tx_info`** (`tx_timestamp`, segundos); una lista vacía es "no
+  la conoce todavía", igual que el 404 de Blockfrost.
+- **Con Koios, el envío se reintenta solo ante *"All inputs are spent"***, hasta 6 veces cada 5 s.
+  Koios reparte `submittx` entre nodos, y la tx que gasta el vuelto sin confirmar de la anterior
+  (D-082) puede caer en uno que todavía no vio a la madre: el primer alta por MCP dejó 2 de 10
+  etapas `Failed` así. Es la misma tx firmada, así que reenviarla no duplica nada.
+- **Las dos redes van por Koios** (dueño, 2026-12-04: Preprod con MCP-K, mainnet con MCP-BF y el
+  backup en `~/Backups/propnexus/2026-12-04_mcp-bf`). Los dos Blueprints declaran
+  `CARDANO_PROVIDER`, y `render-config.test.ts` lo fija. `BLOCKFROST_API_KEY` sigue en los
+  dashboards sin uso.
+
+**Verificado:** P5 de `SPEC-701` con `CARDANO_PROVIDER=koios`, 10 de 10 anclajes `Confirmed` en
+Preprod, con plata del faucet ya cargada en la wallet de servicio.
+
+## D-112 — El revisor de M4 no aceptó tres lecturas del SOM: se construyen
+
+**Dueño, 2026-12-04**, ante la devolución de M4: firmantes y porcentajes configurables, timeouts y
+ramas de respaldo en el contrato, y una firma verificada en la evidencia. El cómo, en `SPEC-901`.
+
+**Qué obliga:**
+
+- **Un validador v2** con una `StagePolicy` por stage en el datum: tres conjuntos de firmantes
+  (`start`, `review`, `fallback`) con umbral M-de-N, un `deadline` y un `weight_bps`. Se fija al
+  acuñar y no cambia. **El `admin` sigue firmando todo** (D-058 se mantiene como piso, no como techo).
+- **El timeout es un cambio de firmantes, no un estado nuevo**: vencido el plazo, alcanza
+  `fallback`. La FSM de D-020 no cambia.
+- **En el piloto, los tres conjuntos son `[admin]`** (*"contrato listo, piloto con admin"*): no hay
+  CIP-30 todavía.
+- **El avance es ponderado**: `Σ weight_bps de las Completed / 10000`. Reemplaza el `completadas/total`
+  de D-091.
+- **La API verifica una firma sobre cada evidencia** y rechaza con 400 `EVIDENCE_UNSIGNED`. La
+  regla de D-028 (`EVIDENCE_UNATTRIBUTED`) sigue: son dos chequeos.
+- **v2 para los proyectos nuevos; los hilos del piloto quedan en v1**, que se sigue pudiendo
+  verificar. `packages/cardano` habla las dos versiones. Revierte *"el validador no se recompila"*
+  de D-105.
+
+- **La evidencia la firma quien la sube, con una passkey** (WebAuthn; el challenge es el SHA-256 de
+  la etapa y el hash de cada archivo del pedido, en orden), y se guarda para re-verificarla sin
+  nosotros. **Un agente no sube evidencia.**
+- **Un hilo v2 bloquea el mínimo del ledger para su datum completo** (2,10759 ADA con la política
+  del piloto), no los 2 ADA de D-105.
+- **El registro no se adelanta a la política** (dueño, 2026-12-09): una transición que el operador
+  todavía no puede firmar (solo alcanza el respaldo y el plazo no venció) se rechaza con 409
+  `STAGE_POLICY_DEADLINE_NOT_REACHED` antes de escribir nada.
+- **Mainnet nació v2 desde el 2026-12-09**, sin ningún proyecto; **apagado el 2026-12-18 hasta `G5`**
+  (D-113). La evidencia cita los TXID de Preprod.
+
+**Deja de valer:** D-089 y D-092 enteras, y D-090/D-091 en lo del avance. Los tres desvíos de la
+tabla de arriba se borran en el commit que cierra cada rebanada.
+
+## D-113 — La devolución de M4 se lleva hasta la persona que firma
+
+**Dueño, 2026-12-18**, al pedir que las decisiones se cierren con el texto de los cuatro milestones y las
+tres observaciones del revisor. Las 24 decisiones y las fases, en `SPEC-902`.
+
+**Qué obliga:**
+
+- **Es la máxima prioridad** y va antes que los otros frentes.
+- **Firman personas que no son el operador**, configurado por proyecto: el developer arranca, el certifier
+  observa y completa, y vencido el plazo alcanza el certifier suplente o el notario. El operador firma
+  siempre además de ellos (D-058 sigue como piso).
+- **Vencido el plazo, el operador solo no alcanza** si el proyecto tiene firmantes ajenos, que exigen plazo y
+  dos claves de respaldo.
+- **El contrato es v2 y no se toca.**
+- **El developer registra la liberación desde la app**, con el monto propuesto por el peso de la etapa. Es un
+  registro: D-021 y el resto de D-070 siguen.
+- **La passkey en cada acto es opcional y no tiene prioridad** (dueño, 2026-12-28; antes era obligatoria): ningún
+  milestone la pide. M1 pide la firma del profesional **en el documento**, fuera de la plataforma, y el contrato de M4
+  llega ya firmado por las dos partes. Subir evidencia la sigue exigiendo (D-112), y un acto sin passkey nunca se
+  muestra como firmado.
+- **Hasta `G5` no se crea ningún proyecto en mainnet**, y lo de `G2` nace apagado ahí. Lo cierran
+  `ALTA_DE_PROYECTOS=false` en la API (403 `PROJECT_CREATION_CLOSED`, también para el admin),
+  `VITE_ALTA_DE_PROYECTOS=false` en la web y `HILOS_V2=false`.
+
+**Cuándo vale cada parte:** al construirse su fila. Hasta entonces rige lo de hoy en D-058, D-070, D-086 y
+D-112 (*"piloto con admin"*).
+
+## D-114 — La sesión de la web vale en todas las pestañas y vence a las 24 horas
+
+**Dueño, 2026-12-21** (opción B de [`SPEC-606`](specs/SPEC-606-la-sesion-por-pestana.md)): abrir un enlace en otra
+pestaña pedía la contraseña de nuevo.
+
+**Qué obliga:**
+
+- **La sesión vive en `localStorage`** y solo la toca `apps/web/src/auth/session.ts`. Cuando cambia en una pestaña,
+  las demás se recargan enteras: cerrar sesión las cierra todas, y no queda en memoria nada de la persona anterior.
+- **Vence a las 24 horas**, no a los 7 días de D-109, porque cerrar el navegador ya no la cierra. Leerla no la estira.
+- **Un 401 borra la sesión solo si es la que se usó**: el de una pestaña atrasada no cierra la que otra acaba de abrir.
+
+**No cambia:** el token viaja por header (D-108) y lo puede leer un script de la página, igual que antes; y cerrar
+sesión no lo invalida en el servidor, donde ahora dura como mucho un día.

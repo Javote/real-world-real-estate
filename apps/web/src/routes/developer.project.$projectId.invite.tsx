@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api } from '#/api/port'
+import { invalidaciones, invalidar, proyectoQueries } from '#/api/queries'
 import { NumberInput } from '#/components/domain/NumberInput'
 import { PrimaryButton } from '#/components/domain/PrimaryButton'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
@@ -9,9 +10,13 @@ import { TextInput } from '#/components/domain/TextInput'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
+import { useClaveDeIdempotencia } from '#/lib/idempotencia'
 import { majorToMinor, minorToMajor } from '#/lib/money'
 
 export const Route = createFileRoute('/developer/project/$projectId/invite')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.unidades(projectId))
+  },
   component: InviteInvestor
 })
 
@@ -27,23 +32,24 @@ function InviteInvestor() {
   const [unitId, setUnitId] = useState('')
   const [monto, setMonto] = useState<number | null>(null)
 
-  const { data: unidades } = useQuery({
-    queryKey: ['developer', 'project', projectId, 'units'],
-    queryFn: () => api.listProjectUnits(projectId)
-  })
+  const { data: unidades } = useQuery(proyectoQueries.unidades(projectId))
 
   const unidad = unidades?.find((u) => u.id === unitId)
 
+  const idempotencia = useClaveDeIdempotencia()
+
   const invitar = useMutation({
-    mutationFn: (amountMinorUnits: number) =>
-      api.createInvitation(projectId, {
+    mutationFn: (amountMinorUnits: number) => {
+      const invitacion = {
         unitId,
         investorEmail: email.trim(),
         amountMinorUnits,
         currency: unidad?.currency ?? MONEDA_POR_DEFECTO
-      }),
+      }
+      return api.createInvitation(projectId, invitacion, idempotencia.claveDe(invitacion))
+    },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['developer'] })
+      invalidar(queryClient, invalidaciones.inversorInvitado(projectId))
       void navigate({
         to: '/developer/project/$projectId/units',
         params: { projectId }

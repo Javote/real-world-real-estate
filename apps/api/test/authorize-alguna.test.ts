@@ -1,9 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 let contratoDeAjeno: string;
 
@@ -74,8 +74,13 @@ describe("authorize · acceso disyuntivo (alguna)", () => {
     expect((await releases(contratoDeAjeno, FIXTURES.ajeno)).status).toBe(200);
   });
 
-  it("pasa el MIEMBRO aunque no sea el dueño", async () => {
+  it("pasa el developer del proyecto aunque no sea el dueño", async () => {
     expect((await releases(contratoDeAjeno, FIXTURES.activo)).status).toBe(200);
+  });
+
+  it("otro comprador y el certifier del proyecto no ven los pagos de un contrato ajeno (M2-D1)", async () => {
+    expect((await releases(contratoDeAjeno, FIXTURES.investor)).status).toBe(403);
+    expect((await releases(contratoDeAjeno, FIXTURES.certificador)).status).toBe(403);
   });
 
   it("rechaza a quien no es ninguna de las dos cosas", async () => {

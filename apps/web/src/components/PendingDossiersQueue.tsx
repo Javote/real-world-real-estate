@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { api } from '#/api/port'
-import { Loading } from '#/components/domain/Loading'
+import { dossierQueries } from '#/api/queries'
 import { SecondaryButton } from '#/components/domain/PrimaryButton'
 import { ProgressBar } from '#/components/domain/ProgressBar'
 import { useTranslation } from '#/i18n/useTranslation'
@@ -9,14 +8,9 @@ import { useTranslation } from '#/i18n/useTranslation'
 export function PendingDossiersQueue() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { data: pendientes, isPending } = useQuery({
-    queryKey: ['notary', 'pending'],
-    queryFn: api.getNotaryPendingDossiers
-  })
+  const { data: pendientes } = useSuspenseQuery(dossierQueries.pendientes())
 
-  if (isPending) return <Loading />
-
-  if (!pendientes?.length) {
+  if (pendientes.length === 0) {
     return <p className="mt-s3 text-body-sm text-text-muted">{t('panel.notary.emptyPending')}</p>
   }
 

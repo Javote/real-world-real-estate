@@ -30,6 +30,8 @@
 //// regla 2 de `CLAUDE.md`).
 
 use aiken/cbor
+use aiken/collection/list
+use aiken/crypto.{VerificationKeyHash}
 use aiken/fuzz
 use aiken/primitive/bytearray
 
@@ -59,6 +61,30 @@ pub type StageDatum {
   evidence_root: ByteArray,
   /// POSIX ms del cierre (`certified_at` de M1-D2). 0 hasta `Completed`.
   completed_at: Int,
+  /// Quién firma cada transición, hasta cuándo, y cuánto pesa el stage en el
+  /// avance del proyecto (D-112). Se fija al acuñar y no cambia nunca.
+  policy: StagePolicy,
+}
+
+/// Un conjunto de firmantes con umbral M-de-N.
+pub type SignerSet {
+  keys: List<VerificationKeyHash>,
+  threshold: Int,
+}
+
+/// La política del stage (D-112, `SPEC-901`). El `admin` firma siempre, por
+/// fuera de esto: estas son las firmas que se suman a la suya.
+pub type StagePolicy {
+  /// Arrancar y retomar (`→ InProgress`): el lado del developer.
+  start: SignerSet,
+  /// Juzgar (`→ Observed`, `→ Completed`): el lado del certifier.
+  review: SignerSet,
+  /// Quién puede firmar cualquier transición una vez vencido el plazo.
+  fallback: SignerSet,
+  /// POSIX ms a partir del cual alcanza `fallback`. 0 = sin plazo.
+  deadline: Int,
+  /// Peso del stage en el avance del proyecto, en puntos básicos.
+  weight_bps: Int,
 }
 
 /// Datos que solo tienen sentido al completar. Presente exactamente cuando la
@@ -84,6 +110,12 @@ pub type MintAction {
 /// Largo de un SHA-256 / Merkle root en bytes.
 pub const commitment_length: Int = 32
 
+/// Largo de un `VerificationKeyHash` (blake2b-224).
+pub const key_hash_length: Int = 28
+
+/// 100 % en puntos básicos: el techo del peso de un stage.
+pub const total_weight_bps: Int = 10_000
+
 /// Largo máximo de una ref opaca. Son 32 porque `stage_ref` es además el
 /// **asset name** del thread token, y Cardano no acepta más que eso.
 pub const max_ref_length: Int = 32
@@ -107,6 +139,7 @@ pub fn identity_preserved(old: StageDatum, new: StageDatum) -> Bool {
     new.stage_ref == old.stage_ref,
     new.sequence_order == old.sequence_order,
     new.validation_critical == old.validation_critical,
+    new.policy == old.policy,
   }
 }
 
@@ -176,6 +209,70 @@ pub fn valid_initial_datum(d: StageDatum) -> Bool {
     d.sequence_order > 0,
     valid_ref(d.project_ref),
     valid_ref(d.stage_ref),
+    valid_policy(d.policy),
+  }
+}
+
+/// Un umbral que se puede alcanzar y no se puede inflar: sin la unicidad, una
+/// clave repetida contaría dos veces hacia un 2-de-2.
+pub fn valid_signer_set(s: SignerSet) -> Bool {
+  and {
+    s.threshold >= 1,
+    s.threshold <= list.length(s.keys),
+    list.all(s.keys, fn(k) { bytearray.length(k) == key_hash_length }),
+    list.unique(s.keys) == s.keys,
+  }
+}
+
+/// Que los pesos de un proyecto sumen 10000 no se ve desde un solo hilo: lo
+/// exige el alta, off-chain (`SPEC-901`, invariante 4).
+pub fn valid_policy(p: StagePolicy) -> Bool {
+  and {
+    valid_signer_set(p.start),
+    valid_signer_set(p.review),
+    valid_signer_set(p.fallback),
+    p.deadline >= 0,
+    p.weight_bps >= 1,
+    p.weight_bps <= total_weight_bps,
+  }
+}
+
+/// Cuántas claves del conjunto firmaron alcanzan el umbral.
+pub fn signed_by(s: SignerSet, signatories: List<VerificationKeyHash>) -> Bool {
+  list.count(s.keys, fn(k) { list.has(signatories, k) }) >= s.threshold
+}
+
+/// El plazo venció si existe y el momento más temprano en que la transacción
+/// puede entrar a un bloque ya lo pasó.
+pub fn deadline_passed(deadline: Int, earliest: Int) -> Bool {
+  and {
+    deadline > 0,
+    earliest > deadline,
+  }
+}
+
+/// **Quién puede firmar cada transición.** Arrancar y retomar los firma
+/// `start`; juzgar, `review`. Vencido el plazo, alcanza `fallback`: esa es la
+/// rama de respaldo, y no agrega estados a la FSM.
+pub fn authorized(
+  p: StagePolicy,
+  to: StageState,
+  signatories: List<VerificationKeyHash>,
+  after_deadline: Bool,
+) -> Bool {
+  or {
+    and {
+      to == InProgress,
+      signed_by(p.start, signatories),
+    },
+    and {
+      to != InProgress,
+      signed_by(p.review, signatories),
+    },
+    and {
+      after_deadline,
+      signed_by(p.fallback, signatories),
+    },
   }
 }
 
@@ -253,6 +350,32 @@ test t_completed_is_terminal_to_completed() {
 const root: ByteArray =
   #"1111111111111111111111111111111111111111111111111111111111111111"
 
+const key_a: VerificationKeyHash =
+  #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+const key_b: VerificationKeyHash =
+  #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+const key_c: VerificationKeyHash =
+  #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+fn one_of(key: VerificationKeyHash) -> SignerSet {
+  SignerSet { keys: [key], threshold: 1 }
+}
+
+/// Una política con los tres conjuntos distintos, para que una firma de uno
+/// no pueda pasar por la de otro: `start` = A, `review` = B, `fallback` = C,
+/// plazo en 1000.
+fn sample_policy() -> StagePolicy {
+  StagePolicy {
+    start: one_of(key_a),
+    review: one_of(key_b),
+    fallback: one_of(key_c),
+    deadline: 1000,
+    weight_bps: 1000,
+  }
+}
+
 fn sample(state: StageState, critical: Bool) -> StageDatum {
   StageDatum {
     project_ref: #"70726f6a656374",
@@ -262,6 +385,7 @@ fn sample(state: StageState, critical: Bool) -> StageDatum {
     state,
     evidence_root: "",
     completed_at: 0,
+    policy: sample_policy(),
   }
 }
 
@@ -487,6 +611,7 @@ fn any_datum() -> Fuzzer<StageDatum> {
         state,
         evidence_root,
         completed_at,
+        policy: sample_policy(),
       }
     },
   )
@@ -628,6 +753,161 @@ test t_initial_rejects_ref_longer_than_an_asset_name() {
   )
 }
 
+// ── Tests: la política del stage (D-112) ─────────────────────────────────
+
+test t_signer_set_ok() {
+  valid_signer_set(SignerSet { keys: [key_a, key_b], threshold: 2 })
+}
+
+test t_signer_set_rejects_zero_threshold() {
+  !valid_signer_set(SignerSet { keys: [key_a], threshold: 0 })
+}
+
+test t_signer_set_rejects_threshold_above_keys() {
+  !valid_signer_set(SignerSet { keys: [key_a], threshold: 2 })
+}
+
+test t_signer_set_rejects_no_keys() {
+  !valid_signer_set(SignerSet { keys: [], threshold: 1 })
+}
+
+test t_signer_set_rejects_short_key() {
+  !valid_signer_set(
+    SignerSet {
+      keys: [#"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+      threshold: 1,
+    },
+  )
+}
+
+test t_signer_set_rejects_repeated_key() {
+  !valid_signer_set(SignerSet { keys: [key_a, key_a], threshold: 2 })
+}
+
+test t_policy_ok() {
+  valid_policy(sample_policy())
+}
+
+test t_policy_accepts_full_weight_and_no_deadline() {
+  valid_policy(
+    StagePolicy { ..sample_policy(), weight_bps: 10_000, deadline: 0 },
+  )
+}
+
+test t_policy_rejects_invalid_start() {
+  !valid_policy(
+    StagePolicy {
+      ..sample_policy(),
+      start: SignerSet { keys: [key_a], threshold: 0 },
+    },
+  )
+}
+
+test t_policy_rejects_invalid_review() {
+  !valid_policy(
+    StagePolicy {
+      ..sample_policy(),
+      review: SignerSet { keys: [key_b], threshold: 0 },
+    },
+  )
+}
+
+test t_policy_rejects_invalid_fallback() {
+  !valid_policy(
+    StagePolicy {
+      ..sample_policy(),
+      fallback: SignerSet { keys: [key_c], threshold: 0 },
+    },
+  )
+}
+
+test t_policy_rejects_negative_deadline() {
+  !valid_policy(StagePolicy { ..sample_policy(), deadline: -1 })
+}
+
+test t_policy_rejects_zero_weight() {
+  !valid_policy(StagePolicy { ..sample_policy(), weight_bps: 0 })
+}
+
+test t_policy_rejects_weight_above_total() {
+  !valid_policy(StagePolicy { ..sample_policy(), weight_bps: 10_001 })
+}
+
+test t_initial_datum_rejects_invalid_policy() {
+  let d = sample(Pending, True)
+  !valid_initial_datum(
+    StageDatum { ..d, policy: StagePolicy { ..d.policy, weight_bps: 0 } },
+  )
+}
+
+test t_identity_rejects_policy_rewrite() {
+  let old = sample(InProgress, True)
+  !identity_preserved(
+    old,
+    StageDatum { ..old, policy: StagePolicy { ..old.policy, weight_bps: 2000 } },
+  )
+}
+
+test t_signed_by_threshold_not_reached() {
+  !signed_by(SignerSet { keys: [key_a, key_b], threshold: 2 }, [key_a])
+}
+
+test t_signed_by_threshold_reached() {
+  signed_by(SignerSet { keys: [key_a, key_b], threshold: 2 }, [key_b, key_a])
+}
+
+test t_signed_by_ignores_keys_outside_the_set() {
+  !signed_by(one_of(key_a), [key_b, key_c])
+}
+
+test t_deadline_passed_after() {
+  deadline_passed(1000, 1001)
+}
+
+test t_deadline_not_passed_at_the_deadline() {
+  !deadline_passed(1000, 1000)
+}
+
+test t_deadline_zero_never_passes() {
+  !deadline_passed(0, 1_000_000)
+}
+
+test t_start_signs_to_in_progress() {
+  authorized(sample_policy(), InProgress, [key_a], False)
+}
+
+test t_review_cannot_start() {
+  !authorized(sample_policy(), InProgress, [key_b], False)
+}
+
+test t_review_signs_to_completed() {
+  authorized(sample_policy(), Completed, [key_b], False)
+}
+
+test t_review_signs_to_observed() {
+  authorized(sample_policy(), Observed, [key_b], False)
+}
+
+test t_start_cannot_review() {
+  !authorized(sample_policy(), Completed, [key_a], False)
+}
+
+test t_fallback_alone_before_deadline() {
+  !authorized(sample_policy(), Completed, [key_c], False)
+}
+
+test t_fallback_reviews_after_deadline() {
+  authorized(sample_policy(), Completed, [key_c], True)
+}
+
+test t_fallback_starts_after_deadline() {
+  authorized(sample_policy(), InProgress, [key_c], True)
+}
+
+test t_nobody_after_deadline() {
+  !authorized(sample_policy(), Completed, [], True)
+}
+
 // ── El valor dorado del datum ────────────────────────────────────────────
 //
 // El CBOR de este datum es el contrato binario con `packages/cardano`: si el
@@ -647,8 +927,15 @@ test t_golden_datum_encoding() {
       state: Pending,
       evidence_root: "",
       completed_at: 0,
+      policy: StagePolicy {
+        start: SignerSet { keys: [key_a], threshold: 1 },
+        review: SignerSet { keys: [key_b], threshold: 1 },
+        fallback: SignerSet { keys: [key_c], threshold: 1 },
+        deadline: 0,
+        weight_bps: 1000,
+      },
     }
-  cbor.serialise(datum) == #"d8799f4770726f6a65637445737461676501d87a80d879804000ff"
+  cbor.serialise(datum) == #"d8799f4770726f6a65637445737461676501d87a80d879804000d8799fd8799f9f581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaff01ffd8799f9f581cbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbff01ffd8799f9f581cccccccccccccccccccccccccccccccccccccccccccccccccccccccccff01ff001903e8ffff"
 }
 
 // ── El valor dorado del redeemer ─────────────────────────────────────────

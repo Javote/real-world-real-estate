@@ -1,11 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, INVESTOR_USER, montarRuta } from './-test-mount'
 import { Route } from './investor.unit.$unitId.contract'
 
-const t = dictionary['es-AR']
+const t = esAR
 
 type Contrato = Awaited<ReturnType<typeof api.getInvestorContract>>
 type Liberacion = Awaited<ReturnType<typeof api.listContractReleases>>[number]
@@ -20,6 +20,11 @@ const contrato = (over: Partial<Record<keyof Contrato, unknown>> = {}): Contrato
     signedAt: Date.parse('2026-08-15T12:00:00Z'),
     investorId: 'u-inv',
     unitReference: 'Torre A · 4B',
+    document: null,
+    schedule: [
+      { stageNumber: 1, amountMinorUnits: 5000000, release: null },
+      { stageNumber: 2, amountMinorUnits: 10000000, release: null }
+    ],
     ...over
   }) as unknown as Contrato
 
@@ -52,9 +57,11 @@ function preparar(opciones: {
   vi.spyOn(api, 'getInvestorUnit').mockImplementation(() =>
     opciones.unidad === 'error'
       ? Promise.reject(new ApiError(500, 'boom'))
-      : Promise.resolve({ unitReference: 'Torre A · 4B' } as unknown as Awaited<
-          ReturnType<typeof api.getInvestorUnit>
-        >)
+      : Promise.resolve({
+          unitReference: 'Torre A · 4B',
+          projectId: 'p1',
+          stages: [{ stageId: 's1', name: 'Excavación', sequenceOrder: 1 }]
+        } as unknown as Awaited<ReturnType<typeof api.getInvestorUnit>>)
   )
   const c = opciones.contrato ?? contrato()
   vi.spyOn(api, 'getInvestorContract').mockImplementation(() =>
@@ -81,6 +88,60 @@ describe('/investor/unit/$unitId/contract', () => {
     expect(vista.textContent).toContain('2026')
     expect(vista.textContent).not.toContain(t['investor.contract.unsigned'])
     await screen.findByText('Torre A · 4B')
+  })
+
+  it('muestra cuánto le toca a cada etapa, y aclara que el pago va por fuera (D-070)', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    const cronograma = await screen.findByTestId('CONTRACT-SCHEDULE')
+    expect(cronograma.textContent).toMatch(/Etapa 1.*US\$\s?50\.000.*Etapa 2.*US\$\s?100\.000/)
+    expect(screen.getByText(t['contract.schedule.note'])).toBeTruthy()
+  })
+
+  it('sin el PDF firmado dice que falta, y no ofrece confirmar nada', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    const seccion = await screen.findByTestId('INV-CONTRACT-CONFIRM-003')
+    expect(seccion.textContent).toContain(t['investor.contract.document.missing'])
+    expect(within(seccion).queryByRole('button')).toBeNull()
+  })
+
+  it('INV-CONTRACT-CONFIRM-003: con el PDF firmado ofrece verlo y confirmarlo', async () => {
+    preparar({
+      releases: [],
+      contrato: contrato({
+        document: {
+          sha256Hash: 'd'.repeat(64),
+          uploadedAt: '2026-12-30T12:00:00.000Z',
+          confirmedAt: null,
+          txid: null
+        }
+      })
+    })
+    montar()
+
+    const seccion = await screen.findByTestId('INV-CONTRACT-CONFIRM-003')
+    expect(
+      within(seccion).getByRole('button', { name: t['investor.contract.document.confirm'] })
+    ).toBeTruthy()
+  })
+
+  it('el comprador puede abrir una disputa sobre una etapa de su unidad', async () => {
+    preparar({ releases: [] })
+    montar()
+
+    fireEvent.click(await screen.findByTestId('DISPUTE-OPEN'))
+    expect(screen.getByRole('option', { name: '1. Excavación' })).toBeTruthy()
+  })
+
+  it('sin la unidad no ofrece abrir una disputa: no hay etapas que elegir', async () => {
+    preparar({ releases: [], unidad: 'error' })
+    montar()
+
+    await screen.findByText(t['investor.contract.summary'])
+    expect(screen.queryByTestId('DISPUTE-OPEN')).toBeNull()
   })
 
   it('contrato sin firmar — dice "sin fecha de firma"', async () => {
@@ -126,20 +187,40 @@ describe('/investor/unit/$unitId/contract', () => {
     expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
   })
 
-  it('un error que no es de ausencia no reemplaza la pantalla: sin resumen, con cronograma', async () => {
+  it('si el contrato no llega (500) dice el error, y no deja las liberaciones cargando', async () => {
     preparar({ contrato: new ApiError(500, 'boom'), unidad: 'error' })
     montar()
 
-    await screen.findByText(t['investor.contract.schedule'])
-    expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByTestId('INV-RELEASES-LIST-002')).toBeNull()
   })
 
-  it('mientras el contrato carga no hay resumen ni cronograma vacío definitivo', async () => {
+  it('si la unidad no llega, el contrato se ve igual y se dice el error', async () => {
+    preparar({ unidad: 'error' })
+    montar()
+
+    await screen.findByText(t['investor.contract.summary'])
+    expect((await screen.findByRole('alert')).textContent).toBe(t['error.generic'])
+  })
+
+  it('si las liberaciones no llegan dice el error, no que no hay ninguna', async () => {
+    preparar({})
+    vi.spyOn(api, 'listContractReleases').mockRejectedValue(new ApiError(500, 'boom'))
+    montar()
+
+    const seccion = await screen.findByTestId('INV-RELEASES-LIST-002')
+    expect((await within(seccion).findByRole('alert')).textContent).toBe(t['error.generic'])
+    expect(screen.queryByText(t['investor.contract.emptyReleases'])).toBeNull()
+  })
+
+  it('mientras el contrato carga no hay resumen, cronograma ni liberaciones', async () => {
     preparar({ contrato: 'cargando' })
     montar()
 
-    await screen.findByText(t['investor.contract.schedule'])
-    expect(screen.queryByText(t['investor.contract.summary'])).toBeNull()
+    await screen.findByRole('status')
+    expect(screen.queryByTestId('CONTRACT-SCHEDULE')).toBeNull()
+    expect(screen.queryByTestId('INV-RELEASES-LIST-002')).toBeNull()
   })
 
   it('sin liberaciones muestra el vacío del cronograma', async () => {

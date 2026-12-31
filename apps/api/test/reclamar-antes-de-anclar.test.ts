@@ -1,24 +1,24 @@
 import { createHash } from "node:crypto";
-import bcrypt from "bcrypt";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { compileDossier } from "../src/domain/dossier";
-import { anchorPort } from "../src/lib/anchor";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { anchorPort } from "../src/lib/anchor.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 const ganchos = vi.hoisted(() => ({ demoraCompilacionMs: 0 }));
 
-vi.mock("../src/domain/dossier", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../src/domain/dossier")>();
+// La ventana de la carrera: entre leer lo que el dossier compromete y reclamar la firma.
+vi.mock("../src/modules/dossier/queries.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/modules/dossier/queries.js")>();
   return {
     ...real,
-    compileDossier: async (unitId: string) => {
-      const dossier = await real.compileDossier(unitId);
+    insumosDe: async (...args: Parameters<typeof real.insumosDe>) => {
+      const insumos = await real.insumosDe(...args);
       await new Promise((r) => setTimeout(r, ganchos.demoraCompilacionMs));
-      return dossier;
+      return insumos;
     }
   };
 });
@@ -40,7 +40,6 @@ async function crearDossier() {
     .values({
       id: investorId,
       email: `reclamo-${investorId}@test.local`,
-      passwordHash: await bcrypt.hash("reclamo-pass", 4),
       fullName: "Investor reclamo",
       role: "buyer",
       isActive: true,
@@ -49,24 +48,22 @@ async function crearDossier() {
     })
     .execute();
 
-  const unitId = createId();
-  await db
-    .insertInto("Unit")
-    .values({
-      id: unitId,
-      projectId: proyecto,
-      unitReference: `RECLAMO-${unitId}`,
-      status: "sold",
-      priceMinorUnits: 5_000_000,
-      currency: "USD",
-      investorId,
-      createdAt: ahora,
-      updatedAt: ahora
-    })
-    .execute();
+  const { unitId } = await sembrarUnidadVendida(db, {
+    projectId: proyecto,
+    investorId,
+    unitReference: `RECLAMO-${investorId}`,
+    floor: 1,
+    sizeM2: 40,
+    priceMinorUnits: 5_000_000,
+    currency: "USD"
+  });
 
-  const dossier = await compileDossier(unitId);
-  return dossier!.id;
+  const dossier = await db
+    .selectFrom("Dossier")
+    .select("id")
+    .where("unitId", "=", unitId)
+    .executeTakeFirstOrThrow();
+  return dossier.id;
 }
 
 async function crearEvidencia() {
@@ -129,16 +126,26 @@ afterAll(async () => {
   await db.destroy();
 });
 
+/** El hash que la pantalla del notary le muestra: el que firma o rechaza (H9). */
+const hashQueVe = async (id: string): Promise<string> =>
+  (
+    await request(app)
+      .get(`/api/v1/notary/dossiers/${id}`)
+      .set("Authorization", `Bearer ${tokenNotario}`)
+  ).body.masterHash;
+
 describe("POST /notary/dossiers/:id/sign — dos firmas simultáneas", () => {
   it("una ancla (201) y la otra recibe esa firma (200): un solo evento, un solo audit", async () => {
     const dossierId = await crearDossier();
 
+    const masterHash = await hashQueVe(dossierId);
     ganchos.demoraCompilacionMs = 300;
     const respuestas = await Promise.all(
       [0, 1].map(() =>
         request(app)
           .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
           .set("Authorization", `Bearer ${tokenNotario}`)
+          .send({ masterHash })
       )
     ).finally(() => {
       ganchos.demoraCompilacionMs = 0;
@@ -162,23 +169,25 @@ describe("POST /notary/dossiers/:id/sign — dos firmas simultáneas", () => {
 describe("el ciclo del dossier rechazado", () => {
   it("un rechazado sin cambios no se firma ni se vuelve a rechazar", async () => {
     const dossierId = await crearDossier();
+    const masterHash = await hashQueVe(dossierId);
 
     const rechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash });
     expect(rechazo.status).toBe(200);
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash });
     expect(firma.status).toBe(409);
     expect(firma.body.code).toBe("DOSSIER_NOT_SIGNABLE");
 
     const otroRechazo = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "otra vez" });
+      .send({ note: "otra vez", masterHash });
     expect(otroRechazo.status).toBe(409);
     expect(otroRechazo.body.code).toBe("DOSSIER_NOT_REJECTABLE");
 
@@ -191,7 +200,7 @@ describe("el ciclo del dossier rechazado", () => {
     await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/reject`)
       .set("Authorization", `Bearer ${tokenNotario}`)
-      .send({ note: "falta el permiso municipal" });
+      .send({ note: "falta el permiso municipal", masterHash: await hashQueVe(dossierId) });
 
     await crearEvidencia();
 
@@ -203,7 +212,8 @@ describe("el ciclo del dossier rechazado", () => {
 
     const firma = await request(app)
       .post(`/api/v1/notary/dossiers/${dossierId}/sign`)
-      .set("Authorization", `Bearer ${tokenNotario}`);
+      .set("Authorization", `Bearer ${tokenNotario}`)
+      .send({ masterHash: releido.body.masterHash });
     expect(firma.status).toBe(201);
     expect(firma.body.masterHash).toBe(releido.body.masterHash);
   });

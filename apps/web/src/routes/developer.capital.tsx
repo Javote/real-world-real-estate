@@ -2,8 +2,8 @@ import type { CapitalMonthlyPoint } from '@plataforma/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Building2, DollarSign } from 'lucide-react'
-import { api } from '#/api/port'
-import { Loading } from '#/components/domain/Loading'
+import { capitalQueries } from '#/api/queries'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { ProgressBar } from '#/components/domain/ProgressBar'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatCurrency, formatCurrencyCompact } from '#/i18n/format'
@@ -12,28 +12,24 @@ import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 
-export const Route = createFileRoute('/developer/capital')({ component: DeveloperCapital })
+export const Route = createFileRoute('/developer/capital')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(capitalQueries.resumen())
+    void queryClient.prefetchQuery(capitalQueries.mensual())
+    void queryClient.prefetchQuery(capitalQueries.porProyecto())
+  },
+  component: DeveloperCapital
+})
 
 function DeveloperCapital() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: resumen, isPending: resumenPending } = useQuery({
-    queryKey: ['developer', 'capital', 'summary'],
-    queryFn: api.getCapitalSummary
-  })
+  const { data: resumen, error: errorResumen } = useQuery(capitalQueries.resumen())
 
-  const { data: mensual, isPending: mensualPending } = useQuery({
-    queryKey: ['developer', 'capital', 'monthly'],
-    queryFn: api.getCapitalMonthly
-  })
+  const { data: mensual, error: errorMensual } = useQuery(capitalQueries.mensual())
 
-  const { data: porProyecto, isPending: porProyectoPending } = useQuery({
-    queryKey: ['developer', 'capital', 'by-project'],
-    queryFn: api.getCapitalByProject
-  })
-
-  const cargando = resumenPending || mensualPending || porProyectoPending
+  const { data: porProyecto, error: errorPorProyecto } = useQuery(capitalQueries.porProyecto())
 
   const moneda = resumen?.currency
   const total = resumen?.raisedMinorUnits ?? 0
@@ -47,8 +43,8 @@ function DeveloperCapital() {
         onClick: () => void navigate({ to: '/developer' })
       }}
     >
-      {cargando ? (
-        <Loading />
+      {!resumen || !mensual || !porProyecto ? (
+        <CargandoOError error={errorResumen ?? errorMensual ?? errorPorProyecto} />
       ) : (
         <>
           <section
@@ -73,7 +69,7 @@ function DeveloperCapital() {
               <h2 className="text-body font-bold text-text-primary">
                 {t('developer.capital.monthly')}
               </h2>
-              {mensual?.length ? (
+              {mensual.length ? (
                 <BarrasMensuales serie={mensual} moneda={moneda ?? null} locale={locale} />
               ) : (
                 <p className="text-body-sm text-text-muted">
@@ -88,7 +84,7 @@ function DeveloperCapital() {
               {t('developer.capital.byProject')}
             </h2>
 
-            {porProyecto?.length ? (
+            {porProyecto.length ? (
               porProyecto.map((p) => (
                 <article key={p.projectId} className={cn('flex flex-col gap-s3', CARD_SHELL)}>
                   <div className="flex items-center gap-s3">

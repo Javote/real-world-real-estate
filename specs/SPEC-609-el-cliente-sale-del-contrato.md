@@ -1,10 +1,13 @@
 # SPEC-609 — El cliente de la web sale del contrato (reabre la opción B de `SPEC-111`)
 
-> Serie `6xx`, refactor post-M3 ([`PROPUESTA-2026-09-30-refactor-post-m3.md`](PROPUESTA-2026-09-30-refactor-post-m3.md)).
-> **No es mandato hasta entregar M3.** Nivel 🟢: la API no cambia; cambia cómo el front tipa sus
-> llamadas. **Depende de [`SPEC-607`](SPEC-607-una-sola-capa-de-api.md)**: sin el contrato en `shared`,
-> no hay de dónde derivar el cliente. **Reabre [`SPEC-111`](archive/SPEC-111-callsites-de-apps-web-al-cliente-orpc.md)
-> a pedido del dueño (2026-09-30).**
+> **Fase 2, paso W2** ([`SPEC-611`](SPEC-611-la-migracion-fase-2.md)), junto con
+> [`SPEC-614`](archive/SPEC-614-la-fabrica-de-queries.md); el estado, en [`specs/README.md`](README.md).
+> Nivel 🟢: la API no cambia; cambia cómo el front tipa sus llamadas. **Depende de A2
+> ([`SPEC-607`](SPEC-607-una-sola-capa-de-api.md))**, y avanza **por vertical**: cada módulo que
+> A3/A4 mueve al contrato pasa su cliente al mismo tiempo, y la fachada de `port.ts` deja convivir
+> métodos migrados y sin migrar. Reabrir [`SPEC-111`](archive/SPEC-111-callsites-de-apps-web-al-cliente-orpc.md)
+> quedó decidido en **D-102**. Escrita en la serie `6xx`
+> ([`PROPUESTA-2026-09-30-refactor-post-m3.md`](PROPUESTA-2026-09-30-refactor-post-m3.md)).
 
 ## Qué había quedado de `SPEC-111`
 
@@ -49,6 +52,13 @@ del front tiene que seguir siendo el REST que documenta la evidencia.**
 7. **`port.contract.test.ts`** conserva solo lo que el tipo no garantiza: el origen `API_BASE` y las
    tres excepciones. Lo demás (verbo, path, filtros y cuerpo) lo garantiza el contrato al compilar.
 
+### Los params de ruta (dueño, 2026-10-07)
+
+Con el cliente saliendo del contrato, las entradas pasan a pedir IDs con marca
+([`SPEC-613`](SPEC-613-los-cimientos-de-los-modulos.md)). Un param de ruta se parsea **una sola vez**,
+en el `params.parse` de la ruta de TanStack (`unitIdSchema.parse(params.unitId)`), y de ahí en
+adelante todo viaja con marca. **Ningún componente hace un cast.**
+
 ## Invariantes
 
 1. **Las requests del navegador son idénticas a las de hoy**: mismo método, path, query y body.
@@ -61,3 +71,52 @@ del front tiene que seguir siendo el REST que documenta la evidencia.**
 
 Mediano. Se puede hacer por vertical, en el mismo orden que `SPEC-607`, porque la fachada deja
 convivir métodos migrados y sin migrar.
+
+## La infraestructura, hecha el 2026-10-07
+
+**Cuando se hizo, el contrato estaba vacío** (lo empezó a llenar A3), así que esto es todo lo que no
+dependía de que tuviera rutas. El dueño eligió adelantarlo antes que esperar a A3. **Ningún método de
+`port.ts` cambió** y el cliente no entró al bundle de la app: ninguna pantalla lo importaba.
+
+| Pieza | Dónde |
+|---|---|
+| El contrato, vacío, en una entrada propia (`@plataforma/shared/contract`), con `ClienteCable` y `ApiClient` (alcance 1) | `packages/shared/src/contract/index.ts` |
+| `contract.min.json`, generado con `minifyContractRouter` (`pnpm --filter @plataforma/shared contract:min`) y con su test de frescura (alcance 2) | `packages/shared/src/contract/` · `scripts/contrato-min.ts` |
+| `fetchConSesion`: el `fetch` de `request()` (Bearer, 401 que borra la sesión, `ApiError` con `status` y `body`), ahora compartido con el link (alcance 4) | `apps/web/src/api/transporte.ts` |
+| `crearCliente`: `OpenAPILink` sobre el contrato minificado, a `${VITE_API_ORIGIN o el mismo origen}/api/v1` | `apps/web/src/api/cliente.ts` |
+| Zod fuera del bundle, sobre el output de Vite (invariante 3) | `apps/web/src/api/cliente.bundle.test.ts` |
+
+**Lo que se probó:** `cliente.test.ts` arma un cliente sobre un contrato minificado de prueba. Con
+eso verifica el path REST bajo `/api/v1`, el origen con y sin `VITE_API_ORIGIN`, los params del
+input en el path, el Bearer, que un 401 borra la sesión y que un error llega como el mismo `ApiError`
+(sale de `fetchConSesion` antes de que oRPC lo decodifique, así que no hay que mapear el `ORPCError`).
+También fija con `@ts-expect-error` que una fecha del output es `string`. El test del bundle está
+probado en rojo: con un schema de `@plataforma/shared` importado en `cliente.ts`, entran 79 módulos
+de Zod.
+
+**`shared` compila con `module: nodenext` y sigue en CommonJS** (D-102 no cambia). `@orpc/contract`
+y `@orpc/client` son solo ESM, y `node16` rechaza hasta un `import type` de ellos (TS1541);
+`nodenext` lo acepta porque Node 22 hace `require()` de un ESM. El JS emitido de los módulos que ya
+existían es idéntico byte a byte (`diff -r` de los dos `dist`). `cardano` no cambia. Pasar
+`packages/` a ESM de verdad (`"type": "module"` y `.js` en los imports relativos) queda para después
+(dueño, 2026-10-07).
+
+**Lo que hace cada vertical en A3/A4, al mudar su contrato:** `pnpm --filter @plataforma/shared
+contract:min`; sus métodos de `port.ts` pasan a `cliente.<módulo>.<proc>(…)` (alcance 3); sus tipos
+salen de `types.ts` (alcance 6); sus casos de `port.contract.test.ts` se van (alcance 7, salvo
+`API_BASE` y las tres excepciones); y sus params de ruta se parsean con su schema con marca
+(§Los params de ruta). El primer método migrado mete el cliente en el bundle de la app: ese commit
+mide cuánto suma al JS inicial.
+
+## El dossier, el primer vertical (2026-10-22, con W3)
+
+Los 9 métodos del dossier pasan a `cliente.dossier.*` (`SPEC-615` §W3); `exportUnitDossier` sigue
+con `requestBlob` (alcance 5). Sus casos salen de `port.contract.test.ts` a una lista
+`DEL_CONTRATO`, que el test de cobertura de métodos suma. `api/port.dossier.test.ts` fija la request
+de cada uno: idénticas, salvo que `share` y `sign` ya no mandan `{}` como cuerpo (invariante 1; el
+e2e lo prueba contra la API real). **El cliente no entra al JS inicial**: `port.ts` lo baja con
+`import()` la primera vez que un método lo usa (dueño, 2026-10-22). Importado de arriba, el primer
+método migrado lo metía: 130,6 → 142,9 kB gz (`vite build`, scripts y `modulepreload` del
+`index.html`); diferido, son 9,3 kB gz en su propio chunk. Los params de ruta con marca (§Los params de
+ruta) no se hicieron: las salidas ya están marcadas, pero el front no carga Zod (`SPEC-615` §W3, Lo
+que W3 no hizo).

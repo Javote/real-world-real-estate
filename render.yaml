@@ -35,40 +35,12 @@ services:
     plan: free
     region: oregon
     branch: main
-    # **Sin `rootDir`, a propósito (2026-09-22).** Estaba en `.` y el
-    # `buildFilter` no filtraba nada: de los últimos 100 deploys de este
-    # servicio, 57 fueron de commits que el filtro excluye (38 de solo `.md`,
-    # 17 de solo `apps/web`). La doc de Render: con un root directory, "Render
-    # only triggers an autodeploy if your changes affect files anywhere under
-    # that directory" — y con `.`, todo el repo cae adentro. Es la hipótesis
-    # más fuerte, no está probada: la prueba es que el próximo commit de solo
-    # `.md` NO deploye. Sin `rootDir`, los comandos corren igual desde la raíz
-    # del repo. RUNBOOK §2.
-    #
-    # Que no deploye de más **no es solo tiempo**: en el plan free, un deploy
-    # que arranca 13-15 minutos después del último request cae justo cuando
-    # Render duerme el servicio por inactividad, y falla con la API caída
-    # ~18 minutos. RUNBOOK §2, "El deploy que coincide con el apagado".
-    buildFilter:
-      paths:
-        - apps/api/**
-        - packages/shared/**
-        - packages/cardano/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.yaml
-      # Ganan sobre `paths` ("Ignored paths will not trigger an autodeploy,
-      # even if those files also match an included path"). Nada de esto se
-      # compila ni se lee en runtime: los `.md` solo aparecen en comentarios,
-      # y los tests y su config no entran al `tsc` de la API.
-      ignoredPaths:
-        - "**/*.md"
-        - apps/api/test/**
-        - apps/api/vitest.config.mts
-        - packages/shared/src/**/*.test.ts
-        - packages/cardano/src/**/*.test.ts
-        - packages/*/vitest.config.mts
+    # **Producción corre siempre el último commit de `main`** (dueño,
+    # 2026-12-15): todo push corre CI y, en verde, despliega los cuatro
+    # servicios. Por eso no hay `buildFilter` (con filtro, un commit de `.md`
+    # o de un test no desplegaba) ni `rootDir`. Uno que falla no despliega.
+    # RUNBOOK §2.
+    autoDeployTrigger: checksPass
     # `NODE_ENV=development` INLINE, solo en el `install`: sacar `NODE_ENV` de
     # `envVars` (commit anterior) no alcanzó — Render lo sigue mandando
     # `production` en el entorno del build igual (probablemente un valor que
@@ -93,12 +65,13 @@ services:
     # idempotentes (tabla `_migrations`, D-049) y no hay alternativa: el free
     # tier no da shell ni one-off jobs (D-012 · D-040).
     #
-    # `--require .../instrumentation.js` en el segundo comando, no en el
+    # `--import .../instrumentation.js` en el segundo comando, no en el
     # primero: Sentry/OTel instrumentan Express y el driver de la base, y
     # `migrate.js` no usa ninguno de los dos. Tiene que ser el módulo que el
-    # proceso carga PRIMERO — antes de `server.js`, que es el que hace
-    # `require` de Express — para que las auto-instrumentaciones alcancen a
-    # parchear los módulos antes de que algo los cargue sin parche.
+    # proceso carga PRIMERO — antes de `server.js`, que es el que importa
+    # Express — para que el hook de `import-in-the-middle` quede registrado
+    # antes de que algo cargue esos módulos sin parche. La API es ESM
+    # (D-102): `--require` ya no ve lo que importa el grafo ESM.
     #
     # `NODE_ENV=production` va INLINE acá, no como env var del servicio.
     # Declararla como env var la aplica también al `buildCommand` — probado:
@@ -107,12 +80,12 @@ services:
     # `packages/cardano` no compila (TS2688). Inline, solo la ve este proceso.
     startCommand: >-
       node apps/api/dist/src/db/migrate.js &&
-      NODE_ENV=production node --require ./apps/api/dist/src/instrumentation.js apps/api/dist/src/server.js
+      NODE_ENV=production node --import ./apps/api/dist/src/instrumentation.js apps/api/dist/src/server.js
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "22"                    # la misma que verifica el CI
-      - key: JWT_SECRET
+        value: "22.23.4"               # exacta y la del `.nvmrc`, que leen el CI y la web
+      - key: BETTER_AUTH_SECRET
         generateValue: true            # D-042: sin fallback; si falta, el proceso no arranca
       # Turso (D-038 · D-040). `sync: false` = se carga a mano en el dashboard,
       # nunca en el repo (regla 12). Sale de `turso db show` / `turso db tokens create`.
@@ -132,13 +105,34 @@ services:
       # adivinar una credencial.
       - key: DOSSIER_RATE_LIMIT_MAX
         value: "60"
+      # SPEC-701 R4: anclajes por usuario en 24 h, contados en los proyectos donde es developer.
+      # Un alta de proyecto consume 10; pasado el tope, 429 ANCHOR_QUOTA_EXCEEDED.
+      - key: ANCHOR_DAILY_QUOTA
+        value: "50"
+      # SPEC-701 R7: /mcp, solo para tokens pnx_ de un developer o un buyer. Encendido el
+      # 2026-12-16, con v1 verificada (P5); en mainnet sigue apagado (D-107).
+      - key: MCP_HABILITADO
+        value: "true"
+      # D-112, SPEC-901: los proyectos nuevos nacen con hilos v2 (firmantes, plazo y peso en el
+      # datum). En mainnet, apagado hasta G5 (D-113).
+      - key: HILOS_V2
+        value: "true"
+      # SPEC-902 G2: cada persona vincula su wallet y firma con ella. En mainnet, apagado hasta G5.
+      - key: FIRMAS_DE_PERSONAS
+        value: "true"
+      # Crear proyectos nuevos. En mainnet, cerrado hasta G5 (D-113).
+      - key: ALTA_DE_PROYECTOS
+        value: "true"
+      # Pedidos a /mcp por usuario cada 15 min (cada tools/call es uno); pasado el tope, 429.
+      - key: MCP_RATE_LIMIT_MAX
+        value: "300"
       # Ahora es SOLO staging de Multer: el archivo aterriza acá, `storage.put()`
       # lo sube a R2 y la ruta lo borra en el acto (`storage.driver === "s3"`).
       # Que el filesystem sea efímero dejó de importar — lo que persiste es el
       # objeto en R2, no esto.
       - key: UPLOAD_DIR
         value: /tmp/uploads
-      # El tope de tamaño por archivo (50 MB) y de archivos por subida (10) ya NO
+      # El tope de tamaño por archivo y de archivos por subida ya NO
       # son variables: viven en `packages/shared` (`EVIDENCE_MAX_FILE_MB`,
       # `EVIDENCE_MAX_FILES`) y los importan la API y el front — un solo lugar
       # (SPEC-218).
@@ -174,12 +168,16 @@ services:
       # de administración del bucket.
       - key: S3_CREATE_BUCKET
         value: "false"
-      # D-013: Preprod SIEMPRE. Mainnet está fuera del alcance de M3.
-      # La lee `apps/api/src/lib/anchor.ts` y la valida el factory contra
-      # `REDES_PERMITIDAS`, que no incluye mainnet: pedirla no es un error de
-      # configuración, es imposible.
+      # D-013: este Blueprint es Preprod y nada más. Mainnet vive en
+      # `render.mainnet.yaml`, y `render-config.test.ts` exige que ninguno de
+      # los dos apunte a la red del otro.
       - key: CARDANO_NETWORK
         value: Preprod
+      # Preprod lee y envía por Koios público, sin cuenta ni clave (D-111):
+      # Blockfrost cierra Preprod el 2026-12-30 y su clave ya da 403. Con
+      # `koios`, `BLOCKFROST_API_KEY` se ignora.
+      - key: CARDANO_PROVIDER
+        value: koios
       # **El modo vive acá y no solo en el dashboard, y ese es el punto.** Las
       # variables declaradas con `value:` las gobierna el Blueprint: un re-sync
       # pisa cualquier cambio hecho a mano. Mientras esto decía `simulated`, ese
@@ -219,7 +217,7 @@ services:
         sync: false
       # ── Observabilidad (M3 §4 "error budgets" · monitoring) ────────────────
       # Las dos son opcionales de verdad: `instrumentation.ts` (precargado por
-      # `--require` en el startCommand de arriba) queda apagado sin ellas, sin
+      # `--import` en el startCommand de arriba) queda apagado sin ellas, sin
       # tumbar el proceso — mismo criterio que D-075 con el AnchorPort. Se
       # cargan a mano en el dashboard cuando exista la cuenta de Sentry/Grafana
       # Cloud, nunca en el repo (regla 12).
@@ -245,27 +243,8 @@ services:
     name: propnexus-web
     runtime: static
     branch: main
-    # Sin `rootDir`: mismo motivo que en `propnexus-api`.
-    buildFilter:
-      paths:
-        - apps/web/**
-        - packages/shared/**
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - render.yaml
-      # Tests, e2e y su config: nada de eso entra al `vite build`.
-      ignoredPaths:
-        - "**/*.md"
-        - apps/web/e2e/**
-        - apps/web/src/**/*.test.ts
-        - apps/web/src/**/*.test.tsx
-        - apps/web/src/routes/-test-mount.tsx
-        - apps/web/src/test/**
-        - apps/web/vitest.config.ts
-        - apps/web/playwright.config.ts
-        - packages/shared/src/**/*.test.ts
-        - packages/*/vitest.config.mts
+    # Sin `buildFilter`: mismo motivo que en `propnexus-api`.
+    autoDeployTrigger: checksPass
     # Mismo motivo que en `propnexus-api`: si el entorno del build trae
     # NODE_ENV=production (Render lo manda igual, sin que este Blueprint lo
     # declare), `pnpm install` saltea devDependencies —vite, typescript—
@@ -282,6 +261,12 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+    # Lo de `/assets/` lleva el hash del contenido en el nombre: con el default de Render (`max-age=0`)
+    # cada visita revalidaba una por una las ~11 piezas del arranque. El `index.html` sigue en 0.
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
     envVars:
       # **Sin la instalación automática de Render (2026-09-22).** En un static
       # site, Render corre su propio `pnpm install` de los 5 proyectos ANTES

@@ -1,9 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -86,6 +86,92 @@ describe("GET /investor/units/:id", () => {
     expect(res.body.id).toBe(unidadId);
     expect(Array.isArray(res.body.stages)).toBe(true);
   });
+
+  it("el anclaje de cada stage es el de su paquete de evidencia, terminado o no (M2-D4 P9)", async () => {
+    const ahora = new Date();
+    const etapa = async (sequenceOrder: number, state: "InProgress" | "Completed") => {
+      const id = createId();
+      await db
+        .insertInto("Stage")
+        .values({
+          id,
+          projectId: proyectoId,
+          name: `P9 ${sequenceOrder}`,
+          sequenceOrder,
+          state,
+          certifiedAt: state === "Completed" ? ahora : null,
+          validationCritical: false,
+          createdAt: ahora,
+          updatedAt: ahora
+        })
+        .execute();
+      return id;
+    };
+    const evento = (fila: {
+      stageId: string;
+      eventType: "EVIDENCE_ANCHOR" | "STAGE_TRANSITION";
+      referenceId: string | null;
+      txid: string;
+      eventIndex: number;
+    }) =>
+      db
+        .insertInto("OnChainEvent")
+        .values({
+          id: createId(),
+          projectId: proyectoId,
+          evidenceId: null,
+          fromState: null,
+          toState: fila.eventType === "STAGE_TRANSITION" ? "Completed" : null,
+          commitment: null,
+          status: "Confirmed",
+          network: "Preprod",
+          outputRef: null,
+          blockTimestamp: ahora,
+          createdAt: ahora,
+          updatedAt: ahora,
+          ...fila
+        })
+        .execute();
+
+    const enCurso = await etapa(901, "InProgress");
+    const bundleId = createId();
+    await db
+      .insertInto("EvidenceBundle")
+      .values({
+        id: bundleId,
+        projectId: proyectoId,
+        stageId: enCurso,
+        commitmentHash: "c".repeat(64),
+        createdById: null,
+        createdAt: ahora
+      })
+      .execute();
+    await evento({
+      stageId: enCurso,
+      eventType: "EVIDENCE_ANCHOR",
+      referenceId: bundleId,
+      txid: "e".repeat(64),
+      eventIndex: 90_001
+    });
+
+    const terminadaSinEvidencia = await etapa(902, "Completed");
+    await evento({
+      stageId: terminadaSinEvidencia,
+      eventType: "STAGE_TRANSITION",
+      referenceId: null,
+      txid: "f".repeat(64),
+      eventIndex: 90_002
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/investor/units/${unidadId}`)
+      .set("Authorization", `Bearer ${tokenInvestor}`);
+
+    const deLaEtapa = (stageId: string) =>
+      res.body.stages.find((s: { stageId: string }) => s.stageId === stageId);
+    expect(deLaEtapa(enCurso)).toMatchObject({ bundleId, txid: "e".repeat(64) });
+    expect(deLaEtapa(terminadaSinEvidencia)).toMatchObject({ bundleId: null, txid: null });
+  });
 });
 
 describe("GET /investor/units/:id/dossier/export.pdf", () => {
@@ -165,15 +251,32 @@ describe("GET /investor/notifications?unitId=", () => {
 });
 
 describe("POST /investor/invitations/:id/decline", () => {
+  // Una unidad propia, reservada y sin contrato: la del fixture está vendida, y rechazar nunca
+  // deshace una venta (AUDITORIA-2026-12-01 H5).
   async function crearInvitacionPendiente() {
     const ahora = new Date();
     const id = createId();
+    const unitId = createId();
+    await db
+      .insertInto("Unit")
+      .values({
+        id: unitId,
+        projectId: proyectoId,
+        unitReference: `DECLINE-${unitId}`,
+        status: "reserved",
+        priceMinorUnits: 5_000_000,
+        currency: "USD",
+        investorId: null,
+        createdAt: ahora,
+        updatedAt: ahora
+      })
+      .execute();
     await db
       .insertInto("Invitation")
       .values({
         id,
         projectId: proyectoId,
-        unitId: unidadId,
+        unitId,
         investorEmail: FIXTURES.investor.email,
         amountMinorUnits: 5_000_000,
         currency: "USD",
@@ -183,12 +286,11 @@ describe("POST /investor/invitations/:id/decline", () => {
         respondedAt: null
       })
       .execute();
-    await db.updateTable("Unit").set({ status: "reserved" }).where("id", "=", unidadId).execute();
-    return id;
+    return { id, unitId };
   }
 
   it("rechaza y devuelve la unidad a available", async () => {
-    const invitacionId = await crearInvitacionPendiente();
+    const { id: invitacionId, unitId } = await crearInvitacionPendiente();
 
     const res = await request(app)
       .post(`/api/v1/investor/invitations/${invitacionId}/decline`)
@@ -206,13 +308,13 @@ describe("POST /investor/invitations/:id/decline", () => {
     const unidad = await db
       .selectFrom("Unit")
       .select("status")
-      .where("id", "=", unidadId)
+      .where("id", "=", unitId)
       .executeTakeFirstOrThrow();
     expect(unidad.status).toBe("available");
   });
 
   it("rechazar una invitación ya respondida da 409", async () => {
-    const invitacionId = await crearInvitacionPendiente();
+    const { id: invitacionId } = await crearInvitacionPendiente();
 
     const primera = await request(app)
       .post(`/api/v1/investor/invitations/${invitacionId}/decline`)

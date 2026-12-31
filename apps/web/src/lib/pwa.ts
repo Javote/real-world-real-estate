@@ -7,7 +7,7 @@
 // Un registro que falla no rompe nada: la app sigue exactamente como sin PWA.
 // Se reporta a Sentry, que es donde se ve un error del cliente en producción.
 
-import * as Sentry from '@sentry/react'
+import { reportarError } from './observability'
 
 export function registrarServiceWorker(
   produccion: boolean,
@@ -15,6 +15,6 @@ export function registrarServiceWorker(
 ): void {
   if (!produccion || !contenedor) return
   window.addEventListener('load', () => {
-    contenedor.register('/sw.js').catch((error: unknown) => Sentry.captureException(error))
+    contenedor.register('/sw.js').catch(reportarError)
   })
 }

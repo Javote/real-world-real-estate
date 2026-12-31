@@ -1,24 +1,28 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
+import { ApiError, api } from '#/api/port'
 import type { ProgressRow } from '#/api/types'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { formatMonthYear } from '#/i18n/format'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.progress'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
 const fila = (sobre: Partial<ProgressRow>): ProgressRow => ({
   stageId: 's1',
   stageName: 'Cimentación',
   sequenceOrder: 1,
   state: 'Pending',
+  weightBps: 1000,
+  policy: null,
   certifiedAt: null,
   projectId: 'p1',
   projectName: 'Torre A',
   estimatedDelivery: null,
+  observationNote: null,
+  noticeIds: [],
   ...sobre
 })
 
@@ -74,6 +78,17 @@ describe('/developer/progress', () => {
 
     const lista = await screen.findByTestId('DEV-PROGRESS-001')
     expect(within(lista).getByRole('status')).toBeTruthy()
+    expect(screen.queryByText(t('developer.progress.empty'))).toBeNull()
+  })
+
+  it('si las etapas no llegan dice el error, y los contadores no dicen cero', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/progress')
+
+    const lista = await screen.findByTestId('DEV-PROGRESS-001')
+    expect((await within(lista).findByRole('alert')).textContent).toBe(t('error.generic'))
+    expect(screen.getAllByText(t('panel.emptyValue'))).toHaveLength(3)
     expect(screen.queryByText(t('developer.progress.empty'))).toBeNull()
   })
 
@@ -144,6 +159,34 @@ describe('/developer/progress', () => {
     await vi.waitFor(() => expect(listar).toHaveBeenCalledTimes(2))
   })
 
+  it('la nota del certifier va con su etapa observada (SPEC-902 G0-4)', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      fila({ state: 'Observed', observationNote: 'Falta el acta de la losa' })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    const seccion = await screen.findByTestId('DEV-PROGRESS-RESUME')
+    expect(
+      within(seccion).getByText(
+        t('developer.progress.observationNote').replace('{note}', 'Falta el acta de la losa')
+      )
+    ).toBeTruthy()
+  })
+
+  it('ver Avance marca leídos los avisos de sus etapas, una sola vez', async () => {
+    autenticarComo(DEVELOPER_USER)
+    const listar = vi
+      .spyOn(api, 'getDeveloperProgress')
+      .mockResolvedValueOnce([fila({ noticeIds: ['n1', 'n2'] }), fila({ stageId: 's2' })])
+      .mockResolvedValue([fila({})])
+    const leer = vi.spyOn(api, 'markNotificationRead').mockResolvedValue(undefined as never)
+    montarRuta(Route, '/developer/progress')
+
+    await vi.waitFor(() => expect(listar).toHaveBeenCalledTimes(2))
+    expect(leer.mock.calls).toEqual([['n1'], ['n2']])
+  })
+
   it('mientras la reanudación está en vuelo, el botón queda deshabilitado', async () => {
     autenticarComo(DEVELOPER_USER)
     vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue(TORRE_A)
@@ -184,5 +227,64 @@ describe('/developer/progress', () => {
     await userEvent.click(await screen.findByRole('button', { name: t('nav.backToPanel') }))
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/developer'))
+  })
+
+  it('cada etapa dice su peso, su plazo y los pasos que firma alguien más que el operador', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      fila({
+        stageId: 'v2',
+        stageName: 'Con reglas',
+        weightBps: 2500,
+        policy: {
+          start: { keys: ['a'.repeat(56)], threshold: 1 },
+          review: null,
+          fallback: null,
+          deadline: '2099-06-01T15:00:00.000Z'
+        }
+      }),
+      fila({ stageId: 'v1', stageName: 'Sin reglas', sequenceOrder: 2 })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    // El nombre sale también en el recorrido: la fila del detalle es la que cuenta "Etapa 1/2".
+    const conReglas = (await screen.findByText(/Etapa 1\/2/)).closest('li')!
+    expect(conReglas.textContent).toMatch(/Peso: 25\s?% · Plazo: .*2099/)
+    expect(conReglas.textContent).toContain(`${t('stage.rules.start')}: Claves necesarias: 1 de 1`)
+    expect(conReglas.textContent).not.toContain(t('stage.rules.review'))
+
+    const sinReglas = screen.getByText(/Etapa 2\/2/).closest('li')!
+    expect(sinReglas.textContent).toContain(t('stage.rules.noDeadline'))
+    expect(sinReglas.textContent).not.toContain(t('stage.rules.start'))
+  })
+
+  it('un plazo a menos de 7 días o vencido lo dice, salvo que la etapa esté completada (SPEC-902 G1-3)', async () => {
+    autenticarComo(DEVELOPER_USER)
+    const DIA = 24 * 60 * 60 * 1000
+    const conPlazo = (stageId: string, dias: number, sobre: Partial<ProgressRow> = {}) =>
+      fila({
+        stageId,
+        policy: {
+          start: null,
+          review: null,
+          fallback: null,
+          deadline: new Date(Date.now() + dias * DIA).toISOString()
+        },
+        ...sobre
+      })
+    vi.spyOn(api, 'getDeveloperProgress').mockResolvedValue([
+      conPlazo('lejos', 8),
+      conPlazo('cerca', 6),
+      conPlazo('vencida', -1),
+      conPlazo('completada', -1, { state: 'Completed' })
+    ])
+    montarRuta(Route, '/developer/progress')
+
+    const texto = async (n: number) =>
+      (await screen.findByText(new RegExp(`Etapa ${n}/4`))).closest('li')?.textContent
+    expect(await texto(1)).toContain('· Plazo: ')
+    expect(await texto(2)).toContain('· El plazo vence pronto: ')
+    expect(await texto(3)).toContain('· El plazo venció: ')
+    expect(await texto(4)).toContain('· Plazo: ')
   })
 })

@@ -1,10 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createId } from "../src/db/id";
-import { compileDossier } from "../src/domain/dossier";
-import { notify, notifyUnitInvestor, notifyUnitInvestors } from "../src/domain/notify";
-import { agregadosDeProyectos } from "../src/domain/project-aggregates";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import { Effect } from "effect";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createId } from "../src/db/id.js";
+import { notify, notifyUnitInvestors } from "../src/domain/notify.js";
+import { agregadosDeProyectos } from "../src/domain/project-aggregates.js";
+import { db } from "../src/lib/db.js";
+import { leerDeLaUnidad } from "../src/modules/dossier/casos.js";
+import { capaDeProduccion } from "../src/platform/servicios/correr.js";
+import { FIXTURES } from "./global-setup.js";
 
 let proyecto: string;
 
@@ -70,30 +72,6 @@ describe("notify — la notificación sin unitId", () => {
   });
 });
 
-describe("notifyUnitInvestor — la unidad sin dueño", () => {
-  it("no inserta nada: una unidad available no tiene a quién avisarle", async () => {
-    const disponible = await crearUnidad(`SPEC018-A5-SIN-DUENO-${createId()}`, null);
-
-    const antes = await db
-      .selectFrom("Notification")
-      .select((eb) => eb.fn.countAll().as("n"))
-      .executeTakeFirstOrThrow();
-
-    await notifyUnitInvestor({
-      unitId: disponible,
-      category: "document",
-      titleKey: "notifications.evidence.uploaded"
-    });
-
-    const despues = await db
-      .selectFrom("Notification")
-      .select((eb) => eb.fn.countAll().as("n"))
-      .executeTakeFirstOrThrow();
-
-    expect(despues.n).toBe(antes.n);
-  });
-});
-
 describe("notifyUnitInvestors — sin params", () => {
   it('paramsJson queda null, no undefined ni "undefined"', async () => {
     const investorId = (
@@ -120,16 +98,60 @@ describe("notifyUnitInvestors — sin params", () => {
   });
 });
 
-describe("compileDossier de una unidad inexistente", () => {
-  it("devuelve null", async () => {
-    expect(await compileDossier(createId())).toBeNull();
+describe("la forma vieja de domain/ se traga el error hasta A4 (SPEC-613 §La decisión)", () => {
+  const entrada = { userId: "no-existe", category: "stage" as const, titleKey: "test.falla" };
+
+  it.each([
+    ["notify", () => notify(entrada), "[notify] no se pudo registrar la notificación"],
+    [
+      "notifyUnitInvestors",
+      () => notifyUnitInvestors([{ unitId: "u-no-existe", investorId: "no-existe" }], entrada),
+      "[notify] no se pudieron registrar las notificaciones"
+    ]
+  ])("si %s falla, lo loguea y no tira", async (_nombre, llamar, mensaje) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(llamar()).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith(mensaje, expect.objectContaining({ titleKey: "test.falla" }));
+    log.mockRestore();
+  });
+
+  it("notifyUnitInvestors sin unidades no consulta la base", async () => {
+    const insertar = vi.spyOn(db, "insertInto");
+    await notifyUnitInvestors([], { category: "stage", titleKey: "test.nada" });
+    expect(insertar).not.toHaveBeenCalled();
+    insertar.mockRestore();
   });
 });
 
-describe("agregadosDeProyectos con una lista vacía", () => {
-  it("devuelve un Map vacío, sin consultar la base", async () => {
-    const salida = await agregadosDeProyectos([]);
-    expect(salida.size).toBe(0);
+describe("el dossier de una unidad que no lo tiene", () => {
+  it("es NOT_FOUND, y leerlo no lo crea", async () => {
+    const unitId = createId();
+    const error = await Effect.runPromise(
+      leerDeLaUnidad(unitId).pipe(Effect.flip, Effect.provide(capaDeProduccion))
+    );
+    expect(error._tag).toBe("NOT_FOUND");
+    const filas = await db
+      .selectFrom("Dossier")
+      .select("id")
+      .where("unitId", "=", unitId)
+      .execute();
+    expect(filas).toEqual([]);
+  });
+});
+
+describe("agregadosDeProyectos de un proyecto sin etapas ni unidades", () => {
+  it("da cero etapas, avance 0 y sin precio ni medidas", async () => {
+    const agregadoDe = await agregadosDeProyectos(
+      db.selectFrom("Project").select("id").where("id", "=", createId())
+    );
+    expect(agregadoDe("vacio")).toEqual({
+      stageCount: 0,
+      progress: 0,
+      priceFromMinorUnits: null,
+      priceCurrency: null,
+      sizeMinM2: null,
+      sizeMaxM2: null
+    });
   });
 });
 
@@ -148,10 +170,12 @@ describe("agregadosDeProyectos — una sola moneda entre las unidades con precio
       .where("id", "=", cara)
       .execute();
 
-    const salida = await agregadosDeProyectos([proyecto]);
-    const agregado = salida.get(proyecto);
+    const agregadoDe = await agregadosDeProyectos(
+      db.selectFrom("Project").select("id").where("id", "=", proyecto)
+    );
+    const agregado = agregadoDe(proyecto);
 
-    expect(agregado?.priceCurrency).toBe("USD");
-    expect(agregado?.priceFromMinorUnits).toBeLessThanOrEqual(3_000_000);
+    expect(agregado.priceCurrency).toBe("USD");
+    expect(agregado.priceFromMinorUnits).toBeLessThanOrEqual(3_000_000);
   });
 });

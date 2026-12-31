@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
-import type { StageDatum } from "@plataforma/shared";
-import { canCompleteWithEvidence, canTransition, isValidInitialDatum } from "@plataforma/shared";
+import type { StageDatum, StagePolicy, StageState } from "@plataforma/shared";
+import {
+  canCompleteWithEvidence,
+  canTransition,
+  firmasSuficientes,
+  isValidInitialDatum,
+  plazoVencido
+} from "@plataforma/shared";
 import { InMemoryLedgerStore, type LedgerStore } from "./ledger";
 import {
   type AdvanceThreadInput,
@@ -16,8 +22,8 @@ import {
 } from "./port";
 
 function ordenarPorClave([a]: [string, unknown], [b]: [string, unknown]): number {
-  /* v8 ignore next -- @preserve: el único llamador es `Object.entries(...).sort(...)`, y las claves de un objeto son siempre distintas — `a === b` no puede pasar */
-  return a < b ? -1 : a > b ? 1 : 0;
+  // Solo ordena las claves de un objeto, que nunca se repiten: no hay empate que devolver.
+  return a < b ? -1 : 1;
 }
 
 export function canonical(value: unknown): string {
@@ -43,9 +49,13 @@ function identityPreserved(previous: StageDatum, next: StageDatum): boolean {
     next.projectRef === previous.projectRef &&
     next.stageRef === previous.stageRef &&
     next.sequenceOrder === previous.sequenceOrder &&
-    next.validationCritical === previous.validationCritical
+    next.validationCritical === previous.validationCritical &&
+    canonical(next.policy) === canonical(previous.policy)
   );
 }
+
+/** La "clave" con la que firma el simulador: no hay wallet, pero la política necesita una. */
+export const SIMULATED_OPERATOR_KEY_HASH = "5e".repeat(28);
 
 export interface SimulatedAnchorOptions {
   store?: LedgerStore;
@@ -55,6 +65,7 @@ export interface SimulatedAnchorOptions {
 export class SimulatedAnchorAdapter implements AnchorPort {
   readonly mode = "simulated" as const;
   readonly network = "Simulated" as const;
+  readonly operatorKeyHash = SIMULATED_OPERATOR_KEY_HASH;
 
   private readonly store: LedgerStore;
   private readonly now: () => number;
@@ -62,6 +73,15 @@ export class SimulatedAnchorAdapter implements AnchorPort {
   constructor(options: SimulatedAnchorOptions = {}) {
     this.store = options.store ?? new InMemoryLedgerStore();
     this.now = options.now ?? (() => Date.now());
+  }
+
+  async firmaElOperador(policy: StagePolicy, hacia: StageState): Promise<boolean> {
+    return firmasSuficientes(
+      policy,
+      hacia,
+      [this.operatorKeyHash],
+      plazoVencido(policy.deadline, this.now())
+    );
   }
 
   async openThread({ datum }: OpenThreadInput): Promise<AnchorReceipt> {
@@ -100,6 +120,12 @@ export class SimulatedAnchorAdapter implements AnchorPort {
     ) {
       reject("EVIDENCE_REQUIRED", "Un stage validation-critical no se completa sin commitment");
     }
+    if (previous.policy && !(await this.firmaElOperador(previous.policy, next.state))) {
+      reject(
+        "POLICY_SIGNERS_MISSING",
+        "La política del stage pide firmas que el operador no tiene (D-112)"
+      );
+    }
 
     const txid = txidOf("spend", { outputRef, next });
     await this.store.markSpent(outputRef, txid);
@@ -137,8 +163,22 @@ export class SimulatedAnchorAdapter implements AnchorPort {
     return proof;
   }
 
-  async confirmedAt(txid: string): Promise<number | null> {
+  async confirmedAt(txid: string, _signal?: AbortSignal): Promise<number | null> {
     return (await this.store.bloqueDe(txid)) ?? null;
+  }
+
+  readonly txidsPorPedido = 1;
+
+  async horasDeBloque(
+    txids: readonly string[],
+    signal?: AbortSignal
+  ): Promise<Map<string, number>> {
+    const horas = new Map<string, number>();
+    for (const txid of txids) {
+      const hora = await this.confirmedAt(txid, signal);
+      if (hora !== null) horas.set(txid, hora);
+    }
+    return horas;
   }
 
   private async registrar(txid: string): Promise<void> {

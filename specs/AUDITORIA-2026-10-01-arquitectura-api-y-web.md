@@ -283,7 +283,7 @@ el único con timeouts, reintentos y cola, y ya habla el idioma de Lucid.
 
   | Chunk | gz | |
   |---|---|---|
-  | `vendor-observability` (Sentry + PostHog) | **91,6 kB** | más que React. Precargado, y se carga **aunque no haya DSN** |
+  | `vendor-observability` (Sentry + PostHog) | **91,6 kB** | más que React. Precargado, y se carga **aunque no haya DSN**. Medido sin DSN: con DSN, como en producción, eran 118,2 kB (W0, 2026-10-02) |
   | `vendor-react` | 59,6 kB | |
   | `vendor-tanstack` | 37,7 kB | |
   | `LanguageToggle` (el diccionario) | 26,4 kB | **los dos idiomas siempre** |
@@ -502,9 +502,9 @@ reemplaza), se frena acá y se vuelve a la vía incremental de la serie `6xx`.
 
 ## 9. El plan
 
-**Dónde está la migración:** es la Fase 2 de abajo (pasos A0–A5 y W0–W5). **No es una spec
-todavía**, y no tiene nada que ver con `501`–`504`, que son las features de Milestone 4. Antes de A0
-se escribe como spec (ver el final de la Fase 2).
+**Dónde está la migración:** es la Fase 2 de abajo (pasos A0–A5 y W0–W5), escrita como spec en
+[`SPEC-611`](SPEC-611-la-migracion-fase-2.md). No tiene nada que ver con `501`–`504`, que son las
+features de Milestone 4.
 
 ### Fase 1: emprolijar la app como está, en este orden (dueño, 2026-10-01)
 
@@ -521,6 +521,7 @@ se escribe como spec (ver el final de la Fase 2).
 | 7 | §3.1 **W1** = `SPEC-601` con armazón en el layout: **se va el flash** | **sí**: es el primer paso de la migración de la web | 🟡 |
 | 8 | `SPEC-402` hashes y TXID con forma (adelantada; es parte de A1), `SPEC-407`, `SPEC-408` | **sí** | 🟢/🟡 |
 | 9 | `SPEC-222` PWA (la rama `spec-222-pwa`, un commit, se rebasea) y la pasada manual de `SPEC-112`, las dos después de 5 y 7 | **sí** | 🟡 |
+| 10 | `SPEC-610` **menos viajes a la base por request**: la autorización en una consulta, `User` en paralelo con ella y `batch` para mutación + audit. Agregado por el dueño el 2026-10-02 | **sí**: el middleware de A2 reusa las funciones, y A1 hereda el `batch` | 🟡 |
 
 **La pasada de prosa se prueba mecánicamente:** cada archivo impreso con el compilador de TypeScript
 y `removeComments`, antes y después, tiene que dar idéntico. Así un diff de miles de líneas en
@@ -544,6 +545,7 @@ typecheck, un `nosemgrep` Semgrep en CI.
 | `402` · `407` · `408` | Fase 1, ítem 8 |
 | `304` · `305` | antes de mainnet, intactas: la migración no toca `contracts/` |
 | `222` · `112` | Fase 1, ítem 9 |
+| `610` | Fase 1, ítem 10 |
 | `501`–`504` (M4) | **después de A0–A2**, para que nazcan como módulos y no haya que migrarlas. El scope del notary (§8 punto 6) se decide antes de los pilotos |
 | *Certify* que solo abre la etapa · chip *Evidence by stage* | W4, al migrar la pantalla del certifier y la del investor |
 
@@ -597,9 +599,9 @@ de M4 (`501`–`504`) entran después de A2**, en la forma nueva, en paralelo co
 **Lo que no se hace:** SSR, un BFF como servicio aparte, Effect-ts, cambiar Express por otro
 framework, `RPCLink` (manda a `/rpc/...` y rompe los paths de M2-D5).
 
-**Antes de A0 hay que escribirlo como spec**, con el detalle de A0–A2 y del piloto, y con una
-D-NNN que reemplace la invariante 3 de `SPEC-212` (guards en Express) y la objeción de `SPEC-111` al
-cliente oRPC.
+**Escrito como spec el 2026-10-02:** [`SPEC-611`](SPEC-611-la-migracion-fase-2.md) y una spec por
+paso (`612`–`617`, más `607` y `609`), con **D-102** reemplazando la invariante 3 de `SPEC-212`
+(guards en Express) y la objeción de `SPEC-111` al cliente oRPC.
 
 ---
 

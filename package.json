@@ -4,12 +4,12 @@
   "version": "0.1.0",
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.23.4"
   },
   "scripts": {
     "dev": "pnpm --parallel -r --filter './apps/**' dev",
     "build": "pnpm -r build",
-    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r typecheck",
+    "typecheck": "pnpm --filter @plataforma/shared build && pnpm -r --parallel typecheck",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "pnpm -r test",
@@ -20,6 +20,8 @@
     "contracts:build": "cd contracts && aiken build",
     "contracts:verify": "cd contracts && aiken fmt --check && aiken check && aiken build",
     "verify:all": "pnpm verify && pnpm contracts:verify",
+    "precommit": "bash scripts/precommit.sh",
+    "e2e:aislado": "bash scripts/e2e-aislado.sh",
     "db:migrate": "pnpm --filter @plataforma/api db:migrate",
     "db:seed": "pnpm --filter @plataforma/api db:seed",
     "e2e": "pnpm --filter web e2e"
@@ -27,6 +29,7 @@
   "pnpm": {
     "overrides": {
       "@types/express": "^5.0.6",
+      "cross-spawn": "^7.1.0",
       "qs": ">=6.16.0"
     }
   },

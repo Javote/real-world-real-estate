@@ -34,11 +34,16 @@ Se hace una sola vez. Requiere cuentas en Render y Turso (las dos gratis, sin ta
 ### 1.1 · Base en Turso
 
 ```bash
-turso auth login                                  # abre el browser
-turso db create propnexus                         # free: 5 GB · 500M lecturas · 10M escrituras/mes
-turso db show propnexus --url                     # → libsql://propnexus-<org>.<region>.turso.io
-turso db tokens create propnexus                  # → el DATABASE_AUTH_TOKEN
+turso auth login                                         # abre el browser
+turso group create propnexus --location aws-us-west-2    # la región de Render (Oregon)
+turso db create propnexus-west --group propnexus         # free: 5 GB · 500M lecturas · 10M escrituras/mes
+turso db show propnexus-west --url                       # → libsql://propnexus-west-<org>.aws-us-west-2.turso.io
+turso db tokens create propnexus-west                    # → el DATABASE_AUTH_TOKEN
 ```
+
+**La base va en la región de la API.** Con Render en Oregon y la base en Virginia, cada viaje a la
+base costaba ~70–120 ms; en la misma región, ~16 ms (`SPEC-603`). Una base no se muda de grupo:
+cambiar de región es una base nueva cargada con un `.dump`.
 
 Guardá los dos valores: van al dashboard de Render, **nunca al repo** (regla 12).
 
@@ -59,8 +64,8 @@ static site** (D-065)—. Va a pedir los valores marcados `sync: false`:
 | `propnexus-api` | `WEB_ORIGIN` | **la URL del web, con esquema** — lista blanca de CORS |
 | `propnexus-web` | `VITE_API_ORIGIN` | **la URL de la API, con esquema** |
 
-`JWT_SECRET` **no se pide**: lo genera Render (`generateValue: true`). No lo pongas a mano y no lo
-copies del `.env` local.
+`BETTER_AUTH_SECRET` **no se pide**: lo genera Render (`generateValue: true`). No lo pongas a mano y no
+lo copies del `.env` local.
 
 **Las dos URLs se cruzan, y ese cruce tiene un orden.** El web necesita saber dónde está la API
 **en build time**; la API necesita saber dónde está el web para el CORS, pero eso es runtime y se
@@ -78,11 +83,13 @@ browser muestra un error de CORS. No es la API caída — es que su lista blanca
 
 ### 1.3 · Sembrar las cuentas de demo
 
-El free tier **no da shell remota**, así que el seed se corre desde tu máquina contra Turso:
+El free tier **no da shell remota**, así que el seed se corre desde tu máquina contra Turso. **Es
+`db:seed:produccion`, no `db:seed`**: el local usa las passwords publicadas en el repo y se niega a
+correr contra cualquier base que no sea un SQLite en disco (D-047).
 
 **El seed NO imprime las passwords que vinieron del entorno** — imprime `(desde
-SEED_ADMIN_PASSWORD)`. Es deliberado, está fijado por el test *"NUNCA imprime una password que vino
-del entorno"* (`apps/api/test/seed-credentials.test.ts`) y es la razón por la que este
+SEED_ADMIN_PASSWORD)`. Es deliberado, está fijado por el test *"NUNCA imprime una password"*
+(`apps/api/test/seed-demo.test.ts`) y es la razón por la que este
 procedimiento tiene **dos pasos**: si generás las passwords inline con `$(openssl …)`, nadie las ve
 nunca y quedan cinco cuentas cuyas credenciales no conoce nadie — sin shell remota para arreglarlo.
 
@@ -98,21 +105,20 @@ echo "los otros cuatro   → $DEMO_PW"
 Recién entonces, **en esa misma shell** (las variables solo existen ahí):
 
 ```bash
-DATABASE_URL='libsql://propnexus-<org>.<region>.turso.io' \
-DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus)" \
+DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
+DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west)" \
 SEED_ADMIN_PASSWORD="$ADMIN_PW" \
 SEED_DEMO_PASSWORD="$DEMO_PW" \
-JWT_SECRET=cualquier-cosa-el-seed-no-firma-nada \
-pnpm --filter @plataforma/api db:seed
+pnpm --filter @plataforma/api db:seed:produccion
 ```
 
-`$(turso db tokens create propnexus)` evita copiar y pegar el token. Los tokens son **aditivos**:
+`$(turso db tokens create propnexus-west)` evita copiar y pegar el token. Los tokens son **aditivos**:
 crear uno nuevo no invalida el que ya está en Render. Lo que sí rompe la API desplegada es
 `turso db tokens invalidate`, que los mata **todos** de una — no lo corras.
 
-**Las passwords son obligatorias contra Turso y el seed revienta sin ellas** (D-047): las
-credenciales del seed local están publicadas en el repo, y sembrarlas en una instancia desplegada
-deja una cuenta admin de credenciales conocidas. Las que guardaste en el paso 1 son las que se le
+**Las passwords son obligatorias y `db:seed:produccion` revienta sin ellas, antes de escribir nada**
+(D-047): no tiene defaults. Las del seed local están publicadas en el repo, y sembrarlas en una
+instancia desplegada dejaría una cuenta admin de credenciales conocidas. Las que guardaste en el paso 1 son las que se le
 pasan a un reviewer.
 
 Las migraciones **no** hay que correrlas a mano: van en el `startCommand` de la API y son
@@ -195,8 +201,8 @@ anclar de verdad en Cardano Preprod.
 
 3. **Fondear la dirección que imprimió el generador** desde el
    [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) — **Preprod**, no Preview. Un
-   anclaje cuesta ~0,17 tADA y el reference script del paso 6 inmoviliza ~11 tADA, así que alcanza
-   de sobra.
+   anclaje cuesta ~0,17 tADA y los reference scripts del paso 6 inmovilizan ~11 tADA (v1) y
+   ~14,5 tADA (v2), así que alcanza de sobra.
 
    **El faucet pide una dirección, no una clave.** Tiene que ser exactamente la que el servicio
    mira; el arranque de la API la vuelve a imprimir (`Wallet de servicio: addr_test1…`) para poder
@@ -214,7 +220,7 @@ anclar de verdad en Cardano Preprod.
    ```bash
    export BLOCKFROST_API_KEY='<key>'
    export SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-preprod.key)"
-   DATABASE_URL='file:./apps/api/.data/dev.db' JWT_SECRET=local \
+   DATABASE_URL='file:./apps/api/.data/dev.db' BETTER_AUTH_SECRET=local \
    ANCHOR_MODE=real CARDANO_NETWORK=Preprod PORT=8788 \
    node apps/api/dist/src/server.js
    ```
@@ -231,25 +237,27 @@ anclar de verdad en Cardano Preprod.
    todo anclaje rechaza, así que nunca escribe un TXID que no exista. Es el estado seguro, no el
    estado bueno: hasta cargarlos, la plataforma registra pero no prueba.
 
-6. **Publicar el validador como reference script** (D-083). Se hace **una vez por red**, en cuanto
-   la wallet esté fondeada, y no depende de los pasos anteriores:
+6. **Publicar los validadores como reference scripts** (D-083), v1 y v2 (D-112). Se hace **una vez
+   por red**, en cuanto la wallet esté fondeada, y no depende de los pasos anteriores:
 
    ```bash
-   BLOCKFROST_API_KEY='<key>' \
+   CARDANO_PROVIDER=koios \
    SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-preprod.key)" \
    pnpm --filter @plataforma/cardano ref:publish
    ```
 
-   Deja un UTxO con el validador adentro en la dirección de la wallet. A partir de ahí cada
-   transacción de hilo lo **referencia** en vez de llevarlo: de 2890 a 599 bytes, de 0,2976 a 0,2317
-   tADA. **Es idempotente**: correrlo dos veces no publica dos veces ni gasta de nuevo.
+   Deja en la dirección de la wallet un UTxO por versión, con su validador adentro. A partir de ahí
+   cada transacción de hilo **referencia** el de su versión en vez de llevarlo: en v1, de 2890 a 599
+   bytes y de 0,2976 a 0,2317 tADA. **Es idempotente, por versión**: la que ya está no se publica de
+   nuevo ni gasta.
 
-   Inmoviliza ~11 tADA — el mínimo que Cardano exige para un UTxO con un script adentro, no valor
+   Inmoviliza ~11 tADA (v1) y ~14,5 tADA (v2) — el mínimo que Cardano exige para un UTxO con un script adentro, no valor
    (D-021). Quedan en la wallet y se recuperan con una transacción deliberada.
 
    ⚠ **Después hay que reiniciar la API.** El reference script se descubre al arrancar el proceso:
    una instancia ya levantada sigue adjuntando el validador hasta el próximo deploy o restart. No
-   rompe nada, paga de más.
+   rompe nada, paga de más. El arranque escribe qué encontró: `Reference scripts: v1 <txid>#0 · v2
+   <txid>#0`, o `sin publicar`.
 
 **Verificar un anclaje contra la cadena**, sin la key, con el TXID que devuelve el endpoint:
 
@@ -270,22 +278,95 @@ curl -s -X POST https://propnexus-api.onrender.com/api/v1/evidence/reconcile \
   -H "Authorization: Bearer <token de admin>"      # → {"revisados":N,"confirmados":M}
 ```
 
-Consulta `/txs/{hash}` en Blockfrost por cada pendiente con TXID y confirma los que ya entraron en
+Consulta la tx en el proveedor (`tx_info` de Koios en las dos redes desde el 2026-12-04, D-111) por cada pendiente con TXID y confirma los que ya entraron en
 un bloque. Es idempotente: dispararlo de más no cuesta nada, y un evento sin TXID no se toca —ahí no
 hay nada que consultar—.
 
 **Hay que dispararlo desde afuera, y no es pereza:** un `setInterval` dentro de la API deja de contar
 cuando Render duerme el servicio a los 15 minutos, y el free tier no tiene workers (D-003 · D-040).
 Lo dispara un cron de GitHub Actions contra ese mismo endpoint (`.github/workflows/reconcile.yml`,
-todos los días a las 06:00 UTC), que además falla si encuentra hilos sospechosos. También se puede
+todos los días a las 06:00 UTC), que además falla si encuentra hilos sospechosos. Desde el
+2026-10-31 apunta a la API de mainnet, con la Preprod suspendida (D-105). También se puede
 correr a mano, y cada pantalla que muestra un anclaje reconcilia lo suyo al leer (D-077).
 
 En Preprod un bloque tarda ~20 s, así que reconciliar inmediatamente después de anclar suele devolver
 `confirmados: 0`. No es un error: es que todavía no confirmó. Volvé a correrlo.
 
+### 1.6 · Un token de agente para `/mcp`
+
+`/mcp` está encendido en Preprod y apagado en mainnet (D-107). Los tokens no tienen pantalla: los
+emite el dueño con un comando, contra Turso como el seed (§1.3), y los entrega a mano. El
+`BETTER_AUTH_SECRET` puede ser el local: la clave se guarda con SHA-256, sin secreto.
+
+```bash
+DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
+DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west --expiration 1d)" \
+pnpm --filter @plataforma/api agente:token emitir <email> <nombre> <lectura|escritura>
+```
+
+Imprime el `pnx_…` una sola vez; vence a los 90 días. Developer: `lectura` o `escritura`; buyer, solo
+`lectura`; el resto, ninguno. Con las mismas variables, `agente:token listar <email>` y
+`agente:token revocar <tokenId>`. Para conectar Claude Code:
+
+```bash
+claude mcp add --transport http propnexus https://propnexus-api.onrender.com/mcp \
+  --header "Authorization: Bearer pnx_…"
+```
+
+El primer pedido después de 15 min sin uso espera a que Render despierte el servicio: si el cliente
+corta, se reintenta.
+
 ## 2 · Deploy de todos los días
 
-Push a `main`. Hasta el 2026-09-22, Render reconstruía **los dos servicios en cada push**, tocara lo
+**Producción corre siempre el último commit de `main`** (dueño, 2026-12-15): todo push corre CI y,
+en verde, despliega los cuatro servicios. No hay `buildFilter`. **El checklist después de cada push**
+(el porqué de cada paso, abajo) **lo corre `bash scripts/seguir-deploy.sh`**, que solo mira: pedir un deploy que no se
+creó sigue siendo a mano (paso 3).
+
+1. **Apenas termina CI, `curl` a `/health` de las dos APIs**, Preprod y mainnet. El deploy arranca ahí,
+   y si la API lleva 13-15 min sin requests el free tier la duerme en medio y lo cuelga. Mirar sin
+   este paso puede causar lo que se busca: el 2026-10-07 lo causó el chequeo mismo.
+2. **Seguir los cuatro servicios hasta `live` con el commit del push**: `live` solo no alcanza
+   (`render deploys list <srv-id>`, abajo).
+3. **Si a los ~5 min no hay deploy de ese commit, no se creó**: `render deploys create <srv-id>
+   --commit <sha> --wait`, la API antes que la web. Si está `update_in_progress` sin
+   un `API listening` nuevo en los logs, otro `curl` a `/health`. Lo dispara quien pusheó, sin
+   preguntar (dueño, 2026-12-15).
+
+Push a `main`. **Render despliega solo si pasan todos los checks de GitHub del commit**
+(`autoDeployTrigger: checksPass` en los dos servicios, desde el 2026-10-07; lo fija
+`apps/api/test/render-config.test.ts`). Según la doc de Render, un check pasa si termina en
+`success`, `neutral` o `skipped`; **si alguno falla, o si el commit no tiene ninguno, no hay
+deploy**. Hasta ese día los dos servicios estaban en `commit` y desplegaban sin mirar CI: los seis
+commits de `SPEC-614` del 2026-10-06 llegaron a producción con CI en rojo.
+
+Lo que cambia en la práctica:
+
+- **El deploy arranca cuando termina CI**, no con el push: unos 2 minutos después (1:58 el
+  2026-12-16), lo que tarda el job más lento.
+- **CI en rojo = nada se despliega.** Se arregla con un commit nuevo; el deploy sale con él, que
+  incluye a los anteriores.
+- **Un commit cancelado por `cancel-in-progress`** (dos pushes seguidos) no se despliega solo: sale
+  con el siguiente.
+- **Todo push a `main` corre CI, aunque sea solo `.md`** (desde el 2026-12-15; en un PR, `paths` de
+  `ci.yml` lo sigue salteando): un commit sin checks no se despliega, y producción quedaba atrás.
+- **El rollback de §3 y el Manual Deploy del dashboard no esperan a CI**: son a mano, a propósito.
+- **El sync del Blueprint tampoco espera a CI**: un push que cambia `render.yaml` o
+  `render.mainnet.yaml` despliega su commit con `trigger = blueprint_sync` apenas llega
+  (2026-12-09: `0da4479` quedó `live` en la API de mainnet a los 3 min del push, con CI corriendo).
+  Un cambio de Blueprint sale aunque CI quede rojo: va con el código ya verificado en local.
+- **Cómo verificar que sigue activo:** `render services list -o json` muestra
+  `"autoDeployTrigger": "checksPass"` y ningún `buildFilter` en los cuatro. El Blueprint no siempre
+  retira o aplica un campo solo (pasó con `NODE_ENV`, ver `render.yaml`).
+
+**Hasta el 2026-12-15 hubo `buildFilter`** (abajo, cómo se armó) y CI salteaba los commits de solo
+`.md`. Se sacaron porque producción quedaba atrás del último commit: un commit de docs o de un test
+no desplegaba, y el 2026-10-21 (`95e4ea4`, el arreglo de un rojo, en `ignoredPaths`) y el
+2026-12-15 (el merge del PR #1: 14 commits, el último solo un test) dejaron código sin desplegar.
+Con varios commits en un push no hubo regla probada: `9cce336` (tres commits, el último fuera del
+filtro) sí desplegó (§5).
+
+Hasta el 2026-09-22, Render reconstruía **los dos servicios en cada push**, tocara lo
 que tocara.
 
 **Los `buildFilter` estaban declarados y no filtraban.** Medido el 2026-08-27: el commit `ee357df`
@@ -298,10 +379,10 @@ con `trigger = new_commit`, que es justo el caso donde deberían aplicar. Medido
 Render dice que con un root directory *"Render only triggers an autodeploy if your changes affect
 files anywhere under that directory"*, y con `.` todo el repo cae adentro. No dice explícitamente
 si eso se combina con el `buildFilter` por "y" o por "o". Se sacó el `rootDir` y se sumaron
-`ignoredPaths` (`.md`, tests, configs de test). **Cómo se sabe si funcionó:** el próximo commit de
-solo `.md` no tiene que aparecer en `render deploys list`. Si aparece, la hipótesis cae. Ojo: un
-campo que se borra del Blueprint puede no borrarse del servicio (ya pasó con `NODE_ENV`, ver
-`render.yaml`); verificar con la API de Render que `rootDir` haya quedado vacío.
+`ignoredPaths` (`.md`, tests, configs de test). **Funcionó:** el 2026-10-05, todavía con
+`autoDeployTrigger: commit`, `43055c0` (solo `apps/web`) y `64abcc1` (solo `.github/`) no generaron
+deploy de la API. Ojo: un campo que se borra del Blueprint puede no borrarse del servicio (ya pasó
+con `NODE_ENV`, ver `render.yaml`).
 
 **La web instalaba dos veces.** En un static site, Render corre su propio `pnpm install` de todo el
 workspace antes del `buildCommand` (12,8 s de los ~33 s del deploy), así que el `--filter` no
@@ -330,14 +411,21 @@ ventana de los 13-15 minutos. De los cinco fallidos, uno era de código de la AP
 
 **Cómo evitarlo, en orden de costo:**
 
-1. **Antes de pushear, un request a la API** (`curl -s https://propnexus-api.onrender.com/health`):
-   reinicia el contador de 15 minutos, y el deploy (~2,5 min) termina con margen.
-2. **Deployar menos**: el `buildFilter` de arriba.
+1. **Cuando termina CI, un request a la API** (`curl -s https://propnexus-api.onrender.com/health`):
+   reinicia el contador de 15 minutos. Con `checksPass` el deploy (~2,5 min) arranca ahí y termina
+   con margen. Antes del push no alcanza: si CI tarda más de lo normal, el deploy cae en la ventana.
+2. **Deployar menos**: el `buildFilter` de arriba, hasta el 2026-12-15. Hoy se despliega todo push.
 3. **Un ping periódico** (cada <15 min) que no deje dormir el servicio. También sacaría el
    arranque en frío de la primera visita. **Decisión del dueño:** el plan free da 750 horas por mes
    **por workspace**, y en el mismo workspace hay otro servicio free (`agente-chat-alumni-api`).
    Uno solo despierto todo el mes son ~720 h: si el otro también consume, se pasan y Render
    suspende los dos hasta fin de mes.
+
+**Un request durante el cuelgue lo destrabó, una vez.** El 2026-10-07, el deploy de `fb81ba9`
+arrancó 13 minutos después del último request —un chequeo de producción—: `SIGTERM` a la instancia
+vieja (16:58:44) y a la nueva (16:58:46), y nada más en los logs. A las 17:07 un `curl` a `/health`
+levantó una instancia nueva y a las 17:08:24 Render dio el deploy por `live`, sin redeploy. Visto
+una sola vez: si no pasa, queda el `update_failed` y el redeploy.
 
 **Esto corrige dos diagnósticos anteriores de este repo**, que atribuían el mismo síntoma a otra
 cosa: el incidente del 2026-09-04 (`ef8e55e`, "arrancó bien catorce minutos antes") y el del
@@ -346,11 +434,13 @@ cosa: el incidente del 2026-09-04 (`ef8e55e`, "arrancó bien catorce minutos ant
 
 ### "No open HTTP ports detected on 0.0.0.0, continuing to scan…"
 
-Aparece en **todos** los deploys, ~10 s después de `API listening`, y no es un error. La API abre el
-puerto antes de inicializar el `AnchorPort` (a propósito, desde el 2026-09-22). Pero inicializarlo
-en modo `real` importa Lucid, que **bloquea el event loop**: medido en local, 2,1 s de un solo bloque
-en una máquina de 12 núcleos, y en el 0,1 CPU del plan free son ~38 s. Mientras dura, el proceso no
-contesta. Render declara `live` en el mismo segundo en que aparece `AnchorPort listo`.
+Aparece en los deploys mientras Render busca el puerto, y no es un error: el 2026-09-22, ~10 s
+después de `API listening`; el 2026-10-07, 13 s antes. La API abre el puerto antes de inicializar el
+`AnchorPort` (a propósito, desde el 2026-09-22). Pero inicializarlo en modo `real` importa Lucid, que
+**bloquea el event loop**: medido en local, 2,1 s de un solo bloque en una máquina de 12 núcleos, y
+en el 0,1 CPU del plan free son ~38 s. Mientras dura, el proceso no contesta. En los tres arranques
+del 2026-10-07, `AnchorPort listo` llegó 48-60 s después de `API listening`, y Render declaró `live`
+antes (en el único deploy, 33 s después de `API listening` y 15 s antes de `AnchorPort listo`).
 
 Lo que cuesta: minutos de build y un reinicio en frío por commit. Ya **no** cuesta evidencia — desde
 R2, un redeploy no se lleva nada (§1.4). Antes de asumir que un commit de documentación es gratis,
@@ -425,12 +515,16 @@ una migración nueva que deshace — nunca editar la aplicada (bloqueado por hoo
 Turso free trae **1 día de point-in-time restore**:
 
 ```bash
-turso db shell propnexus                          # inspección
-turso db create propnexus-restore --from-db propnexus --timestamp <ISO-8601>
+turso db shell propnexus-west                                         # inspección
+turso db create propnexus-restore --group propnexus --from-db propnexus-west --timestamp <ISO-8601>
 ```
 
 Restaurar crea una base **nueva**: se apunta `DATABASE_URL` a ella y se redeploya. No se pisa la
-original hasta estar seguro.
+original hasta estar seguro. Va con `--group propnexus`: `--from-db` no copia entre grupos.
+
+**El rollback del cambio de región** (`SPEC-603`, 2026-10-06): `propnexus`, en Virginia, es la
+base de antes del corte y no recibe escrituras desde entonces. Volver es apuntarle `DATABASE_URL` y
+un token suyo, sabiendo que pierde lo escrito en Oregon después del corte.
 
 ### El service worker (SPEC-222)
 
@@ -455,15 +549,19 @@ lo revalida en cada navegación: el de baja llega en la primera visita después 
 | Síntoma | Causa más probable | Qué hacer |
 |---|---|---|
 | Primera request tarda ~1 min | Spin-down a los 15 min. **Es esperado** (D-040) | Nada. Antes de una demo, calentar a mano (§5) |
-| La API no arranca, log dice `JWT_SECRET` | La variable quedó vacía | D-042: es el comportamiento buscado. Regenerar en el dashboard y redeploy |
+| La API no arranca, o `migrate` corta antes de conectar, y el log dice `BETTER_AUTH_SECRET` | La variable falta o quedó vacía | D-042: es el comportamiento buscado, y la base no se tocó. Cargarla (o regenerarla) en el dashboard y redeploy. Regenerarla cierra todas las sesiones |
 | Todos los logins dan 429 | `TRUST_PROXY_HOPS` distinto de 1 | Con 0 detrás del proxy, todos los clientes comparten balde (D-045). Ponerlo en 1 y restart |
 | `POST` de login devuelve **502** | Se perdió `credentials: "omit"` en las route rules | D-050. Revisar `apps/web/vite.config.ts` y **rebuild del web** (es build time) |
 | El web carga pero toda llamada falla | `VITE_API_ORIGIN` mal o apuntando a una URL vieja | Es build time: corregir la variable y **Clear build cache & deploy** |
 | El web carga y la consola dice CORS | Falta el origen del web en `WEB_ORIGIN` de la API | Es runtime: corregir la variable y **restart** de la API |
 | Evidencia subida que desapareció | Con R2 ya no debería pasar | Sí es incidente. Revisar que `STORAGE_DRIVER=s3` esté puesto: con `disk` vuelve al filesystem efímero y se pierde |
+| Todo anclaje queda `Failed`; el log de arranque dice `ANCLAJE INHABILITADO` con *"Cannot convert undefined to a BigInt"* | `BLOCKFROST_API_KEY` inválida: Blockfrost contesta 403 y Lucid lo reporta así. `/health` sigue en `ok` (D-075). **Visto en `propnexus-api` (Preprod), en todo arranque desde por lo menos el 2026-11-30**, el primero que retienen los logs, descubierto el 2026-12-04 por P5 de `SPEC-701`. Mainnet, en modo `real` | Probar la clave: `curl -H "project_id: <key>" https://cardano-preprod.blockfrost.io/api/v0/epochs/latest/parameters`. Si da 403, proyecto nuevo en Blockfrost (§1.2), la clave en el dashboard y en `apps/api/.env`, y restart. Después, `AnchorPort listo en modo "real"` en el log. Sin cuenta de Blockfrost: `CARDANO_PROVIDER=koios` (D-111). **Preprod lo usa desde el 2026-12-04**, así que allá este síntoma ya no es la clave |
+| `ANCLAJE INHABILITADO … hasta que un reintento conecte` | La red o Koios fallaron al conectar; `Causa:` dice qué fue (`ECONNRESET`, `429`) | Nada: prueba a 1, 2 y 4 segundos y después en cada uso (D-075), y al conectar loguea `ANCLAJE RECUPERADO`. Si no aparece, mirar si Koios está caído |
 | La API no arranca, log dice `STORAGE_DRIVER=s3 exige …` | Falta una `S3_*` | D-042, y es a propósito. Cargar la variable en el dashboard y restart (§1.4) |
 | Servicio suspendido a mitad de mes | Se agotaron las 750 h | Alguien puso un keep-warm. Sacarlo (§Limitaciones) |
 | Un servicio quedó en un commit viejo, los dos `live` y sin errores | El push llegó con el servicio suspendido | Reanudar no lo recupera. `render deploys create <srv-id>` (§2) |
+| Push con CI verde y **ningún deploy** en `render deploys list` | Render no lo creó. Con `buildFilter`, y sin patrón en los archivos: `dab082d` (2026-10-02) y `fb81ba9` (2026-10-07); en el mismo período, `9cce336` (tres commits, el último fuera del filtro) sí se creó | `render deploys create <srv-id> --commit <sha> --wait`, la API antes que la web (§2). Lo que lo detecta es el chequeo post-push de `CLAUDE.md` §Commits |
+| Deploy `update_in_progress` y `SIGTERM` a la instancia vieja **y** a la nueva, ~15 min después del último request | El apagado por inactividad (§2) | Un request a `/health` (§2, abajo del patrón). Si no lo destraba, esperar el `update_failed` y redeploy |
 | Pantallas que andaban empiezan a fallar al parsear | Front y API en commits distintos | Mismo caso de arriba. Los `z.strictObject` de `packages/shared` lo vuelven duro: un campo que falta rompe el parse entero |
 | `ERR_PNPM_OUTDATED_LOCKFILE` en el build | Se tocó un `package.json` sin `pnpm install` | La puerta lo atrapa antes; si llegó acá, `pnpm install` y commitear el lockfile |
 | `Port scan timeout reached, no open ports detected` y después `Timed Out` | El build salió bien y el proceso **nunca escuchó**. El `startCommand` es `migrate && server` | Leé las tres líneas de arranque en orden (abajo). Render tarda ~15 min en darlo por muerto y en free tier **la instancia vieja ya se cerró**: es caída, no degradación |
@@ -479,13 +577,14 @@ corta el log dice dónde se colgó el proceso:
 [migrate] conectando a la base                       ← migrate arrancó
 [migrate] sin migraciones pendientes                 ← migrate terminó (o "N migración(es) aplicada(s)")
 [arranque] migraciones listas, levantando la API     ← server.js arrancó
+API listening on http://localhost:10000              ← escuchando: desde acá Render puede darlo por live
 AnchorPort listo en modo "real"                      ← el puerto de anclaje resolvió
-API listening on http://localhost:10000              ← escuchando: acá el deploy pasa a live
 ```
 
-Un arranque sano imprime las cinco en unos 5 segundos. Si falta la segunda, la base no responde y
+En frío, en el plan free, un arranque sano llega a `API listening` en menos de un minuto y a
+`AnchorPort listo` uno después (medido el 2026-10-07). Si falta la segunda, la base no responde y
 `conTecho` va a cortar a los 120s con `la base no respondió en 120s`. Si están las tres primeras y no
-la última, el problema es del servidor, no de la migración.
+`API listening`, el problema es del servidor, no de la migración.
 
 **Esto existe por el incidente del 2026-09-04**, cuando ninguna de las líneas se imprimía: un arranque
 colgado en la migración y uno colgado en el servidor se veían exactamente igual —un log vacío— y la
@@ -564,7 +663,7 @@ INSERT INTO Dossier (id, unitId, masterHash, compiledAt, shareToken, status, sig
    1788447381415, NULL, 'compiled', NULL, NULL, NULL);
 ```
 
-Se aplica con `turso db shell propnexus < archivo.sql`. **Esto no es una migración y no va en
+Se aplica con `turso db shell propnexus-west < archivo.sql`. **Esto no es una migración y no va en
 `apps/api/migrations/`**: ahí se aplicaría solo, en cada arranque, contra cualquier base.
 
 Los puntos 1 y 2 se revierten por API como admin — `DELETE` de las dos membresías nuevas no tiene

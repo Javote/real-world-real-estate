@@ -1,7 +1,14 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { db } from "../src/lib/db";
-import { describir, leerMontaje, matrizViva, ramas } from "../src/lib/route-inventory";
-import type { ReglaDeAcceso } from "../src/middlewares/auth";
+import { db } from "../src/lib/db.js";
+import {
+  describir,
+  leerMontaje,
+  matrizViva,
+  ramas,
+  rutasConGuards
+} from "../src/lib/route-inventory.js";
+import type { ReglaDeAcceso } from "../src/middlewares/auth.js";
+import { montajeCon } from "./helpers/montaje.js";
 
 afterAll(async () => {
   await db.destroy();
@@ -27,6 +34,16 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(id → developer|buyer|verifier))",
   "POST /api/v1/projects/:id/members": "auth + autoriza(rol(admin) · soloRol)",
   "POST /api/v1/projects/:id/certifier-invitations": "auth + autoriza(rol(admin) · soloRol)",
+  "GET /api/v1/admin/document-completeness": "auth + autoriza(rol(admin) · soloRol)",
+  "GET /api/v1/admin/pilot-metrics": "auth + autoriza(rol(admin) · soloRol)",
+  "POST /api/v1/disputes":
+    "auth + autoriza(rol(developer|buyer) · proyecto(Stage:stageId@body → developer|buyer))",
+  "GET /api/v1/disputes":
+    "auth + autoriza(rol(admin|developer|verifier) · proyecto(projectId@query → developer|verifier))",
+  "POST /api/v1/investor/surveys/:token/respond": "—",
+  "GET /api/v1/admin/nps": "auth + autoriza(rol(admin) · soloRol)",
+  "POST /api/v1/disputes/:id/resolve":
+    "auth + autoriza(rol(admin|verifier) · proyecto(Dispute:id → verifier))",
   "GET /api/v1/projects/:id/certifier-invitations": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/projects/:id/documents":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(id → developer|buyer|verifier))",
@@ -61,7 +78,7 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/evidence/:bundleId/files":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(EvidenceBundle:bundleId → developer|buyer|verifier))",
   "GET /api/v1/contracts/:contractId/releases":
-    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · alguna[dueño(Contract:contractId) | proyecto(Contract:contractId → developer|buyer|verifier)])",
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · alguna[dueño(Contract:contractId) | proyecto(Contract:contractId → developer)])",
   "GET /api/v1/notifications/unread-count":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Notification.userId = usuario))",
   "PATCH /api/v1/notifications/:id/read":
@@ -72,10 +89,25 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(User.id = usuario))",
   "PATCH /api/v1/profile/notifications":
     "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(User.id = usuario))",
+  "GET /api/v1/passkeys":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/passkeys/registration-options":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/passkeys":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "DELETE /api/v1/passkeys/:id":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · scope(Passkey.userId = usuario))",
+  "POST /api/v1/investor/units/:id/opens": "auth + autoriza(rol(admin|buyer) · dueño(Unit:id))",
+  "POST /api/v1/stages/:id/opens":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(Stage:id → developer|buyer|verifier))",
+  "POST /api/v1/evidence/:id/opens":
+    "auth + autoriza(rol(admin|developer|buyer|verifier|notary) · proyecto(Evidence:id → developer|buyer|verifier))",
   "GET /api/v1/audit-logs": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/audit-logs/telemetry/reservation-to-escrow": "auth + autoriza(rol(admin) · soloRol)",
   "GET /api/v1/public/dossier/:shareToken": "—",
   "GET /api/v1/public/projects/:id/cover": "—",
+  "GET /api/v1/investor/audit-log":
+    "auth + autoriza(rol(admin|buyer) · scope(AuditLog.actorUserId = usuario))",
   "GET /api/v1/investor/favorites":
     "auth + autoriza(rol(admin|buyer) · scope(Favorite.userId = usuario))",
   "POST /api/v1/investor/favorites/:projectId": "auth + autoriza(rol(admin|buyer) · soloRol)",
@@ -134,6 +166,13 @@ const MATRIZ: Record<string, string> = {
     "auth + autoriza(rol(admin|developer) · proyecto(id → developer))",
   "PUT /api/v1/developer/projects/:id/cover":
     "auth + autoriza(rol(admin|developer) · proyecto(id → developer))",
+  "PUT /api/v1/developer/contracts/:id/document":
+    "auth + autoriza(rol(admin|developer) · proyecto(Contract:id → developer))",
+  "GET /api/v1/contracts/:id/document":
+    "auth + autoriza(rol(admin|developer|buyer) · alguna[proyecto(Contract:id → developer) | dueño(Contract:id)])",
+  "POST /api/v1/investor/contracts/:id/document/confirm":
+    "auth + autoriza(rol(buyer) · dueño(Contract:id))",
+  "GET /api/v1/notary/contracts/:id/document": "auth + autoriza(rol(admin|notary) · soloRol)",
   "GET /api/v1/developer/capital/summary":
     "auth + autoriza(rol(admin|developer) · scope(projectScope(developer)))",
   "GET /api/v1/developer/capital/monthly":
@@ -148,6 +187,16 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/notary/dossiers/:id": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/sign": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/reject": "auth + autoriza(rol(admin|notary) · soloRol)",
+  "GET /api/v1/wallets":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "POST /api/v1/wallets/challenge":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "POST /api/v1/wallets":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "DELETE /api/v1/wallets/:id":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "GET /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(admin|notary) · soloRol)",
+  "POST /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(notary) · soloRol)",
   "GET /api/v1/notary/signatures":
     "auth + autoriza(rol(admin|notary) · scope(Dossier.signedById = usuario))",
   "GET /api/v1/certifier/kpis":
@@ -173,6 +222,7 @@ const MATRIZ: Record<string, string> = {
 const SIN_SESION = new Set([
   "POST /api/v1/auth/login",
   "GET /api/v1/public/dossier/:shareToken",
+  "POST /api/v1/investor/surveys/:token/respond",
   "GET /api/v1/public/projects/:id/cover"
 ]);
 
@@ -181,7 +231,7 @@ describe("la matriz de permisos de las rutas montadas", () => {
     expect(matrizViva()).toEqual(MATRIZ);
   });
 
-  it("toda ruta exige sesión, salvo las dos declaradas sin ella", () => {
+  it("toda ruta exige sesión, salvo las declaradas sin ella", () => {
     const sinAuth = Object.entries(matrizViva())
       .filter(([, guards]) => !guards.includes("auth"))
       .map(([clave]) => clave);
@@ -196,13 +246,11 @@ describe("la matriz de permisos de las rutas montadas", () => {
       );
 
     const vacias: string[] = [];
-    for (const { rutas } of leerMontaje()) {
-      for (const [clave, guards] of rutas) {
-        for (const guard of guards) {
-          if (guard.kind !== "authorize") continue;
-          if (guard.roles.length === 0) vacias.push(`${clave} · rol`);
-          if (membresiasVacias(guard.acceso)) vacias.push(`${clave} · proyecto`);
-        }
+    for (const [clave, guards] of rutasConGuards()) {
+      for (const guard of guards) {
+        if (guard.kind !== "authorize") continue;
+        if (guard.roles.length === 0) vacias.push(`${clave} · rol`);
+        if (membresiasVacias(guard.acceso)) vacias.push(`${clave} · proyecto`);
       }
     }
 
@@ -218,11 +266,9 @@ describe("la matriz de permisos de las rutas montadas", () => {
           regla !== "soloRol" && "scopeEnQuery" in regla && regla.scopeEnQuery.trim().length === 0
       );
 
-    for (const { rutas } of leerMontaje()) {
-      for (const [clave, guards] of rutas) {
-        for (const guard of guards) {
-          if (guard.kind === "authorize" && enBlanco(guard.acceso)) sinNombrar.push(clave);
-        }
+    for (const [clave, guards] of rutasConGuards()) {
+      for (const guard of guards) {
+        if (guard.kind === "authorize" && enBlanco(guard.acceso)) sinNombrar.push(clave);
       }
     }
 
@@ -243,5 +289,19 @@ describe("los routers que comparten prefijo", () => {
       .map(([prefijo, firmas]) => `${prefijo}: ${[...new Set(firmas)].join("  ≠  ")}`);
 
     expect(divergentes).toEqual([]);
+  });
+});
+
+describe("una ruta tiene un solo dueño", () => {
+  it("la misma en Express y en el HttpApi es un error", () => {
+    expect(() => rutasConGuards(montajeCon("GET /api/v1/notary/dossiers/:id"))).toThrow(
+      "GET /api/v1/notary/dossiers/:id está en el HttpApi y en Express"
+    );
+  });
+
+  it("una de Express que un `/:id` del HttpApi se tragaría es un error", () => {
+    expect(() => rutasConGuards(montajeCon("GET /api/v1/notary/dossiers/historial"))).toThrow(
+      "GET /api/v1/notary/dossiers/historial lo atiende el HttpApi antes que Express"
+    );
   });
 });

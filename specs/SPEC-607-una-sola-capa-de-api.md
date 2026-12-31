@@ -1,11 +1,25 @@
 # SPEC-607 — Una sola capa de API: el contrato en `shared`, los guards como dato del procedimiento
 
-> Serie `6xx`, refactor post-M3 ([`PROPUESTA-2026-09-30-refactor-post-m3.md`](PROPUESTA-2026-09-30-refactor-post-m3.md)).
-> **No es mandato hasta entregar M3.** Nivel 🟡: auth, guards y la forma de todas las rutas.
-> **Reabre una decisión, a pedido del dueño (2026-09-30)**: la invariante 3 de
-> [`SPEC-212`](archive/SPEC-212-contrato-en-la-firma-de-la-ruta.md) (`authorize` corre en Express, antes que
-> oRPC). Pide un **D-NNN nuevo** que la reemplace, escrito en el mismo commit que la implementa.
-> Es la base de [`SPEC-608`](SPEC-608-los-archivos-por-concepto.md) y [`SPEC-609`](SPEC-609-el-cliente-sale-del-contrato.md).
+> **Fase 2, paso A2** ([`SPEC-611`](SPEC-611-la-migracion-fase-2.md)); el estado, en
+> [`specs/README.md`](README.md). Nivel 🟡: auth, guards y la forma de todas las rutas. La decisión
+> que pedía —reemplazar la invariante 3 de
+> [`SPEC-212`](archive/SPEC-212-contrato-en-la-firma-de-la-ruta.md)— es **D-102**. Escrita en la serie
+> `6xx` ([`PROPUESTA-2026-09-30-refactor-post-m3.md`](PROPUESTA-2026-09-30-refactor-post-m3.md)).
+
+## En la Fase 2
+
+Esta spec se escribió para hacerse sola, vertical por vertical. En la Fase 2 se reparte así:
+
+| Parte | Paso |
+|---|---|
+| **El Paso 0** (el orden guard → validación fijado con un test) y **la infraestructura**: el router oRPC raíz montado en `/api/v1` **antes** de las rutas de Express, que siguen atendiendo lo que el router no conoce (`next()`); el middleware que lee la `meta`; `route-guards.test.ts` leyendo de las dos fuentes | **A2** |
+| **La cadena de middlewares de la auditoría §2.2**: `authenticate` → rol → `loadProject`, que deja la entidad y su proyecto en el contexto para que el handler no la vuelva a leer (reusa las funciones de `SPEC-610`) | **A2** |
+| **El contexto como inyección de dependencias**: `{ db, anchor, storage, clock, config }`, para que un test llame `call(proc, input, { context })` sin supertest ni `vi.mock` | **A2** |
+| **Mover cada vertical**: su contrato a `packages/shared/src/contract/`, su guard a la `meta`, y borrar sus rutas de Express. El piloto ya no es `notary` solo, es `dossier` (notary + investor + público) | **A3** ([`SPEC-615`](SPEC-615-el-piloto-dossier.md)) y **A4** ([`SPEC-616`](SPEC-616-el-resto-modulo-por-modulo.md)) |
+| Borrar `MONTAJE`, `GUARD`, `authorize` de Express, `delegarAOrpc` y `route-inventory` | **A5** ([`SPEC-617`](SPEC-617-una-sola-forma.md)) |
+
+**A2 termina con el router raíz montado y vacío de rutas propias, salvo un procedimiento de prueba
+del Paso 0 que no se publica**: ninguna ruta cambia de dueño en A2, y el OpenAPI no se mueve.
 
 ## Por qué reabrirla
 
@@ -78,6 +92,36 @@ terminó (`SPEC-216`), y lo que quedó es una forma que nadie eligió como desti
   punta: contrato en `shared`, guard en `meta`, handler único, test de matriz leyendo del árbol oRPC
   para esas 6 y de Express para el resto. Si el piloto obliga a cambiar la `MATRIZ`, se frena y se
   revisa el diseño.
+
+## A2, hecho el 2026-10-07
+
+En `main` desde el 2026-10-07 (`a381d14`) y en producción con `fb81ba9`. Ninguna ruta cambió de dueño y el OpenAPI no se movió.
+
+| Pieza | Dónde |
+|---|---|
+| El router raíz, vacío, montado en `/api/v1` antes que Express con un solo `OpenAPIHandler` | `apps/api/src/platform/router.ts` (`routerRaiz`, `montarRouter`) |
+| `procedimiento(guard)`: el único punto de entrada para un procedimiento nuevo; sin guard no compila | `apps/api/src/platform/procedimiento.ts` |
+| `guardOrpc`: lee `meta.guard` y corre antes de validar el input; deja `usuario` y `proyectoId` en el contexto | `apps/api/src/middlewares/guard-orpc.ts` |
+| El contexto inyectable `{ db, anchor, storage, clock, config }` | `apps/api/src/platform/contexto.ts` |
+| La regla, escrita una vez: los evaluadores leen los params por `LectorDeParam` (de `req` en Express, del `input` en oRPC) y `autorizar()` resuelve token → usuario para los dos | `apps/api/src/middlewares/auth.ts` |
+| La matriz lee de las dos fuentes (`rutasConGuards`), y una ruta con dos dueños es un error | `apps/api/src/lib/route-inventory.ts` |
+
+**Paso 0** (`test/guard-orpc.test.ts`, un router de prueba que no se publica): sin sesión es 401 aunque el
+body sea inválido, un rol o una membresía sin permiso es 403 antes que el 400, y recién con permiso
+aparece el 400 del schema. Probado en rojo: con `initialInputValidationIndex` antes del guard, los 6
+casos de orden fallan. Los mensajes son los de Express (`Missing or invalid token`, `Forbidden`,
+`Stage not found`, `Missing or invalid "stageId"`); el cuerpo es el de oRPC, que suma `code` y `status`.
+Por eso `ERROR_CODES` suma `FORBIDDEN` e `INTERNAL_SERVER_ERROR` (35 códigos).
+
+**Lo que se movió, medido** con el arnés de SPEC-612 contra `main`: las 653 respuestas son idénticas y
+Sentry ve lo mismo; OpenTelemetry suma **un span de middleware por request** (`routerOrpc`, +651 en
+`express`, `router` y `@sentry/node`), el del router raíz que atiende antes que Express. `MATRIZ` sin un
+carácter de diferencia, la API en 100/100/100/100 (901 tests) y el e2e 100/100.
+
+**Lo que quedaba para A3** —llenar el contrato de `packages/shared/src/contract/` y la entidad
+completa en el contexto, no solo su proyecto— lo hizo `SPEC-615`. El contrato nació vacío con `SPEC-609` (2026-10-07), con
+`@orpc/contract` en `shared`: el package sigue en CommonJS y compila con `module: nodenext`
+(SPEC-609 §La infraestructura).
 
 ## Tamaño
 

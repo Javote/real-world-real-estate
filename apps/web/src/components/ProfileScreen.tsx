@@ -1,19 +1,27 @@
+import type { Profile } from '@plataforma/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, LogOut, ShieldCheck, User } from 'lucide-react'
+import { Bell, History, LogOut, ShieldCheck, User } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '#/api/port'
+import { invalidaciones, invalidar, usuarioQueries } from '#/api/queries'
 import { clearSession } from '#/auth/session'
+import { ActionCard } from '#/components/domain/ActionCard'
 import type { NAV_TABS } from '#/components/domain/navTabs'
 import { DangerButton, SecondaryButton } from '#/components/domain/PrimaryButton'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { TextInput } from '#/components/domain/TextInput'
 import { ToggleSwitch } from '#/components/domain/ToggleSwitch'
+import { MiWallet } from '#/components/MiWallet'
 import { PanelLayout } from '#/components/PanelLayout'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { optimista } from '#/lib/optimista'
 
 const CATEGORIAS = ['stage', 'document', 'release', 'signature', 'certificate'] as const
+
+const prefsDe = (perfil: Profile | undefined): Record<string, boolean> =>
+  perfil?.notificationPrefsJson ? JSON.parse(perfil.notificationPrefsJson) : {}
 
 interface ProfileScreenProps {
   rol: keyof typeof NAV_TABS
@@ -21,30 +29,45 @@ interface ProfileScreenProps {
   back?: { label: string; onClick: () => void }
   editTestId?: string
   prefsTestId?: string
+  onVerActividad?: () => void
 }
 
-export function ProfileScreen({ rol, testId, back, editTestId, prefsTestId }: ProfileScreenProps) {
+export function ProfileScreen({
+  rol,
+  testId,
+  back,
+  editTestId,
+  prefsTestId,
+  onVerActividad
+}: ProfileScreenProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState('')
 
-  const { data: perfil } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile })
+  const { data: perfil } = useQuery(usuarioQueries.perfil())
 
-  const prefs = perfil?.notificationPrefsJson
-    ? (JSON.parse(perfil.notificationPrefsJson) as Record<string, boolean>)
-    : {}
+  const prefs = prefsDe(perfil)
 
   const guardarPrefs = useMutation({
     mutationFn: (cambio: Record<string, boolean>) => api.updateNotificationPrefs(cambio),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['profile'] })
+    ...optimista(
+      queryClient,
+      usuarioQueries.perfil().queryKey,
+      (cambio: Record<string, boolean>) => {
+        queryClient.setQueryData(
+          usuarioQueries.perfil().queryKey,
+          (p) => p && { ...p, notificationPrefsJson: JSON.stringify({ ...prefsDe(p), ...cambio }) }
+        )
+      }
+    )
   })
 
   const guardarNombre = useMutation({
     mutationFn: (fullName: string) => api.updateProfile(fullName),
     onSuccess: () => {
       setEditando(false)
-      void queryClient.invalidateQueries({ queryKey: ['profile'] })
+      invalidar(queryClient, invalidaciones.perfilGuardado())
     }
   })
 
@@ -119,7 +142,6 @@ export function ProfileScreen({ rol, testId, back, editTestId, prefsTestId }: Pr
               checked={prefs[c] ?? true}
               onChange={(valor) => guardarPrefs.mutate({ [c]: valor })}
               label={t(`profile.prefs.${c}`)}
-              disabled={guardarPrefs.isPending}
             />
           ))}
         </article>
@@ -128,6 +150,19 @@ export function ProfileScreen({ rol, testId, back, editTestId, prefsTestId }: Pr
           <ShieldCheck className="size-icon-inline text-text-muted" aria-hidden="true" />
           {t('profile.roleLabel')}: {perfil ? t(`role.${perfil.role}`) : t('panel.emptyValue')}
         </article>
+
+        {/* El admin es el operador: ya firma con la suya. */}
+        {perfil && perfil.role !== 'admin' ? <MiWallet /> : null}
+
+        {onVerActividad ? (
+          <ActionCard
+            compact
+            icon={History}
+            title={t('investor.audit.title')}
+            description={t('investor.audit.context')}
+            onClick={onVerActividad}
+          />
+        ) : null}
 
         <DangerButton
           onClick={() => {

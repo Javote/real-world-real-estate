@@ -1,31 +1,38 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { api, projectCoverUrl } from '#/api/port'
-import { Loading } from '#/components/domain/Loading'
+import { projectCoverUrl } from '#/api/port'
+import { proyectoQueries } from '#/api/queries'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { SecondaryButton } from '#/components/domain/PrimaryButton'
 import { ProjectCard } from '#/components/domain/ProjectCard'
 import { PanelLayout } from '#/components/PanelLayout'
 import { formatCurrency, formatMonthYear } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL_EMPTY } from '#/lib/cardShell'
+import { useAbrirConPrecarga } from '#/lib/intencion'
 import { TONO_PROYECTO } from '#/lib/stageProgress'
 
-export const Route = createFileRoute('/developer/projects')({ component: DeveloperProjects })
+export const Route = createFileRoute('/developer/projects')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.delDeveloper())
+  },
+  component: DeveloperProjects
+})
 
 function DeveloperProjects() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
+  const abrir = useAbrirConPrecarga()
 
-  const { data: proyectos, isPending } = useQuery({
-    queryKey: ['developer', 'projects'],
-    queryFn: api.listDeveloperProjects
-  })
+  const { data: proyectos, error } = useQuery(proyectoQueries.delDeveloper())
 
   return (
     <PanelLayout
       title={t('developer.projects.title')}
-      context={t('developer.projects.context', { count: String(proyectos?.length ?? 0) })}
+      context={
+        proyectos ? t('developer.projects.context', { count: String(proyectos.length) }) : null
+      }
       back={{
         label: t('developer.projects.backToPanel'),
         onClick: () => void navigate({ to: '/developer' })
@@ -38,9 +45,9 @@ function DeveloperProjects() {
       }
     >
       <section className="flex flex-col gap-s3" data-testid="DEV-PROJECTS-LIST-001">
-        {isPending ? (
-          <Loading />
-        ) : proyectos?.length ? (
+        {!proyectos ? (
+          <CargandoOError error={error} />
+        ) : proyectos.length ? (
           proyectos.map((p) => {
             const entregado = p.status === 'completed'
             const dateLabel = p.estimatedDelivery
@@ -75,12 +82,7 @@ function DeveloperProjects() {
                   units: t('projectCard.units'),
                   progress: t('projectCard.constructionProgress')
                 }}
-                onOpen={() =>
-                  void navigate({
-                    to: '/developer/project/$projectId',
-                    params: { projectId: p.id }
-                  })
-                }
+                {...abrir({ to: '/developer/project/$projectId', params: { projectId: p.id } })}
               />
             )
           })

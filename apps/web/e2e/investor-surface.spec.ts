@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { TOKEN_ENCUESTA_DEL_SEED } from './_credenciales'
 import { loginConSolapa } from './_helpers'
 
 async function cambiarDeRol(page: import('@playwright/test').Page, rol: string) {
   await page.goto('/login')
-  await page.evaluate(() => sessionStorage.clear())
+  await page.evaluate(() => localStorage.clear())
   await loginConSolapa(page, rol)
 }
 
@@ -83,11 +84,55 @@ test.describe('SPEC-016 — investor', () => {
     await expect(page.getByTestId('INV-DOSSIER-EXPORT-002')).toBeVisible()
   })
 
+  // La encuesta del seed: el producto la manda con la primera liberación, y liberar en el e2e
+  // cambiaría la etapa que leen los demás specs. Una sola respuesta por token: correrlo de nuevo en
+  // local pide `pnpm db:seed`, que la reabre.
+  test('INV-SURVEY-NPS-001 · sin sesión, la encuesta del seed se responde una vez', async ({
+    page
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== 'mobile',
+      'una sola respuesta por token y una base por corrida'
+    )
+    await page.goto(`/survey/${TOKEN_ENCUESTA_DEL_SEED}`)
+    const encuesta = page.getByTestId('INV-SURVEY-NPS-001')
+    const enviar = encuesta.getByRole('button', { name: /enviar respuesta|send answer/i })
+
+    await encuesta.getByRole('button', { name: '9', exact: true }).click()
+    await encuesta.getByLabel(/comentario|comment/i).fill('Respuesta del e2e')
+    await enviar.click()
+
+    await expect(encuesta.getByText(/gracias por responder|thanks for answering/i)).toBeVisible()
+    await expect(enviar).toHaveCount(0)
+
+    await page.reload()
+    await encuesta.getByRole('button', { name: '7', exact: true }).click()
+    await encuesta.getByRole('button', { name: /enviar respuesta|send answer/i }).click()
+    await expect(encuesta.getByText(/ya fue respondida|already answered/i)).toBeVisible()
+  })
+
+  test('INV-SURVEY-NPS-001 · sin sesión, la respuesta llega a la API y un token desconocido cierra la encuesta', async ({
+    page
+  }) => {
+    await page.goto(`/survey/${'f'.repeat(64)}`)
+    const encuesta = page.getByTestId('INV-SURVEY-NPS-001')
+    const enviar = encuesta.getByRole('button', { name: /enviar respuesta|send answer/i })
+    await expect(enviar).toBeDisabled()
+
+    await encuesta.getByRole('button', { name: '9', exact: true }).click()
+    await encuesta.getByLabel(/comentario|comment/i).fill('Respuesta del e2e')
+    await enviar.click()
+
+    await expect(encuesta.getByText(/no está disponible|not available/i)).toBeVisible()
+    await expect(enviar).toHaveCount(0)
+    await expect(page).toHaveURL(/\/survey\//)
+  })
+
   test('INV-INVITE-VIEW-001 · INV-INVITE-ACCEPT-002 · INV-INVITE-DECLINE-003', async ({ page }) => {
     await loginConSolapa(page, 'Developer')
 
     const tokenDev = await page.evaluate(
-      () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+      () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
     )
     const referencia = `INV-${Date.now().toString().slice(-6)}`
 

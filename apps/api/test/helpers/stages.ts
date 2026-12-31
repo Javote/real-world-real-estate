@@ -1,7 +1,12 @@
 import { INITIAL_STAGE_STATE } from "@plataforma/shared";
-import { createId } from "../../src/db/id";
-import { anchorEvent, recordOnChainEvent } from "../../src/domain/stage-transition";
-import { db } from "../../src/lib/db";
+import { createId } from "../../src/db/id.js";
+import { anchorEvent, recordOnChainEvent } from "../../src/domain/stage-transition.js";
+import { db } from "../../src/lib/db.js";
+
+let orden = 10_000_000;
+
+/** Un `sequenceOrder` que ningún otro test usa: sorteado, dos etapas de un proyecto chocan cada tanto. */
+export const siguienteOrden = () => ++orden;
 
 export async function crearStageMinteado(input: {
   projectId: string;

@@ -14,18 +14,27 @@ export interface Blueprint {
 
 export const SPEND_VALIDATOR_TITLE = "stage.stage.spend";
 
-export function findBlueprintPath(from: string = __dirname): string {
+/**
+ * El script de los hilos que ya existen, congelado: `plutus.json` es v2 desde D-112, y hasta que
+ * `cardano` hable las dos versiones (M4-F2) se sigue anclando con v1.
+ */
+export const BLUEPRINT_V1 = "plutus-v1.json";
+
+export function findBlueprintPath(
+  from: string = __dirname,
+  archivo: string = BLUEPRINT_V1
+): string {
   let dir = from;
   for (let i = 0; i < 8; i += 1) {
-    const candidato = path.join(dir, "contracts", "plutus.json");
+    const candidato = path.join(dir, "contracts", archivo);
     if (existsSync(candidato)) return candidato;
     const padre = path.dirname(dir);
     if (padre === dir) break;
     dir = padre;
   }
   throw new Error(
-    `No encuentro contracts/plutus.json buscando hacia arriba desde ${from}. ` +
-      "Es el blueprint que genera 'aiken build' y tiene que estar commiteado."
+    `No encuentro contracts/${archivo} buscando hacia arriba desde ${from}. ` +
+      "Es un blueprint de 'aiken build' y tiene que estar commiteado."
   );
 }
 

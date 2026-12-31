@@ -1,8 +1,16 @@
 import { Constr, Data } from "@lucid-evolution/lucid";
-import { type StageDatum, type StageState, stageDatumSchema } from "@plataforma/shared";
+import {
+  type SignerSet,
+  type StageDatum,
+  type StagePolicy,
+  type StageState,
+  stageDatumSchema
+} from "@plataforma/shared";
 import { AnchorRejectedError } from "./port";
 
-const STAGE_DATUM_FIELDS = 7;
+// v1 (los hilos del piloto) tiene 7 campos; v2 suma la política (D-112).
+const STAGE_DATUM_FIELDS_V1 = 7;
+const STAGE_DATUM_FIELDS_V2 = 8;
 
 // Los índices salen del orden de declaración en contracts/lib/propnexus/fsm.ak: no son libres.
 const STAGE_STATE_INDEX: Record<StageState, number> = {
@@ -28,8 +36,22 @@ function stateToData(state: StageState): Constr<Data> {
   return new Constr(STAGE_STATE_INDEX[state], []);
 }
 
-export function stageDatumToData(datum: StageDatum): Constr<Data> {
+function signerSetToData(set: SignerSet): Constr<Data> {
+  return new Constr(0, [set.keys, BigInt(set.threshold)]);
+}
+
+function policyToData(policy: StagePolicy): Constr<Data> {
   return new Constr(0, [
+    signerSetToData(policy.start),
+    signerSetToData(policy.review),
+    signerSetToData(policy.fallback),
+    BigInt(policy.deadline),
+    BigInt(policy.weightBps)
+  ]);
+}
+
+export function stageDatumToData(datum: StageDatum): Constr<Data> {
+  const campos: Data[] = [
     datum.projectRef,
     datum.stageRef,
     BigInt(datum.sequenceOrder),
@@ -37,7 +59,9 @@ export function stageDatumToData(datum: StageDatum): Constr<Data> {
     stateToData(datum.state),
     datum.evidenceRoot,
     BigInt(datum.completedAt)
-  ]);
+  ];
+  if (datum.policy) campos.push(policyToData(datum.policy));
+  return new Constr(0, campos);
 }
 
 export function encodeStageDatum(datum: StageDatum): string {
@@ -52,13 +76,16 @@ export function decodeStageDatum(hex: string): StageDatum {
       "BAD_DATUM"
     );
   }
-  if (data.fields.length !== STAGE_DATUM_FIELDS) {
+  if (
+    data.fields.length !== STAGE_DATUM_FIELDS_V1 &&
+    data.fields.length !== STAGE_DATUM_FIELDS_V2
+  ) {
     throw new AnchorRejectedError(
-      `El datum tiene ${data.fields.length} campos y un StageDatum tiene ${STAGE_DATUM_FIELDS}`,
+      `El datum tiene ${data.fields.length} campos y un StageDatum tiene ${STAGE_DATUM_FIELDS_V1} (v1) o ${STAGE_DATUM_FIELDS_V2} (v2)`,
       "BAD_DATUM"
     );
   }
-  const [projectRef, stageRef, sequenceOrder, critical, state, evidenceRoot, completedAt] =
+  const [projectRef, stageRef, sequenceOrder, critical, state, evidenceRoot, completedAt, policy] =
     data.fields;
 
   const leido = stageDatumSchema.safeParse({
@@ -68,7 +95,8 @@ export function decodeStageDatum(hex: string): StageDatum {
     validationCritical: boolDeData(critical),
     state: estadoDeData(state),
     evidenceRoot,
-    completedAt: enteroDeData(completedAt)
+    completedAt: enteroDeData(completedAt),
+    ...(policy === undefined ? {} : { policy: politicaDeData(policy) })
   });
   if (!leido.success) {
     const campos = leido.error.issues.map((issue) => issue.path.join(".")).join(", ");
@@ -83,6 +111,24 @@ export function decodeStageDatum(hex: string): StageDatum {
 // Lo que no tiene la forma esperada se devuelve tal cual, para que lo rechace el schema.
 function enteroDeData(valor: Data | undefined): unknown {
   return typeof valor === "bigint" ? Number(valor) : valor;
+}
+
+function signerSetDeData(valor: Data | undefined): unknown {
+  if (!(valor instanceof Constr) || valor.index !== 0 || valor.fields.length !== 2) return valor;
+  const [keys, threshold] = valor.fields;
+  return { keys, threshold: enteroDeData(threshold) };
+}
+
+function politicaDeData(valor: Data): unknown {
+  if (!(valor instanceof Constr) || valor.index !== 0 || valor.fields.length !== 5) return valor;
+  const [start, review, fallback, deadline, weightBps] = valor.fields;
+  return {
+    start: signerSetDeData(start),
+    review: signerSetDeData(review),
+    fallback: signerSetDeData(fallback),
+    deadline: enteroDeData(deadline),
+    weightBps: enteroDeData(weightBps)
+  };
 }
 
 function boolDeData(valor: Data | undefined): unknown {

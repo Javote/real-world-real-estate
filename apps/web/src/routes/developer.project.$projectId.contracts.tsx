@@ -1,20 +1,30 @@
 import type { UnitStatus } from '@plataforma/shared'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { FileSignature, ShieldCheck, Wallet } from 'lucide-react'
-import { api } from '#/api/port'
+import { AlertCircle, FileSignature, ShieldCheck, Wallet } from 'lucide-react'
+import { disputaQueries, proyectoQueries } from '#/api/queries'
+import { AbrirDisputa } from '#/components/AbrirDisputa'
+import { ContratoFirmado } from '#/components/ContratoFirmado'
+import { CronogramaDelContrato } from '#/components/CronogramaDelContrato'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { HashChip } from '#/components/domain/HashChip'
-import { Loading } from '#/components/domain/Loading'
 import { StatCard } from '#/components/domain/StatCard'
 import { StatusPill, type StatusTone } from '#/components/domain/StatusPill'
 import { VerificationBadge } from '#/components/domain/VerificationBadge'
 import { PanelLayout } from '#/components/PanelLayout'
+import { RegistrarLiberacion } from '#/components/RegistrarLiberacion'
 import { formatCurrency, formatCurrencyCompact, formatDate } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 
 export const Route = createFileRoute('/developer/project/$projectId/contracts')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.detalleDelDeveloper(projectId))
+    void queryClient.prefetchQuery(proyectoQueries.contratos(projectId))
+    void queryClient.prefetchQuery(proyectoQueries.etapas(projectId))
+    void queryClient.prefetchQuery(disputaQueries.abiertas(projectId))
+  },
   component: ProjectContracts
 })
 
@@ -30,15 +40,13 @@ function ProjectContracts() {
   const { t, locale } = useTranslation()
   const navigate = useNavigate()
 
-  const { data: proyecto } = useQuery({
-    queryKey: ['developer', 'project', projectId],
-    queryFn: () => api.getDeveloperProject(projectId)
-  })
+  const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
-  const { data: contratos, isPending } = useQuery({
-    queryKey: ['developer', 'project', projectId, 'contracts'],
-    queryFn: () => api.listProjectContracts(projectId)
-  })
+  const { data: contratos, error } = useQuery(proyectoQueries.contratos(projectId))
+
+  const { data: etapas, error: errorEtapas } = useQuery(proyectoQueries.etapas(projectId))
+
+  const { data: disputas } = useQuery(disputaQueries.abiertas(projectId))
 
   const lista = contratos ?? []
   const total = lista.reduce((acc, c) => acc + c.totalMinorUnits, 0)
@@ -48,7 +56,7 @@ function ProjectContracts() {
   return (
     <PanelLayout
       title={t('developer.contracts.title')}
-      {...(proyecto ? { context: proyecto.name } : {})}
+      context={proyecto ? proyecto.name : null}
       back={{
         label: t('nav.back'),
         onClick: () =>
@@ -58,30 +66,38 @@ function ProjectContracts() {
           })
       }}
     >
-      <section className="grid grid-cols-3 gap-s3">
+      <section className="grid grid-cols-2 gap-s3 sm:grid-cols-4">
         <StatCard
-          value={String(lista.length)}
+          value={contratos ? String(lista.length) : t('panel.emptyValue')}
           label={t('developer.contracts.count')}
           icon={FileSignature}
           tone="entity"
         />
         <StatCard
-          value={formatCurrencyCompact(total, moneda, locale)}
+          value={contratos ? formatCurrencyCompact(total, moneda, locale) : t('panel.emptyValue')}
           label={t('developer.contracts.total')}
           icon={Wallet}
           tone="financial"
         />
         <StatCard
-          value={String(anclados)}
+          value={contratos ? String(anclados) : t('panel.emptyValue')}
           label={t('developer.contracts.anchored')}
           icon={ShieldCheck}
           tone="verification"
         />
+        <StatCard
+          value={
+            disputas ? String(new Set(disputas.map((d) => d.stageId)).size) : t('panel.emptyValue')
+          }
+          label={t('developer.contracts.disputed')}
+          icon={AlertCircle}
+          tone="trend"
+        />
       </section>
 
       <section className="flex flex-col gap-s3" data-testid="DEV-CONTRACTS-LIST-001">
-        {isPending ? (
-          <Loading />
+        {!contratos ? (
+          <CargandoOError error={error} />
         ) : lista.length ? (
           lista.map((c) => (
             <article key={c.id} className={cn('flex flex-col gap-s2', CARD_SHELL)}>
@@ -119,12 +135,31 @@ function ProjectContracts() {
                   />
                 ) : null}
               </div>
+
+              <ContratoFirmado projectId={projectId} contrato={c} />
+              <CronogramaDelContrato
+                schedule={c.schedule}
+                totalMinorUnits={c.totalMinorUnits}
+                currency={c.currency}
+              />
+              <RegistrarLiberacion projectId={projectId} contrato={c} etapas={etapas ?? []} />
             </article>
           ))
         ) : (
           <p className={CARD_SHELL_EMPTY}>{t('developer.contracts.empty')}</p>
         )}
       </section>
+
+      {lista.length ? (
+        <>
+          <p className="text-body-sm text-text-muted">{t('contract.schedule.note')}</p>
+          {etapas ? (
+            <AbrirDisputa projectId={projectId} etapas={etapas} />
+          ) : (
+            <CargandoOError error={errorEtapas} />
+          )}
+        </>
+      ) : null}
     </PanelLayout>
   )
 }

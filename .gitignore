@@ -12,7 +12,7 @@ dist/
 !.env.example
 
 # Bases SQLite locales (Kysely sobre @libsql/client, D-049): `dev.db` para
-# desarrollo y `.data/test/` para la suite —una base por archivo de test, más su
+# desarrollo y `.data/test/` para la suite —una base por proceso de test, más su
 # plantilla—. Una sola regla en vez de ocho líneas de sufijos de SQLite
 # (`-journal`, `-wal`, `-shm`) por base (SPEC-015 §7).
 apps/api/.data/

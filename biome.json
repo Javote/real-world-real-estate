@@ -14,13 +14,9 @@
       "!**/.output",
       "!**/build",
       "!**/e2e/.artifacts",
-      "!apps/api/src/db/id.ts",
-      "!apps/api/src/lib/kysely.ts",
-      "!apps/api/src/lib/libsql-client.ts",
-      "!apps/api/src/lib/orpc.ts",
-      "!apps/api/test/helpers/orpc.ts",
       "!specs/evidencia-m3/2-api/postman",
-      "!specs/evidencia-m3/2-api/openapi"
+      "!specs/evidencia-m3/2-api/openapi",
+      "!apps/api/api-docs"
     ]
   },
   "css": {

@@ -1,21 +1,23 @@
-import type { DeveloperDocument } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { ApiError, api } from '#/api/port'
+import { esAR, type TranslationKey } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.documentation'
 
-const t = (clave: keyof (typeof dictionary)['es-AR']) => dictionary['es-AR'][clave]
+const t = (clave: TranslationKey) => esAR[clave]
 
-const documento = (sobre: Partial<DeveloperDocument>): DeveloperDocument => ({
+type Documento = EnElCable<typeof Esquemas.DocumentoDelDeveloper>
+
+const documento = (sobre: Partial<Documento>): Documento => ({
   id: 'd-1',
   filename: 'plano.pdf',
   category: 'plano',
   authoritative: false,
   sha256Hash: 'b'.repeat(64),
-  uploadedAt: new Date('2026-06-01T12:00:00.000Z'),
+  uploadedAt: '2026-06-01T12:00:00.000Z',
   txid: null,
   anchorStatus: null,
   ...sobre
@@ -33,6 +35,19 @@ describe('/developer/documentation', () => {
     expect(within(lista).getByRole('status')).toBeTruthy()
     expect(screen.getAllByRole('status')).toHaveLength(2)
     expect(screen.queryByText(t('developer.docs.emptyVerified'))).toBeNull()
+  })
+
+  it('si los documentos no llegan dice el error, y los contadores no dicen cero', async () => {
+    autenticarComo(DEVELOPER_USER)
+    vi.spyOn(api, 'listDeveloperDocuments').mockRejectedValue(new ApiError(500, 'no'))
+    montarRuta(Route, '/developer/documentation')
+
+    const aviso = await screen.findByRole('alert')
+    expect(aviso.textContent).toBe(t('error.generic'))
+    expect(aviso.getAttribute('data-testid')).toBe('DEV-DOCS-LIST-001')
+    expect(screen.getAllByText(t('panel.emptyValue'))).toHaveLength(2)
+    expect(screen.queryByText(t('developer.docs.emptyVerified'))).toBeNull()
+    expect(screen.queryByText(t('developer.docs.emptyPending'))).toBeNull()
   })
 
   it('sin documentos muestra los dos vacíos', async () => {

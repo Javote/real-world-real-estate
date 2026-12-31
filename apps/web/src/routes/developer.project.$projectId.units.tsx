@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '#/api/port'
+import { invalidaciones, invalidar, proyectoQueries } from '#/api/queries'
 import type { DeveloperProjectUnit } from '#/api/types'
 import { Loading } from '#/components/domain/Loading'
 import { NumberInput } from '#/components/domain/NumberInput'
@@ -18,8 +19,13 @@ import { formatCurrency } from '#/i18n/format'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
+import { useClaveDeIdempotencia } from '#/lib/idempotencia'
 
 export const Route = createFileRoute('/developer/project/$projectId/units')({
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(proyectoQueries.detalleDelDeveloper(projectId))
+    void queryClient.prefetchQuery(proyectoQueries.unidades(projectId))
+  },
   component: ProjectUnits
 })
 
@@ -41,15 +47,11 @@ function ProjectUnits() {
   const [superficie, setSuperficie] = useState<number | null>(null)
   const [editando, setEditando] = useState<DeveloperProjectUnit | null>(null)
 
-  const { data: proyecto } = useQuery({
-    queryKey: ['developer', 'project', projectId],
-    queryFn: () => api.getDeveloperProject(projectId)
-  })
+  const { data: proyecto } = useQuery(proyectoQueries.detalleDelDeveloper(projectId))
 
-  const { data: unidades, isPending: unidadesPending } = useQuery({
-    queryKey: ['developer', 'project', projectId, 'units'],
-    queryFn: () => api.listProjectUnits(projectId)
-  })
+  const { data: unidades, isPending: unidadesPending } = useQuery(
+    proyectoQueries.unidades(projectId)
+  )
 
   const limpiar = () => {
     setEditando(null)
@@ -60,17 +62,24 @@ function ProjectUnits() {
 
   const refrescar = () => {
     limpiar()
-    void queryClient.invalidateQueries({ queryKey: ['developer'] })
+    invalidar(queryClient, invalidaciones.unidadGuardada(projectId))
   }
 
+  const idempotencia = useClaveDeIdempotencia()
+
   const crear = useMutation({
-    mutationFn: () =>
-      api.createProjectUnit(projectId, {
+    mutationFn: () => {
+      const unidad = {
         unitReference: referencia.trim(),
         ...(piso !== null ? { floor: piso } : {}),
         ...(superficie !== null ? { sizeM2: superficie } : {})
-      }),
-    onSuccess: refrescar
+      }
+      return api.createProjectUnit(projectId, unidad, idempotencia.claveDe(unidad))
+    },
+    onSuccess: () => {
+      idempotencia.renovar()
+      refrescar()
+    }
   })
 
   const actualizar = useMutation({
@@ -99,7 +108,7 @@ function ProjectUnits() {
   return (
     <PanelLayout
       title={t('developer.projectUnits.title')}
-      {...(proyecto ? { context: proyecto.name } : {})}
+      context={proyecto ? proyecto.name : null}
       back={{
         label: t('nav.back'),
         onClick: () =>

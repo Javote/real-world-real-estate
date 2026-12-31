@@ -3,7 +3,7 @@ import { loginConSolapa } from './_helpers'
 
 async function tokenDe(page: import('@playwright/test').Page) {
   return page.evaluate(
-    () => JSON.parse(sessionStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
+    () => JSON.parse(localStorage.getItem('proptrust.session') ?? '{}')?.token ?? null
   )
 }
 
@@ -40,6 +40,22 @@ test.describe('Certifier', () => {
     await page.getByRole('button', { name: /observar|observe/i }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByRole('button', { name: /^(enviar|send)$/i })).toBeDisabled()
+  })
+
+  test('CER-STAGE-VIEW-001 · desde Asignados se llega a una etapa que no está en la cola', async ({
+    page
+  }) => {
+    await loginConSolapa(page, 'Certifier')
+    await page.goto('/certifier/assigned')
+
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^(etapa|stage) 10:/i })
+      .first()
+      .click()
+
+    await expect(page.getByTestId('CER-STAGE-VIEW-001')).toBeVisible()
+    await expect(page.getByText(/^(etapa|stage) 10$/i)).toBeVisible()
   })
 
   test('CER-ISSUED-LIST-001 · historial de certificados emitidos', async ({ page }) => {
@@ -85,6 +101,33 @@ test.describe('Notary', () => {
     await expect(page.getByTestId('NOT-DOSSIER-REJECT-001')).toBeVisible()
 
     await expect(page.getByText(/no certifica|does not certify/i)).toBeVisible()
+  })
+
+  test('NOT-SECTION-IDENTITY-001 · NOT-SECTION-LEGAL-002 · NOT-SECTION-FINANCIAL-003 · deja constancia de una sección', async ({
+    page
+  }) => {
+    await loginConSolapa(page, 'Notary')
+    await page.goto('/notary/dossiers')
+    const token = await tokenDe(page)
+    const dossierId = await page.evaluate(async (t) => {
+      const res = await fetch('/api/v1/notary/dossiers/pending', {
+        headers: { Authorization: `Bearer ${t}` }
+      })
+      return (await res.json())[0].dossierId
+    }, token)
+
+    await page.goto(`/notary/dossier/${dossierId}`)
+    await expect(page.getByTestId('NOT-SECTION-LEGAL-002')).toBeVisible()
+    await expect(page.getByTestId('NOT-SECTION-FINANCIAL-003')).toBeVisible()
+
+    // Los dos proyectos comparten la base: el que llega segundo ya la encuentra revisada.
+    const identidad = page.getByTestId('NOT-SECTION-IDENTITY-001')
+    const constancia = identidad.getByText(/dejó constancia de haberla|recorded reviewing/i)
+    const boton = identidad.getByRole('button', { name: /dejar constancia|record that/i })
+    await expect(constancia.or(boton)).toBeVisible()
+    if (await boton.isVisible()) await boton.click()
+    await expect(constancia).toBeVisible()
+    await expect(boton).toBeHidden()
   })
 
   test('NOT-SIGNED-LIST-001 · historial de firmas', async ({ page }) => {

@@ -1,7 +1,7 @@
-import bcrypt from "bcrypt";
-import type { KyselyDb } from "../lib/kysely";
-import { createId } from "./id";
-import type { Database, MembershipRole, ProjectStatus, StageState, UserRole } from "./types";
+import type { KyselyDb } from "../lib/kysely.js";
+import { guardarCredencial, hashearPassword } from "../platform/credencial.js";
+import { createId } from "./id.js";
+import type { Database, MembershipRole, StageState, UserRole } from "./types.js";
 
 export interface Personaje {
   email: string;
@@ -19,23 +19,24 @@ export async function sembrarUsuarios(
   const porEmail = new Map<string, string>();
 
   for (const personaje of elenco) {
-    const passwordHash = await bcrypt.hash(personaje.password, 10);
+    const passwordHash = await hashearPassword(personaje.password);
 
     const fila = await db
       .insertInto("User")
       .values({
         id: createId(),
         email: personaje.email,
-        passwordHash,
         role: personaje.role,
         fullName: personaje.fullName,
         isActive: personaje.isActive ?? true,
         createdAt: ahora,
         updatedAt: ahora
       })
-      .onConflict((oc) => oc.column("email").doUpdateSet({ passwordHash }))
+      .onConflict((oc) => oc.column("email").doUpdateSet({ email: personaje.email }))
       .returning("id")
       .executeTakeFirstOrThrow();
+
+    await guardarCredencial(db, fila.id, passwordHash, ahora).execute();
 
     porEmail.set(personaje.email, fila.id);
   }
@@ -50,7 +51,6 @@ export interface ProyectoSemilla {
   city?: string;
   country?: string;
   totalUnits: number;
-  status: ProjectStatus;
   offsetMs?: number;
   organizationId?: string;
 }
@@ -108,7 +108,6 @@ export async function sembrarProyecto(
       country: proyecto.country ?? null,
       totalUnits: proyecto.totalUnits,
       organizationId: proyecto.organizationId ?? null,
-      status: proyecto.status,
       createdAt: ahora,
       updatedAt: ahora
     })
@@ -166,6 +165,7 @@ export async function sembrarStages(
         name: stage.name,
         sequenceOrder: stage.sequenceOrder,
         state: stage.state,
+        certifiedAt: stage.state === "Completed" ? ahora : null,
         validationCritical: true,
         createdAt: ahora,
         updatedAt: ahora
@@ -234,5 +234,43 @@ export async function sembrarUnidadVendida(
     .where("unitId", "=", unidad.id)
     .executeTakeFirstOrThrow();
 
+  // Como al aceptar la invitación: el dossier nace con la venta.
+  await db
+    .insertInto("Dossier")
+    .values({
+      id: createId(),
+      unitId: unidad.id,
+      masterHash: "",
+      compiledAt: ahora,
+      status: "compiled"
+    })
+    .onConflict((oc) => oc.column("unitId").doNothing())
+    .execute();
+
   return { unitId: unidad.id, contractId: contrato.id };
+}
+
+/**
+ * Una encuesta NPS sin responder, con un token conocido: la que el e2e responde de punta a punta.
+ * Sembrar de nuevo la vuelve a dejar sin responder.
+ */
+export async function sembrarEncuestaPendiente(
+  db: KyselyDb<Database>,
+  input: { investorId: string; projectId: string; token: string }
+): Promise<void> {
+  const sinResponder = { token: input.token, score: null, comment: null, respondedAt: null };
+  await db
+    .insertInto("NpsSurvey")
+    .values({
+      id: createId(),
+      investorId: input.investorId,
+      projectId: input.projectId,
+      triggerEventType: "FIRST_RELEASE",
+      sentAt: new Date(),
+      ...sinResponder
+    })
+    .onConflict((oc) =>
+      oc.columns(["investorId", "projectId", "triggerEventType"]).doUpdateSet(sinResponder)
+    )
+    .execute();
 }

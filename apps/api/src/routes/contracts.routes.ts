@@ -1,11 +1,11 @@
 import { contractReleaseSchema, cuidParamSchema } from "@plataforma/shared";
 import { Router } from "express";
 import { z } from "zod";
-import { reconciliarParaLectura } from "../domain/reconcile";
-import { db } from "../lib/db";
-import { delegarAOrpc, OpenAPIHandler, ORPCError, os } from "../lib/orpc";
-import { authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth";
-import { paramValidator } from "../middlewares/validate-params";
+import { reconciliarParaLectura } from "../domain/reconcile.js";
+import { db } from "../lib/db.js";
+import { delegarAOrpc, OpenAPIHandler, os } from "../lib/orpc.js";
+import { authenticate, authorize, CUALQUIER_ROL } from "../middlewares/auth.js";
+import { paramValidator } from "../middlewares/validate-params.js";
 
 const PREFIJO_ABSOLUTO = "/api/v1/contracts";
 
@@ -20,19 +20,16 @@ const releasesProcedure = os
   .input(z.strictObject({ contractId: cuidParamSchema }))
   .output(z.array(contractReleaseSchema))
   .handler(async ({ input }) => {
-    const contrato = await db
-      .selectFrom("Contract")
-      .innerJoin("Unit", "Unit.id", "Contract.unitId")
-      .select(["Contract.id as id", "Unit.projectId as projectId"])
-      .where("Contract.id", "=", input.contractId)
-      .executeTakeFirst();
+    await reconciliarParaLectura({
+      projectIds: db
+        .selectFrom("Unit")
+        .select("Unit.projectId")
+        .where("id", "in", (eb) =>
+          eb.selectFrom("Contract").select("unitId").where("Contract.id", "=", input.contractId)
+        )
+    });
 
-    /* v8 ignore if -- @preserve: las dos ramas de authorize({ alguna }) ya cargaron el contrato */
-    if (!contrato) throw new ORPCError("NOT_FOUND", { message: "Contract not found" });
-
-    await reconciliarParaLectura({ projectId: contrato.projectId });
-
-    const releases = await db
+    return db
       .selectFrom("PaymentAttestation")
       .leftJoin("OnChainEvent", (join) =>
         join
@@ -48,11 +45,9 @@ const releasesProcedure = os
         "OnChainEvent.txid as txid",
         "OnChainEvent.status as anchorStatus"
       ])
-      .where("PaymentAttestation.contractId", "=", contrato.id)
+      .where("PaymentAttestation.contractId", "=", input.contractId)
       .orderBy("PaymentAttestation.stageNumber", "asc")
       .execute();
-
-    return z.array(contractReleaseSchema).parse(releases);
   });
 const releasesHandler = new OpenAPIHandler({ releasesProcedure });
 
@@ -65,7 +60,7 @@ router.get(
         { dueño: { via: "Contract", param: "contractId" } },
         {
           proyecto: { via: "Contract", param: "contractId" },
-          membresias: ["developer", "buyer", "verifier"]
+          membresias: ["developer"]
         }
       ]
     }

@@ -17,7 +17,7 @@
 | Pieza | Versión | Estado | Decisión |
 |---|---|---|---|
 | pnpm workspaces — `apps/*` (desplegable) + `packages/*` (librería); `contracts/` en el repo pero **fuera** del workspace | `pnpm@9.15.0` | ● | D-001, D-055 |
-| Node | `engines: >=22.12` · `.nvmrc` · CI y Render usan **22** | ● | D-001, D-054 — `>=20` era falso: Nitro pide `^20.19 \|\| >=22.12` y el `require(esm)` de la API necesita 22.12 |
+| Node | `.nvmrc` **`22.23.4`** —lo leen el CI y la web; la API lo repite en `NODE_VERSION`— · `engines: >=22.23.4` | ● | D-001, D-054 — el piso es 22.23.4 por el security release del 2026-10-21 (CVE-2026-111497, RCE en el decoder Brotli, y tres High más); antes era 22.12, por el `require(esm)` de la API |
 | TypeScript, estricto, unificado en los tres packages | `6.0.3` | ● | `archive/SPEC-008` |
 | Resolución de módulos | `node16` en api y shared · `bundler` en web | ● | `archive/SPEC-008` |
 
@@ -38,7 +38,7 @@ entre web y los packages de Node.
 | ~~TanStack Start (SSR)~~ | `1.168.28` | ✂ | se saca (D-065) |
 | ~~Nitro~~ | `3.0.260610-beta` | ✂ | se va con Start. D-037 y D-050 fueron su costo de mantenimiento |
 | React | `19.2.7` | ● | |
-| Vite | `8.1.4` | ● | pasa a ser el build completo |
+| Vite | `8.1.7` | ● | pasa a ser el build completo |
 | Tailwind CSS | `4.3.2` | ● | vía `@tailwindcss/vite`; los tokens van en `@theme` |
 | Lucide (iconos) | `0.545` | ● | M2-D3 reserva pares icono-significado |
 | **shadcn/ui** | — | ○ | D-024. Primitivos accesibles para los componentes de M2-D3 |
@@ -46,8 +46,8 @@ entre web y los packages de Node.
 | **Cliente del contrato** (`@orpc/client`) | — | ○ | D-066. Reemplaza el espejo escrito a mano de `api/types.ts` |
 | **PWA** (manifest + service worker) | — | ● | D-065, `SPEC-222`. Manifest e íconos en `public/`; `public/sw.js` escrito a mano, sin dependencias, que nunca cachea la API. El rollback es `sw-baja.js` (`RUNBOOK-deploy.md` §3) |
 | **i18n es-AR/en-US** | `245 líneas` | ◐ | D-025. La maquinaria existe; conviven 36 strings hardcodeados |
-| Vitest + jsdom + Testing Library | `4.1.10` | ● | |
-| Playwright (E2E) | `1.62` | ● | solo Chromium · **no corre en CI**, a mano |
+| Vitest + happy-dom + Testing Library | `4.1.10` | ● | jsdom en los archivos que lo piden (`apps/web/CLAUDE.md`) y en `test:a11y` |
+| Playwright (E2E) | `1.62` | ● | solo Chromium · en CI bloquea: 4 shards y `a11y` aparte, sobre el build (`E2E_BUILD=1`) |
 | Leaflet + tiles de OpenStreetMap | — | ● | Los mapas (`LocationMapModal`). Los tiles son la única request del navegador que no va a nuestra API |
 
 El front se reconstruye desde los entregables: ver [`SPEC-014`](archive/SPEC-014-reconstruccion-del-front.md)
@@ -59,10 +59,11 @@ por qué se conserva y qué se borra.
 |---|---|---|---|
 | Express | `5.2.1` | ● | D-054 — v4 no reenviaba los rechazos de handlers `async` al errorHandler: colgaba la request y mataba el proceso |
 | **Kysely** (sobre `@libsql/client`) | `0.29.5` | ● | Migración **terminada**: Prisma → Drizzle (D-048) → Kysely (D-049), las dos el 2026-08-21. Desde D-052 no queda rastro de ninguno de los dos en el árbol ni en el lockfile |
-| Zod | `4.4.3` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta |
-| JWT (`jsonwebtoken`) | `9.0.3` | ● | 7 días, con revalidación de `isActive` por request |
+| Zod | `4.6.7` | ● | D-035. Rutas heredadas aún con formas de la 3, que v4 acepta. Desde la 4.6.6, un array con `.max()` corta en el largo antes de validar cada elemento (GHSA-mrhx-c7xc-m3w5); sin tope, junta un error por elemento. `test/arrays-de-entrada-con-tope.test.ts` exige `maxItems` en todo array de entrada, leído del OpenAPI vivo. Effect Schema corta en el primer error por defecto (E4) |
+| Better Auth (`better-auth`, `@better-auth/api-key`) | `1.7.29` | ● | D-109. Sesión en `Session`, token firmado por header (`bearer`), 24 horas (D-114); rol e `isActive` leídos de la base por request. Sin su handler HTTP. `api-key`, instalado para P4 |
+| MCP SDK (`@modelcontextprotocol/server`, `@modelcontextprotocol/node`) | `2.4.0` / `2.1.2` | ● | `SPEC-701` §P3: `/mcp` en Express con `createMcpHandler` + `toNodeHandler`, sin estado, encendido en Preprod y apagado en mainnet por `MCP_HABILITADO`. Solo `platform/mcp.ts` los importa. No xmcp; el `McpServer` de `effect/ai` se revisa con R4 |
+| Effect (`effect`, `@effect/platform-node`) | `4.1.7` | ◐ | D-108. En la API: los casos de `modules/` (E2, E1b) sobre los servicios de `platform/servicios/`, y el HttpApi montado delante de Express (E3, `SPEC-802`), con los módulos de `SPEC-803`. En `shared`, solo por `@plataforma/shared/http-api`: el índice sigue sin `effect`. En `cardano`, solo en `real.ts`: los plazos y el reenvío (`SPEC-804`); Lucid trae aparte su `effect` 3.x. `@effect/platform-node` se importa por módulo (`NodeHttpServer`): el barrel carga `NodeRedis` |
 | **bcrypt** (módulo nativo) | `6.0.0` | ● | cost 10. Bumpeado el 2026-09-10: la 5.1.1 traía `@mapbox/node-pre-gyp` (origen del warning de `url.parse()`), la 6.0.0 lo reemplazó por `node-gyp-build` — el warning ya no aparece. El costo de "toolchain en la imagen" **murió con D-041**: no hay imagen |
-| Multer | `2.3.0` | ● | D-036. `2.3.0` desde el 2026-09-10, parcha GHSA-qvfw-j98x-7q72 |
 | helmet | `8.3.0` | ● | D-054. Cero dependencias transitivas. Con `x-powered-by` desactivado y 404 en JSON |
 | `express-rate-limit` | `8.6.2` | ● | D-045. Solo sobre `POST /auth/login`. Store en memoria: alcanza con **una** instancia, que es lo que da el free tier (D-040) |
 | dotenv | `16.6.1` | ● | `import "dotenv/config"` como primer import, nunca `dotenv.config()` intercalado |
@@ -75,7 +76,7 @@ Base `/api/v1`. De los ~80 endpoints del backlog de M2-D5, **conforman 2**. Los 
 
 | Pieza | Versión | Estado | Nota |
 |---|---|---|---|
-| Zod como contrato único API↔web | `4.4.3` | ◐ | `archive/SPEC-008`: auth migrado; el resto migra con el contrato oRPC (D-066) |
+| Zod como contrato único API↔web | `4.6.7` | ◐ | `archive/SPEC-008`: auth migrado; el resto migra con el contrato oRPC (D-066) |
 
 Es lo único que vuelve el drift API↔web *imposible* en vez de prohibido. La mecánica de
 resolución (por qué `types` apunta al `.d.ts` y no al fuente) está en `packages/shared/CLAUDE.md`.
@@ -91,7 +92,7 @@ resolución (por qué `types` apunta al `.d.ts` y no al fuente) está en `packag
 | Validador | `validators/stage.ak` | ● | Datum alineado con `M1-D2` y firma del operador; reescrito por D-057 |
 | `lib/` puro y testeable | `lib/propnexus/fsm.ak` | ● | D-008: tipos, tabla de transiciones y reglas del datum, sin contexto de tx |
 | Quien llama al validador | `packages/cardano` — `AnchorPort`: `simulated` y **`real` con Lucid Evolution 0.6.2** | ● | SPEC-013 §A y §B cerradas: transacciones verificadas contra el `Emulator` y contra un devnet local (yaci-devkit `0.10.6`, Conway + PlutusV3). Falta §C (reconciliar + `verify` público) |
-| Infra local | `compose.dev.yml`: MinIO + yaci-devkit | ● | No se despliega (D-041). Los dos tests de integración corren a mano, no en CI |
+| Infra local | `compose.dev.yml`: MinIO (imagen `pgsty/silo`) + yaci-devkit | ● | No se despliega (D-041). Los dos tests de integración corren a mano, no en CI |
 | **Tests** | **72** (39 núcleo + 33 validador) | ● | Criterio 2 del SOM: la tabla punto de rechazo → test está en `specs/evidencia-m3/1-repo-ci-tests/aiken-coverage-report.md` |
 | Thread token + handler `mint` | NFT por stage, asset name = `stage_ref`, sin burn | ● | D-058 cierra lo que D-008 prometía: un solo hilo por stage, y nacimiento validado |
 | Firmante | el operador (`admin`), único | ● | D-058: decisión del dueño, y es lo que el whitepaper §System Overview describe |
@@ -103,7 +104,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 
 | Pieza | Hoy | Destino | Estado | Decisión |
 |---|---|---|---|---|
-| Base de datos | **SQLite** (`.data/dev.db`, Kysely sobre `@libsql/client`) | **SQLite** vía **Turso** en prod (free: 5 GB · 500M lecturas · 10M escrituras) | ● — `propnexus` (org `javote`, `aws-us-east-1`), con delete protection; la copia en Oregon de `SPEC-603` y las coordenadas, en §8b | D-038 · D-040 — Turso **obligatorio**, no preferencia: en free no hay disco. ORM: D-048 → D-049 |
+| Base de datos | **SQLite** (`.data/dev.db`, Kysely sobre `@libsql/client`) | **SQLite** vía **Turso** en prod (free: 5 GB · 500M lecturas · 10M escrituras) | ● — `propnexus-west` (org `javote`, `aws-us-west-2`, la región de Render: `SPEC-603`), con delete protection; las coordenadas, en §8b | D-038 · D-040 — Turso **obligatorio**, no preferencia: en free no hay disco. ORM: D-048 → D-049 |
 | Migraciones | SQL plano en `apps/api/migrations/`, **una sola** (`0000_init.sql`, D-063), tracking propio (`_migrations`), **un solo runner** (D-052) | idempotentes en el `startCommand` | ● — verificado sobre el **compilado**, contra base nueva y re-aplicando | D-012 · D-049 |
 | Archivos de evidencia | `STORAGE_DRIVER=disk` por default; **`s3` implementado y probado contra MinIO** | **Cloudflare R2** en prod (free: 10 GB, egress $0) — mismo código, otras variables | ● — bucket `propnexus-evidencia` creado y en uso; los 6 tests de integración pasan contra R2 real y un archivo subido **sobrevivió a un restart** de la API (verificado 2026-08-27) | D-011 · D-040 |
 | URLs de archivos | descarga por endpoint autenticado | prefirmadas, TTL ≤15 min | ○ | D-011 |
@@ -116,7 +117,7 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 
 | Pieza | Estado | Decisión |
 |---|---|---|
-| Red: **Preprod en todos los entornos**. Mainnet fuera del alcance de M3 | ● (por configuración) | D-013 |
+| Red: **Preprod** en `render.yaml`; **Mainnet** solo en `render.mainnet.yaml`, con `ANCHOR_MODE=real` y base remota | ● Preprod · ◐ Mainnet: el código y el Blueprint, sin alta | D-013 |
 | `packages/cardano` con `AnchorPort` (`openThread`/`advanceThread`/`anchorEvidence`/`verify`/`awaitConfirmation`) | ● | D-014 · D-060 |
 | Adaptador `simulated` (determinístico, con ledger propio; es producto, no stub) | ● | D-014 · D-060 |
 | Adaptador real: **Lucid Evolution `0.6.2`** | ● — probado contra el `Emulator` y contra un devnet local | D-005 |
@@ -125,9 +126,10 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 | Anclaje de evidencia: metadata de tx, label `1904`, strings ≤64 bytes | ● — lo dispara el admin | D-006 · D-061 |
 | Merkle root del bundle en el datum, verificado por el validador | ● | D-061 |
 | Devnet local (yaci-devkit `0.10.6`, Conway + PlutusV3) | ● — `compose.dev.yml` | SPEC-013 |
-| Provider contra Preprod: **Blockfrost** | ● — en local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
+| Provider contra Preprod y Mainnet: **Blockfrost** | ○ — reemplazado por Koios en las dos (D-111); cierra el 2027-01-31. En local, contra el devnet, se usa Kupmios (`packages/cardano/CLAUDE.md`) | D-005 |
+| Provider sin clave: **Koios** público (`CARDANO_PROVIDER=koios`) | ● en local, en `propnexus-api` (Preprod) y en `propnexus-api-mainnet` (desde el 2026-12-04, MCP-BF) | D-111 |
 | Cuenta Blockfrost (proyecto Preprod) | ● — `BLOCKFROST_API_KEY` en `apps/api/.env` y en el dashboard de Render | — |
-| Wallet de servicio: **una clave de pago**, sin seed, dirección enterprise derivada | ● — fondeada por faucet; coordenadas en §8b | 🔴 · D-078 |
+| Wallet de servicio: **una clave de pago**, sin seed, dirección enterprise derivada; una por red (`wallet:new` con `CARDANO_NETWORK`) | ● Preprod, fondeada por faucet · ● Mainnet (2026-10-31); coordenadas en §8b | 🔴 · D-078 · D-105 |
 | Reconciliación y `verify()` público sin cuenta | ○ — rebanada C | SPEC-013 |
 | Co-firma CIP-30 para notario/certificador | — **sin alcance en el validador** | D-009 · D-058 |
 
@@ -141,27 +143,28 @@ Ningún validador custodia ni transfiere valor, en ninguna fase (D-021).
 
 | Pieza | Estado | Decisión |
 |---|---|---|
-| **`render.yaml`** (Blueprint: 2 servicios, `plan: free`, `rootDir`, `buildFilter`) | ● — escrito y desplegado; **el `buildFilter` no filtra**, medido el 2026-08-27 (RUNBOOK §2) | D-041 |
-| Runtime: **nativo de Node**, sin imagen propia · `NODE_VERSION=22` (la del CI) | ● — declarado | D-041 |
+| **`render.yaml`** (Blueprint: 2 servicios, `plan: free`, sin `rootDir` ni `buildFilter`) | ● — escrito y desplegado; todo push a `main` con CI verde despliega los dos, como `render.mainnet.yaml`: producción corre siempre el último commit (dueño, 2026-12-15, RUNBOOK §2) | D-041 |
+| **`render.mainnet.yaml`** (segundo Blueprint: `propnexus-api-mainnet` en `plan: free` y `propnexus-web-mainnet`; mismos comandos, filtros y variables, lo defiende `render-config.test.ts`) | ◐ — escrito, sin alta: lo da de alta el dueño (`RUNBOOK-mainnet-cutover.md` §1) | D-013 · D-105 |
+| Runtime: **nativo de Node**, sin imagen propia · `NODE_VERSION=22.23.4` (la del `.nvmrc`) | ● — declarado | D-041 |
 | `startCommand` de la API: migraciones **y después** el servidor | ● — verificado sobre el compilado | D-012 · D-040 |
 | Script `start` de `apps/api` (`node dist/src/server.js`) | ● | — |
 | `healthCheckPath`: `/health` en la API, `/` en el web | ● — declarado | D-010 |
 | Web como **static site**; la URL de la API sale de `VITE_API_ORIGIN` y la API la acepta por `WEB_ORIGIN` (CORS) | ● | D-065 |
 | `VITE_API_ORIGIN` es **build time** — cambiarla exige rebuild del web | ● — documentado en el YAML y el runbook | D-065 |
-| `JWT_SECRET` con `generateValue: true` | ● — declarado | D-042 |
+| `BETTER_AUTH_SECRET` con `generateValue: true` | ● — declarado | D-042 |
 | `TRUST_PROXY_HOPS=1` (con 0 detrás del proxy la app queda inusable) | ● — declarado | D-045 |
 | Plataforma: **Render**, build por servicio, GHA no despliega | ● — los dos servicios en Oregon, §8b | D-039 · D-010 |
 | Base **Turso** (`DATABASE_URL` + `DATABASE_AUTH_TOKEN`, `sync: false`) | ● — §8b | D-038 |
-| **Todo el deploy en free tier — $0/mes** | ● — restricción respetada por el YAML | D-040 |
+| **Free tier — $0/mes**, también mainnet por ahora: su API toma las 750 h con la de Preprod suspendida | ● Preprod — respetada por `render.yaml` · ◐ mainnet, sin alta | D-040 · D-105 |
 | Presupuesto: **750 instance-hours/mes** compartidas · **keep-warm prohibido** | ● — documentado en el YAML y el runbook §5 | D-040 |
 | Cold start ~1 min tras 15 min de inactividad | ● — se calienta a mano antes de demo/grabación | D-040 |
-| Evidencia en **R2**; `UPLOAD_DIR` es solo staging de Multer | ● — la ruta borra el temporal apenas R2 confirma | D-011 |
+| Evidencia en **R2**; `UPLOAD_DIR` es solo donde se baja mientras llega | ● — la ruta borra el temporal apenas R2 confirma | D-011 |
 | Seed de las cuentas demo: desde tu máquina contra Turso (free no da shell) | ● — procedimiento en el runbook §1.3 | D-047 |
 | **Runbook** (deploy / rollback / incidente) | ● — `specs/RUNBOOK-deploy.md` | criterio 14 |
 | Confirmaciones: **reconciliación al leer**, sin cron ni worker (el cron se revirtió) | ● | D-077 · D-003 |
 | Entorno de **pre-producción con URL pública** | ● — §8b | criterio 12 |
 | Telemetría / métrica *reserva → escrow < 12 min* | ● — `specs/README.md`, criterio 9 | criterio 9 · D-021 |
-| Monitoreo: Sentry (API y web) y OpenTelemetry hacia Grafana Cloud | ● — `specs/evidencia-m3/5-ops/` | criterio 14 |
+| Monitoreo, una pregunta por herramienta: **Sentry** (¿algo falló o anduvo lento para alguien?) errores de web y API, y web vitals de la web; **OTel → Grafana Cloud** (¿cómo se porta el servidor?) trazas y métricas de la API, sobre las que se mide el error budget, continuando la traza de la web por `traceparent`; **PostHog** (¿qué hace la gente?) web analytics, anónimo en el login e identificado por ID opaco y rol para inversor y desarrollador | ● — `specs/evidencia-m3/5-ops/`; el reparto, en `apps/web/src/lib/observability.ts` | criterio 14 |
 | Versionado de servicios: CalVer `vYYYY.MM.N` en tags | ○ — sin releases | D-015 |
 | Backups de la base | ◐ — Turso trae 1 día de point-in-time restore (runbook §3); a mano, `turso db export` + `.dump` fuera del repo (§8b) | D-038 · D-040 |
 
@@ -172,9 +175,15 @@ Coordenadas de producción. Los valores secretos viven en el dashboard de Render
 
 | Qué | Dónde |
 |---|---|
-| API | `propnexus-api` · `srv-da87oaon74is739pr050` · https://propnexus-api.onrender.com · Render Oregon |
+| API | `propnexus-api` · `srv-da87oaon74is739pr050` · https://propnexus-api.onrender.com · Render Oregon. **Suspendida del 2026-10-31 hasta que se reanudó para verificar el MCP (D-108); activa el 2026-12-04** para que las 750 h de free sean de la de mainnet (D-105), y `reconcile.yml` pasó a la API de mainnet: contra esta, su corrida diaria dejaba un check rojo en `main` y frenaba todo deploy. Volver: *Resume Web Service*, y si `reconcile.yml` vuelve a Preprod, su `API` y sus dos secrets |
 | Web | `propnexus-web` · `srv-da87oaon74is739pr04g` · https://propnexus-web.onrender.com |
-| Base | Turso, org `javote`: `propnexus` en el grupo `default` (`aws-us-east-1`). `propnexus-west` en el grupo `propnexus` (`aws-us-west-2`) es la copia de `SPEC-603`. Bases y grupos, con delete protection |
+| Base | Turso, org `javote`: **`propnexus-west`** en el grupo `propnexus` (`aws-us-west-2`) es producción desde el 2026-10-06 (`SPEC-603`). `propnexus` en el grupo `default` (`aws-us-east-1`) es la de antes del corte, sin escrituras desde entonces: el rollback es volver a apuntarle `DATABASE_URL` y `DATABASE_AUTH_TOKEN`, y desde la `0013` (2026-10-07) eso pierde todo lo escrito después del corte. `propnexus-prueba-618` (grupo `propnexus`) quedó vacía de `SPEC-618` y sin borrar porque el grupo tiene delete protection. Borrar cualquiera de las dos lo decide el dueño. Bases y grupos, con delete protection |
+| Base de mainnet | Turso, org `javote`: **`propnexus-mainnet`** en el grupo `propnexus` (`aws-us-west-2`), creada el 2026-10-30 vacía, con las 16 migraciones y delete protection (D-106). `libsql://propnexus-mainnet-javote.aws-us-west-2.turso.io`; el token, en el dashboard de Render. Las cinco cuentas, con los emails de Preprod y passwords propias (D-106), sembradas el 2026-10-31 |
+| Mainnet en Render | Blueprint `propnexus-mainnet` (`render.mainnet.yaml`), creado el 2026-10-31: `propnexus-api-mainnet` · `srv-dbj0h6m7bikc73e2t0t0` · https://propnexus-api-mainnet.onrender.com (free) y `propnexus-web-mainnet` · `srv-dbj0h6m7bikc73e2t0sg` · https://propnexus-web-mainnet.onrender.com |
+| Evidencia de mainnet | Cloudflare R2, bucket `propnexus-evidencia-mainnet` (creado el 2026-10-31, ubicación automática). 33,82 MB en el de Preprod ese día, contra 10 GB free de la cuenta |
+| Blockfrost de mainnet | proyecto `real-estate-mainnet`; el plan Starter no admite otro. Sin uso desde el 2026-12-04 (MCP-BF): mainnet ancla por Koios |
+| Wallet de servicio de mainnet | `addr1vytx9747v5eq4xn740r6uy00mk3q9uk855smup9g23hun6qhk5qxw` · admin `1662fabe65320a9a7eabc7ae11efdda202f2c7a521be04a8546fc9e8`. La clave va en Render y offline en dos lugares que guarda el dueño, nunca en una máquina de desarrollo (D-105). No se rota (D-093) |
+| Reference script de mainnet | txid `3edf75f533132835612c2d4b03e4268ad20afe0367ffb256a43c2384f3db1ed9`, salida `#0`, 10,92 ADA, en la dirección de la wallet (D-083): una wallet que la gaste lo borra. Script `6207ff3c19443974ee81fbf92419f20b3f45a259ea8808fe4227e6ad` · `addr1w93q0leur9zrja8ws8aljfqe7g9n73dzt84gsz87ggn7dtg3axnw0`. Publicado y la API reiniciada el 2026-10-31. **v2** (D-112): txid `a1148b8ad4f0d4e3e5935f902ef874441144fddd0af512da13c2ceabce0121da`, salida `#0`, 14,51 ADA, fee 0,305 ADA; script `ee8c845bda67d1afdefa9874f56c5cb26503c25eb2f51a01455b0782` · `addr1w8hgepzmmfnart77l2v8fatvtjex2q7zt6e02xspg4ds0qs68eqvd`. Publicado el 2026-12-10 y verificado en Koios (Plutus V3, sin gastar). Saldo útil, sin los dos: ~86,7 ADA |
 | Evidencia | Cloudflare R2, bucket `propnexus-evidencia`, token de tipo **Account** (uno de usuario muere si esa persona pierde acceso) y endpoint *jurisdiction-specific* |
 | Wallet de servicio | `addr_test1vp3vy56p6lrghhntg8ytydnuugnqh7ctkyxn3rm35g4q2ggtqvncw` · admin `62c25341d7c68bde6b41c8b2367ce2260bfb0bb10d388f71a22a0521`. La clave, en `~/propnexus-wallet-preprod.key` (600) y en `apps/api/.env`. No se rota (D-093) |
 | Reference script | txid `3c75280a9205b3d870ce18ed291dcf16593da4382c659bea0735396f0ba2c7f1` (Preprod) |
@@ -184,15 +193,16 @@ Coordenadas de producción. Los valores secretos viven en el dashboard de Render
 
 | Qué | Para qué | Dónde |
 |---|---|---|
-| `SEED_ADMIN_PASSWORD` | login de `admin@example.com` | `apps/api/.env`; el seed no la imprime (D-047) |
+| `SEED_ADMIN_PASSWORD` | login de `admin@example.com` en la demo desplegada | el gestor de passwords; se le pasa en la shell a `db:seed:produccion`, que no la imprime (D-047). Los scripts del video también la leen de `apps/api/.env`. El seed local no la usa |
 | `SEED_DEMO_PASSWORD` | login de las otras cuatro cuentas demo (`developer@`, `buyer@`, `verifier@`, `notary@`) | ídem |
-| `JWT_SECRET` | **no es un login**: la clave con la que la API firma los tokens | local en `apps/api/.env`; en producción, `generateValue: true`, distinta a propósito (D-042) |
-| El token JWT | la sesión: sale de cada login, dura 7 días, vive en `sessionStorage` | nada que guardar |
+| `SEED_MAINNET_ADMIN_PASSWORD` · `SEED_MAINNET_DEMO_PASSWORD` | los mismos cinco emails, en la base de mainnet: el admin y las otras cuatro | `apps/api/.env`. Nuevas, nunca las de Preprod (D-106) |
+| `BETTER_AUTH_SECRET` | **no es un login**: la clave con la que la API firma los tokens de sesión | local en `apps/api/.env`; en producción, `generateValue: true`, distinta a propósito (D-042) |
+| El token de sesión | la sesión: sale de cada login, dura 24 horas, vive en `localStorage` (D-114); es una fila de `Session`, revocable | nada que guardar |
 | `SERVICE_WALLET_PRIVATE_KEY` | firma las transacciones (🔴) | arriba |
 
 **Operar sin shell:**
 
-- La base se mira desde la máquina de uno: `turso db shell propnexus "<sql>"`. Las tablas van en
+- La base se mira desde la máquina de uno: `turso db shell propnexus-west "<sql>"`. Las tablas van en
   PascalCase singular (`User`, `OnChainEvent`).
 - La CLI de Render se come el stdin: dentro de un `for`, `< /dev/null`.
 - En `apps/api/.env`, `BLOCKFROST_API_KEY` va entre comillas: un `cut -d= -f2-` las deja puestas y
@@ -266,9 +276,9 @@ la ruta en vez de depender de un escáner. Ninguna ruta llama ya a `canAccessPro
 | Pieza | Versión | Dónde se fija |
 |---|---|---|
 | **pnpm** | `9.15.0` | `packageManager` de `package.json` raíz — el CI lo toma de ahí |
-| **Node (declarado)** | `>=20` | `engines` de `package.json` raíz |
-| **Node (CI)** | `22` | `.github/workflows/ci.yml` |
-| **Node (deploy)** | `22` | `NODE_VERSION` en `render.yaml` |
+| **Node (declarado)** | `>=22.23.4` | `engines` de `package.json` raíz |
+| **Node (CI)** | `22.23.4` | `.nvmrc`, por `node-version-file` en `.github/` |
+| **Node (deploy)** | `22.23.4` | la API, `NODE_VERSION` en `render.yaml`; la web, el `.nvmrc` |
 | **Node (máquina de esta auditoría)** | `24.14.1` — `undici` embebido `7.24.4` | local |
 | **TypeScript** | `6.0.3` (declarado `^6.0.2`) — unificado en los tres packages | cada `tsconfig.json` |
 | **Aiken** | `v1.1.21+42babe5` — pineado igual en local y en CI | `aiken.toml` · `setup-aiken@v1` |
@@ -318,9 +328,10 @@ la ruta en vez de depender de un escáner. Ninguna ruta llama ya a `canAccessPro
 | `@types/react` | `^19.2.0` | **`19.2.17`** |
 | `@types/react-dom` | `^19.2.0` | **`19.2.3`** |
 | `@vitejs/plugin-react` | `^6.0.1` | **`6.0.3`** |
+| `happy-dom` | `^20.14.5` | `20.14.5` |
 | `jsdom` | `^28.1.0` | `28.1.0` |
 | `typescript` | `^6.0.2` | **`6.0.3`** |
-| `vite` | `^8.0.0` | **`8.1.4`** |
+| `vite` | `^8.1.7` | **`8.1.7`** |
 | `vitest` | `^4.1.5` | **`4.1.10`** |
 
 Playwright corre **solo Chromium**, en dos proyectos: `iPhone 13` (mobile) y `Desktop Chrome`
@@ -347,12 +358,10 @@ a 1440×900. No corre en CI, por decisión.
 | `helmet` | `^8.3.0` | `8.3.0` | D-054 |
 | `jsonwebtoken` | `^9.0.2` | **`9.0.3`** | HS256, 7 días |
 | `kysely` | `^0.29.5` | `0.29.5` | ESM puro |
-| `multer` | `^2.3.0` | `2.3.0` | D-036. Bumpeado el 2026-09-10 (era 2.2.0) — parcha un bypass del límite de tamaño vía race condition en `fileFilter` async (GHSA-qvfw-j98x-7q72) |
-| `zod` | `^4.4.3` | `4.4.3` | |
+| `zod` | `^4.6.7` | `4.6.7` | |
 | *dev* `@types/bcrypt` | `^5.0.2` | `5.0.2` | |
 | *dev* `@types/express` | `^5.0.6` | `5.0.6` | v5, alineado con `express` |
 | *dev* `@types/jsonwebtoken` | `^9.0.9` | **`9.0.10`** | |
-| *dev* `@types/multer` | `^2.2.0` | `2.2.0` | |
 | *dev* `@types/node` | `^22.13.14` | **`22.20.1`** | |
 | *dev* `@types/supertest` | `^6.0.2` | **`6.0.3`** | |
 | *dev* `supertest` | `^7.0.0` | **`7.2.2`** | |
@@ -383,7 +392,7 @@ mirá el rango que declara quien las necesita.
 
 | Paquete | Declarado | Resuelto |
 |---|---|---|
-| `zod` | `^4.4.3` | `4.4.3` |
+| `zod` | `^4.6.7` | `4.6.7` |
 | *dev* `typescript` | `^6.0.2` | `6.0.3` |
 | *dev* `vitest` | `^4.1.5` | `4.1.10` |
 
@@ -405,7 +414,6 @@ No están declaradas por nosotros, pero cada una explica un comportamiento del s
 | `lightningcss` | `1.32.0` · `@tailwindcss/oxide` `4.3.2` | binarios nativos de Tailwind v4 |
 | ~~`@mapbox/node-pre-gyp`~~ | ya no está en el árbol | traía `bcrypt@5.1.1` — **fue el origen real del warning de `url.parse()`** (atribuido a Multer durante meses, D-036). Se fue al bumpear a `bcrypt@6.0.0` (2026-09-10), que usa `node-gyp-build` en su lugar |
 | `body-parser` `1.20.6` · `qs` `6.15.3` | | vía Express 4 |
-| `busboy` | `1.6.0` | vía Multer |
 | `libsql` (binario nativo) | `0.5.29` | motor de `@libsql/client` |
 | `playwright-core` | `1.62.0` | |
 | `db0` | `0.3.4` | capa de base de Nitro. **Nada la usa** y arrastra §12.7 |

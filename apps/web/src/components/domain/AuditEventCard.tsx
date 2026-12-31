@@ -24,7 +24,7 @@ const ROL: Record<ActorRole, string> = {
 interface AuditEventCardProps {
   timestampLabel: string
   title: string
-  category: { key: AuditCategory; label: string }
+  category?: { key: AuditCategory; label: string }
   actor: { role: ActorRole; roleLabel: string; name: string }
   txid: string | null
   labels: { copy: string; copied: string }
@@ -46,14 +46,16 @@ export function AuditEventCard({
     <article className={cn('flex flex-col gap-s2', CARD_SHELL_DENSE, className)}>
       <div className="flex items-start justify-between gap-s2">
         <span className="text-caption text-text-muted">{timestampLabel}</span>
-        <span
-          className={cn(
-            'shrink-0 rounded-full px-s2 py-s1 text-caption font-medium',
-            CATEGORIA[category.key]
-          )}
-        >
-          {category.label}
-        </span>
+        {category ? (
+          <span
+            className={cn(
+              'shrink-0 rounded-full px-s2 py-s1 text-caption font-medium',
+              CATEGORIA[category.key]
+            )}
+          >
+            {category.label}
+          </span>
+        ) : null}
       </div>
 
       <h3 className="text-body font-bold text-text-primary">{title}</h3>

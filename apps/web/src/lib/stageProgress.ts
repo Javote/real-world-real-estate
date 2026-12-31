@@ -1,17 +1,17 @@
 import type { ProjectStatus } from '@plataforma/shared'
+import { avanceDeEtapas } from '@plataforma/shared/avance'
 import type { TimelineStage } from '#/components/domain/ProgressTimeline'
 import type { StatusTone } from '#/components/domain/StatusPill'
 
 export const TONO_PROYECTO: Record<ProjectStatus, StatusTone> = {
   planning: 'info',
   in_progress: 'pending',
-  delayed: 'pending',
   completed: 'verified'
 }
 
-export function avanceDeStages(stages: readonly { state: string }[]): number {
-  if (!stages.length) return 0
-  return Math.round((stages.filter((s) => s.state === 'Completed').length / stages.length) * 100)
+/** El avance ponderado por el peso de cada etapa (D-112). */
+export function avanceDeStages(stages: readonly { state: string; weightBps: number }[]): number {
+  return avanceDeEtapas(stages)
 }
 
 export function timelineDeStages(

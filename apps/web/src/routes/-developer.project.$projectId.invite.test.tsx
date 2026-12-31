@@ -1,11 +1,15 @@
+// @vitest-environment jsdom
+// happy-dom valida el formulario más estricto que un navegador: no recorta los espacios de un
+// `type="email"` y da `stepMismatch` en 285000.5 con `step="0.01"`, así que el submit no sale.
+
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
-import { dictionary } from '#/i18n/dictionary'
+import { esAR } from '#/i18n/dictionary'
 import { autenticarComo, DEVELOPER_USER, montarRuta } from './-test-mount'
 import { Route } from './developer.project.$projectId.invite'
 
-const t = dictionary['es-AR']
+const t = esAR
 
 type Unidad = Awaited<ReturnType<typeof api.listProjectUnits>>[number]
 
@@ -245,12 +249,16 @@ describe('/developer/project/$projectId/invite', () => {
     fireEvent.click(c.enviar)
 
     await waitFor(() =>
-      expect(crear).toHaveBeenCalledWith('p1', {
-        unitId: 'u1',
-        investorEmail: 'ana@example.com',
-        amountMinorUnits: 28_500_050,
-        currency: 'EUR'
-      })
+      expect(crear).toHaveBeenCalledWith(
+        'p1',
+        {
+          unitId: 'u1',
+          investorEmail: 'ana@example.com',
+          amountMinorUnits: 28_500_050,
+          currency: 'EUR'
+        },
+        expect.any(String)
+      )
     )
     await waitFor(() => expect(router.state.location.pathname).toBe('/developer/project/p1/units'))
   })
@@ -271,7 +279,8 @@ describe('/developer/project/$projectId/invite', () => {
     await waitFor(() =>
       expect(crear).toHaveBeenCalledWith(
         'p1',
-        expect.objectContaining({ amountMinorUnits: 50_000, currency: 'USD' })
+        expect.objectContaining({ amountMinorUnits: 50_000, currency: 'USD' }),
+        expect.any(String)
       )
     )
   })

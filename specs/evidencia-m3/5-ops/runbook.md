@@ -35,11 +35,16 @@ Done once. Requires Render and Turso accounts (both free, no card).
 ### 1.1 · Database on Turso
 
 ```bash
-turso auth login                                  # opens the browser
-turso db create propnexus                         # free: 5 GB · 500M reads · 10M writes/month
-turso db show propnexus --url                     # → libsql://propnexus-<org>.<region>.turso.io
-turso db tokens create propnexus                  # → the DATABASE_AUTH_TOKEN
+turso auth login                                         # opens the browser
+turso group create propnexus --location aws-us-west-2    # Render's region (Oregon)
+turso db create propnexus-west --group propnexus         # free: 5 GB · 500M reads · 10M writes/month
+turso db show propnexus-west --url                       # → libsql://propnexus-west-<org>.aws-us-west-2.turso.io
+turso db tokens create propnexus-west                    # → the DATABASE_AUTH_TOKEN
 ```
+
+**The database goes in the API's region.** With Render in Oregon and the database in Virginia, each
+round trip to the database cost ~70–120 ms; in the same region, ~16 ms. A database cannot move
+between groups: changing region means a new database loaded from a `.dump`.
 
 Keep both values: they go into the Render dashboard, **never into the repository**.
 
@@ -81,11 +86,13 @@ shows a CORS error. The API is not down — its allowlist does not include that 
 
 ### 1.3 · Seeding the demo accounts
 
-The free tier **has no remote shell**, so the seed runs from your machine against Turso.
+The free tier **has no remote shell**, so the seed runs from your machine against Turso. **It is
+`db:seed:produccion`, not `db:seed`**: the local one uses the passwords published
+in the repository and refuses to run against anything but a SQLite file on disk.
 
 **The seed does NOT print passwords that came from the environment** — it prints `(from
 SEED_ADMIN_PASSWORD)`. This is deliberate, pinned by a test
-(`apps/api/test/seed-credentials.test.ts`), and it is why this procedure has **two steps**: if you
+(`apps/api/test/seed-demo.test.ts`), and it is why this procedure has **two steps**: if you
 generate the passwords inline with `$(openssl …)`, nobody ever sees them and you end up with five
 accounts whose credentials nobody knows — with no remote shell to fix it.
 
@@ -101,21 +108,21 @@ echo "the other four     → $DEMO_PW"
 Only then, **in that same shell** (the variables only exist there):
 
 ```bash
-DATABASE_URL='libsql://propnexus-<org>.<region>.turso.io' \
-DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus)" \
+DATABASE_URL='libsql://propnexus-west-<org>.aws-us-west-2.turso.io' \
+DATABASE_AUTH_TOKEN="$(turso db tokens create propnexus-west)" \
 SEED_ADMIN_PASSWORD="$ADMIN_PW" \
 SEED_DEMO_PASSWORD="$DEMO_PW" \
 JWT_SECRET=anything-the-seed-signs-nothing \
-pnpm --filter @plataforma/api db:seed
+pnpm --filter @plataforma/api db:seed:produccion
 ```
 
-`$(turso db tokens create propnexus)` avoids copying and pasting the token. Tokens are
+`$(turso db tokens create propnexus-west)` avoids copying and pasting the token. Tokens are
 **additive**: creating a new one does not invalidate the one already in Render. What does break the
 deployed API is `turso db tokens invalidate`, which kills **all of them** at once — do not run it.
 
-**The passwords are mandatory against Turso and the seed fails without them:** the local
-seed credentials are published in the repository, and seeding them into a deployed instance would
-leave an admin account with known credentials. The ones you stored in the first step are the ones
+**The passwords are mandatory and `db:seed:produccion` fails without them, before writing
+anything:** it has no defaults. The local seed's credentials are published in the repository, and
+seeding them into a deployed instance would leave an admin account with known credentials. The ones you stored in the first step are the ones
 you hand to a reviewer.
 
 Migrations do **not** need to be run by hand: they are part of the API's `startCommand` and are
@@ -197,8 +204,8 @@ for real on Cardano Preprod.
    already-anchored threads unreachable, with no visible error.
 3. **Fund the address the generator printed** from the
    [faucet](https://docs.cardano.org/cardano-testnets/tools/faucet) — **Preprod**, not Preview. An
-   anchor costs ~0.17 tADA and the reference script of step 6 locks ~11 tADA, so it is more than
-   enough.
+   anchor costs ~0.17 tADA and the reference scripts of step 6 lock ~11 tADA (v1) and ~14.5 tADA
+   (v2), so it is more than enough.
 
    **The faucet asks for an address, not a key.** It must be exactly the one the service uses; the
    API prints it again at startup (`Wallet de servicio: addr_test1…`) so it can be compared without
@@ -231,25 +238,27 @@ for real on Cardano Preprod.
    says so — `AnchorPort listo en modo "disabled"`, with the reason on the line above — and every
    anchor is rejected, so it never writes a TXID that does not exist. It is the safe state, not the
    good state: until they are loaded, the platform records but does not prove.
-6. **Publish the validator as a reference script.** Done **once per network**, as soon as the
-   wallet is funded, independent of the previous steps:
+6. **Publish the validators as reference scripts**, v1 and v2. Done **once per network**, as soon
+   as the wallet is funded, independent of the previous steps:
 
    ```bash
-   BLOCKFROST_API_KEY='<key>' \
+   CARDANO_PROVIDER=koios \
    SERVICE_WALLET_PRIVATE_KEY="$(cat ~/propnexus-wallet-preprod.key)" \
    pnpm --filter @plataforma/cardano ref:publish
    ```
 
-   It leaves a UTxO holding the validator at the wallet's address. From then on, every thread
-   transaction **references** it instead of carrying it: from 2,890 to 599 bytes, from 0.2976 to
-   0.2317 tADA. **It is idempotent**: running it twice does not publish twice or spend again.
+   It leaves one UTxO per version at the wallet's address, each holding its validator. From then
+   on, every thread transaction **references** the one for its version instead of carrying it: for
+   v1, from 2,890 to 599 bytes and from 0.2976 to 0.2317 tADA. **It is idempotent, per version**: a
+   version already published is not published again and spends nothing.
 
-   It locks ~11 tADA — the minimum Cardano requires for a UTxO holding a script, not value.
+   It locks ~11 tADA (v1) and ~14.5 tADA (v2) — the minimum Cardano requires for a UTxO holding a script, not value.
    It stays in the wallet and can be recovered with a deliberate transaction.
 
    ⚠ **Restart the API afterwards.** The reference script is discovered when the process starts: an
-   instance already running keeps attaching the validator until the next deploy or restart. It
-   breaks nothing; it just overpays.
+   instance already running keeps attaching the validator until the next deploy or restart. At
+   start-up the API logs what it found: `Reference scripts: v1 <txid>#0 · v2 <txid>#0`, or
+   `sin publicar` (not published). It breaks nothing; it just overpays.
 
 **Verify an anchor against the chain**, without the key, with the TXID the endpoint returns:
 
@@ -285,13 +294,110 @@ On Preprod a block takes ~20 s, so reconciling right after anchoring usually ret
 
 ## 2 · Everyday deploy
 
-Push to `main`. Render rebuilds **both services on every push**, whatever it touches.
+**Production always runs the latest commit on `main`** (owner, 2026-12-15): every push runs CI and,
+when green, deploys all four services. There is no `buildFilter`.
 
-**The `buildFilter`s are declared and do not filter.** Measured on 2026-08-27: commit `ee357df`
-touched only three documentation files — no `render.yaml` involved — and triggered new deploys of both
-services, with `trigger = new_commit`, exactly the case where they should apply. The filters are
-correctly registered on Render's side, and none of the three exceptions Render documents applies.
-**Cause undetermined.**
+Push to `main`. **Render deploys only if every GitHub check on the commit passes**
+(`autoDeployTrigger: checksPass` on both services, since 2026-10-07; pinned by
+`apps/api/test/render-config.test.ts`). Per Render's docs, a check passes if it concludes `success`,
+`neutral` or `skipped`; **if any check fails, or the commit has none, there is no deploy**. Until
+that day both services were on `commit` and deployed without looking at CI: the six `SPEC-614`
+commits of 2026-10-06 reached production with CI red.
+
+What this means in practice:
+
+- **The deploy starts when CI finishes**, not on push: about 5 minutes later, the slowest job.
+- **Red CI = nothing deploys.** The fix is a new commit; the deploy ships with it, and it includes
+  the earlier ones.
+- **A commit cancelled by `cancel-in-progress`** (two pushes in a row) does not deploy on its own:
+  it ships with the next one.
+- **Every push to `main` runs CI, even a `.md`-only one** (since 2026-12-15; on a PR, the `paths` in
+  `ci.yml` still skip it): a commit without checks does not deploy, and production fell behind.
+- **The rollback in §3 and the dashboard's Manual Deploy do not wait for CI**: they are manual, on
+  purpose.
+- **How to check it is still on:** `render services list -o json` shows
+  `"autoDeployTrigger": "checksPass"` and no `buildFilter` on all four. The Blueprint does not always
+  apply or remove a field on its own (it happened with `NODE_ENV`, see `render.yaml`).
+
+**Until 2026-12-15 there was a `buildFilter`** (below, how it was built) and CI skipped `.md`-only
+commits. Both went because production fell behind the latest commit: a docs or test commit did not
+deploy, and on 2026-10-21 (`95e4ea4`, the fix for a red run, in `ignoredPaths`) and on 2026-12-15
+(the PR #1 merge: 14 commits, the last one only a test) code was left undeployed. With several
+commits in one push there was no proven rule: `9cce336` (three commits, the last one outside the
+filter) did deploy (§5).
+
+Until 2026-09-22, Render rebuilt **both services on every push**, whatever it touched.
+
+**The `buildFilter`s were declared and did not filter.** Measured on 2026-08-27: commit `ee357df`
+touched only three documentation files — no `render.yaml` involved — and triggered new deploys of
+both services, with `trigger = new_commit`, exactly the case where they should apply. Measured again
+on 2026-09-22, over the API's last 100 deploys: **57 came from commits the filter excludes** (38
+documentation-only, 17 `apps/web`-only).
+
+**The cause, fixed on 2026-09-22: the `rootDir: .`** both services had. Render's docs say that with a
+root directory *"Render only triggers an autodeploy if your changes affect files anywhere under that
+directory"*, and with `.` the whole repository falls inside it. The `rootDir` was removed and
+`ignoredPaths` were added (documentation, tests, test configs). **It worked:** on 2026-10-05, still
+on `autoDeployTrigger: commit`, `43055c0` (only `apps/web`) and `64abcc1` (only `.github/`) did not
+deploy the API. Watch out: a field removed from the Blueprint may not be removed from the service
+(it happened with `NODE_ENV`, see `render.yaml`).
+
+**The web app installed twice.** On a static site, Render runs its own `pnpm install` of the whole
+workspace before the `buildCommand` (12.8 s of the ~33 s deploy), so the `--filter` saved nothing
+and the cache filled up again with the API's dependencies. Since 2026-09-22 the web app declares
+`SKIP_INSTALL_DEPS=true` and the only install is the `buildCommand`'s. The API does not need it: on
+a web service Render does not install on its own.
+
+### The deploy that coincides with the inactivity shutdown — 2026-09-22
+
+**Every failed API deploy of the preceding weeks had the same cause, and it was not the code.** On
+the free plan, Render puts the service to sleep after **15 minutes without any HTTP request**, and
+doing so sends `SIGTERM` to **all** its instances, including the one being deployed. If a deploy
+starts 13-15 minutes after the last request, the shutdown lands in the middle of its startup: the
+new instance dies, Render keeps scanning for a port that no longer exists until its 15-minute
+timeout, the deploy ends `update_failed`, and **the API stays down for ~18 minutes**.
+
+Verified on three of the five `update_failed` among the last 100 deploys, reading the logs with
+instance and type (`render logs … --output json`): between the previous `Your service is live` and
+the `SIGTERM` there are **zero requests and exactly 15:00 minutes**, all three times (`b10afdf`:
+19:45:51 → 20:00:51; `d69d059`: 16:57:45 → 17:12:45; `9054681`: 17:34:50 → 17:49:50). The "slow"
+deploys (>400 s) are not a different problem: they are the ones queued behind one of these.
+
+**It does not depend on the kind of commit.** That documentation-only commits failed more often was
+a timing coincidence: the documentation commit tends to arrive a while after the code commit, right
+in the 13-15 minute window. Of the five failures, one was an API code commit.
+
+**How to avoid it, by cost:**
+
+1. **A request to the API** (`curl -s https://propnexus-api.onrender.com/health`) when CI finishes:
+   it resets the 15-minute counter, and the deploy (~2.5 min) finishes with room to spare.
+2. **Deploy less**: the `buildFilter` above, until 2026-12-15. Today every push deploys.
+3. **A periodic ping** (every <15 min) that keeps the service awake. It would also remove the cold
+   start of the first visit. **Owner's decision:** the free plan gives 750 hours per month **per
+   workspace**, shared with other free services. One service awake all month is ~720 h: if another
+   one also consumes hours, the workspace runs out and Render suspends them until the end of the
+   month.
+
+**A request during the hang unstuck it, once.** On 2026-10-07, the deploy of `fb81ba9` started 13
+minutes after the last request — a production check —: `SIGTERM` to the old instance (16:58:44) and
+to the new one (16:58:46), and nothing else in the logs. At 17:07 a `curl` to `/health` started a
+fresh instance, and at 17:08:24 Render declared the deploy `live`, with no redeploy. Seen only once:
+if it does not happen, there is the `update_failed` and the redeploy.
+
+**This corrects two earlier diagnoses**, which blamed the same symptom on something else: the
+2026-09-04 incident (*"it started fine fourteen minutes earlier"*) and the 2026-09-22 one (blamed on
+*"a slow Blockfrost"*). Both are this pattern.
+
+### "No open HTTP ports detected on 0.0.0.0, continuing to scan…"
+
+It shows up in deploys while Render looks for the port, and it is not an error: on 2026-09-22, ~10 s
+after `API listening`; on 2026-10-07, 13 s before. The API opens the port before initializing the
+`AnchorPort` (on purpose, since 2026-09-22). But initializing it in `real` mode imports Lucid, which
+**blocks the event loop**: measured locally, a single 2.1 s block on a 12-core machine, and on the
+free plan's 0.1 CPU that is ~38 s. While it lasts, the process does not respond. In the three
+startups of 2026-10-07, `AnchorPort listo` arrived 48-60 s after `API listening`, and Render declared
+`live` before that (in the only deploy, 33 s after `API listening` and 15 s before `AnchorPort
+listo`).
 
 What it costs: build minutes and a cold restart per commit. It no longer costs evidence — since R2,
 a redeploy takes nothing with it (§1.4). Before assuming a documentation commit is free, check: it
@@ -305,6 +411,9 @@ and with no errors in the logs. The status did not show it: you had to look at t
 **The asymmetry is the danger, not the lag.** Production ended up with the new front end talking to
 the old API, and since the schemas in `packages/shared` are `z.strictObject`, a missing field breaks
 the whole parse: a screen that used to work stopped working without Render saying anything.
+
+It is the flip side of the `buildFilter`: we already knew Render sometimes deploys **too much**, and
+now we know it sometimes deploys **too little**. Both lead to the same rule.
 
 > **After resuming a service, check each one's commit — not that they say `live`.**
 >
@@ -363,12 +472,16 @@ it is a new migration that undoes it — never editing the one already applied.
 Turso free includes **1 day of point-in-time restore**:
 
 ```bash
-turso db shell propnexus                          # inspection
-turso db create propnexus-restore --from-db propnexus --timestamp <ISO-8601>
+turso db shell propnexus-west                                         # inspection
+turso db create propnexus-restore --group propnexus --from-db propnexus-west --timestamp <ISO-8601>
 ```
 
 Restoring creates a **new** database: point `DATABASE_URL` at it and redeploy. The original is not
-overwritten until you are sure.
+overwritten until you are sure. It needs `--group propnexus`: `--from-db` does not copy across groups.
+
+**Rolling back the region change** (2026-10-06): `propnexus`, in Virginia, is the database from
+before the cutover and has received no writes since. Going back means pointing `DATABASE_URL` and one
+of its tokens at it, knowing it loses whatever was written in Oregon after the cutover.
 
 ### The service worker
 
@@ -401,6 +514,8 @@ on every navigation: the removal worker arrives on the first visit after the dep
 | The API does not start, the log says `STORAGE_DRIVER=s3 exige …` | An `S3_*` variable is missing | On purpose. Load the variable in the dashboard and restart (§1.4) |
 | Service suspended mid-month | The 750 hours ran out | Someone set up a keep-warm. Remove it (§Accepted limitations) |
 | A service stuck on an old commit, both `live` and no errors | The push arrived while the service was suspended | Resuming does not recover it. `render deploys create <srv-id>` (§2) |
+| A push with green CI and **no deploy** in `render deploys list` | Render did not create it. With a `buildFilter`, and no pattern in the files: `dab082d` (2026-10-02) and `fb81ba9` (2026-10-07); in the same period, `9cce336` (three commits, the last one outside the filter) was created | `render deploys create <srv-id> --commit <sha> --wait`, the API before the web app (§2). Caught by checking each service's commit after every push, not only after resuming (§2) |
+| Deploy in `update_in_progress` and `SIGTERM` to the old instance **and** the new one, ~15 min after the last request | The free tier puts the service to sleep after 15 min without requests, and that kills the instance being deployed | A request to `/health` (§2, "The deploy that coincides with the inactivity shutdown"). If it does not unstick it, wait for `update_failed` and redeploy |
 | Screens that used to work start failing to parse | Front end and API on different commits | Same case as above. The `z.strictObject` schemas in `packages/shared` make it strict: a missing field breaks the whole parse |
 | `ERR_PNPM_OUTDATED_LOCKFILE` in the build | A `package.json` was edited without `pnpm install` | CI catches it first; if it got here, run `pnpm install` and commit the lockfile |
 | `Port scan timeout reached, no open ports detected` and then `Timed Out` | The build succeeded and the process **never listened**. The `startCommand` is `migrate && server` | Read the startup lines in order (below). Render takes ~15 min to declare it dead and on the free tier **the old instance is already gone**: it is an outage, not a degradation |
@@ -416,17 +531,21 @@ where the log stops tells you where the process hung:
 [migrate] conectando a la base                       ← migrate started ("connecting to the database")
 [migrate] sin migraciones pendientes                 ← migrate finished ("no pending migrations", or "N applied")
 [arranque] migraciones listas, levantando la API     ← server.js started ("migrations ready, starting the API")
+API listening on http://localhost:10000              ← listening: from here Render can declare it live
 AnchorPort listo en modo "real"                      ← the anchoring port resolved
-API listening on http://localhost:10000              ← listening: here the deploy goes live
 ```
 
-A healthy startup prints all five in about 5 seconds. If the second is missing, the database is not
-responding and a 120 s ceiling cuts it off with `la base no respondió en 120s`. If the first three
-are there and the last one is not, the problem is the server, not the migration.
+Cold, on the free plan, a healthy startup reaches `API listening` in under a minute and
+`AnchorPort listo` one minute later (measured on 2026-10-07). If the second is missing, the database
+is not responding and a 120 s ceiling cuts it off with `la base no respondió en 120s`. If the first
+three are there and `API listening` is not, the problem is the server, not the migration.
 
 **This exists because of the 2026-09-04 incident**, when none of these lines were printed: a startup
 hung in the migration and one hung in the server looked exactly the same — an empty log — and the
-API was down for ~18 minutes over a documentation-only commit.
+API was down for ~18 minutes over a documentation-only commit. **Corrected on 2026-09-22:** that
+startup did not hang; Render shut it down for inactivity (§2, "The deploy that coincides with the
+inactivity shutdown"). The startup logs are still worth what they say: without them it could not
+have been seen.
 
 Logs: **Dashboard → the service → Logs** (or `render logs -r <service>`). There is no shell: what is
 not logged cannot be inspected. That is why the API **fails at startup** instead of failing on a
@@ -495,7 +614,7 @@ INSERT INTO Dossier (id, unitId, masterHash, compiledAt, shareToken, status, sig
    1788447381415, NULL, 'compiled', NULL, NULL, NULL);
 ```
 
-Applied with `turso db shell propnexus < file.sql`. **This is not a migration and does not belong in
+Applied with `turso db shell propnexus-west < file.sql`. **This is not a migration and does not belong in
 `apps/api/migrations/`**: there it would apply itself, on every startup, against any database.
 
 Points 1 and 2 are reverted as admin: the two new memberships have no delete endpoint (done with

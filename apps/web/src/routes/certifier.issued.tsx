@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { api } from '#/api/port'
+import { claveDeError } from '#/api/claveDeError'
+import { certificadoQueries } from '#/api/queries'
 import { HashChip } from '#/components/domain/HashChip'
 import { Loading } from '#/components/domain/Loading'
 import { StatusPill } from '#/components/domain/StatusPill'
@@ -10,22 +11,30 @@ import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL, CARD_SHELL_EMPTY } from '#/lib/cardShell'
 import { cn } from '#/lib/cn'
 
-export const Route = createFileRoute('/certifier/issued')({ component: IssuedCertificates })
+export const Route = createFileRoute('/certifier/issued')({
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(certificadoQueries.lista())
+  },
+  component: IssuedCertificates
+})
 
 function IssuedCertificates() {
   const { t, locale } = useTranslation()
 
-  const { data, isPending } = useQuery({
-    queryKey: ['certifier', 'certificates'],
-    queryFn: () => api.listCertificates()
-  })
+  const { data, error } = useQuery(certificadoQueries.lista())
 
   return (
     <PanelLayout title={t('certifier.issued.title')} context={t('certifier.issued.context')}>
       <section data-testid="CER-ISSUED-LIST-001">
-        {isPending ? (
-          <Loading />
-        ) : data?.items.length ? (
+        {!data ? (
+          error ? (
+            <p role="alert" className={CARD_SHELL_EMPTY}>
+              {t(claveDeError(error))}
+            </p>
+          ) : (
+            <Loading />
+          )
+        ) : data.items.length ? (
           <ul className="flex flex-col gap-s3">
             {data.items.map((c) => {
               const anclado = c.txid !== null

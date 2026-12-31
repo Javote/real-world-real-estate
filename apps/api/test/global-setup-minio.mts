@@ -5,6 +5,10 @@ const RAIZ = path.resolve(import.meta.dirname, "../../..");
 const COMPOSE = path.join(RAIZ, "compose.dev.yml");
 const SALUD = `${process.env.S3_ENDPOINT ?? "http://localhost:9000"}/minio/health/live`;
 
+// Un proyecto de compose propio: la suite arranca sin restos de otra corrida y se lleva su volumen al
+// terminar, sin tocar el de `docker compose up`.
+const PROPIO = ["compose", "-p", "propnexus-test", "-f", COMPOSE];
+
 const ARRANQUE_MAX_MS = 90 * 1000;
 
 function docker(...args: string[]): string {
@@ -41,11 +45,10 @@ export async function setup(): Promise<void> {
   }
 
   try {
-    docker("compose", "-f", COMPOSE, "up", "-d", "minio");
+    docker(...PROPIO, "down", "-v");
+    docker(...PROPIO, "up", "-d", "minio");
   } catch (error) {
-    throw new Error(
-      `No se pudo levantar MinIO. ¿Está corriendo el daemon de Docker?\n${String(error)}`
-    );
+    throw new Error(`No se pudo levantar MinIO.\n${String(error)}`);
   }
 
   process.env.MINIO_LEVANTADO_POR_LA_SUITE = "1";
@@ -56,7 +59,7 @@ export async function teardown(): Promise<void> {
   if (process.env.MINIO_LEVANTADO_POR_LA_SUITE !== "1") return;
 
   try {
-    docker("compose", "-f", COMPOSE, "stop", "minio");
+    docker(...PROPIO, "down", "-v");
   } catch {
     console.error("[minio] no se pudo detener; queda corriendo.");
   }

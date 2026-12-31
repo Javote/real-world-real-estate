@@ -1,17 +1,22 @@
-import bcrypt from "bcrypt";
+import { Effect } from "effect";
 import { afterAll, describe, expect, it } from "vitest";
-import { createId } from "../src/db/id";
-import { compileDossier } from "../src/domain/dossier";
-import { transitionStage } from "../src/domain/stage-transition";
-import { db } from "../src/lib/db";
-import { crearStageMinteado } from "./helpers/stages";
+import { sembrarUnidadVendida } from "../src/db/fixtures.js";
+import { createId } from "../src/db/id.js";
+import { transitionStage } from "../src/domain/stage-transition.js";
+import { db } from "../src/lib/db.js";
+import { leerDeLaUnidad } from "../src/modules/dossier/casos.js";
+import { capaDeProduccion } from "../src/platform/servicios/correr.js";
+import { crearStageMinteado } from "./helpers/stages.js";
 
 afterAll(async () => {
   await db.destroy();
 });
 
-describe("compileDossier — recompila cuando lo que compromete cambió", () => {
-  it("el masterHash cambia al completar un stage del proyecto", async () => {
+const leer = (unitId: string) =>
+  Effect.runPromise(leerDeLaUnidad(unitId).pipe(Effect.provide(capaDeProduccion)));
+
+describe("el dossier se calcula al leerlo, cuando lo que compromete cambió", () => {
+  it("el masterHash cambia al completar un stage del proyecto, y leerlo no escribe la fila", async () => {
     const ahora = new Date();
 
     const proyecto = createId();
@@ -22,7 +27,6 @@ describe("compileDossier — recompila cuando lo que compromete cambió", () => 
         slug: `spec-018-a5-recompile-${proyecto}`,
         name: "SPEC-018 A5 — recompilar dossier",
         city: "Buenos Aires",
-        status: "in_progress",
         totalUnits: 1,
         estimatedDelivery: ahora,
         createdAt: ahora,
@@ -36,7 +40,6 @@ describe("compileDossier — recompila cuando lo que compromete cambió", () => 
       .values({
         id: investorId,
         email: `dossier-recompile-${investorId}@test.local`,
-        passwordHash: await bcrypt.hash("dossier-recompile-pass", 10),
         fullName: "Investor SPEC-018 A5",
         role: "buyer",
         isActive: true,
@@ -45,26 +48,19 @@ describe("compileDossier — recompila cuando lo que compromete cambió", () => 
       })
       .execute();
 
-    const unitId = createId();
-    await db
-      .insertInto("Unit")
-      .values({
-        id: unitId,
-        projectId: proyecto,
-        unitReference: `SPEC018-A5-RECOMPILE-${unitId}`,
-        status: "sold",
-        priceMinorUnits: 5_000_000,
-        currency: "USD",
-        investorId,
-        createdAt: ahora,
-        updatedAt: ahora
-      })
-      .execute();
+    const { unitId } = await sembrarUnidadVendida(db, {
+      projectId: proyecto,
+      investorId,
+      unitReference: `SPEC018-A5-RECOMPILE-${investorId}`,
+      floor: 1,
+      sizeM2: 40,
+      priceMinorUnits: 5_000_000,
+      currency: "USD"
+    });
 
-    const primero = await compileDossier(unitId);
-    expect(primero).not.toBeNull();
-    const dossierId = primero!.id;
-    const hashInicial = primero!.masterHash;
+    const primero = await leer(unitId);
+    const dossierId = primero.id;
+    const hashInicial = primero.masterHash;
 
     const stage = await crearStageMinteado({
       projectId: proyecto,
@@ -76,17 +72,16 @@ describe("compileDossier — recompila cuando lo que compromete cambió", () => 
     await transitionStage({ stageId: stage.id, to: "InProgress", actorUserId: investorId });
     await transitionStage({ stageId: stage.id, to: "Completed", actorUserId: investorId });
 
-    const segundo = await compileDossier(unitId);
-    expect(segundo).not.toBeNull();
-    expect(segundo!.id).toBe(dossierId);
-    expect(segundo!.masterHash).not.toBe(hashInicial);
+    const segundo = await leer(unitId);
+    expect(segundo.id).toBe(dossierId);
+    expect(segundo.masterHash).not.toBe(hashInicial);
+    expect(segundo.status).toBe("compiled");
 
     const fila = await db
       .selectFrom("Dossier")
       .select(["id", "masterHash"])
       .where("unitId", "=", unitId)
       .executeTakeFirstOrThrow();
-    expect(fila.id).toBe(dossierId);
-    expect(fila.masterHash).toBe(segundo!.masterHash);
+    expect(fila).toEqual({ id: dossierId, masterHash: "" });
   });
 });

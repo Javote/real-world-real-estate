@@ -1,10 +1,10 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { anchorPort } from "../src/lib/anchor";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { anchorPort } from "../src/lib/anchor.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 let proyecto: string;
 let tokenAdmin: string;
@@ -414,6 +414,12 @@ describe("PATCH /evidence/:id con stageId", () => {
     const origen = await crearStage(998_060);
     const destino = await crearStage(998_061);
     const evidenciaId = await subirEvidencia(origen, "para-mover");
+    // Solo se mueve la de antes de las firmas: una firmada es 409 (evidencia-firmada.test.ts).
+    await db
+      .updateTable("Evidence")
+      .set({ signatureId: null })
+      .where("id", "=", evidenciaId)
+      .execute();
 
     const res = await request(app)
       .patch(`/api/v1/evidence/${evidenciaId}`)

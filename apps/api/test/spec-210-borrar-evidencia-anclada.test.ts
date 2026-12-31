@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { storage } from "../src/lib/storage";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { storage } from "../src/lib/storage.js";
+import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 let tokenAdmin: string;
@@ -80,7 +81,7 @@ async function anclarEvidencia(evidenceId: string, status: "Confirmed" | "Pendin
       txid: status === "Failed" ? null : createId().padEnd(64, "0"),
       network: status === "Failed" ? null : "Preprod",
       outputRef: null,
-      blockTimestamp: null,
+      blockTimestamp: status === "Confirmed" ? ahora : null,
       createdAt: ahora,
       updatedAt: ahora
     })
@@ -94,7 +95,7 @@ async function meterEnBundle(evidenceId: string) {
     .values({
       id: createId(),
       projectId: proyecto,
-      stageId: await crearStage(Math.floor(Math.random() * 1_000_000) + 900_000),
+      stageId: await crearStage(siguienteOrden()),
       commitmentHash: "c".repeat(64),
       createdById: null,
       createdAt: ahora

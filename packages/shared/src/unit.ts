@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY, MINOR_UNITS } from "./descripciones";
 import { txidSchema } from "./hashes";
 import { stageStateSchema } from "./stage";
 
@@ -10,31 +11,18 @@ export const createUnitSchema = z.strictObject({
   unitReference: z.string().min(1).max(20),
   floor: z.number().int().optional(),
   sizeM2: z.number().int().positive().optional(),
-  priceMinorUnits: z.number().int().nonnegative().optional(),
-  currency: z.string().length(3).optional()
+  priceMinorUnits: z.number().int().nonnegative().describe(MINOR_UNITS).optional(),
+  currency: z.string().length(3).describe(CURRENCY).optional()
 });
 export type CreateUnitInput = z.infer<typeof createUnitSchema>;
 
 export const updateUnitSchema = z.strictObject({
   floor: z.number().int().optional(),
   sizeM2: z.number().int().positive().optional(),
-  priceMinorUnits: z.number().int().nonnegative().optional(),
-  currency: z.string().length(3).optional()
+  priceMinorUnits: z.number().int().nonnegative().describe(MINOR_UNITS).optional(),
+  currency: z.string().length(3).describe(CURRENCY).optional()
 });
 export type UpdateUnitInput = z.infer<typeof updateUnitSchema>;
-
-export const buildingSchematicFloorSchema = z.strictObject({
-  floor: z.number().int().nullable(),
-  units: z.array(
-    z.strictObject({
-      id: z.string(),
-      unitReference: z.string(),
-      floor: z.number().int().nullable(),
-      status: unitStatusSchema
-    })
-  )
-});
-export type BuildingSchematicFloor = z.infer<typeof buildingSchematicFloorSchema>;
 
 export const unitSchema = z.strictObject({
   id: z.string(),
@@ -83,6 +71,7 @@ export const investorUnitStageSchema = z.strictObject({
   name: z.string(),
   sequenceOrder: z.number().int().positive(),
   state: stageStateSchema,
+  weightBps: z.number().int().nonnegative(),
   bundleId: z.string().nullable(),
   txid: txidSchema.nullable()
 });

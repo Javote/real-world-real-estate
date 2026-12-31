@@ -1,10 +1,11 @@
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { anchorPort } from "../src/lib/anchor";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { anchorPort } from "../src/lib/anchor.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 let contratoId: string;
@@ -108,7 +109,7 @@ async function bundleConArchivo(): Promise<{ bundleId: string; fileHash: string 
       id: stageId,
       projectId: proyecto,
       name: "Stage para reconcile-on-read",
-      sequenceOrder: 900_010 + Math.floor(Math.random() * 1000),
+      sequenceOrder: siguienteOrden(),
       state: "InProgress",
       validationCritical: false,
       createdAt: ahora,
@@ -197,6 +198,18 @@ describe("toda lectura con anchorStatus reconcilia su alcance", () => {
     expect(await estado(id)).toBe("Confirmed");
   });
 
+  it("GET /developer/documents", async () => {
+    const id = await anclajePendiente();
+    expect(await estado(id)).toBe("Pending");
+
+    const res = await request(app)
+      .get("/api/v1/developer/documents")
+      .set("Authorization", `Bearer ${tokenDev}`);
+    expect(res.status).toBe(200);
+
+    expect(await estado(id)).toBe("Confirmed");
+  });
+
   it("GET /contracts/:contractId/releases", async () => {
     const id = await anclajePendiente();
     expect(await estado(id)).toBe("Pending");
@@ -219,6 +232,29 @@ describe("toda lectura con anchorStatus reconcilia su alcance", () => {
     expect(res.status).toBe(200);
 
     expect(await estado(id)).toBe("Confirmed");
+  });
+
+  it("GET /certifier/stages/:id", async () => {
+    const { bundleId } = await bundleConArchivo();
+    const { stageId } = await db
+      .selectFrom("EvidenceBundle")
+      .select("stageId")
+      .where("id", "=", bundleId)
+      .executeTakeFirstOrThrow();
+
+    const res = await request(app)
+      .get(`/api/v1/certifier/stages/${stageId}`)
+      .set("Authorization", `Bearer ${tokenCert}`);
+    expect(res.status).toBe(200);
+    expect(res.body.bundle).toEqual({ id: bundleId, txid: null });
+
+    const anclaje = await db
+      .selectFrom("OnChainEvent")
+      .select(["status", "txid"])
+      .where("evidenceId", "=", res.body.evidence[0].id)
+      .executeTakeFirstOrThrow();
+    expect(anclaje.status).toBe("Confirmed");
+    expect(res.body.evidence[0].txid).toBe(anclaje.txid);
   });
 
   it("GET /evidence/:bundleId/proof/:fileHash", async () => {

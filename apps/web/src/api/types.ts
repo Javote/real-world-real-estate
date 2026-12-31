@@ -2,19 +2,9 @@ import type {
   AcceptInvitationResult,
   AuditAction,
   AuditEntityType,
-  BuildingSchematicFloor as BuildingSchematicFloorShared,
-  BundleFiles as BundleFilesShared,
-  CertifierInvitation as CertifierInvitationShared,
   ContractRelease as ContractReleaseShared,
   DeveloperContract as DeveloperContractShared,
-  DeveloperProfile as DeveloperProfileShared,
-  DeveloperProgressItem,
-  DeveloperProjectCreateResult,
-  DeveloperProjectDetail as DeveloperProjectDetailShared,
-  DeveloperProjectListItem,
   DeveloperUnitDirectoryEntry,
-  EvidenceBundleSummary,
-  EvidenceProof,
   EvidenceResponse,
   EvidenceType as EvidenceTypeShared,
   InvestorContract as InvestorContractShared,
@@ -23,17 +13,9 @@ import type {
   InvestorUnitListItem,
   InvestorUnitStage as InvestorUnitStageShared,
   InvitationResponse,
-  ProjectCoverResult,
-  ProjectDetail as ProjectDetailShared,
-  ProjectDocument as ProjectDocumentShared,
-  ProjectListItem,
-  ProjectMemberWithUser,
+  PaymentAttestationResponse,
   ProjectStatus as ProjectStatusShared,
-  PublicDossier as PublicDossierShared,
   Serialized,
-  StageEventSummary,
-  StageEvidenceSummary,
-  StageEvidenceUploadResult,
   StageResponse,
   StageState,
   UnitNewsEvent,
@@ -41,6 +23,7 @@ import type {
   UserRole,
   UserSummary as UserSummaryShared
 } from '@plataforma/shared'
+import type { EnElCable, Esquemas } from '@plataforma/shared/http-api'
 
 export type { LoginResponse, MeResponse, SessionUser, UserRole } from '@plataforma/shared'
 
@@ -50,32 +33,32 @@ export type EvidenceType = EvidenceTypeShared
 
 export type Stage = Serialized<StageResponse>
 
-export type Project = Serialized<ProjectListItem>
+export type Project = EnElCable<typeof Esquemas.ProyectoConEtapas>
 
-export type ProjectCreated = Serialized<DeveloperProjectCreateResult>
+export type ProjectCreated = EnElCable<typeof Esquemas.ProyectoCreado>
 
-export type ProjectCover = Serialized<ProjectCoverResult>
+export type ProjectCover = EnElCable<typeof Esquemas.PortadaCargada>
 
-export type ProjectMemberUser = Serialized<ProjectMemberWithUser>['user']
+export type ContractDocument = EnElCable<typeof Esquemas.DocumentoDelContrato>
 
-export type ProjectDetail = Serialized<ProjectDetailShared>
+export type ProjectDetail = EnElCable<typeof Esquemas.ProyectoConDetalle>
 
 export type UserSummary = Serialized<UserSummaryShared>
 
-export type CertifierInvitation = Serialized<CertifierInvitationShared>
+export type CertifierInvitation = EnElCable<typeof Esquemas.InvitacionACertificar>
 
 export type Evidence = Serialized<EvidenceResponse> & {
   stage?: Stage | null
   uploadedBy?: { id: string; email: string; fullName: string }
 }
 
-export type DeveloperProject = Serialized<DeveloperProjectListItem>
+export type DeveloperProject = EnElCable<typeof Esquemas.ProyectoConAvance>
 
-export type DeveloperProjectDetail = Serialized<DeveloperProjectDetailShared>
+export type DeveloperProjectDetail = EnElCable<typeof Esquemas.ProyectoDelDeveloper>
 
-export type DeveloperProfile = Serialized<DeveloperProfileShared>
+export type DeveloperProfile = EnElCable<typeof Esquemas.PerfilDelDeveloper>
 
-export type StageEvidenceAnchor = Serialized<StageEvidenceUploadResult>
+export type StageEvidenceAnchor = EnElCable<typeof Esquemas.EvidenciaSubida>
 
 export interface AuditEvent {
   id: string
@@ -98,15 +81,11 @@ export type DeveloperContract = Serialized<DeveloperContractShared>
 
 export type InvestorUnit = Serialized<InvestorUnitListItem>
 
-export type ProjectDocument = Serialized<ProjectDocumentShared>
+export type ProjectDocument = EnElCable<typeof Esquemas.DocumentoDelProyecto>
 
-export type ProjectStageDetail = Serialized<StageResponse> & {
-  evidences: Serialized<StageEvidenceSummary>[]
-  bundle: Serialized<EvidenceBundleSummary> | null
-  events: Serialized<StageEventSummary>[]
-}
+export type ProjectStageDetail = EnElCable<typeof Esquemas.EtapaDelProyecto>
 
-export type BuildingSchematicFloor = Serialized<BuildingSchematicFloorShared>
+export type BuildingSchematicFloor = EnElCable<typeof Esquemas.PisoDelEdificio>
 
 export type InvestorUnitStage = Serialized<InvestorUnitStageShared>
 
@@ -118,14 +97,14 @@ export type InvestorContract = Serialized<InvestorContractShared>
 
 export type ContractRelease = Serialized<ContractReleaseShared>
 
-export type BundleFiles = Serialized<BundleFilesShared>
+export type PaymentAttestation = Serialized<PaymentAttestationResponse>
 
-export type MerkleProof = Serialized<EvidenceProof>
+export type BundleFiles = EnElCable<typeof Esquemas.ArchivosDelPaquete>
+
+export type MerkleProof = EnElCable<typeof Esquemas.PruebaDeEvidencia>
 
 export type InvestorInvitation = Serialized<InvestorInvitationDetail>
 
 export type InvitationAcceptResult = Serialized<AcceptInvitationResult>
 
-export type PublicDossier = Serialized<PublicDossierShared>
-
-export type ProgressRow = Serialized<DeveloperProgressItem>
+export type ProgressRow = EnElCable<typeof Esquemas.AvanceDeLaEtapa>

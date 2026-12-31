@@ -1,10 +1,10 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
-import { crearStageMinteado } from "./helpers/stages";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { crearStageMinteado } from "./helpers/stages.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -59,6 +59,52 @@ describe("GET /developer/projects/:id/units", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.some((u: { unitReference: string }) => u.unitReference === "9Z")).toBe(true);
+  });
+});
+
+describe("las referencias de unidad se ordenan por su número, no como texto", () => {
+  const crear = (unitReference: string, floor?: number) =>
+    request(app)
+      .post(`/api/v1/developer/projects/${proyecto}/units`)
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .send({ unitReference, floor });
+
+  const orden = (body: { unitReference: string }[], refs: string[]) =>
+    body.map((u) => u.unitReference).filter((r) => refs.includes(r));
+
+  beforeAll(async () => {
+    await crear("ORD 10", 77);
+    await crear("ORD 2", 77);
+  });
+
+  it("GET /developer/projects/:id/units: ORD 2 antes que ORD 10", async () => {
+    const res = await request(app)
+      .get(`/api/v1/developer/projects/${proyecto}/units`)
+      .set("Authorization", `Bearer ${tokenDev}`);
+
+    expect(orden(res.body, ["ORD 2", "ORD 10"])).toEqual(["ORD 2", "ORD 10"]);
+  });
+
+  it("GET /developer/units: por proyecto y, adentro, por número", async () => {
+    const res = await request(app)
+      .get("/api/v1/developer/units")
+      .set("Authorization", `Bearer ${tokenAdmin}`);
+
+    const nombres = res.body.map((u: { projectName: string }) => u.projectName);
+    expect(nombres).toEqual([...nombres].sort(new Intl.Collator("es", { numeric: true }).compare));
+    expect(orden(res.body, ["ORD 2", "ORD 10"])).toEqual(["ORD 2", "ORD 10"]);
+  });
+
+  it("GET /projects/:id/building-schematic: dentro del piso, ORD 2 antes que ORD 10", async () => {
+    const res = await request(app)
+      .get(`/api/v1/projects/${proyecto}/building-schematic`)
+      .set("Authorization", `Bearer ${tokenDev}`);
+
+    const piso = res.body.find((p: { floor: number | null }) => p.floor === 77);
+    expect(piso.units.map((u: { unitReference: string }) => u.unitReference)).toEqual([
+      "ORD 2",
+      "ORD 10"
+    ]);
   });
 });
 
@@ -255,9 +301,18 @@ describe("POST /developer/contracts/:id/releases/:stageNum — ramas sin cubrir"
         .send({ state: estado });
     }
 
-    const espia = vi.spyOn(db, "transaction").mockReturnValueOnce({
-      execute: () => Promise.reject(new Error("la base se cayó a mitad de la transacción"))
-    } as unknown as ReturnType<typeof db.transaction>);
+    // El INSERT de la liberación rechaza al ejecutarse, con cualquier cadena del builder antes.
+    const caida = new Error("la base se cayó a mitad de la liberación");
+    const consulta: object = new Proxy(
+      {},
+      {
+        get: (_, clave) =>
+          clave === "executeTakeFirst" ? () => Promise.reject(caida) : () => consulta
+      }
+    );
+    const espia = vi
+      .spyOn(db, "insertInto")
+      .mockImplementationOnce(() => consulta as ReturnType<typeof db.insertInto>);
 
     try {
       const res = await request(app)
@@ -278,6 +333,70 @@ describe("POST /developer/contracts/:id/releases/:stageNum — ramas sin cubrir"
       .execute();
     expect(liberaciones).toHaveLength(0);
   });
+
+  // SPEC-618: la liberación es una sola sentencia condicional, así que dos a la vez dan un ganador.
+  const completar = async (stageId: string) => {
+    for (const [estado, actor] of [
+      ["InProgress", tokenDev],
+      ["Completed", tokenAdmin]
+    ] as const) {
+      await request(app)
+        .patch(`/api/v1/stages/${stageId}/state`)
+        .set("Authorization", `Bearer ${actor}`)
+        .send({ state: estado });
+    }
+  };
+  const liberar = (contractId: string, etapa: number, monto: number) =>
+    request(app)
+      .post(`/api/v1/developer/contracts/${contractId}/releases/${etapa}`)
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .send({ amountMinorUnits: monto });
+  const liberacionesDe = (contractId: string) =>
+    db
+      .selectFrom("PaymentAttestation")
+      .select(["id", "amountMinorUnits"])
+      .where("contractId", "=", contractId)
+      .execute();
+
+  it("dos liberaciones simultáneas de la misma etapa: una crea (201), la otra recibe esa (200)", async () => {
+    const etapa = 900_901;
+    const { contractId, stageId } = await crearContratoConEtapa(etapa);
+    await completar(stageId);
+
+    const respuestas = await Promise.all([
+      liberar(contractId, etapa, 1_000_000),
+      liberar(contractId, etapa, 1_000_000)
+    ]);
+
+    expect(respuestas.map((r) => r.status).sort()).toEqual([200, 201]);
+    expect(respuestas[0]!.body.id).toBe(respuestas[1]!.body.id);
+    expect(await liberacionesDe(contractId)).toHaveLength(1);
+  });
+
+  it("dos liberaciones simultáneas que juntas pasan el total: una entra, la otra 409, y el total no se pasa", async () => {
+    const etapa = 901_001;
+    const { contractId, stageId } = await crearContratoConEtapa(etapa);
+    const otra = await crearStageMinteado({
+      projectId: proyecto,
+      name: `Etapa release ${etapa + 1}`,
+      sequenceOrder: etapa + 1,
+      validationCritical: false,
+      actorUserId: actorId
+    });
+    await completar(stageId);
+    await completar(otra.id);
+
+    const respuestas = await Promise.all([
+      liberar(contractId, etapa, 3_000_000),
+      liberar(contractId, etapa + 1, 3_000_000)
+    ]);
+
+    expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(respuestas.find((r) => r.status === 409)!.body.code).toBe("RELEASE_EXCEEDS_CONTRACT");
+    const filas = await liberacionesDe(contractId);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]!.amountMinorUnits).toBe(3_000_000);
+  });
 });
 
 describe("GET /developer/projects/:id/contracts", () => {
@@ -291,7 +410,6 @@ describe("GET /developer/projects/:id/contracts", () => {
         name: "Sin contratos",
         slug: `sin-contratos-${id}`,
         totalUnits: 0,
-        status: "planning",
         createdAt: ahora,
         updatedAt: ahora
       })
@@ -428,41 +546,52 @@ describe("GET /developer/projects/:id/contracts", () => {
 });
 
 describe("POST /investor/invitations/:id/accept — una unidad que ya tiene contrato", () => {
-  it("aceptar la re-invitación da 409 UNIT_NOT_AVAILABLE y no toca nada", async () => {
+  it("aceptar una invitación sobre ella da 409 UNIT_NOT_AVAILABLE y no toca nada", async () => {
     const tokenInvestor = (await login(FIXTURES.investor)).body.token;
     const unidad = await request(app)
       .post(`/api/v1/developer/projects/${proyecto}/units`)
       .set("Authorization", `Bearer ${tokenDev}`)
       .send({ unitReference: "RV1", priceMinorUnits: 3_000_000, currency: "USD" });
 
-    const invitar = () =>
-      request(app)
-        .post(`/api/v1/developer/projects/${proyecto}/invitations`)
-        .set("Authorization", `Bearer ${tokenDev}`)
-        .send({
-          unitId: unidad.body.id,
-          investorEmail: FIXTURES.investor.email,
-          amountMinorUnits: 3_000_000,
-          currency: "USD"
-        });
-
-    const primera = await invitar();
-    const vendida = await request(app)
-      .post(`/api/v1/investor/invitations/${primera.body.id}/accept`)
-      .set("Authorization", `Bearer ${tokenInvestor}`);
-    expect(vendida.status).toBe(201);
-
+    // Una unidad vendida ya no vuelve a la venta (`Unit_status_update`, 0016): lo que queda es la forma
+    // de una base anterior, una unidad `available` con su contrato y una invitación sin reclamar.
+    const investorId = (
+      await db
+        .selectFrom("User")
+        .select("id")
+        .where("email", "=", FIXTURES.investor.email)
+        .executeTakeFirstOrThrow()
+    ).id;
+    const ahora = new Date();
     await db
-      .updateTable("Unit")
-      .set({ status: "available" })
-      .where("id", "=", unidad.body.id)
+      .insertInto("Contract")
+      .values({
+        id: createId(),
+        unitId: unidad.body.id,
+        investorId,
+        totalMinorUnits: 3_000_000,
+        currency: "USD",
+        signedAt: ahora,
+        createdAt: ahora
+      })
+      .execute();
+    const invitacionId = createId();
+    await db
+      .insertInto("Invitation")
+      .values({
+        id: invitacionId,
+        projectId: proyecto,
+        unitId: unidad.body.id,
+        investorEmail: FIXTURES.investor.email,
+        amountMinorUnits: 3_000_000,
+        currency: "USD",
+        status: "pending",
+        createdAt: ahora
+      })
       .execute();
 
-    const segunda = await invitar();
-    expect(segunda.status).toBe(201);
-
     const res = await request(app)
-      .post(`/api/v1/investor/invitations/${segunda.body.id}/accept`)
+      .post(`/api/v1/investor/invitations/${invitacionId}/accept`)
       .set("Authorization", `Bearer ${tokenInvestor}`);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("UNIT_NOT_AVAILABLE");
@@ -470,7 +599,7 @@ describe("POST /investor/invitations/:id/accept — una unidad que ya tiene cont
     const invitacion = await db
       .selectFrom("Invitation")
       .select("status")
-      .where("id", "=", segunda.body.id)
+      .where("id", "=", invitacionId)
       .executeTakeFirstOrThrow();
     expect(invitacion.status).toBe("pending");
     const fila = await db

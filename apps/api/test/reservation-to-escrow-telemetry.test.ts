@@ -1,9 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 let tokenAdmin: string;
 let tokenDev: string;
@@ -43,14 +43,11 @@ async function crearEvento(minutosHastaConfirmar: number | null) {
 }
 
 async function crearEventoConfirmado(opts: {
-  minutosHastaBloque: number | null;
+  minutosHastaBloque: number;
   minutosHastaLectura: number;
 }) {
   const inicio = new Date();
-  const bloque =
-    opts.minutosHastaBloque === null
-      ? null
-      : new Date(inicio.getTime() + opts.minutosHastaBloque * 60_000);
+  const bloque = new Date(inicio.getTime() + opts.minutosHastaBloque * 60_000);
   const lectura = new Date(inicio.getTime() + opts.minutosHastaLectura * 60_000);
 
   await db
@@ -91,6 +88,34 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.deleteFrom("OnChainEvent").where("eventType", "=", "INVITATION_ACCEPTED").execute();
+});
+
+describe("GET /audit-logs", () => {
+  const pedir = (token: string) =>
+    request(app).get("/api/v1/audit-logs").set("Authorization", `Bearer ${token}`);
+
+  it("el admin ve las últimas 200 filas, de la más nueva a la más vieja, sin nombre ni rol", async () => {
+    const { status, body } = await pedir(tokenAdmin);
+    expect(status).toBe(200);
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.length).toBeLessThanOrEqual(200);
+    expect(Object.keys(body[0]).sort()).toEqual([
+      "action",
+      "actorUserId",
+      "createdAt",
+      "entityId",
+      "entityType",
+      "id",
+      "metadataJson"
+    ]);
+    const fechas = body.map((f: { createdAt: string }) => f.createdAt);
+    expect(fechas).toEqual([...fechas].sort().reverse());
+  });
+
+  it("un developer recibe 403, y sin sesión 401", async () => {
+    expect((await pedir(tokenDev)).status).toBe(403);
+    expect((await request(app).get("/api/v1/audit-logs")).status).toBe(401);
+  });
 });
 
 describe("GET /audit-logs/telemetry/reservation-to-escrow", () => {
@@ -143,20 +168,6 @@ describe("GET /audit-logs/telemetry/reservation-to-escrow", () => {
       expect(res.body.sampleSize).toBe(1);
       expect(res.body.medianMinutes).toBeCloseTo(3, 1);
       expect(res.body.withBlockTimestampCount).toBe(1);
-    });
-
-    it("una fila Confirmed vieja sin blockTimestamp usa updatedAt como respaldo, y no cuenta en withBlockTimestampCount", async () => {
-      await db.deleteFrom("OnChainEvent").where("eventType", "=", "INVITATION_ACCEPTED").execute();
-      await crearEventoConfirmado({ minutosHastaBloque: null, minutosHastaLectura: 7 });
-
-      const res = await request(app)
-        .get("/api/v1/audit-logs/telemetry/reservation-to-escrow")
-        .set("Authorization", `Bearer ${tokenAdmin}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.sampleSize).toBe(1);
-      expect(res.body.medianMinutes).toBeCloseTo(7, 1);
-      expect(res.body.withBlockTimestampCount).toBe(0);
     });
 
     it("un blockTimestamp anterior a createdAt se descarta, no se publica un negativo", async () => {

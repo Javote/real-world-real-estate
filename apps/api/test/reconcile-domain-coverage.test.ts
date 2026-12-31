@@ -1,10 +1,11 @@
 import { buildStageDatum } from "@plataforma/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createId } from "../src/db/id";
-import { repararHilosSospechosos } from "../src/domain/reconcile";
-import { anchorPort } from "../src/lib/anchor";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import { createId } from "../src/db/id.js";
+import { repararHilosSospechosos } from "../src/domain/reconcile.js";
+import { anchorPort } from "../src/lib/anchor.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
+import { siguienteOrden } from "./helpers/stages.js";
 
 let proyecto: string;
 
@@ -31,7 +32,7 @@ async function stage() {
       id,
       projectId: proyecto,
       name: "Stage de reconciliación (A5)",
-      sequenceOrder: Math.floor(Math.random() * 1_000_000) + 500_000,
+      sequenceOrder: siguienteOrden(),
       state: "InProgress",
       validationCritical: false,
       createdAt: ahora,
@@ -87,7 +88,7 @@ async function transicionConTxid(stageId: string, eventIndex: number, txid: stri
       txid,
       network: "Simulated",
       outputRef: `${txid}#0`,
-      blockTimestamp: null,
+      blockTimestamp: new Date(),
       createdAt: new Date(),
       updatedAt: new Date()
     })

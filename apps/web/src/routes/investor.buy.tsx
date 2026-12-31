@@ -1,26 +1,26 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { MapPin, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, projectCoverUrl } from '#/api/port'
+import { favoritoQueries, proyectoQueries } from '#/api/queries'
 import type { Project } from '#/api/types'
+import { CargandoOError } from '#/components/domain/CargandoOError'
 import { FilterPill } from '#/components/domain/Chips'
-import { Loading } from '#/components/domain/Loading'
 import { LocationMapModal } from '#/components/domain/LocationMapModal'
-import { ProjectCard } from '#/components/domain/ProjectCard'
 import { SelectDropdown } from '#/components/domain/SelectDropdown'
 import { TextInput } from '#/components/domain/TextInput'
 import { PanelLayout } from '#/components/PanelLayout'
+import { TarjetaDeProyecto } from '#/components/TarjetaDeProyecto'
 import { Dialog, DialogContent, DialogTitle } from '#/components/ui/dialog'
 import { useTranslation } from '#/i18n/useTranslation'
-import { avanceDeStages, TONO_PROYECTO } from '#/lib/stageProgress'
+import { useFavoritos } from '#/lib/favoritos'
 
 export type BuyView = 'map' | 'search' | 'filter'
 
 export type BuySearch = {
   view?: BuyView
   q?: string
-  status?: 'planning' | 'in_progress' | 'delayed' | 'completed'
+  status?: 'planning' | 'in_progress' | 'completed'
   sort?: 'recent' | 'name' | 'delivery'
   city?: string
 }
@@ -33,10 +33,7 @@ function parseBuySearch(raw: Record<string, unknown>): BuySearch {
     view: view === 'map' || view === 'search' || view === 'filter' ? view : undefined,
     q: typeof raw.q === 'string' && raw.q.length > 0 ? raw.q : undefined,
     status:
-      status === 'planning' ||
-      status === 'in_progress' ||
-      status === 'delayed' ||
-      status === 'completed'
+      status === 'planning' || status === 'in_progress' || status === 'completed'
         ? status
         : undefined,
     sort: sort === 'recent' || sort === 'name' || sort === 'delivery' ? sort : undefined,
@@ -44,8 +41,26 @@ function parseBuySearch(raw: Record<string, unknown>): BuySearch {
   }
 }
 
+// En el mapa la lista va acotada al recuadro visible, que el loader no conoce: ahí no precarga.
+function parametrosDeLaLista(search: BuySearch, bbox?: string) {
+  return {
+    ...(search.status ? { status: search.status } : {}),
+    ...(search.q ? { q: search.q } : {}),
+    ...(search.sort ? { sort: search.sort } : {}),
+    ...(search.city ? { city: search.city } : {}),
+    ...(search.view === 'map' && bbox ? { bbox } : {})
+  }
+}
+
 export const Route = createFileRoute('/investor/buy')({
   validateSearch: (raw: Record<string, unknown>) => parseBuySearch(raw),
+  loaderDeps: ({ search }) => search,
+  loader: ({ context: { queryClient }, deps }) => {
+    if (deps.view !== 'map') {
+      void queryClient.prefetchQuery(proyectoQueries.lista(parametrosDeLaLista(deps)))
+    }
+    void queryClient.prefetchQuery(favoritoQueries.lista())
+  },
   component: InvestorBuy
 })
 
@@ -53,7 +68,6 @@ function InvestorBuy() {
   const { t } = useTranslation()
   const navigate = useNavigate({ from: '/investor/buy' })
   const search = Route.useSearch()
-  const queryClient = useQueryClient()
   const [qLocal, setQLocal] = useState(search.q ?? '')
   const [bbox, setBbox] = useState<string | undefined>()
   const [pinSeleccionado, setPinSeleccionado] = useState<string | null>(null)
@@ -74,33 +88,18 @@ function InvestorBuy() {
     return () => window.clearTimeout(id)
   }, [qLocal, navigate, search.q])
 
-  const params = {
-    ...(search.status ? { status: search.status } : {}),
-    ...(search.q ? { q: search.q } : {}),
-    ...(search.sort ? { sort: search.sort } : {}),
-    ...(search.city ? { city: search.city } : {}),
-    ...(search.view === 'map' && bbox ? { bbox } : {})
-  }
+  const params = parametrosDeLaLista(search, bbox)
 
-  const { data: proyectos, isPending } = useQuery({
-    queryKey: ['projects', params],
-    queryFn: () => api.listProjects(params)
+  const {
+    data: proyectos,
+    error,
+    isPlaceholderData
+  } = useQuery({
+    ...proyectoQueries.lista(params),
+    placeholderData: keepPreviousData
   })
 
-  const { data: favoritos } = useQuery({
-    queryKey: ['investor', 'favorites'],
-    queryFn: api.listFavorites
-  })
-
-  const idsFavoritos = new Set((favoritos ?? []).map((p) => p.id))
-
-  const toggleFavorito = useMutation({
-    mutationFn: (proyecto: Project) =>
-      idsFavoritos.has(proyecto.id)
-        ? api.removeFavorite(proyecto.id)
-        : api.addFavorite(proyecto.id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['investor', 'favorites'] })
-  })
+  const { esFavorito, alternar } = useFavoritos()
 
   const setView = (view: BuyView | undefined) => {
     void navigate({
@@ -116,38 +115,14 @@ function InvestorBuy() {
 
   const seleccionado = proyectos?.find((p) => p.id === pinSeleccionado)
 
-  const etiquetasCard = { from: t('project.from') }
-
-  const cardDe = (proyecto: Project) => {
-    const ubicacion = [proyecto.city, proyecto.country].filter(Boolean).join(', ')
-    return (
-      <ProjectCard
-        key={proyecto.id}
-        name={proyecto.name}
-        imageUrl={projectCoverUrl(proyecto.id, proyecto.coverUpdatedAt)}
-        location={ubicacion || null}
-        status={{
-          label: t(`project.status.${proyecto.status}`),
-          tone: TONO_PROYECTO[proyecto.status]
-        }}
-        progress={avanceDeStages(proyecto.stages)}
-        onOpen={() =>
-          void navigate({
-            to: '/project/$projectId',
-            params: { projectId: proyecto.id }
-          })
-        }
-        labels={etiquetasCard}
-        favorited={idsFavoritos.has(proyecto.id)}
-        onToggleFavorite={() => toggleFavorito.mutate(proyecto)}
-        favoriteAriaLabel={
-          idsFavoritos.has(proyecto.id)
-            ? t('investor.favorites.unsave')
-            : t('investor.favorites.save')
-        }
-      />
-    )
-  }
+  const cardDe = (proyecto: Project) => (
+    <TarjetaDeProyecto
+      key={proyecto.id}
+      proyecto={proyecto}
+      favorito={esFavorito(proyecto.id)}
+      onAlternar={alternar}
+    />
+  )
 
   const toolbar = (
     <div className="flex gap-s2">
@@ -205,10 +180,14 @@ function InvestorBuy() {
     ) : null
 
   const listado = (
-    <section className="flex flex-col gap-s4" data-testid="INV-BUY-LIST-001">
-      {isPending ? (
-        <Loading />
-      ) : proyectos?.length ? (
+    <section
+      className="flex flex-col gap-s4"
+      data-testid="INV-BUY-LIST-001"
+      aria-busy={isPlaceholderData}
+    >
+      {!proyectos ? (
+        <CargandoOError error={error} />
+      ) : proyectos.length ? (
         proyectos.map((p) => cardDe(p))
       ) : (
         <p className="text-body-sm text-text-muted">
@@ -267,6 +246,7 @@ function InvestorBuy() {
             placeholder={t('buy.searchZone')}
             className="w-full rounded-full border border-border bg-card px-s4 py-s3 text-body shadow-e1 focus:outline-none focus:ring-2 focus:ring-primary"
           />
+          {error && !proyectos ? <CargandoOError error={error} /> : null}
           <LocationMapModal
             open
             variant="browse"

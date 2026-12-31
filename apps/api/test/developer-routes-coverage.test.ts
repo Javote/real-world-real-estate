@@ -1,9 +1,9 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import app from "../src/app";
-import { createId } from "../src/db/id";
-import { db } from "../src/lib/db";
-import { FIXTURES } from "./global-setup";
+import app from "../src/app.js";
+import { createId } from "../src/db/id.js";
+import { db } from "../src/lib/db.js";
+import { FIXTURES } from "./global-setup.js";
 
 const login = (f: { email: string; password: string }) =>
   request(app).post("/api/v1/auth/login").send({ email: f.email, password: f.password });
@@ -45,6 +45,47 @@ describe("POST /developer/projects con estimatedDelivery", () => {
     expect(res.status).toBe(201);
     expect(new Date(res.body.estimatedDelivery).toISOString()).toBe("2028-01-01T00:00:00.000Z");
   });
+
+  it("acepta la fecha sola del selector de la web", async () => {
+    const res = await request(app)
+      .post("/api/v1/developer/projects")
+      .set("Authorization", `Bearer ${tokenDev}`)
+      .send({
+        latitude: -34.6,
+        longitude: -58.4,
+        name: "Proyecto con fecha sola",
+        slug: `con-fecha-sola-${Date.now()}`,
+        estimatedDelivery: "2028-03-31"
+      });
+
+    expect(res.status).toBe(201);
+    expect(new Date(res.body.estimatedDelivery).toISOString()).toBe("2028-03-31T00:00:00.000Z");
+  });
+
+  it.each(["marzo 2028", "next spring", "2028-13-01"])(
+    "rechaza %j antes de crear nada: no la adivina (SPEC-701 O5)",
+    async (entrega) => {
+      const slug = `fecha-libre-${createId()}`;
+      const res = await request(app)
+        .post("/api/v1/developer/projects")
+        .set("Authorization", `Bearer ${tokenDev}`)
+        .send({
+          latitude: -34.6,
+          longitude: -58.4,
+          name: "Fecha libre",
+          slug,
+          estimatedDelivery: entrega
+        });
+
+      expect(res.status).toBe(400);
+      const creado = await db
+        .selectFrom("Project")
+        .select("id")
+        .where("slug", "=", slug)
+        .executeTakeFirst();
+      expect(creado).toBeUndefined();
+    }
+  );
 });
 
 describe("Sin ningún proyecto visible: progress, documents y kpis dan vacío, no un error", () => {
@@ -98,7 +139,7 @@ describe("GET /developer/kpis con proyectos reales", () => {
     const primeraEtapa = nuevo.body.stages[0].id as string;
     await db
       .updateTable("Stage")
-      .set({ state: "Completed" })
+      .set({ state: "Completed", certifiedAt: new Date() })
       .where("id", "=", primeraEtapa)
       .execute();
 
