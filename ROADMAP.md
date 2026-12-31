@@ -15,77 +15,81 @@ spec o un plan dice otra cosa sobre qué falta, vale esta lista.
   un commit de solo este archivo. **Al cerrarla, su fila pasa a §Entregado** en el mismo
   commit.
 - **Una migración abierta por vez:** se avisa al tomarla y se numera al hacer el rebase.
+- **`después`** es una tarea congelada hasta que Catalyst apruebe: no se toma (§2 y §3).
 - 🟡 y 🔴, según `CLAUDE.md` §Niveles de autonomía. Las 🔴 las lidera el dueño.
 
-## 1 · Post M4
+## 1 · Para terminar
 
-**Va antes que las otras partes** (dueño, 2026-12-18; D-113, [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md)).
-Lo que respondía la devolución de M4 ya está entregado; esto lo lleva hasta la persona que firma.
-**Hasta `G5` no se crea ningún proyecto en mainnet.** Se prueba en local antes de pushear: emulador, devnet y la
-app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres observaciones del revisor: la columna
-"Lo pide" dice cuál, y `nuestro` es lo que agregamos sin que nadie lo pidiera.
+Va antes que todo lo demás (D-113, [`SPEC-902`](specs/SPEC-902-la-devolucion-de-m4-completa.md)): es lo que piden los
+entregables y las observaciones recibidas. **Hasta `G5` no se crea ningún proyecto en mainnet.** Se prueba en local antes
+de pushear: emulador, devnet y la app contra Preprod.
 
-### 1.1 · Las pantallas que el diseño pide y faltan
+### 1.1 · Lo que el diseño pide y falta
 
-| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
-|---|---|---|---|---|---|---|
-| G3-3a | B | La invitación se ancla también al enviarla 🔴 | M2 | `developer-comercial.routes.ts` | — | libre |
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G3-3a | B | La invitación se ancla también al enviarla 🔴 | `developer-comercial.routes.ts` | — | libre |
+| MAPA | B | Reproducir y arreglar el mapa de ubicación, que a un revisor no le cargó bien en Preprod (2026-10-24). Sin causa todavía | `LocationMapModal.tsx` | — | libre |
+
+`G3-3a` no se discute: el flujo de alta del diseño entregado pide el anclaje al enviar.
 
 ### 1.2 · Contratos firmados y un dossier completo
 
-| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
-|---|---|---|---|---|---|---|
-| G3-3f | B | En las métricas del piloto, contar como firmados solo los contratos confirmados y anclados | M4 | `modules/metricas` | el sí del dueño: el panel de mainnet pasaría de 1 a 0, y el informe que tiene Catalyst dice 1 | libre |
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| GM-4 | A | El hash del contrato firmado entra en el hash maestro del dossier, como en el flujo de cierre del diseño. Los ya firmados conservan el suyo 🔴 | `modules/dossier` | — | libre |
+| GM-5 | A | Al subir evidencia se elige una de las seis categorías de la taxonomía entregada, y el notario ve plano e informe de dominio como ítems (captura 52). El campo `category` ya existe, pero la web manda siempre "document" o "inspection" | `developer.project.$projectId.upload.tsx`, `SeccionesDelNotario` | — | libre |
+| G3-3f | B | En las métricas del piloto, contar como firmados solo los contratos confirmados y anclados | `modules/metricas` | CAB-1 | libre |
+
+Firmar el dossier **no** exige las tres secciones revisadas: la captura 52 tiene el botón activo al 88 %.
 
 ### 1.3 · Cada persona firma con su wallet
 
-| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
-|---|---|---|---|---|---|---|
-| G2-2a | A | Armar una transacción sin enviarla 🔴 | M3 | `packages/cardano` | — | libre |
-| G2-2b | A | Juntar las firmas y enviarla 🔴 | M3 | `packages/cardano` | G2-2a | libre |
-| G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | M3 | `packages/cardano` | G2-2a | libre |
-| G2-4a | A | API: las firmas pendientes y recibir una 🟡 | M3 | un módulo nuevo, una migración | G2-2b | libre |
-| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | M3 | `domain/stage-transition.ts`, `modules/developer/alta.ts` | G2-2b | libre |
-| G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | M3 | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
-| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | M3 | `certifier.index.tsx` | G2-4a | libre |
-| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | M3 | `developer.progress.tsx` | G2-4a | libre |
-| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | M3 | `notary.index.tsx` | G2-4a | libre |
-| G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | M4 | `modules/metricas` | G2-4a | libre |
-| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | M4 | `investor.routes.ts` | G2-2b | libre |
+Hoy en la app publicada firma solo el operador.
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G2-2a | A | Armar una transacción sin enviarla 🔴 | `packages/cardano` | — | libre |
+| G2-2b | A | Juntar las firmas y enviarla 🔴 | `packages/cardano` | G2-2a | libre |
+| G2-2c | A | Entradas apartadas de 6 ADA y ventana de 30 minutos 🔴 | `packages/cardano` | G2-2a | libre |
+| G2-4a | A | API: las firmas pendientes y recibir una 🟡 | un módulo nuevo, una migración | G2-2b | libre |
+| G2-3 | A | El hilo nace cuando el certifier vinculó su wallet 🟡 | `domain/stage-transition.ts`, `modules/developer/alta.ts` | G2-2b | libre |
+| G2-5a | A | Auditar proponer, firmar, vencer y usar el respaldo | `shared/src/audit.ts`, el módulo de G2-4a | G2-4a | libre |
+| G2-4b | B | El certifier firma lo pendiente desde la app 🟡 | `certifier.index.tsx` | G2-4a | libre |
+| G2-4c | B | El developer firma lo pendiente desde la app 🟡 | `developer.progress.tsx` | G2-4a | libre |
+| G2-4d | B | El respaldo firma cuando venció el plazo 🟡 | `notary.index.tsx` | G2-4a | libre |
+| G2-5b | B | Contar las wallets que firmaron (`uniqueWalletsCount`) | `modules/metricas` | G2-4a, WALLETS | libre |
+| G3-3e | B | El comprador puede firmar su contrato con su wallet 🔴 | `investor.routes.ts` | G2-2b | libre |
 
 ### 1.4 · Ensayo y mainnet
-
-| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
-|---|---|---|---|---|---|---|
-| G4-1 | A | El guion del ensayo: 2 proyectos con el volumen de M4 | M4 | scripts | 1.1, 1.2, 1.3 | libre |
-| G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | M4 | scripts | 1.1, 1.2, 1.3 | libre |
-| G4-3 | A | Correrlo entero en testnet y anotar el resultado | M4 | — | G4-1, G4-2 | libre |
-| G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | M4 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
-| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | M4 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1 | libre |
-| G5-3 | B | Los números, los videos y los documentos de entrega | M4 | `specs/evidencia-m4*` | PILOTO-2 | libre |
-
-### 1.5 · Firmar cada acto con passkey
-
-**Opcional y sin prioridad** (dueño, 2026-12-28): ningún milestone lo pide, y nada de lo anterior lo espera. Subir
-evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
-
-| ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
-|---|---|---|---|---|---|---|
-| G3-1 | B | Perfil: ver, sumar y revocar passkeys (la API ya está) | nuestro | `ProfileScreen.tsx` | — | opcional |
-| G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | nuestro | `platform/webauthn.ts`, una migración | G3-1 | opcional |
-| G3-2b | A | Passkey al certificar y al observar 🔴 | nuestro | `modules/certifier`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | opcional |
-| G3-2c | A | Passkey al firmar el dossier 🔴 | nuestro | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | opcional |
-| G3-2d | B | Passkey al registrar una liberación 🔴 | nuestro | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a | opcional |
-| G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | nuestro | `domain/anchoring.ts` | G3-2a | opcional |
-| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | nuestro | `modules/evidence`, `developer.project.$projectId.upload.tsx` | G3-1 | opcional |
-
-## 2 · Plataforma
-
-### 2.1 · Arreglos chicos
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
 | COR-1 | A | Mirar, solo leyendo las dos bases, si un cliente que cortó dejó algo a medias antes de `4674447`: un anclaje sin su audit o una evidencia sin su archivo | las bases de Preprod y mainnet | el sí del dueño | libre |
+| G4-1 | A | El guion del ensayo: 2 proyectos con el volumen comprometido | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-2 | B | Los seis casos del ensayo: re-inspección, disputa, plazo vencido, firma faltante, verificación ajena, contrato firmado | scripts | 1.1, 1.2, 1.3 | libre |
+| G4-3 | A | Correrlo entero en testnet y anotar el resultado | — | G4-1, G4-2 | libre |
+| G5-1 | B | Revisión de seguridad de lo nuevo, sin P1 | `SECURITY-REVIEW-2026-09.md` | G4-3 | libre |
+| G5-2 | A | Abrir mainnet a v2, con backup 🟡 | `render.mainnet.yaml`, `render-config.test.ts` | G5-1 | libre |
+| G5-3 | B | Los números, los videos y los documentos de entrega | `specs/evidencia-m4*` | PILOTO-2 | libre |
+
+## 2 · Después de la aprobación
+
+**Congelado hasta que Catalyst apruebe lo entregado: ningún entregable lo pide.** El estado `después` quiere decir que no se toma, aunque no espere a nada.
+
+### 2.1 · Firmar cada acto con passkey
+
+Subir evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
+
+| ID | Carril | Qué | Toca | Espera a | Estado |
+|---|---|---|---|---|---|
+| G3-1 | B | Perfil: ver, sumar y revocar passkeys (la API ya está) | `ProfileScreen.tsx` | — | después |
+| G3-2a | A | La base: pedir, verificar y guardar la passkey de un acto 🔴 | `platform/webauthn.ts`, una migración | G3-1 | después |
+| G3-2b | A | Passkey al certificar y al observar 🔴 | `modules/certifier`, `certifier.stage.$stageId.tsx` | G3-2a, G1-5b | después |
+| G3-2c | A | Passkey al firmar el dossier 🔴 | `modules/dossier`, `notary.dossier.$dossierId.tsx` | G3-2a | después |
+| G3-2d | B | Passkey al registrar una liberación 🔴 | `developer-comercial.routes.ts`, `developer.project.$projectId.contracts.tsx` | G3-2a | después |
+| G3-4a | A | El hash de esa firma viaja en el anclaje 🔴 | `domain/anchoring.ts` | G3-2a | después |
+| G3-5 | A | Firmar después la evidencia anterior, marcada como posterior 🟡 | `modules/evidence`, `developer.project.$projectId.upload.tsx` | G3-1 | después |
 
 ### 2.2 · La API en HttpApi
 
@@ -93,23 +97,21 @@ El patrón está en [`SPEC-803`](specs/SPEC-803-e4-los-modulos-sin-estado-en-htt
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | libre |
-| E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | libre |
-| E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | libre |
-| R4-a | A | La API sobre el servidor de Effect, sin Express 🟡 | `app.ts`, `server.ts` | todo E5, R0-2 | libre |
-| R4-b | B | OTel y el entorno en Effect 🟡 | `instrumentation.ts`, `platform/config.ts` | R4-a | libre |
-| BA4 | B | La sesión en una cookie de primera parte 🔴 | `auth/session.ts`, `platform/better-auth.ts` | R0-2, R4-a | libre |
+| E5-unit | B | `unit` a HttpApi | `investor.routes.ts`, `developer-comercial.routes.ts` | 1.1, 1.2 | después |
+| E5-invitation | B | `invitation` a HttpApi | los mismos | E5-unit | después |
+| E5-contract | B | `contract` y `payment` a HttpApi | los mismos, `contracts.routes.ts`, `capital.routes.ts` | E5-invitation | después |
+| R4-a | A | La API sobre el servidor de Effect, sin Express 🟡 | `app.ts`, `server.ts` | todo E5, R0-2 | después |
+| R4-b | B | OTel y el entorno en Effect 🟡 | `instrumentation.ts`, `platform/config.ts` | R4-a | después |
+| BA4 | B | La sesión en una cookie de primera parte 🔴 | `auth/session.ts`, `platform/better-auth.ts` | R0-2, R4-a | después |
 
 ### 2.3 · Stack
 
-Medir primero, en una rama que no se mergea ([`PLAN-2026-12-01`](specs/PLAN-2026-12-01-stack-nuevo.md) §5).
-
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| R0-2 | A | Medir el rewrite y el arranque en Render, con un script | una spec | RENDER-2 | libre |
-| R1 | B | pnpm 11, Node 26, TypeScript 7 y Vite+, uno por commit; TypeScript 7 primero ([`SPEC-805`](specs/SPEC-805-r0-6-vite-plus-y-typescript-7.md)) 🟡 | toolchain y CI | — | libre |
-| R6 | B | La web con React Aria, TanStack Form y Paraglide, uno por commit | `apps/web` | R1, 222-b | libre |
-| R7 | A | Pasar a Postgres, en Neon ([`SPEC-806`](specs/SPEC-806-r0-8-donde-vivir-con-postgres-gratis.md)) 🟡 | migraciones, las dos bases | el sí del dueño | libre |
+| R0-2 | A | Medir el rewrite y el arranque en Render, con un script | una spec | RENDER-2 | después |
+| R1 | B | pnpm 11, Node 26, TypeScript 7 y Vite+, uno por commit; TypeScript 7 primero ([`SPEC-805`](specs/SPEC-805-r0-6-vite-plus-y-typescript-7.md)) 🟡 | toolchain y CI | — | después |
+| R6 | B | La web con React Aria, TanStack Form y Paraglide, uno por commit | `apps/web` | R1, 222-b | después |
+| R7 | A | Pasar a Postgres, en Neon ([`SPEC-806`](specs/SPEC-806-r0-8-donde-vivir-con-postgres-gratis.md)) 🟡 | migraciones, las dos bases | el sí del dueño | después |
 
 ### 2.4 · La app instalable (SPEC-222)
 
@@ -119,38 +121,42 @@ revertir el commit no la saca de los navegadores que ya la instalaron**: la baja
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| 222-b | B | SPEC-222: mergearla a `main` y publicarla en Preprod y mainnet 🟡 | `apps/web` | el sí del dueño | libre |
-| 222-c | B | SPEC-222: la pasada a mano en las dos webs: instalar, cortar la red y ver el aviso | — | 222-b | libre |
+| 222-b | B | SPEC-222: mergearla a `main` y publicarla en Preprod y mainnet 🟡 | `apps/web` | el sí del dueño | después |
+| 222-c | B | SPEC-222: la pasada a mano en las dos webs: instalar, cortar la red y ver el aviso | — | 222-b | después |
 
 ## 3 · MCP
 
-Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)); falta mainnet.
+También **después de la aprobación**. Funciona y está encendido en Preprod
+([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-app.md)); falta mainnet.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| MCP-ESC | A | Probar un alta en Preprod con un token de escritura | — | el sí del dueño | libre |
-| MCP-BUY | B | Probar un token de comprador en Preprod | — | el sí del dueño | libre |
-| MCP-ACE | B | Guardar que la persona aceptó el texto antes de darle el token 🟡 | `db/agente-token.ts` | MCP-LEX | libre |
-| MCP-ON | A | Encenderlo en mainnet, con una decisión escrita | `render.mainnet.yaml`, `render-config.test.ts` | MCP-ACE | libre |
-| MCP-OAUTH | B | Entrar desde claude.ai y ChatGPT: escribir `SPEC-702` | una spec | el sí del dueño | libre |
-| MCP-FX | A | El `McpServer` de Effect en lugar del SDK | `platform/mcp.ts` | R4-a | libre |
+| MCP-ESC | A | Probar un alta en Preprod con un token de escritura | — | el sí del dueño | después |
+| MCP-BUY | B | Probar un token de comprador en Preprod | — | el sí del dueño | después |
+| MCP-ACE | B | Guardar que la persona aceptó el texto antes de darle el token 🟡 | `db/agente-token.ts` | MCP-LEX | después |
+| MCP-ON | A | Encenderlo en mainnet, con una decisión escrita | `render.mainnet.yaml`, `render-config.test.ts` | MCP-ACE | después |
+| MCP-OAUTH | B | Entrar desde claude.ai y ChatGPT: escribir `SPEC-702` | una spec | el sí del dueño | después |
+| MCP-FX | A | El `McpServer` de Effect en lugar del SDK | `platform/mcp.ts` | R4-a | después |
 
 ## 4 · Lo que solo puede hacer una persona
 
 | ID | Quién | Qué | Destraba |
 |---|---|---|---|
-| MCP-LEX | abogado | Revisar el [texto legal](specs/LEX-2026-12-04-texto-legal-del-mcp.md); antes, el dueño completa lo que está entre corchetes | MCP-ACE |
-| REV-API | dueño | Leer línea por línea lo 🟡 que pasó a HttpApi el 2026-12-29: E4 y E5, y `4674447` | — |
-| SI-222 | dueño | Decidir si la app instalable (SPEC-222) se publica en Preprod y mainnet | 222-b |
+| VOLUMEN | dueño | Decidir el tamaño del segundo piloto antes de abrir mainnet | PILOTO-2 |
+| WALLETS | dueño | Decidir qué cuenta como wallet única en las métricas: solo la que firmó una transacción anclada (`SPEC-902`, decisión 19) o también la vinculada con firma verificada | G2-5b |
+| CAB-1 | dueño, developer y comprador | Subir a mainnet el contrato firmado de Cabildo 4987 y que el comprador lo confirme: así el número de contratos sigue en 1 al cambiar la regla. Es también el primer anclaje de mainnet por Koios | G3-3f |
 | PILOTO-2 | dueño | El segundo piloto, después de abrir mainnet | G5-3 |
-| RENDER-2 | dueño | Crear dos servicios de prueba en Render | R0-2 |
-| ACC-1 | alguien con VoiceOver | Recorrer el checklist de [`SPEC-112`](specs/SPEC-112-pasada-de-accesibilidad-con-voiceover.md) §5 | cerrar `SPEC-112` |
-| CATALYST | Catalyst | Contestar: ya tiene todo lo de M3 y las tres respuestas de M4 (dueño, 2026-12-28) | sacar PostHog |
+| CATALYST | Catalyst | Aprobar lo entregado | §2 y §3 · sacar PostHog |
+| ACC-1 | alguien con VoiceOver | Recorrer el checklist de [`SPEC-112`](specs/SPEC-112-pasada-de-accesibilidad-con-voiceover.md) §5 | cerrar `SPEC-112` (la guía de diseño lo pide) |
+| REV-API | dueño | Leer línea por línea lo 🟡 que pasó a HttpApi el 2026-12-29: E4 y E5, y `4674447` | — |
 | BA2 | dueño | Borrar `JWT_SECRET` de las dos APIs en Render: ya no se usa | — |
+| MCP-LEX | abogado | Después de la aprobación: revisar el [texto legal](specs/LEX-2026-12-04-texto-legal-del-mcp.md); antes, el dueño completa lo que está entre corchetes | MCP-ACE |
+| SI-222 | dueño | Después de la aprobación: decidir si la app instalable (SPEC-222) se publica en Preprod y mainnet | 222-b |
+| RENDER-2 | dueño | Después de la aprobación: crear dos servicios de prueba en Render | R0-2 |
 
 ## 5 · Sin fecha: se hacen si pasa algo
 
-- **Cuando Catalyst acepte M4:** sacar PostHog.
+- **Cuando Catalyst apruebe:** sacar PostHog.
 - **Con el próximo anclaje de mainnet:** confirmar que sale por Koios. Desde el cambio del 2026-12-04 no hubo ninguno.
 - **Si el servicio sale del plan gratis o una pantalla se vuelve lenta por la cadena:** anclar fuera del pedido (`SPEC-605`).
 - **Después de mainnet:** subir los archivos directo a R2, con URLs prefirmadas (D-011).
@@ -173,11 +179,10 @@ Funciona y está encendido en Preprod ([`SPEC-701`](specs/SPEC-701-el-mcp-de-la-
 
 Una línea por tarea, desde diciembre de 2026. Lo anterior, en `specs/README.md`.
 
-## La devolución de M4
+## Las observaciones recibidas
 
-**Entregada.** Catalyst ya tiene todo lo de M3 y las tres respuestas de M4; falta que conteste (dueño, 2026-12-28).
-Las observaciones del revisor eran tres: firmantes y porcentajes, plazos y respaldo, y evidencia sin firma. Lo que
-sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
+Eran tres: firmantes y porcentajes, plazos y respaldo, y evidencia sin firma. Lo construido está abajo; llevarlo hasta la
+persona que firma es §Pendiente 1.
 
 ### Las tres observaciones, en el contrato y en la API
 
@@ -187,7 +192,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | M4-F2 | El adaptador habla v1 y v2: el piloto sigue verificable tal como está | 2026-12-04 | `96801f5` |
 | M4-F3 | Peso, firmantes y plazo en el alta (por API y MCP) y el avance ponderado | 2026-12-04 | `affb90c` |
 | M4-F4 | La evidencia se firma con passkey al subirla; sin firma se rechaza | 2026-12-04 | `6a01166` · `9ead6f2` |
-| M4-F5 | Probado en Preprod y publicado; `reading-of-the-som.md`, el whitepaper v1.1 y los PDF 2 y 3 de M4, revisados | 2026-12-09 | `0da4479` · `12f9587` · en mainnet, v2 está apagado hasta `G5` desde el 2026-12-18 (`45c3660`, D-113) |
+| M4-F5 | Probado en Preprod y publicado; la evidencia y el whitepaper v1.1, revisados | 2026-12-09 | `0da4479` · `12f9587` · en mainnet, v2 está apagado hasta `G5` desde el 2026-12-18 (`45c3660`, D-113) |
 | M4-F6 | El reference script de v2, publicado en mainnet | 2026-12-10 | `7b658d5` · `a1148b8a…21da`, en `stack.md` §8b |
 
 ### Que lo afirmado se pueda comprobar y se vea
@@ -201,7 +206,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | GV-1 | v2 en un nodo Cardano local, con firmas de otras personas | 2026-12-18 | `85aed81` |
 | G1-1 | La etapa muestra sus firmantes, su plazo y su peso | 2026-12-22 | `2ce7d98` · proyecto `Torre Contrato v2 (test)` en Preprod |
 
-## Post M4
+## Para terminar
 
 | ID | Qué | Fecha | Dónde |
 |---|---|---|---|

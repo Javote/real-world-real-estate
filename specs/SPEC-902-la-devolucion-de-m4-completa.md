@@ -3,7 +3,7 @@
 > **Máxima prioridad del proyecto** (dueño, 2026-12-18). `SPEC-901` puso las tres observaciones del
 > revisor en el contrato y en la API; esta spec las lleva hasta la persona que firma y hasta la
 > pantalla. Lo hecho está en
-> [`ROADMAP.md`](../ROADMAP.md); lo que falta (**Post M4**), en el mismo archivo, §Pendiente. La decisión es D-113.
+> [`ROADMAP.md`](../ROADMAP.md); lo que falta, en el mismo archivo, §Pendiente 1. La decisión es D-113.
 
 ## Propósito
 
