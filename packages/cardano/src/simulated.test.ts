@@ -350,6 +350,13 @@ describe("confirmedAt", () => {
 });
 
 describe("sobrevive a un reinicio del proceso — mismo store, instancia nueva", () => {
+  it("horasDeBloque trae las que ancló, y las otras no están", async () => {
+    const puerto = new SimulatedAnchorAdapter();
+    const { txid } = await puerto.anchorCommitment({ sha256: "a".repeat(64), reference: "r" });
+    const horas = await puerto.horasDeBloque([txid, "f".repeat(64)]);
+    expect([...horas]).toEqual([[txid, await puerto.confirmedAt(txid)]]);
+  });
+
   it("confirmedAt de un hilo sigue siendo el mismo número", async () => {
     const store = new InMemoryLedgerStore();
     const antes = new SimulatedAnchorAdapter({ store, now: () => 1_234 });

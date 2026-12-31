@@ -20,7 +20,8 @@ describe("DisabledAnchorAdapter", () => {
     ["findLiveThread", () => puerto.findLiveThread("stage-ref")],
     ["verify", () => puerto.verify(TXID)],
     ["awaitConfirmation", () => puerto.awaitConfirmation(TXID)],
-    ["confirmedAt", () => puerto.confirmedAt(TXID)]
+    ["confirmedAt", () => puerto.confirmedAt(TXID)],
+    ["horasDeBloque", () => puerto.horasDeBloque([TXID])]
   ];
 
   it.each(llamadas)("%s rechaza y no devuelve", async (_nombre, llamar) => {

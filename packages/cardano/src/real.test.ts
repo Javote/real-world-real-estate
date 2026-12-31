@@ -14,10 +14,11 @@ import { encodeStageDatum } from "./codec";
 import { AnchorRejectedError } from "./port";
 import {
   CONSULTA_TIMEOUT_MS,
-  consultarHora,
+  consultarHoras,
   enviarReintentando,
   KOIOS_ESPERA_REENVIO_MS,
   KOIOS_REENVIOS,
+  KOIOS_TXIDS_POR_PEDIDO,
   LucidAnchorAdapter,
   PENDING_UTXO_TTL_MS,
   THREAD_MIN_LOVELACE
@@ -742,12 +743,12 @@ describe("anchorEvidence · el camino de metadata (D-006)", () => {
   });
 });
 
-describe("consultarHora", () => {
+describe("consultarHoras", () => {
   const consulta = {
     proveedor: "Koios",
     url: "https://preprod.koios.rest/api/v1/tx_info",
     init: {},
-    segundos: () => 1
+    segundos: (): [string, number][] => []
   } as const;
 
   afterEach(() => vi.unstubAllGlobals());
@@ -767,7 +768,9 @@ describe("consultarHora", () => {
 
     await conRelojDePrueba(
       Effect.gen(function* () {
-        const fibra = yield* Effect.forkChild(Effect.flip(consultarHora("a".repeat(64), consulta)));
+        const fibra = yield* Effect.forkChild(
+          Effect.flip(consultarHoras(["a".repeat(64)], consulta))
+        );
         yield* TestClock.adjust(CONSULTA_TIMEOUT_MS - 1);
         expect(senal?.aborted).toBe(false);
         yield* TestClock.adjust(1);
@@ -783,7 +786,9 @@ describe("consultarHora", () => {
     });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(sinRed));
 
-    await expect(Effect.runPromise(consultarHora("a".repeat(64), consulta))).rejects.toMatchObject({
+    await expect(
+      Effect.runPromise(consultarHoras(["a".repeat(64)], consulta))
+    ).rejects.toMatchObject({
       message: `No se pudo consultar ${"a".repeat(64)} en Koios: ECONNRESET: read ECONNRESET`,
       cause: sinRed
     });
@@ -807,6 +812,16 @@ describe("confirmedAt contra Blockfrost", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("Blockfrost no acepta una lista: de a un TXID por pedido", async () => {
+    const conBlockfrost = await LucidAnchorAdapter.create({
+      lucid,
+      network: "Custom",
+      now: () => emulator.now(),
+      blockfrost: { url: "https://blockfrost.test", apiKey: "k" }
+    });
+    expect(conBlockfrost.txidsPorPedido).toBe(1);
   });
 
   it("con 200 y block_time, confirmedAt lo pasa a milisegundos", async () => {
@@ -875,7 +890,10 @@ describe("con Koios", () => {
 
   it("confirmedAt pide tx_info por POST y pasa tx_timestamp a milisegundos", async () => {
     const fetchMock = vi.fn(
-      async () => new Response(JSON.stringify([{ tx_timestamp: 1_700_000_000 }]), { status: 200 })
+      async () =>
+        new Response(JSON.stringify([{ tx_hash: "a".repeat(64), tx_timestamp: 1_700_000_000 }]), {
+          status: 200
+        })
     );
     vi.stubGlobal("fetch", fetchMock);
     try {
@@ -884,6 +902,53 @@ describe("con Koios", () => {
         `${koios.url}/tx_info`,
         expect.objectContaining({ method: "POST" })
       );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("horasDeBloque pide todos los TXID en un solo pedido, y la que Koios no conoce no está", async () => {
+    const [una, otra, sinBloque, desconocida] = ["a", "b", "c", "d"].map((c) => c.repeat(64)) as [
+      string,
+      string,
+      string,
+      string
+    ];
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json([
+        // Koios no respeta el orden pedido.
+        { tx_hash: otra, tx_timestamp: 1_700_000_020 },
+        { tx_hash: una, tx_timestamp: 1_700_000_000 },
+        { tx_hash: sinBloque, tx_timestamp: null }
+      ])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const puerto = await conKoios();
+      expect(puerto.txidsPorPedido).toBe(KOIOS_TXIDS_POR_PEDIDO);
+      const pedidos = [una, otra, sinBloque, desconocida];
+      expect(await puerto.horasDeBloque(pedidos)).toEqual(
+        new Map([
+          [una, 1_700_000_000_000],
+          [otra, 1_700_000_020_000]
+        ])
+      );
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1].body))._tx_hashes).toEqual(pedidos);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("si falla un pedido de varias, el error dice cuántas", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 }))
+    );
+    try {
+      await expect(
+        (await conKoios()).horasDeBloque(["a".repeat(64), "b".repeat(64)])
+      ).rejects.toThrow(/2 transacciones en Koios/);
     } finally {
       vi.unstubAllGlobals();
     }

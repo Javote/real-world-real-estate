@@ -86,31 +86,41 @@ export interface ConsultaDeHora {
   init: RequestInit;
   /** El status con el que el proveedor dice que no conoce la transacción. */
   desconocida?: number;
-  /** De la respuesta, la hora del bloque en segundos. */
-  segundos(cuerpo: unknown): number | undefined;
+  /** De la respuesta, la hora del bloque de cada TXID, en segundos. Sin bloque todavía, sin hora. */
+  segundos(cuerpo: unknown): [txid: string, hora: number | null | undefined][];
 }
 
-/** La hora de un bloque según el proveedor, en ms. El plazo cubre también la lectura del cuerpo. */
-export function consultarHora(
-  txid: string,
+/** Lo que Koios contestó en un pedido, medido con 50 (0,9 s) el 2026-12-31: lo mismo que toma el barrido. */
+export const KOIOS_TXIDS_POR_PEDIDO = 50;
+
+/**
+ * La hora del bloque de cada TXID según el proveedor, en ms, en un solo pedido. El plazo cubre también la
+ * lectura del cuerpo.
+ */
+export function consultarHoras(
+  txids: readonly string[],
   { proveedor, url, init, desconocida, segundos }: ConsultaDeHora
-): Effect.Effect<number | null, Error> {
+): Effect.Effect<Map<string, number>, Error> {
+  const cuales = txids.length === 1 ? txids[0] : `${txids.length} transacciones`;
   return Effect.tryPromise({
     try: async (signal) => {
       const res = await fetch(url, { ...init, signal });
-      if (res.status === desconocida) return null;
+      if (res.status === desconocida) return new Map<string, number>();
       if (!res.ok) throw new Error(`${proveedor} respondió ${res.status}`);
-      const hora = segundos(await res.json());
-      return typeof hora === "number" ? hora * 1000 : null;
+      return new Map(
+        segundos(await res.json()).flatMap(([txid, hora]): [string, number][] =>
+          typeof hora === "number" ? [[txid, hora * 1000]] : []
+        )
+      );
     },
     catch: (cause) =>
-      new Error(`No se pudo consultar ${txid} en ${proveedor}: ${causaDeFondo(cause)}`, { cause })
+      new Error(`No se pudo consultar ${cuales} en ${proveedor}: ${causaDeFondo(cause)}`, { cause })
   }).pipe(
     Effect.timeoutOrElse({
       duration: CONSULTA_TIMEOUT_MS,
       orElse: () =>
         Effect.fail(
-          new Error(`${proveedor} no contestó en ${CONSULTA_TIMEOUT_MS}ms al consultar ${txid}`)
+          new Error(`${proveedor} no contestó en ${CONSULTA_TIMEOUT_MS}ms al consultar ${cuales}`)
         )
     })
   );
@@ -441,21 +451,33 @@ export class LucidAnchorAdapter implements AnchorPort {
   }
 
   async confirmedAt(txid: string, signal?: AbortSignal): Promise<number | null> {
-    const consulta = this.consultaDeHora(txid);
-    return consulta && Effect.runPromise(consultarHora(txid, consulta), { signal });
+    return (await this.horasDeBloque([txid], signal)).get(txid) ?? null;
   }
 
-  private consultaDeHora(txid: string): ConsultaDeHora | null {
+  get txidsPorPedido(): number {
+    return this.koios ? KOIOS_TXIDS_POR_PEDIDO : 1;
+  }
+
+  async horasDeBloque(
+    txids: readonly string[],
+    signal?: AbortSignal
+  ): Promise<Map<string, number>> {
+    const consulta = this.consultaDeHoras(txids);
+    if (!consulta) return new Map();
+    return Effect.runPromise(consultarHoras(txids, consulta), { signal });
+  }
+
+  private consultaDeHoras(txids: readonly string[]): ConsultaDeHora | null {
     if (this.koios) {
       return {
         proveedor: "Koios",
         url: `${this.koios.url}/tx_info`,
-        // `tx_info` sin las partes pesadas; `[]` es que no la conoce.
+        // `tx_info` sin las partes pesadas; la que no conoce no viene en la lista.
         init: {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({
-            _tx_hashes: [txid],
+            _tx_hashes: txids,
             _inputs: false,
             _metadata: false,
             _assets: false,
@@ -465,16 +487,22 @@ export class LucidAnchorAdapter implements AnchorPort {
             _bytecode: false
           })
         },
-        segundos: (cuerpo) => (cuerpo as { tx_timestamp?: number }[])[0]?.tx_timestamp
+        segundos: (cuerpo) =>
+          (cuerpo as { tx_hash: string; tx_timestamp?: number }[]).map((tx) => [
+            tx.tx_hash,
+            tx.tx_timestamp
+          ])
       };
     }
     if (this.blockfrost) {
+      // De a uno (`txidsPorPedido`): su API no acepta una lista.
+      const txid = txids[0]!;
       return {
         proveedor: "Blockfrost",
         url: `${this.blockfrost.url}/txs/${txid}`,
         init: { headers: { project_id: this.blockfrost.apiKey } },
         desconocida: 404,
-        segundos: (cuerpo) => (cuerpo as { block_time?: number }).block_time
+        segundos: (cuerpo) => [[txid, (cuerpo as { block_time?: number }).block_time]]
       };
     }
     return null;

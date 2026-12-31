@@ -39,11 +39,15 @@ al menos uno en una lectura normal.
 Seis cambios a propósito en el código (el plazo, los intentos, la señal, la escritura que no se corta)
 ponen rojo algún test. El paquete compilado leyó de Koios la hora de una transacción real de mainnet.
 
-## Lo que queda
+## Un pedido por tanda (2026-12-31)
 
-1. **`EFF-LOTE`: preguntarle a Koios por todos los TXID en un pedido.** `tx_info` acepta una lista: 5 TXID
-   tardan 0,5–0,7 s, contra 5 s o más en serie. Con eso una lectura confirma los cinco dentro del plazo, y
-   el barrido de 50 deja de ser 50 pedidos. Cambia `confirmedAt` en los tres adaptadores 🟡.
+- **`EFF-LOTE`: la reconciliación le pregunta a Koios por todos los TXID en un pedido** (`horasDeBloque`).
+  Medido el 2026-12-31 contra testnet: uno, 0,3 a 0,6 s; 50, 0,9 s. Una lectura confirma los cinco dentro de
+  su plazo, y el barrido de 50 es un pedido.
+- **`txidsPorPedido` dice cuántos entran:** 50 en Koios, uno en Blockfrost, que no acepta una lista. Los
+  pedidos siguen en serie, y uno que falla no corta la tanda. Lo contestado se guarda aunque venza el plazo.
+- **Una lectura sigue mirando 5** (`TOPE_POR_LECTURA`): subirlo es más escrituras en la base antes de
+  responder, y nadie lo necesitó.
 
 ## Recién enviado y en la cola (2026-12-31)
 

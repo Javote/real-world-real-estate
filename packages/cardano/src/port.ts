@@ -74,6 +74,10 @@ export interface AnchorPort {
   awaitConfirmation(txid: string): Promise<AnchorProof>;
   /** La hora del bloque, o `null` si la cadena no la conoce. `signal` corta la consulta en curso. */
   confirmedAt(txid: string, signal?: AbortSignal): Promise<number | null>;
+  /** Cuántos TXID entran en un pedido de `horasDeBloque`: Koios acepta una lista; Blockfrost, uno. */
+  readonly txidsPorPedido: number;
+  /** La hora del bloque de cada TXID que la cadena conoce, en un solo pedido; los demás no están. */
+  horasDeBloque(txids: readonly string[], signal?: AbortSignal): Promise<Map<string, number>>;
 }
 
 /** La configuración del anclaje está mal: reintentar no la arregla, al revés que una falla de la red. */

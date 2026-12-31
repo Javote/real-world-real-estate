@@ -163,8 +163,22 @@ export class SimulatedAnchorAdapter implements AnchorPort {
     return proof;
   }
 
-  async confirmedAt(txid: string): Promise<number | null> {
+  async confirmedAt(txid: string, _signal?: AbortSignal): Promise<number | null> {
     return (await this.store.bloqueDe(txid)) ?? null;
+  }
+
+  readonly txidsPorPedido = 1;
+
+  async horasDeBloque(
+    txids: readonly string[],
+    signal?: AbortSignal
+  ): Promise<Map<string, number>> {
+    const horas = new Map<string, number>();
+    for (const txid of txids) {
+      const hora = await this.confirmedAt(txid, signal);
+      if (hora !== null) horas.set(txid, hora);
+    }
+    return horas;
   }
 
   private async registrar(txid: string): Promise<void> {

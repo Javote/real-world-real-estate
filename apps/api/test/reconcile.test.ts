@@ -336,6 +336,40 @@ describe("reconciliarParaLectura", () => {
     expect((await leer(id)).status).toBe("Pending");
   });
 
+  it("con un proveedor que acepta listas, pregunta por todos en un solo pedido", async () => {
+    const referencia = createId();
+    const conHora = await evento({
+      txid: await txidReal("lote-1"),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const sinHora = await evento({
+      txid: "6".repeat(64),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const otraConHora = await evento({
+      txid: await txidReal("lote-2"),
+      status: "Pending",
+      referenceId: referencia
+    });
+    const puerto = anchorPort();
+    const deAUno = puerto.txidsPorPedido;
+    const pedidos = vi.spyOn(puerto, "horasDeBloque");
+    Object.defineProperty(puerto, "txidsPorPedido", { value: 50, configurable: true });
+    try {
+      await reconciliarParaLectura({ referenceId: referencia });
+      expect(pedidos.mock.calls.map(([txids]) => txids.length)).toEqual([3]);
+      const estados = await Promise.all([conHora, sinHora, otraConHora].map(leer));
+      expect(estados.map((e) => e.status)).toEqual(["Confirmed", "Pending", "Confirmed"]);
+    } finally {
+      Object.defineProperty(puerto, "txidsPorPedido", { value: deAUno, configurable: true });
+      pedidos.mockRestore();
+      // Un pendiente de más en el proyecto le saca lugar a otro test: una lectura mira 5.
+      await db.deleteFrom("OnChainEvent").where("id", "=", sinHora).execute();
+    }
+  });
+
   it("se traga el error del proveedor en vez de propagarlo", async () => {
     const id = await evento({ txid: "3".repeat(64), status: "Pending" });
     const puerto = anchorPort();

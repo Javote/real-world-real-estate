@@ -56,4 +56,10 @@ export class DisabledAnchorAdapter implements AnchorPort {
   async confirmedAt(_txid: string): Promise<number | null> {
     this.rechazar();
   }
+
+  readonly txidsPorPedido = 1;
+
+  async horasDeBloque(_txids: readonly string[]): Promise<Map<string, number>> {
+    this.rechazar();
+  }
 }

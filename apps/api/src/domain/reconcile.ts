@@ -1,6 +1,6 @@
 import type { AnchorPort } from "@plataforma/cardano";
 import { MAQUINA_ANCLAJE, type StageState } from "@plataforma/shared";
-import { Cause, Effect } from "effect";
+import { Array as Arr, Cause, Effect } from "effect";
 import type { OnChainEventRow } from "../db/types.js";
 import { anchorPortListo, anchorPortParaLeer } from "../lib/anchor.js";
 import { db, type IdsDeProyectos } from "../lib/db.js";
@@ -88,23 +88,28 @@ function reconciliar(
 
     let confirmados = 0;
 
-    // En serie: el proveedor tiene rate limit. Un TXID que falla no corta la tanda.
-    for (const { id, txid } of pendientes) {
-      const blockTimestamp = yield* Effect.tryPromise((signal) =>
-        puerto.confirmedAt(txid, signal)
-      ).pipe(Effect.orElseSucceed(() => null));
-      if (blockTimestamp === null) continue;
+    // Los pedidos, en serie: el proveedor tiene rate limit. Uno que falla no corta la tanda.
+    for (const pedido of Arr.chunksOf(pendientes, puerto.txidsPorPedido)) {
+      const horas = yield* Effect.tryPromise((signal) =>
+        puerto.horasDeBloque(
+          pedido.map((p) => p.txid),
+          signal
+        )
+      ).pipe(Effect.orElseSucceed(() => new Map<string, number>()));
 
+      const confirmar = pedido.flatMap(({ id, txid }) => {
+        const hora = horas.get(txid);
+        if (hora === undefined) return [];
+        return transicionar(db, "OnChainEvent", id, MAQUINA_ANCLAJE.confirmar, {
+          blockTimestamp: new Date(hora),
+          updatedAt: new Date()
+        });
+      });
       // Lo que la cadena ya contestó se guarda, aunque el plazo venza en el medio.
       yield* Effect.uninterruptible(
-        Effect.promise(() =>
-          transicionar(db, "OnChainEvent", id, MAQUINA_ANCLAJE.confirmar, {
-            blockTimestamp: new Date(blockTimestamp),
-            updatedAt: new Date()
-          }).execute()
-        )
+        Effect.forEach(confirmar, (una) => Effect.promise(() => una.execute()))
       );
-      confirmados++;
+      confirmados += confirmar.length;
     }
 
     return { revisados: pendientes.length, confirmados };

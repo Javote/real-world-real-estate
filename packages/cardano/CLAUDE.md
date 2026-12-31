@@ -5,7 +5,8 @@
 **Es la única puerta a Cardano** (D-014). Nada fuera de acá importa Lucid ni Blockfrost.
 
 ```
-port.ts        la interfaz: openThread · advanceThread · verify · awaitConfirmation · confirmedAt
+port.ts        la interfaz: openThread · advanceThread · verify · awaitConfirmation · confirmedAt ·
+               horasDeBloque (varios TXID en un pedido)
 ledger.ts      LedgerStore — el estado del simulador (memoria o SQLite)
 simulated.ts   adaptador simulado: rechaza lo mismo que rechazaría el validador
 real.ts        LucidAnchorAdapter: construye las transacciones de verdad
@@ -83,7 +84,7 @@ que pondría la tx (`ahora − TIP_LAG_MARGIN_MS`): la API lo pregunta antes de 
 - **Koios reparte `submittx` entre nodos**: dos anclajes encadenados pueden dar *"All inputs are
   spent"* aunque nada esté gastado (el nodo no vio a la madre). `enviarReintentando()` reenvía la
   misma tx; sacarlo deja etapas `Failed` sueltas en cada alta (D-111).
-- **Una consulta nueva a un proveedor va con `consultarHora` o como ella** (`SPEC-804`): Effect, con plazo
+- **Una consulta nueva a un proveedor va con `consultarHoras` o como ella** (`SPEC-804`): Effect, con plazo
   y con la señal en el `fetch`. Los plazos se prueban con `TestClock`, sin esperarlos. Lucid tiene su propio
   `effect` 3.x: lo que devuelve son promesas, y sus errores no son los del 4.
 - **El `utxosByOutRef` de Koios en Lucid 0.6.2 no decodifica una tx del validador**: Koios manda el

@@ -85,7 +85,6 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
 | COR-1 | A | Mirar, solo leyendo las dos bases, si un cliente que cortó dejó algo a medias antes de `4674447`: un anclaje sin su audit o una evidencia sin su archivo | las bases de Preprod y mainnet | el sí del dueño | libre |
 
 ### 2.2 · La API en HttpApi
@@ -274,6 +273,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
 | EFF-COLA | Un anclaje que espera su turno en la cola no se manda dos veces, tarde lo que tarde | 2026-12-31 | [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
 | EFF-CONF | En una red real no se pregunta por el bloque recién enviada la transacción: lo confirma la lectura | 2026-12-31 | D-087 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
+| EFF-LOTE | La reconciliación le pregunta a Koios por todos los TXID en un pedido: 50 en 0,9 s | 2026-12-31 | [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Un pedido por tanda |
 
 ## Arreglos chicos
 
