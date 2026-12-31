@@ -107,23 +107,19 @@ Medir primero, en una rama que no se mergea ([`PLAN-2026-12-01`](specs/PLAN-2026
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
 | R0-2 | A | Medir el rewrite y el arranque en Render, con un script | una spec | RENDER-2 | libre |
-| R0-6 | B | Medir Vite+ y TypeScript 7 | una spec | — | libre |
-| R0-8 | A | Comparar dónde vivir con Postgres gratis | una spec | — | libre |
-| R1 | B | pnpm 11, Node 26, TypeScript 7 y Vite+, uno por commit 🟡 | toolchain y CI | R0-6 | libre |
+| R1 | B | pnpm 11, Node 26, TypeScript 7 y Vite+, uno por commit; TypeScript 7 primero ([`SPEC-805`](specs/SPEC-805-r0-6-vite-plus-y-typescript-7.md)) 🟡 | toolchain y CI | — | libre |
 | R6 | B | La web con React Aria, TanStack Form y Paraglide, uno por commit | `apps/web` | R1, 222-b | libre |
-| R7 | A | Pasar a Postgres 🟡 | migraciones, las dos bases | R0-8 y el sí del dueño | libre |
+| R7 | A | Pasar a Postgres, en Neon ([`SPEC-806`](specs/SPEC-806-r0-8-donde-vivir-con-postgres-gratis.md)) 🟡 | migraciones, las dos bases | el sí del dueño | libre |
 
 ### 2.4 · La app instalable (SPEC-222)
 
-Hecha y probada sin conexión el 2026-10-02 en la rama `spec-222-pwa`, sin mergear
-([`SPEC-222`](specs/SPEC-222-la-pwa-que-d-065-decidio.md)). El 2026-12-29 estaba 329 commits atrás de `main`; el merge
-choca en 7 archivos, y solo `main.tsx` y `dictionary.ts` son código. **`main` despliega Preprod y mainnet a la vez, y
+Hecha en la rama `spec-222-pwa`, sin mergear ([`SPEC-222`](specs/SPEC-222-la-pwa-que-d-065-decidio.md)). El 2026-12-31
+quedó al día con `main` y probada sin conexión sobre el build de producción. **`main` despliega Preprod y mainnet a la vez, y
 revertir el commit no la saca de los navegadores que ya la instalaron**: la baja es `sw-baja.js`.
 
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
-| 222-a | B | SPEC-222: traer `main` a la rama, resolver los choques y repetir la prueba sin conexión con el build de producción 🟡 | `apps/web` | — | libre |
-| 222-b | B | SPEC-222: mergearla a `main` y publicarla en Preprod y mainnet 🟡 | `apps/web` | 222-a, el sí del dueño | libre |
+| 222-b | B | SPEC-222: mergearla a `main` y publicarla en Preprod y mainnet 🟡 | `apps/web` | el sí del dueño | libre |
 | 222-c | B | SPEC-222: la pasada a mano en las dos webs: instalar, cortar la red y ver el aviso | — | 222-b | libre |
 
 ## 3 · MCP
@@ -274,6 +270,9 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | EFF-COLA | Un anclaje que espera su turno en la cola no se manda dos veces, tarde lo que tarde | 2026-12-31 | [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
 | EFF-CONF | En una red real no se pregunta por el bloque recién enviada la transacción: lo confirma la lectura | 2026-12-31 | D-087 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
 | EFF-LOTE | La reconciliación le pregunta a Koios por todos los TXID en un pedido: 50 en 0,9 s | 2026-12-31 | [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Un pedido por tanda |
+| 222-a | La rama de la app instalable, al día con `main`, y la prueba sin conexión como e2e sobre el build | 2026-12-31 | `abc306f`, en `spec-222-pwa` · [SPEC-222](specs/SPEC-222-la-pwa-que-d-065-decidio.md) |
+| R0-6 | Vite+ y TypeScript 7, medidos: TypeScript 7 conviene ya; Vite+ ahorra poco | 2026-12-31 | [SPEC-805](specs/SPEC-805-r0-6-vite-plus-y-typescript-7.md) |
+| R0-8 | Dónde vivir con Postgres gratis: Neon es el único que cumple | 2026-12-31 | [SPEC-806](specs/SPEC-806-r0-8-donde-vivir-con-postgres-gratis.md) |
 
 ## Arreglos chicos
 
