@@ -103,6 +103,33 @@ test.describe('Notary', () => {
     await expect(page.getByText(/no certifica|does not certify/i)).toBeVisible()
   })
 
+  test('NOT-SECTION-IDENTITY-001 · NOT-SECTION-LEGAL-002 · NOT-SECTION-FINANCIAL-003 · deja constancia de una sección', async ({
+    page
+  }) => {
+    await loginConSolapa(page, 'Notary')
+    await page.goto('/notary/dossiers')
+    const token = await tokenDe(page)
+    const dossierId = await page.evaluate(async (t) => {
+      const res = await fetch('/api/v1/notary/dossiers/pending', {
+        headers: { Authorization: `Bearer ${t}` }
+      })
+      return (await res.json())[0].dossierId
+    }, token)
+
+    await page.goto(`/notary/dossier/${dossierId}`)
+    await expect(page.getByTestId('NOT-SECTION-LEGAL-002')).toBeVisible()
+    await expect(page.getByTestId('NOT-SECTION-FINANCIAL-003')).toBeVisible()
+
+    // Los dos proyectos comparten la base: el que llega segundo ya la encuentra revisada.
+    const identidad = page.getByTestId('NOT-SECTION-IDENTITY-001')
+    const constancia = identidad.getByText(/dejó constancia de haberla|recorded reviewing/i)
+    const boton = identidad.getByRole('button', { name: /dejar constancia|record that/i })
+    await expect(constancia.or(boton)).toBeVisible()
+    if (await boton.isVisible()) await boton.click()
+    await expect(constancia).toBeVisible()
+    await expect(boton).toBeHidden()
+  })
+
   test('NOT-SIGNED-LIST-001 · historial de firmas', async ({ page }) => {
     await loginConSolapa(page, 'Notary')
     await page.goto('/notary/signed')

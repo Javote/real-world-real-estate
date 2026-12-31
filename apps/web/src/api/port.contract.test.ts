@@ -89,6 +89,16 @@ const CASOS: Record<keyof Api, Caso> = {
   getUnitDossier: [() => api.getUnitDossier('u1')],
   getPublicDossier: [() => api.getPublicDossier('a'.repeat(64))],
   listSignatures: [() => api.listSignatures(), () => api.listSignatures('k1')],
+  getDossierSections: [() => api.getDossierSections('d1')],
+  reviewDossierSection: [
+    () =>
+      api.reviewDossierSection('d1', {
+        section: 'legal',
+        masterHash: 'a'.repeat(64),
+        contractSha256: null
+      })
+  ],
+  downloadNotaryContractDocument: [() => api.downloadNotaryContractDocument('c1')],
   signDossier: [() => api.signDossier('d1', 'a'.repeat(64))],
   rejectDossier: [() => api.rejectDossier('d1', 'falta el plano', 'a'.repeat(64))],
   shareUnitDossier: [() => api.shareUnitDossier('u1')],

@@ -18,6 +18,13 @@ export const dossierQueries = {
       retry: reintentarSiNoEsAusencia,
       ...CON_ANCLAJE
     }),
+  secciones: (dossierId: string) =>
+    queryOptions({
+      queryKey: ['dossier', dossierId, 'secciones'],
+      queryFn: () => api.getDossierSections(dossierId),
+      retry: reintentarSiNoEsAusencia,
+      ...CON_ANCLAJE
+    }),
   publico: (shareToken: string) =>
     queryOptions({
       queryKey: ['dossier', 'publico', shareToken],

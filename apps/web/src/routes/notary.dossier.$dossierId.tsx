@@ -5,7 +5,6 @@ import { type ReactNode, useState } from 'react'
 import { claveDeError } from '#/api/claveDeError'
 import { api } from '#/api/port'
 import { dossierQueries, invalidaciones, invalidar } from '#/api/queries'
-import { DossierArtifacts } from '#/components/DossierArtifacts'
 import { HashChip } from '#/components/domain/HashChip'
 import { ObserveStageModal } from '#/components/domain/ObserveStageModal'
 import { PrimaryButton, SecondaryButton } from '#/components/domain/PrimaryButton'
@@ -13,6 +12,7 @@ import { ProgressBar } from '#/components/domain/ProgressBar'
 import { StatusPill } from '#/components/domain/StatusPill'
 import { RutaCargando, RutaConError, RutaNoEncontrada } from '#/components/EstadosDeRuta'
 import { PanelLayout } from '#/components/PanelLayout'
+import { SeccionesDelNotario } from '#/components/SeccionesDelNotario'
 import { useTranslation } from '#/i18n/useTranslation'
 import { CARD_SHELL } from '#/lib/cardShell'
 import { oNoEncontrado, PENDING_MS } from '#/lib/cargaDeRuta'
@@ -25,7 +25,12 @@ function Marco({ children }: { children: ReactNode }) {
 
 export const Route = createFileRoute('/notary/dossier/$dossierId')({
   loader: async ({ context: { queryClient }, params: { dossierId } }) => {
-    await oNoEncontrado(queryClient.ensureQueryData(dossierQueries.detalle(dossierId)))
+    await oNoEncontrado(
+      Promise.all([
+        queryClient.ensureQueryData(dossierQueries.detalle(dossierId)),
+        queryClient.ensureQueryData(dossierQueries.secciones(dossierId))
+      ])
+    )
   },
   pendingMs: PENDING_MS,
   pendingComponent: () => <RutaCargando Marco={Marco} testId="NOT-DOSSIER-VIEW-001" />,
@@ -38,6 +43,7 @@ export const Route = createFileRoute('/notary/dossier/$dossierId')({
 
 function DossierReview() {
   const { dossierId } = Route.useParams()
+  const { session } = Route.useRouteContext()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -45,6 +51,7 @@ function DossierReview() {
   const [rechazando, setRechazando] = useState(false)
 
   const { data: dossier } = useSuspenseQuery(dossierQueries.detalle(dossierId))
+  const { data: secciones } = useSuspenseQuery(dossierQueries.secciones(dossierId))
 
   const alTerminar = () => {
     invalidar(queryClient, invalidaciones.dossierResuelto())
@@ -121,7 +128,11 @@ function DossierReview() {
           ) : null}
         </article>
 
-        <DossierArtifacts artifacts={dossier.artifacts} title={t('notary.dossier.artifacts')} />
+        <SeccionesDelNotario
+          dossier={dossier}
+          secciones={secciones}
+          puedeRevisar={enRevision && session.user.role === 'notary'}
+        />
 
         <p className="text-caption text-text-muted">{t('notary.dossier.disclaimer')}</p>
       </section>

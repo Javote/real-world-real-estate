@@ -36,7 +36,6 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
 | G3-3f | B | En las métricas del piloto, contar como firmados solo los contratos confirmados y anclados | M4 | `modules/metricas` | el sí del dueño: el panel de mainnet pasaría de 1 a 0, y el informe que tiene Catalyst dice 1 | libre |
-| GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | — | libre |
 
 ### 1.3 · Cada persona firma con su wallet
 
@@ -236,6 +235,7 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | G3-3c | El comprador abre el PDF firmado y confirma desde su cuenta que ese es su contrato | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3c |
 | G3-3d | El contrato firmado se ancla con su monto cuando el comprador lo confirma | 2026-12-30 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó G3-3d |
 | GM-1a | API: el notario deja constancia de cada sección del dossier que revisó | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-1 |
+| GM-1b | El notario ve el dossier por secciones, baja el contrato firmado y deja su constancia en cada una | 2026-12-31 | [SPEC-902](specs/SPEC-902-la-devolucion-de-m4-completa.md) §Cómo quedó GM-1 |
 
 ## MCP
 

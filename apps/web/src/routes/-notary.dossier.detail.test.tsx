@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, api } from '#/api/port'
 import { esAR } from '#/i18n/dictionary'
 import { fabrica } from '#/test/fabrica'
@@ -21,7 +21,35 @@ const montar = () =>
   montarRuta(Route, '/notary/dossier/$dossierId', ['/notary'], '/notary/dossier/d1')
 
 describe('/notary/dossier/$dossierId', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'getDossierSections').mockResolvedValue(fabrica.secciones())
+  })
   afterEach(() => vi.restoreAllMocks())
+
+  it('el notario ve las tres secciones y puede dejar constancia', async () => {
+    autenticarComo(NOTARY_USER)
+    vi.spyOn(api, 'getDossier').mockResolvedValue(unDossier())
+    montar()
+
+    for (const id of [
+      'NOT-SECTION-IDENTITY-001',
+      'NOT-SECTION-LEGAL-002',
+      'NOT-SECTION-FINANCIAL-003'
+    ]) {
+      const seccion = await screen.findByTestId(id)
+      expect(
+        within(seccion).getByRole('button', { name: esAR['notary.section.review'] })
+      ).toBeTruthy()
+    }
+  })
+
+  it('el admin ve las secciones sin poder dejar constancia', async () => {
+    vi.spyOn(api, 'getDossier').mockResolvedValue(unDossier())
+    autenticarComo({ ...NOTARY_USER, role: 'admin' })
+    montar()
+    await screen.findByTestId('NOT-SECTION-LEGAL-002')
+    expect(screen.queryByRole('button', { name: esAR['notary.section.review'] })).toBeNull()
+  })
 
   it('NOT-DOSSIER-VIEW-001: pendiente de firma — muestra las acciones de firmar y rechazar', async () => {
     autenticarComo(NOTARY_USER)

@@ -3,6 +3,7 @@ import type { api } from '#/api/port'
 type Salida<M extends keyof typeof api> = Awaited<ReturnType<(typeof api)[M]>>
 
 type Dossier = Salida<'getUnitDossier'>
+type Secciones = Salida<'getDossierSections'>
 type DossierPublico = Salida<'getPublicDossier'>
 type Pendiente = Salida<'getNotaryPendingDossiers'>[number]
 type Firma = Salida<'listSignatures'>['items'][number]
@@ -33,6 +34,17 @@ export const fabrica = {
     signatureTxid: null,
     signedAt: null,
     rejectionNote: null,
+    ...pisar
+  }),
+
+  secciones: (pisar: Partial<Secciones> = {}): Secciones => ({
+    contract: null,
+    sections: (['identity', 'legal', 'financial'] as const).map((section) => ({
+      section,
+      reviewedAt: null,
+      reviewedBy: null,
+      outdated: false
+    })),
     ...pisar
   }),
 

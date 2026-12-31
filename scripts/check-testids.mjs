@@ -125,6 +125,9 @@ const declarados = new Set(readFileSync(path.join(RAIZ, ENTREGABLE), "utf8").mat
 const FUERA_DEL_BACKLOG = new Map([
   ["INV-AUDIT-LIST-001", "M2-D1 §4 · GM-3 · los eventos propios del comprador"],
   ["INV-AUDIT-VERIFY-002", "M2-D1 §4 · GM-3 · el comprobante de un evento propio"],
+  ["NOT-SECTION-IDENTITY-001", "M2-D2 captura 52 · GM-1 · la constancia de identidad"],
+  ["NOT-SECTION-LEGAL-002", "M2-D2 captura 52 · GM-1 · la documentación legal"],
+  ["NOT-SECTION-FINANCIAL-003", "M2-D2 captura 52 · GM-1 · la documentación financiera"],
   ["INV-DEVELOPER-PROFILE-001", "M2-D2 capturas 59-60 · SPEC-220"],
   ["INV-DEVELOPER-PREVIOUS-002", "M2-D2 captura 59 · SPEC-220"],
   ["INV-DEVELOPER-ACTIVE-003", "M2-D2 captura 60 · SPEC-220"],

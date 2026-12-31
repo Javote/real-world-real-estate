@@ -15,6 +15,8 @@ interface DocumentoDelContratoProps {
   documento: ContractDocument
   /** Cómo se dice que el comprador lo confirmó: a él o al developer. */
   confirmado: TranslationKey
+  /** De dónde lo baja: el notario tiene su propia ruta. */
+  bajar?: (contractId: string) => Promise<Blob>
   /** Con el hash que se mostraba al pedirlo. */
   alBajarlo?: (sha256Hash: string) => void
   /** Los demás botones, al lado de "Descargar". */
@@ -26,6 +28,7 @@ export function DocumentoDelContrato({
   contrato,
   documento,
   confirmado,
+  bajar = api.downloadContractDocument,
   alBajarlo,
   children
 }: DocumentoDelContratoProps) {
@@ -34,7 +37,7 @@ export function DocumentoDelContrato({
   const descargar = useMutation({
     mutationFn: async (_hash: string) =>
       bajarBlob(
-        await api.downloadContractDocument(contrato.id),
+        await bajar(contrato.id),
         t('contract.document.filename', { unit: contrato.unitReference })
       ),
     onSuccess: (_, hash) => alBajarlo?.(hash)

@@ -256,7 +256,7 @@ const ESPERAN: CasoQueEspera[] = [
     '/notary/dossier/$dossierId',
     NotaryDossier,
     { dossierId: 'd1' },
-    [dossierQueries.detalle('d1')]
+    [dossierQueries.detalle('d1'), dossierQueries.secciones('d1')]
   ],
   ['/notary/signed', NotarySigned, {}, [dossierQueries.firmas()]],
   [
@@ -347,7 +347,7 @@ describe('los loaders que leen con Suspense esperan lo que lee la pantalla (SPEC
 
   it('un 404 del dossier es la ruta que no existe; otro error sigue siendo error', async () => {
     const queryClient = new QueryClient()
-    const ensure = vi.spyOn(queryClient, 'ensureQueryData')
+    const ensure = vi.spyOn(queryClient, 'ensureQueryData').mockResolvedValue({})
     const ruta: AnyRoute = NotaryDossier
     const cargar = () =>
       ruta.options.loader({ context: { queryClient }, params: { dossierId: 'd1' } })

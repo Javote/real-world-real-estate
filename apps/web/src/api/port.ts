@@ -403,6 +403,20 @@ export const api = {
   getDossier: (dossierId: string) =>
     request<EnElCable<typeof Esquemas.Dossier>>(`/api/v1/notary/dossiers/${dossierId}`),
 
+  getDossierSections: (dossierId: string) =>
+    request<EnElCable<typeof Esquemas.SeccionesDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sections`
+    ),
+
+  reviewDossierSection: (dossierId: string, visto: EnElCable<typeof Esquemas.RevisarSeccion>) =>
+    request<EnElCable<typeof Esquemas.SeccionesDelDossier>>(
+      `/api/v1/notary/dossiers/${dossierId}/sections`,
+      jsonInit<EnElCable<typeof Esquemas.RevisarSeccion>>('POST', visto)
+    ),
+
+  downloadNotaryContractDocument: (contractId: string) =>
+    requestBlob(`/api/v1/notary/contracts/${contractId}/document`),
+
   signDossier: (dossierId: string, masterHash: string) =>
     request<EnElCable<typeof Esquemas.FirmaDelDossier>>(
       `/api/v1/notary/dossiers/${dossierId}/sign`,

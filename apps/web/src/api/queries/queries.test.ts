@@ -53,6 +53,7 @@ const CATALOGO = {
   'disputa.abiertas': disputaQueries.abiertas('p1'),
   'dossier.deUnidad': dossierQueries.deUnidad('u1'),
   'dossier.detalle': dossierQueries.detalle('d1'),
+  'dossier.secciones': dossierQueries.secciones('d1'),
   'dossier.publico': dossierQueries.publico('t1'),
   'dossier.pendientes': dossierQueries.pendientes(),
   'dossier.firmas': dossierQueries.firmas(),
@@ -102,6 +103,7 @@ const CON_ANCLAJE: Nombre[] = [
   'contrato.liberaciones',
   'dossier.deUnidad',
   'dossier.detalle',
+  'dossier.secciones',
   'dossier.publico',
   'dossier.firmas',
   'evidencia.delBundle',
@@ -262,11 +264,17 @@ describe('cada mutación invalida la entidad que tocó, no el rol', () => {
       ['invitacion.aCertificadoresDelProyecto']
     ],
     [
+      'dejar constancia de una sección del dossier',
+      invalidaciones.seccionRevisada('d1'),
+      ['dossier.detalle', 'dossier.secciones']
+    ],
+    [
       'firmar o rechazar un dossier',
       invalidaciones.dossierResuelto(),
       [
         'dossier.deUnidad',
         'dossier.detalle',
+        'dossier.secciones',
         'dossier.publico',
         'dossier.pendientes',
         'dossier.firmas',

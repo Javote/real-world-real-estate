@@ -274,7 +274,7 @@ está verificado · el visto legal alcanza a v2.
 - **Se reemplaza hasta que el comprador lo confirma**, y el anterior queda. Con `confirmedAt` puesto es 409, también si la
   confirmación llega mientras el nuevo sube. Subir el mismo archivo no escribe nada.
 - **Quién lo lee (M2-D1 §4):** su comprador, su developer, el notario y el admin. El certificador y otro comprador, no.
-  Ningún agente lo sube ni lo baja. El notario ya lo puede pedir a la API y todavía no tiene pantalla: llega con GM-1.
+  Ningún agente lo sube ni lo baja. El notario lo baja desde la revisión del dossier (GM-1).
 - **Hasta que el comprador lo confirma no se ancla, y dice "Pendiente"** (regla 17). El anclaje es G3-3d.
 
 ## Cómo quedó G3-3c (2026-12-30)
@@ -314,6 +314,11 @@ El diseño lo aprobó el dueño el 2026-12-30.
   ni se borra. La de identidad es solo eso: ningún documento se guarda (decisión 18).
 - **Si el dossier o el PDF cambian, la legal y la financiera quedan `outdated`** y hay que mirarlas de nuevo. La de identidad
   sigue valiendo. Mandar un hash que ya no es el vigente es 409 `DOSSIER_CHANGED`.
+- **La pantalla** (`SeccionesDelNotario`, `NOT-SECTION-*`) reparte lo que ya mostraba: etapas y evidencia en la legal, con el
+  PDF del contrato; el monto y las liberaciones en la financiera. Dice "{nombre} dejó constancia de haberla revisado",
+  nunca "verificada" (D-026). El admin las ve sin el botón.
+- **La captura 52 lista plano de subdivisión e informe de dominio:** la evidencia no dice de qué tipo es cada archivo, así
+  que no se dibujan como ítems propios. Los de la sección financiera la captura no los muestra.
 - **No es condición para firmar:** la API firma un dossier con secciones sin revisar, como la captura 52, que tiene el botón
   activo al 88 %. Exigirlo lo decide el dueño.
 - **El PDF del contrato no entra en el hash maestro**, y M2-D1 (§Closing flow, paso 1) sí nombra el hash del contrato.
