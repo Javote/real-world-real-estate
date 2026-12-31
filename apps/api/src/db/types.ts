@@ -239,6 +239,22 @@ export interface PasskeyChallengeTable {
 }
 
 /** La aserción WebAuthn de un lote de evidencia, entera y en base64url. */
+/** La wallet con que una persona firma (SPEC-902 G2-1). La vigente es la que no tiene `revokedAt`. */
+export interface WalletTable {
+  id: GeneratedId;
+  userId: string;
+  keyHash: string;
+  address: string;
+  createdAt: SqliteTimestamp;
+  revokedAt: SqliteTimestampSinCoercion | null;
+}
+
+export interface WalletChallengeTable {
+  message: string;
+  userId: string;
+  expiresAt: SqliteTimestampSinCoercion;
+}
+
 export interface EvidenceSignatureTable {
   id: string;
   passkeyId: string;
@@ -482,6 +498,8 @@ export interface Database {
   Contract: ContractTable;
   ContractDocument: ContractDocumentTable;
   PaymentAttestation: PaymentAttestationTable;
+  Wallet: WalletTable;
+  WalletChallenge: WalletChallengeTable;
   Dossier: DossierTable;
   DossierSectionReview: DossierSectionReviewTable;
   Notification: NotificationTable;

@@ -343,6 +343,33 @@ export const RespuestaDeRegistro = Schema.Struct({
   authenticatorAttachment: Schema.optionalKey(Schema.String)
 });
 
+/** La wallet vigente de una persona. La clave no viaja: a la persona le dice algo su dirección. */
+export const Wallet = Schema.Struct({
+  id: Schema.String,
+  address: Schema.String,
+  createdAt: Fecha
+});
+
+/** `enabled` en `false`: acá todavía no se firma con wallets propias (D-113). */
+export const WalletPropia = Schema.Struct({
+  enabled: Schema.Boolean,
+  wallet: Schema.NullOr(Wallet)
+});
+
+export const MensajeParaLaWallet = Schema.Struct({ message: Schema.String });
+
+const HexCorto = Schema.String.check(
+  Schema.isPattern(/^([0-9a-f]{2}){1,1024}$/u, { message: "No es hex" })
+);
+
+/** Lo que devuelve `signData` del navegador (CIP-30), con el mensaje y la dirección que firmó. */
+export const VincularWallet = Schema.Struct({
+  message: Schema.String.check(Schema.isMaxLength(200)),
+  address: HexCorto,
+  signature: HexCorto,
+  key: HexCorto
+});
+
 /** Un puntaje entero de 0 a 10 y un comentario opcional, sin los espacios de las puntas (SPEC-503). */
 export const ResponderEncuesta = Schema.Struct({
   score: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 })),

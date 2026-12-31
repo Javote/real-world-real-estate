@@ -46,6 +46,7 @@ import { ProfileLive } from "../modules/profile/http-api.js";
 import { ProjectLive } from "../modules/project/http-api.js";
 import { StageLive } from "../modules/stage/http-api.js";
 import { UsersLive } from "../modules/users/http-api.js";
+import { WalletsLive } from "../modules/wallets/http-api.js";
 import { alcancePermite, FUERA_DEL_ALCANCE } from "./agente.js";
 import { conAgente } from "./canal.js";
 import { conStatus } from "./con-status.js";
@@ -278,7 +279,8 @@ const ApiLive = HttpApiBuilder.layer(Api).pipe(
   Layer.provide(DossierLive),
   Layer.provide(ProfileLive),
   Layer.provide(UsersLive),
-  Layer.provide(PasskeysLive),
+  // `pipe` admite 20 pasos: un grupo nuevo se suma a uno que ya está.
+  Layer.provide([PasskeysLive, WalletsLive]),
   Layer.provide(AperturasLive),
   Layer.provide(EncuestasLive),
   Layer.provide(MetricasLive),

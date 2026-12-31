@@ -117,6 +117,9 @@ services:
       # datum). En mainnet, apagado hasta G5 (D-113).
       - key: HILOS_V2
         value: "true"
+      # SPEC-902 G2: cada persona vincula su wallet y firma con ella. En mainnet, apagado hasta G5.
+      - key: FIRMAS_DE_PERSONAS
+        value: "true"
       # Crear proyectos nuevos. En mainnet, cerrado hasta G5 (D-113).
       - key: ALTA_DE_PROYECTOS
         value: "true"

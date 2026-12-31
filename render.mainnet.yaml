@@ -70,6 +70,9 @@ services:
       # D-113: v2 en mainnet es el último paso. Apagado hasta G5.
       - key: HILOS_V2
         value: "false"
+      # SPEC-902, invariante 8: vincular una wallet y firmar con ella, apagado hasta G5.
+      - key: FIRMAS_DE_PERSONAS
+        value: "false"
       # D-113: hasta G5 no se crea ningún proyecto acá (403 PROJECT_CREATION_CLOSED). Se abre junto con
       # HILOS_V2 y con VITE_ALTA_DE_PROYECTOS, la de la web.
       - key: ALTA_DE_PROYECTOS

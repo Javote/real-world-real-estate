@@ -219,6 +219,10 @@ describe("las rutas del HttpApi, como dato", () => {
       ...PERFIL,
       acceso: { proyecto: { param: "id" }, membresias: ["developer", "buyer", "verifier"] }
     };
+    const SU_WALLET = {
+      roles: ["developer", "buyer", "notary", "verifier"],
+      acceso: { scopeEnQuery: "Wallet.userId = usuario" }
+    };
     const SOLO_EL_NOTARIO = { roles: ["notary"], acceso: "soloRol" };
     const DEVELOPERS = { roles: ["admin", "developer"], acceso: "soloRol" };
     const delDeveloper = (acceso: object) => ({ ...DEVELOPERS, acceso });
@@ -328,6 +332,16 @@ describe("las rutas del HttpApi, como dato", () => {
                 ["DELETE", "/api/v1/passkeys/:id"]
               ] as const
             ).map(([metodo, path]) => ({ metodo, path, regla: PASSKEYS, clase: "nunca" }))
+          )
+          .concat(
+            (
+              [
+                ["GET", "/api/v1/wallets"],
+                ["POST", "/api/v1/wallets/challenge"],
+                ["POST", "/api/v1/wallets"],
+                ["DELETE", "/api/v1/wallets/:id"]
+              ] as const
+            ).map(([metodo, path]) => ({ metodo, path, regla: SU_WALLET, clase: "nunca" }))
           )
           .concat([
             {

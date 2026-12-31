@@ -16,6 +16,7 @@ import { ProfileApi } from "./profile";
 import { ProjectApi } from "./project";
 import { StageApi } from "./stage";
 import { UsersApi } from "./users";
+import { WalletsApi } from "./wallets";
 
 export { AperturasApi } from "./aperturas";
 export { AuditApi } from "./audit";
@@ -36,6 +37,7 @@ export { ProfileApi } from "./profile";
 export { ProjectApi } from "./project";
 export { StageApi } from "./stage";
 export { UsersApi, UsuarioNoEncontrado } from "./users";
+export { WalletsApi } from "./wallets";
 
 /** Lo que viaja por el cable de un esquema: el tipo que tipa el cliente fino de la web (D2). */
 export type EnElCable<S extends { readonly Encoded: unknown }> = S["Encoded"];
@@ -62,6 +64,7 @@ export class Api extends HttpApi.make("propnexus")
   .add(ProfileApi)
   .add(UsersApi)
   .add(PasskeysApi)
+  .add(WalletsApi)
   .add(AperturasApi)
   .add(EncuestasApi)
   .add(MetricasApi)

@@ -158,6 +158,10 @@ describe("las dos redes no se cruzan (D-013)", () => {
     expect(envDe(servicioApi()).get("HILOS_V2")).toMatchObject({ value: "true" });
     expect(envDe(servicioApiMainnet()).get("ALTA_DE_PROYECTOS")).toMatchObject({ value: "false" });
     expect(envDe(servicioApiMainnet()).get("HILOS_V2")).toMatchObject({ value: "false" });
+    expect(envDe(servicioApi()).get("FIRMAS_DE_PERSONAS")).toMatchObject({ value: "true" });
+    expect(envDe(servicioApiMainnet()).get("FIRMAS_DE_PERSONAS")).toMatchObject({
+      value: "false"
+    });
     expect(envDe(servicioWebMainnet()).get("VITE_ALTA_DE_PROYECTOS")).toMatchObject({
       value: "false"
     });

@@ -3092,6 +3092,109 @@
           }
         }
       ]
+    },
+    {
+      "name": "/api/v1/wallets",
+      "item": [
+        {
+          "name": "DELETE /api/v1/wallets/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                ":id"
+              ]
+            },
+            "description": "authenticated + authorize(role(developer|buyer|notary|verifier) · scope(Wallet.userId = current user))"
+          }
+        },
+        {
+          "name": "GET /api/v1/wallets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets"
+              ]
+            },
+            "description": "authenticated + authorize(role(developer|buyer|notary|verifier) · scope(Wallet.userId = current user))"
+          }
+        },
+        {
+          "name": "POST /api/v1/wallets",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets"
+              ]
+            },
+            "description": "authenticated + authorize(role(developer|buyer|notary|verifier) · scope(Wallet.userId = current user))"
+          }
+        },
+        {
+          "name": "POST /api/v1/wallets/challenge",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/wallets/challenge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "wallets",
+                "challenge"
+              ]
+            },
+            "description": "authenticated + authorize(role(developer|buyer|notary|verifier) · scope(Wallet.userId = current user))"
+          }
+        }
+      ]
     }
   ]
 }

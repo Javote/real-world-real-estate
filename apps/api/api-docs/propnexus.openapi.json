@@ -4159,7 +4159,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -4573,7 +4573,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5084,7 +5084,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5226,7 +5226,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5462,7 +5462,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5717,7 +5717,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5835,7 +5835,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -5919,7 +5919,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -6130,7 +6130,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                 }
               }
             }
@@ -6880,7 +6880,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -7028,7 +7028,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -7492,7 +7492,417 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wallets": {
+      "get": {
+        "tags": [
+          "wallets"
+        ],
+        "operationId": "wallets.propia",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "wallet": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "address",
+                            "createdAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "wallet"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "wallets"
+        ],
+        "operationId": "wallets.vincular",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "address": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2}){1,1024}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2}){1,1024}$"
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^([0-9a-f]{2}){1,1024}$"
+                  }
+                },
+                "required": [
+                  "message",
+                  "address",
+                  "signature",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "address",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "WALLET_LINK_FAILED | PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WALLET_LINK_FAILEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WALLETS_DISABLED | Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WALLETS_DISABLEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProhibidoEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "WALLET_ALREADY_LINKED | WALLET_IN_USE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WALLET_ALREADY_LINKEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WALLET_IN_USEEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wallets/challenge": {
+      "post": {
+        "tags": [
+          "wallets"
+        ],
+        "operationId": "wallets.pedirMensaje",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "WALLETS_DISABLED | Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WALLETS_DISABLEDEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProhibidoEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wallets/{id}": {
+      "delete": {
+        "tags": [
+          "wallets"
+        ],
+        "operationId": "wallets.revocar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{23}$"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "<No Content>"
+          },
+          "400": {
+            "description": "PedidoInvalido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedidoInvalidoEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "SinSesion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SinSesionEncoded"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prohibido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProhibidoEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND | NoEncontradoPorElGuard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -7824,7 +8234,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                 }
               }
             }
@@ -8625,7 +9035,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -9561,7 +9971,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -21269,7 +21679,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                  "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                 }
               }
             }
@@ -21503,7 +21913,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -21587,7 +21997,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -21729,7 +22139,7 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_7"
+                      "$ref": "#/components/schemas/NOT_FOUNDEncoded_8"
                     },
                     {
                       "$ref": "#/components/schemas/NoEncontradoPorElGuardEncoded"
@@ -22164,7 +22574,7 @@
         ],
         "additionalProperties": false
       },
-      "NOT_FOUNDEncoded_7": {
+      "NOT_FOUNDEncoded_8": {
         "type": "object",
         "properties": {
           "defined": {
@@ -23413,6 +23823,138 @@
             "type": "number",
             "enum": [
               409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "WALLET_IN_USEEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "WALLET_IN_USE"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "WALLET_ALREADY_LINKEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "WALLET_ALREADY_LINKED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              409
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "WALLET_LINK_FAILEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "WALLET_LINK_FAILED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "defined",
+          "code",
+          "status",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "WALLETS_DISABLEDEncoded": {
+        "type": "object",
+        "properties": {
+          "defined": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "WALLETS_DISABLED"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              403
             ]
           },
           "message": {

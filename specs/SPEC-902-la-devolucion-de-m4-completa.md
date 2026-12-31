@@ -107,7 +107,7 @@ eventos y 100 hashes, más seis casos: re-inspección, disputa con reembolso, pl
 firma faltante, verificación por un tercero y contrato firmado por las dos partes. Son datos sintéticos y
 no se reportan como números de M4.
 
-**G5 empieza abriendo mainnet**, en un solo commit: `HILOS_V2`, `ALTA_DE_PROYECTOS` y
+**G5 empieza abriendo mainnet**, en un solo commit: `HILOS_V2`, `FIRMAS_DE_PERSONAS`, `ALTA_DE_PROYECTOS` y
 `VITE_ALTA_DE_PROYECTOS` a `"true"` en `render.mainnet.yaml`, y su test en `render-config.test.ts`.
 
 **A G5 se entra solo si:** G4 pasó entero · la revisión de seguridad de lo nuevo no tiene P1 · el backup
@@ -323,6 +323,21 @@ El diseño lo aprobó el dueño el 2026-12-30.
   activo al 88 %. Exigirlo lo decide el dueño.
 - **El PDF del contrato no entra en el hash maestro**, y M2-D1 (§Closing flow, paso 1) sí nombra el hash del contrato.
   Sumarlo cambia el compromiso que se ancla (🔴): lo decide el dueño.
+
+## Cómo quedó G2-1 (2026-12-31)
+
+- **Se prueba que la wallet es suya firmando un mensaje** (`signData` de CIP-30), no una transacción: no mueve fondos. El
+  mensaje lo da `POST /wallets/challenge`, dice la red, vence a los 10 minutos y sirve una vez. La firma la verifica
+  `verificarWallet` (`packages/cardano`).
+- **`Wallet`, migración `0027`:** la clave de pago y la dirección. **Una vigente por persona, y una clave en una sola
+  cuenta**, lo cuidan dos índices únicos: dos cuentas con la misma clave inflarían un umbral M-de-N.
+- **La clave del operador no se vincula** (invariante 3), y el admin no vincula ninguna. Solo entra una dirección de clave
+  y de la red del servicio.
+- **La clave no sale en ninguna respuesta** ni en el audit (invariante 6): la persona ve su dirección.
+- **Revocar no borra la fila ni cambia los hilos que ya nombran esa clave:** un firmante que se va se resuelve con el plazo
+  (decisión 6).
+- **`FIRMAS_DE_PERSONAS`** lo enciende: `true` en Preprod, `false` en mainnet hasta G5 (invariante 8). Apagada, `GET /wallets`
+  dice `enabled: false`, no se vincula nada y revocar sigue andando.
 
 ## Lo que ya se midió
 

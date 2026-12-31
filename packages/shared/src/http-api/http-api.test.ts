@@ -516,6 +516,10 @@ describe("el Api", () => {
       "POST /api/v1/passkeys/registration-options",
       "POST /api/v1/passkeys",
       "DELETE /api/v1/passkeys/:id",
+      "GET /api/v1/wallets",
+      "POST /api/v1/wallets/challenge",
+      "POST /api/v1/wallets",
+      "DELETE /api/v1/wallets/:id",
       "POST /api/v1/investor/units/:id/opens",
       "POST /api/v1/stages/:id/opens",
       "POST /api/v1/evidence/:id/opens",
@@ -596,8 +600,8 @@ describe("el Api", () => {
       "libre",
       "libre",
       ...Array(5).fill("nunca"),
-      // Una passkey es una persona frente a su dispositivo (D-112).
-      ...Array(4).fill("nunca"),
+      // Una passkey y una wallet son una persona frente a su dispositivo (D-112).
+      ...Array(8).fill("nunca"),
       // Abrir algo es de quien lo tuvo en pantalla.
       ...Array(3).fill("nunca"),
       // La encuesta la contesta la persona; el resumen y las métricas son del admin.

@@ -187,6 +187,14 @@ const MATRIZ: Record<string, string> = {
   "GET /api/v1/notary/dossiers/:id": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/sign": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/reject": "auth + autoriza(rol(admin|notary) · soloRol)",
+  "GET /api/v1/wallets":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "POST /api/v1/wallets/challenge":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "POST /api/v1/wallets":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
+  "DELETE /api/v1/wallets/:id":
+    "auth + autoriza(rol(developer|buyer|notary|verifier) · scope(Wallet.userId = usuario))",
   "GET /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(admin|notary) · soloRol)",
   "POST /api/v1/notary/dossiers/:id/sections": "auth + autoriza(rol(notary) · soloRol)",
   "GET /api/v1/notary/signatures":

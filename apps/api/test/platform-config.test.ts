@@ -42,6 +42,8 @@ const CASOS: [keyof Entorno, string | undefined, unknown][] = [
   ["MCP_HABILITADO", "true", true],
   ["HILOS_V2", undefined, false],
   ["HILOS_V2", "true", true],
+  ["FIRMAS_DE_PERSONAS", undefined, false],
+  ["FIRMAS_DE_PERSONAS", "true", true],
   ["ALTA_DE_PROYECTOS", undefined, true],
   ["ALTA_DE_PROYECTOS", "false", false],
   ["MCP_RATE_LIMIT_MAX", undefined, 300],
