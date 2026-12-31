@@ -1196,8 +1196,8 @@ significa `Confirmed` en el código que los llama.
 propio recibo. `anchorEvent` (state-thread) y `anchorCommitmentEvent`/`POST /evidence/:id/anchor`
 (metadata) hacen ese chequeo **en el mismo request**, así que en la práctica un anclaje simulado
 sigue confirmando al toque —su ledger queda listo desde el `commit`— pero ya no porque el recibo lo
-afirme: porque algo lo preguntó. Contra Preprod, el chequeo no encuentra nada todavía y el evento
-queda `Pending` hasta que alguien reconcilie — que es exactamente lo que ya pasaba.
+afirme: porque algo lo preguntó. Contra una red real no se pregunta recién enviada, porque el
+bloque tarda ~20 s (`SPEC-804`, EFF-CONF): el evento queda `Pending` hasta que alguien reconcilie.
 
 **No cambia ningún test.** Los que afirman `Confirmed` contra el simulador lo siguen viendo así,
 porque el chequeo inmediato lo sigue encontrando; lo que cambia es que ya no hay ningún código que

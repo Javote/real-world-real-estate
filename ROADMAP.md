@@ -86,8 +86,6 @@ evidencia sigue exigiendo la passkey; los demás actos siguen como hoy.
 | ID | Carril | Qué | Toca | Espera a | Estado |
 |---|---|---|---|---|---|
 | EFF-LOTE | A | Preguntarle a Koios por todos los TXID en un pedido: 5 tardan 0,5–0,7 s, contra 5 s en serie ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `confirmedAt` en `packages/cardano`, `domain/reconcile.ts` | — | libre |
-| EFF-CONF | A | No preguntar por la hora del bloque apenas se envía la transacción; medirlo primero ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `domain/anchoring.ts`, `domain/stage-transition.ts` | — | libre |
-| EFF-COLA | A | Comprobar si varios reenvíos seguidos hacen dar por abandonado a un anclaje que espera su turno ([`SPEC-804`](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Lo que queda) 🟡 | `packages/cardano`, `domain/stage-transition.ts` | — | libre |
 | COR-1 | A | Mirar, solo leyendo las dos bases, si un cliente que cortó dejó algo a medias antes de `4674447`: un anclaje sin su audit o una evidencia sin su archivo | las bases de Preprod y mainnet | el sí del dueño | libre |
 
 ### 2.2 · La API en HttpApi
@@ -274,6 +272,8 @@ sigue se llama **Post M4**: hoy en la app publicada firma solo el operador.
 | E5-stage | `stage` y `certifier` en HttpApi: la etapa, sus transiciones y todo lo del certifier | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | E5-project | `project` en HttpApi: `/projects`, `/developer` y la portada; la API deja Multer, y una escritura termina aunque el cliente corte | 2026-12-29 | [SPEC-803](specs/SPEC-803-e4-los-modulos-sin-estado-en-httpapi.md) |
 | EFF-ESP | Una lectura espera a Koios 3 s en total, y el reenvío y la hora del bloque van con Effect por un solo camino | 2026-12-28 | D-077 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) |
+| EFF-COLA | Un anclaje que espera su turno en la cola no se manda dos veces, tarde lo que tarde | 2026-12-31 | [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
+| EFF-CONF | En una red real no se pregunta por el bloque recién enviada la transacción: lo confirma la lectura | 2026-12-31 | D-087 · [SPEC-804](specs/SPEC-804-las-esperas-y-los-reintentos-con-effect.md) §Recién enviado y en la cola |
 
 ## Arreglos chicos
 

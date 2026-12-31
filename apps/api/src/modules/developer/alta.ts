@@ -2,6 +2,7 @@ import { estadoDelProyecto } from "@plataforma/shared";
 import { CuotaDeAnclajesAgotada, type Esquemas } from "@plataforma/shared/http-api";
 import { DateTime, Effect } from "effect";
 import type { OnChainEventRow, StageRow } from "../../db/types.js";
+import { enVuelo } from "../../domain/en-vuelo.js";
 import { anchorEvent } from "../../domain/stage-transition.js";
 import { anchorPortListo } from "../../lib/anchor.js";
 import { entorno } from "../../platform/config.js";
@@ -71,9 +72,17 @@ export const crear = Effect.fnUntraced(function* (input: {
   const etapas = (resto.slice(0, total) as [StageRow][]).map(([fila]) => fila);
   const eventos = (resto.slice(total) as [OnChainEventRow][]).map(([fila]) => fila);
 
-  const stages = yield* Effect.forEach(etapas, (etapa, i) =>
-    Effect.promise(() => anchorEvent(eventos[i]!, etapa, null)).pipe(
-      Effect.map((anchor) => ({ ...etapa, anchor }))
+  // Las que esperan su turno también cuentan: `retry-anchor` sobre una acuñaría un segundo hilo.
+  const stages = yield* Effect.promise(() =>
+    enVuelo(
+      eventos.map((e) => e.id),
+      async () => {
+        const anclados: (StageRow & { anchor: OnChainEventRow })[] = [];
+        for (const [i, etapa] of etapas.entries()) {
+          anclados.push({ ...etapa, anchor: await anchorEvent(eventos[i]!, etapa, null) });
+        }
+        return anclados;
+      }
     )
   );
   return { ...creado, status: estadoDelProyecto(stages.map((s) => s.state)), stages };

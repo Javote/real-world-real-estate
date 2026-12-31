@@ -30,7 +30,8 @@ import { db, enLote } from "../lib/db.js";
 import { type ExpressionBuilder, sql } from "../lib/kysely.js";
 import { transicionar } from "../platform/transicion.js";
 import { writeAuditLog } from "../utils/audit.js";
-import { siguienteIndice } from "./anchoring.js";
+import { confirmarRecienEnviado, siguienteIndice } from "./anchoring.js";
+import { enVuelo, estaEnVuelo } from "./en-vuelo.js";
 import { notifyProjectDevelopers, notifyProjectInvestors } from "./notify.js";
 
 function filaDeEvento(input: {
@@ -212,7 +213,13 @@ export async function cabezaDelHilo(stageId: string): Promise<string | null> {
   return ultimo?.outputRef ?? null;
 }
 
-async function anchorEvent(
+const anchorEvent = (
+  event: OnChainEventRow,
+  stage: StageRow,
+  previous: StageRow | null
+): Promise<OnChainEventRow> => enVuelo([event.id], () => anclarEnElHilo(event, stage, previous));
+
+async function anclarEnElHilo(
   event: OnChainEventRow,
   stage: StageRow,
   previous: StageRow | null
@@ -259,7 +266,7 @@ async function anchorEvent(
       .executeTakeFirstOrThrow();
   }
 
-  let evento = await db
+  const evento = await db
     .updateTable("OnChainEvent")
     // El recibo pone el TXID sin cambiar el estado: sale `Pending` y lo confirma el bloque.
     .set({
@@ -273,24 +280,7 @@ async function anchorEvent(
     .returningAll()
     .executeTakeFirstOrThrow();
 
-  try {
-    const blockTimestamp = await anchorPort().confirmedAt(receipt.txid);
-    if (blockTimestamp !== null) {
-      evento = await transicionar(db, "OnChainEvent", event.id, MAQUINA_ANCLAJE.confirmar, {
-        blockTimestamp: new Date(blockTimestamp),
-        updatedAt: new Date()
-      })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-    }
-  } catch (error) {
-    console.error("[anchor] la confirmación falló — el anclaje ya está guardado", {
-      eventId: event.id,
-      error
-    });
-  }
-
-  return evento;
+  return confirmarRecienEnviado(evento, receipt.txid);
 }
 
 /** Lo que tarda un anclaje en vuelo antes de que otro pueda reclamar su evento para reintentarlo. */
@@ -329,6 +319,7 @@ export async function sincronizarHilo(
   if (puerto.mode === "disabled") return { alDia: false, sincronizados };
 
   for (const evento of await transicionesSinHilo(stageId)) {
+    if (estaEnVuelo(evento.id)) return { alDia: false, sincronizados };
     const vivo = await puerto.findLiveThread(refToHex(stageId));
     if (!vivo) return { alDia: false, sincronizados };
 
@@ -377,19 +368,18 @@ export async function sincronizarHilo(
 
     let recibo: AnchorReceipt;
     try {
-      recibo = await puerto.advanceThread({
-        outputRef: vivo.outputRef,
-        previous: vivo.datum,
-        next: await datumDe(
-          stage,
-          {
-            ...toDatumSource(stage, root),
-            state: evento.toState as StageState,
-            completedAt: completa ? new Date(stage.certifiedAt!).getTime() : 0
-          },
-          puerto.operatorKeyHash
-        )
-      });
+      const next = await datumDe(
+        stage,
+        {
+          ...toDatumSource(stage, root),
+          state: evento.toState as StageState,
+          completedAt: completa ? new Date(stage.certifiedAt!).getTime() : 0
+        },
+        puerto.operatorKeyHash
+      );
+      recibo = await enVuelo([evento.id], () =>
+        puerto.advanceThread({ outputRef: vivo.outputRef, previous: vivo.datum, next })
+      );
     } catch (error) {
       console.error("[anchor] la sincronización del hilo falló", { eventId: evento.id, error });
       Sentry.captureException(error, {
@@ -645,15 +635,22 @@ export async function retryStageMint(stageId: string): Promise<RetryMintResult> 
 
   if (!evento) return { ok: false, status: 404, code: "STAGE_CREATED_EVENT_NOT_FOUND" };
 
-  // Reintentar es reclamar: un mint `Failed` vuelve a `Pending` antes de salir de nuevo. Sin hilo, el
-  // evento no tiene TXID y no puede estar `Confirmed`.
-  const reclamado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.reclamar, {
-    updatedAt: new Date()
-  })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-  const anchor = await anchorEvent(reclamado, stage, null);
-  return { ok: true, stage, anchor };
+  // El mint que espera su turno en la cola todavía no se ve en la cadena.
+  if (estaEnVuelo(evento.id)) {
+    return { ok: false, status: 409, code: STAGE_TRANSITION_ERRORS.threadBehind };
+  }
+
+  return enVuelo([evento.id], async () => {
+    // Reintentar es reclamar: un mint `Failed` vuelve a `Pending` antes de salir de nuevo. Sin hilo, el
+    // evento no tiene TXID y no puede estar `Confirmed`.
+    const reclamado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.reclamar, {
+      updatedAt: new Date()
+    })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const anchor = await anchorEvent(reclamado, stage, null);
+    return { ok: true, stage, anchor };
+  });
 }
 
 export { anchorEvent, crearBundle, recordOnChainEvent, rootDelStage };

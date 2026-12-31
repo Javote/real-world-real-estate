@@ -44,10 +44,19 @@ ponen rojo algún test. El paquete compilado leyó de Koios la hora de una trans
 1. **`EFF-LOTE`: preguntarle a Koios por todos los TXID en un pedido.** `tx_info` acepta una lista: 5 TXID
    tardan 0,5–0,7 s, contra 5 s o más en serie. Con eso una lectura confirma los cinco dentro del plazo, y
    el barrido de 50 deja de ser 50 pedidos. Cambia `confirmedAt` en los tres adaptadores 🟡.
-2. **`EFF-CONF`: no preguntar por la hora recién enviada la transacción.** `domain/anchoring.ts` y
-   `domain/stage-transition.ts` llaman a `confirmedAt` apenas sale el TXID. En una red real el bloque tarda
-   ~20 s, así que la respuesta casi siempre es "todavía no", y cuesta 1 o 2 s por anclaje (un alta tiene
-   diez). El simulador sí contesta en el momento y los tests cuentan con eso. Falta medirlo 🟡.
-3. **`EFF-COLA`, a revisar:** el reenvío espera adentro de la cola de envíos, hasta 30 s que frenan a los
-   demás anclajes, y `RECLAMO_DEL_HILO_MS` son 2 minutos. Con varios reenvíos seguidos, un anclaje que
-   todavía espera su turno se podría dar por abandonado. Sale de la cuenta, no se vio pasar.
+
+## Recién enviado y en la cola (2026-12-31)
+
+- **`EFF-CONF`: en una red real no se pregunta por la hora recién enviada la transacción**
+  (`confirmarRecienEnviado`). Medido en el backup de producción, de la creación del evento al bloque: antes
+  de los 3 s entraron 8 de 263 anclajes en testnet y 4 de 48 en mainnet. Eran 0,3 a 2 s por anclaje, diez
+  veces en un alta. El evento queda `Pending` con su TXID y lo confirma la lectura siguiente (D-077). Al
+  simulador sí se le pregunta: contesta en el acto.
+- **`EFF-COLA`: pasaba, y era peor que lo anotado.** Reproducido con el puerto frenado a mitad del envío: un
+  avance de etapa, un commitment y una evidencia con el reclamo vencido salían de nuevo aunque el primero
+  siguiera en la cola. Y `retry-anchor` no miraba ningún plazo: sobre un mint que esperaba su turno mandaba
+  un segundo mint, y el validador no puede impedir dos hilos de la misma etapa. No se vio en producción.
+- **El arreglo:** `domain/en-vuelo.ts` anota en memoria los anclajes que este proceso manda o tiene
+  esperando, y ningún reclamo los toma. Un alta anota todas sus etapas desde el principio. Si el proceso
+  muere, su cola muere con él y vuelve a decidir el vencimiento. Vale para una sola instancia, como la cola:
+  en los segundos en que un deploy tiene dos, decide el vencimiento.

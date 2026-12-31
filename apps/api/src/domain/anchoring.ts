@@ -9,6 +9,7 @@ import { db } from "../lib/db.js";
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from "../lib/kysely.js";
 import type { Ejecutor } from "../platform/audit.js";
 import { transicionar } from "../platform/transicion.js";
+import { enVuelo, estaEnVuelo, losQueEstanEnVuelo } from "./en-vuelo.js";
 
 export function commitmentOf(payload: Record<string, string | number>): string {
   const canonico = JSON.stringify(payload, Object.keys(payload).sort());
@@ -149,6 +150,7 @@ export async function anclarEvidenciaUnaVez(
       ]),
       eb.or([
         eb("OnChainEvent.txid", "is not", null),
+        eb("OnChainEvent.id", "in", losQueEstanEnVuelo()),
         eb.and([
           eb("OnChainEvent.status", "=", "Pending"),
           eb("OnChainEvent.createdAt", ">=", new Date(Date.now() - RECLAMO_VENCIDO_MS))
@@ -208,7 +210,7 @@ function reanclable(eb: ExpressionBuilder<Database, "OnChainEvent">, ahora: Date
  * venza. `null` si no había nada que reanclar, lo tomó otro o el puerto está apagado.
  */
 export async function reanclar(eventId: string): Promise<OnChainEventRow | null> {
-  if ((await anchorPortListo()).mode === "disabled") return null;
+  if ((await anchorPortListo()).mode === "disabled" || estaEnVuelo(eventId)) return null;
 
   const ahora = new Date();
   const reclamado = await transicionar(db, "OnChainEvent", eventId, MAQUINA_ANCLAJE.reclamar, {
@@ -265,7 +267,39 @@ export async function reanclarVencidos(limite = 20): Promise<Reanclado[]> {
 }
 
 /** Envía un evento ya declarado. No tira: si el puerto falla, el evento queda `Failed`. */
-export async function enviar(
+export const enviar = (evento: OnChainEventRow, input: AnclajeInput): Promise<OnChainEventRow> =>
+  enVuelo([evento.id], () => enviarCommitment(evento, input));
+
+/**
+ * El evento, confirmado si la cadena ya lo tiene. Solo le pregunta al simulador, que contesta en el acto:
+ * en una red real el bloque tarda ~20 s y preguntar recién enviada cuesta 1 o 2 s por anclaje para nada.
+ * Ahí lo confirma la lectura siguiente (D-077; medido en SPEC-804, EFF-CONF).
+ */
+export async function confirmarRecienEnviado(
+  evento: OnChainEventRow,
+  txid: string
+): Promise<OnChainEventRow> {
+  const puerto = anchorPort();
+  if (puerto.mode !== "simulated") return evento;
+  try {
+    const blockTimestamp = await puerto.confirmedAt(txid);
+    if (blockTimestamp === null) return evento;
+    return await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.confirmar, {
+      blockTimestamp: new Date(blockTimestamp),
+      updatedAt: new Date()
+    })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+  } catch (error) {
+    console.error("[anchor] la confirmación falló — el anclaje ya está guardado", {
+      eventId: evento.id,
+      error
+    });
+    return evento;
+  }
+}
+
+async function enviarCommitment(
   evento: OnChainEventRow,
   input: AnclajeInput
 ): Promise<OnChainEventRow> {
@@ -288,7 +322,7 @@ export async function enviar(
       .executeTakeFirstOrThrow();
   }
 
-  let anclado = await db
+  const anclado = await db
     .updateTable("OnChainEvent")
     // El recibo pone el TXID sin cambiar el estado: sale `Pending` y lo confirma el bloque.
     .set({ txid: recibo.txid, network: anchorPort().network, updatedAt: new Date() })
@@ -296,22 +330,5 @@ export async function enviar(
     .returningAll()
     .executeTakeFirstOrThrow();
 
-  try {
-    const blockTimestamp = await anchorPort().confirmedAt(recibo.txid);
-    if (blockTimestamp !== null) {
-      anclado = await transicionar(db, "OnChainEvent", evento.id, MAQUINA_ANCLAJE.confirmar, {
-        blockTimestamp: new Date(blockTimestamp),
-        updatedAt: new Date()
-      })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-    }
-  } catch (error) {
-    console.error("[anchor] la confirmación del commitment falló — el anclaje ya está guardado", {
-      eventId: evento.id,
-      error
-    });
-  }
-
-  return anclado;
+  return confirmarRecienEnviado(anclado, recibo.txid);
 }
