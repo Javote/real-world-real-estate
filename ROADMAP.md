@@ -36,7 +36,7 @@ app contra Preprod. **La vara es el texto de los cuatro milestones** y las tres 
 | ID | Carril | Qué | Lo pide | Toca | Espera a | Estado |
 |---|---|---|---|---|---|---|
 | G3-3f | B | En las métricas del piloto, contar como firmados solo los contratos confirmados y anclados | M4 | `modules/metricas` | el sí del dueño: el panel de mainnet pasaría de 1 a 0, y el informe que tiene Catalyst dice 1 | libre |
-| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | libre |
+| GM-1a | A | API: el notario revisa por secciones (legal, financiera, identidad) | M2 | `modules/dossier`, una migración | — | ▶ Claude |
 | GM-1b | A | La pantalla de esas secciones | M2 | `notary.dossier.$dossierId.tsx` | GM-1a | libre |
 
 ### 1.3 · Cada persona firma con su wallet
