@@ -70,7 +70,7 @@ export const crear = Effect.fnUntraced(function* (input: {
   }
   const total = filas.etapas.length;
   const etapas = (resto.slice(0, total) as [StageRow][]).map(([fila]) => fila);
-  const eventos = (resto.slice(total) as [OnChainEventRow][]).map(([fila]) => fila);
+  const eventos = (resto.slice(total, 2 * total) as [OnChainEventRow][]).map(([fila]) => fila);
 
   // Las que esperan su turno también cuentan: `retry-anchor` sobre una acuñaría un segundo hilo.
   const stages = yield* Effect.promise(() =>
